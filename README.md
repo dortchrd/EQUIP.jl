@@ -17,7 +17,11 @@ The owner, 2026-11-28: "move stuff not archived and that may come back into expe
 |---|---|---|---|---|
 | 1 | (the archive of 2026-11-27, below) | 02e5f22 | | the eight earlier prototypes |
 | 2 | `mtr` | 500951f (2026-11-27), 5 commits | 18974d4 | MTR in its fuller version: the references found from a qMT acquisition's offsets and powers (`reference = :maxoffset`, indices, a Bool per image; the pairing and its fallback), `MTRResult` and its MTRmap writer (a 4-D file, a sidecar entry per volume), `propagate(m, θ, g)` and `montecarlo(m, θ, g)` with result types, the second-order bias and uncertain inputs for image quantities, and `ObjectiveDesign` (bounds per image, `shared`, rounding by field). Trimmed on branch `mtr-trim` (the owner: "what would trimming mtr code look like"): `mtr(S, Sref)`, `mtr(y; reference)`, `propagate(m, θ, g)` returning a named tuple, `design(f, lower, upper)`; about 800 lines of src/ to about 310, results unchanged bit for bit. May come back: MTR maps from an acquisition (the owner: "yes need this"), with `equip mtr`. design.md item 5, "Trimmed". |
-| 3 | `bestof-proto` | 0e2e123 (2026-11-20), 3 commits | f3c9cef | The dictionary start: `BestOf` over several parameters, the candidate signals made once per fit. About 25% off a fit on the owner's scan; on hold with roadmap item 6 (starts across all models). design.md item 4 and "Voxels a poor mask lets in". |
+
+`bestof-proto` (the dictionary start, on hold with roadmap item 6; last commit 0e2e123,
+2026-11-20) was already here, every commit: `combined-proto` (archived 2026-11-23, parent 4
+below) merged it, so this commit could not add it as a parent (git leaves out a branch already
+contained). Get it back by its hash: `git switch -c bestof-proto 0e2e123`.
 
 Not archived, because every commit of theirs is in `mtr-trim`: `mamt-proto`, `qmt-names`,
 `claude/peaceful-lovelace-lybjbl`.
@@ -51,7 +55,7 @@ Not archived, because every commit of theirs is in `mtr-trim`: `mamt-proto`, `qm
 
 ```
 git fetch origin experiments
-git log --oneline experiments^2                # mtr's commits (^3: bestof-proto's)
+git log --oneline experiments^2                # mtr's commits (bestof-proto: by its hash, 0e2e123)
 git switch -c mtr experiments^2                 # a local branch, exactly as it was
 git log --oneline experiments^1^2              # lineshape-cache (2026-11-27)
 git log --oneline experiments^1^1^2            # the 2026-11-23 ones: stopping-proto (^1^1^3 geodesic, ^1^1^4 combined)
