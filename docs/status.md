@@ -14,10 +14,10 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 | `qmt-names` | 7ea8d90 | `main` plus two commits, waiting for the owner to merge (a fast-forward): the design fix, 106ac33 (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible; below), and the shorter names, 7ea8d90 (`QMTCW`, `QMTYarnykh`, `QMTRamani` for `QMTCWHenkelman`, `QMTSPGRYarnykh`, `QMTSPGRRamani`; design.md item 6, "Shorter names"). Each passed the full `Pkg.test` (3552) and the precompile workload; CI runs on the branch (it changes the workload, so CI before merging) |
 | `mtr-trim` | (newest) | **Start a session here.** The MT work as it now stands, for the owner's review: `mamt-proto`'s work (MAMT, tested), `qmt-names` merged in (`QMTSPGRPortnoy` renamed `QMTMAMT`, the owner, 2026-11-28), and the MTR code trimmed (design.md item 5, "Trimmed") |
 | `claude/peaceful-lovelace-lybjbl` | 678cb6b | the session branch before the trim: `mamt-proto`, MAMT's tests, the documentation review; `mtr-trim` holds all of it |
-| `mtr` | 500951f | MTR in its fuller version, unmerged: the references found from an acquisition, `MTRResult` and its map writer, image quantities' second order, uncertain inputs and Monte Carlo, `ObjectiveDesign`; kept as the record of what the trim removed |
+| `mtr` | 500951f | MTR in its fuller version, unmerged: the references found from an acquisition, `MTRResult` and its map writer, image quantities' second order, uncertain inputs and Monte Carlo, `ObjectiveDesign`; archived in `experiments` (2026-11-28), so the branch can go |
 | `mamt-proto` | 05815e3 | `mtr` plus MAMT (as `QMTSPGRPortnoy`), unmerged; `mtr-trim` holds it |
-| `bestof-proto` | 0e2e123 | the dictionary start, on hold (roadmap item 4) |
-| `experiments` | 02e5f22 | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted") |
+| `bestof-proto` | 0e2e123 | the dictionary start, on hold (roadmap item 4); every commit in `experiments` (through `combined-proto`), so the branch can go |
+| `experiments` | 84aaf62 | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted") |
 | `lean` | fae57ba | where `main` started on 2026-11-08; holds nothing `main` lacks. Whether to delete it: the owner |
 | `claude-oneshot` | bd6f278 | the first version (VoxelFit, 2026-10-14) |
 
@@ -126,9 +126,11 @@ above), take these up with the owner:
    and with it MATLAB): to propose to the owner. Image quantities at low SNR (second order, Monte
    Carlo): not asked for.
 5. **Branches** (the owner: "yes move stuff not archived and that may come back into
-   experiments"): `mtr` and `bestof-proto` archived in `experiments`; then `mtr`, `mamt-proto`,
-   `qmt-names` (once merged), `bestof-proto` and `claude/peaceful-lovelace-lybjbl` deleted on
-   GitHub (the owner deletes).
+   experiments"): done for the archive: `mtr` in `experiments` (f605956, 2026-11-28);
+   `bestof-proto` was already there, through `combined-proto` (archived 2026-11-23). Left for the
+   owner, deleting on GitHub: `mtr` and `bestof-proto` now; `mamt-proto` and
+   `claude/peaceful-lovelace-lybjbl` (all their commits are in `mtr-trim`); `qmt-names` once
+   merged (`git push origin --delete NAME`).
 
 ## The priorities, and what is left in each
 
