@@ -11,6 +11,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 | branch | at | what it is |
 |---|---|---|
 | `main` | 18974d4 | the released work (EQUIP 0.3.0 and since): every built-in model but `QMTSPGRPortnoy`; CI passed |
+| `qmt-names` | 7ea8d90 | `main` plus two commits, waiting for the owner to merge (a fast-forward): the design fix, 106ac33 (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible; below), and the shorter names, 7ea8d90 (`QMTCW`, `QMTYarnykh`, `QMTRamani`; design.md item 6, "Shorter names"). Each passed the full `Pkg.test` (3552) and the precompile workload; CI runs on the branch (it changes the workload, so CI before merging) |
 | `mtr` | 500951f | MTR, unmerged: `mtr`, `MTRResult`, `writemaps` for MTR maps, `propagate(m, θ, g)` and `montecarlo(m, θ, g)` (src/errors/images.jl), `design(f, m)` (src/design/objective.jl), examples/mtr_design.jl; CI passed |
 | `mamt-proto` | 05815e3 | `mtr` plus `QMTSPGRPortnoy` (MAMT), unmerged |
 | `claude/peaceful-lovelace-lybjbl` | (newest) | `mamt-proto` plus QMTSPGRPortnoy's tests (43a1ef6) and the documentation review of 2026-11-28. **Start a session here**, or on `mamt-proto` once the owner fast-forwards it to this |
@@ -44,7 +45,12 @@ passes (1561), and roles and starts_solver (292); the full `Pkg.test` not yet ru
 
 **Next, in order** (each small; the owner reviews each before the next):
 
-0. The owner's decision on the audit below (it changes what steps 3 and 4 build on).
+0. The owner's decision on the audit below (it changes what steps 3 and 4 build on), and the
+   merge of `qmt-names` into `main`. Then this branch takes `main` (a merge): its code
+   renamed as `main`'s (`QMTSPGRPortnoy` → `QMTMAMT`, the owner, 2026-11-28; the old names
+   in mtr.jl, images.jl, the tests, the example and these documents), `QMTMAMT` added to the
+   TR rule (`_acquisitionviolation`, qmt_spgr.jl), and `design(f, m)` given the same rule or
+   trimmed.
 1. ~~Tests for `QMTSPGRPortnoy`~~ (done, above).
 2. Its speed against Yarnykh's (a block: one 5×5 exponential an image; a shape: one a segment),
    by adding it to bench/qmt/speed.jl.
@@ -84,12 +90,18 @@ comment, `diffusionencoding # .bval + .bvec -> b, gx, gy, gz` (it returns b and 
 2026-11-25); `mtr`'s docstring names three models, not `QMTSPGRPortnoy`; `QMTSPGRPortnoy` keeps a
 helper used once, `_mtamplitude`, against the self-contained rule.
 
-**A latent bug, on `mtr`**: `design(f, m)` builds its candidate protocols with the model's
-positional constructor (`_protocol`, src/design/objective.jl), which skips the keyword
-constructor's checks. A candidate with TR shorter than tm + ts gives finite signals, not an
-error (checked: TR 8 ms against tm + ts 14 ms), so a search whose bounds allow it would rank
-impossible protocols. examples/mtr_design.jl's bounds avoid it. To fix before merging: build
-candidates through the keyword constructor, or rank such a candidate Inf.
+**A latent bug, in both protocol searches**: they build candidate protocols with the model's
+positional constructor, which skips the keyword constructor's checks. A pulsed-MT candidate
+with TR shorter than tm + ts gave finite signals, not an error, so a search whose bounds
+allowed it ranked impossible protocols: `ProtocolDesign` on `main`'s code returned TR = 5 ms
+for a 12-ms MT pulse as its optimum (Ramani's model, TR searched from 5 ms). **Fixed for
+`ProtocolDesign`** on `qmt-names` (106ac33, the owner: "fix it in ProtocolDesign on main";
+the push to `main` itself was blocked in the session, so the branch carries it): a model's
+rule between fields, `_acquisitionviolation(m)` (TR ≥ tm + ts for the pulsed models), joins
+the constraints' violation; the same search stops at 14 ms (design.md, "The protocol space
+and constraints"). Not the keyword constructor in the search: it allocates. **Still open in
+`design(f, m)`** on `mtr` (src/design/objective.jl's `_rank`), whose example's bounds happen
+to avoid it: when this branch takes `main`, the same term added there, or the function trimmed.
 
 **Overengineering in the MT work**, almost all on `mtr` (unmerged): about 800 lines added to
 src/ for MTR, whose formula is one line, and its design. What the goal needs against what is
