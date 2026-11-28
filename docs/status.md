@@ -60,11 +60,17 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    SAR (B1e²·tm/TR as a constraint); `tm` searched too.
 5. Merge `mtr-trim` into `main` (after `qmt-names`): the full `Pkg.test`, then CI (the
    precompile workload runs `design`). Only when the owner says.
+6. Then the qMT models, in the owner's order (2026-11-28: "revisit after we add mamt and ode and
+   maybe sled pike"): MAMT merged (`QMTMAMT`); an ODE model (Claude's reading, to confirm: the
+   two-pool Bloch–McConnell equations through the whole sequence, with what MAMT still
+   approximates, the excitation's saturation of the bound pool and real spoiling); perhaps Sled
+   & Pike's (their rectangular-pulse and CW approximations, as qMRLab's `qmt_spgr` has them).
+   After those, the list below, "To revisit after the qMT models".
 
 **Open, the owner's to decide:** the excitation's saturation of the bound pool (neglected now;
 matters at high flip angles and short TR); the sequence's structure (an MT pulse every TR, as
 now, or every N excitations, or MT-prepared TSE); the lab's MT pulse shapes (as samples);
-`QMTMAMT`'s pulse given three ways (below); MTsat, a model or not; which B1 and B0 methods the
+MTsat, a model or not; which B1 and B0 methods the
 lab acquires. Testing on the owner's computer is still blocked (no Remote Control folder).
 
 ## The audit of 2026-11-28 (for the owner)
@@ -82,9 +88,8 @@ built; "Scope so far" from 2026-10-31. The guide: `mtr`'s list of models without
 MTR design's 1-2 kHz optima stated without saying they come from Yarnykh's model where it is
 biased (both now said).
 
-**Drift in the code, not yet fixed** (small; for a code commit when the owner wants): src/EQUIP.jl's
-export comment, `diffusionencoding # .bval + .bvec -> b, gx, gy, gz` (it returns b and g since
-2026-11-25); `QMTMAMT` keeps a helper used once, `_mtamplitude`, against the self-contained rule.
+**Drift in the code, not yet fixed**: two small items, on the list "To revisit after the qMT
+models" (below).
 
 **A latent bug, in both protocol searches: fixed.** They built candidate protocols with the
 model's positional constructor, which skips the keyword constructor's checks: a pulsed-MT
@@ -97,11 +102,31 @@ ms. In the search for an objective of your own: gone with the trim, since f buil
 with the model's constructor and the constraints are checked before f is called.
 
 **Overengineering in the MT work: trimmed on `mtr-trim`**, for the owner's review (design.md
-item 5, "Trimmed"): about 800 lines of src/ to about 310, results unchanged bit for bit. Left
-as they were: `QMTMAMT`'s pulse given three ways (a block from `B1e` and `tm`; `mtshape`, scaled
-to `B1e` and stretched to `tm`, its own durations ignored; `mtpulse` and `mtflip`: two would
-do); on `main`, `_MT_NAMEHINTS` (mtnames.jl), 35 other conventions' names mapped to hints, small
-and harmless.
+item 5, "Trimmed"): about 800 lines of src/ to about 310, results unchanged bit for bit. What
+the audit left as it was is on the list below.
+
+## To revisit after the qMT models (the owner, 2026-11-28)
+
+The owner: "make sure to keep points above on our radar. I want to revisit after we add mamt and
+ode and maybe sled pike." Each is small; none blocks the models. When those are in (next step 6
+above), take these up with the owner:
+
+1. **`QMTMAMT`'s MT pulse, given three ways**: a block from `B1e` and `tm`; `mtshape`, scaled to
+   `B1e` and stretched to `tm` (its own durations ignored, a trap); or `mtpulse` and `mtflip`.
+   Two would do: the block, and `mtpulse` with `mtflip`. The ODE model and Sled & Pike's will
+   take the same acquisition (`_pulsedspgr`), so decide it for all of them at once.
+2. **`_MT_NAMEHINTS`** (mtnames.jl, on `main`): 35 other conventions' names (F, BPF, kf, R,
+   T2r, ...) mapped to hints for a mistyped name. Small and harmless, but breadth beyond any need
+   met so far: keep, or drop.
+3. **Two stale bits of code**: src/EQUIP.jl's export comment, `diffusionencoding # .bval +
+   .bvec -> b, gx, gy, gz` (it returns b and g since 2026-11-25); `QMTMAMT`'s `_mtamplitude`, a
+   helper used once, against the self-contained rule (inline it in `signal!`).
+4. **What the trim removed** (design.md item 5, "Trimmed"; branch `mtr`): whether any of it
+   comes back, now that the models are in: MTR maps from an acquisition in one call (with `equip
+   mtr`), image quantities at low SNR (second order, Monte Carlo).
+5. **Branches**: once `mtr-trim` is accepted and merged, `mtr` archived in `experiments` (as the
+   earlier prototypes were), then `mtr`, `mamt-proto`, `qmt-names` and
+   `claude/peaceful-lovelace-lybjbl` deleted on GitHub (the owner deletes).
 
 ## The priorities, and what is left in each
 

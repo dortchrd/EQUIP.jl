@@ -47,7 +47,7 @@ adopted** (tried, measured, and left out), **undone** (built, then removed).
 | 3 | uncertainty: crlb, its objective, design | built; IRWLS, sensitivity–efficiency plots, the worst case in a box planned |
 | 4 | starting values and outliers | the baseline built; the dictionary start on hold (`bestof-proto`); plausible ranges per model planned (priority 6) |
 | 5 | MTR, MTsat, B1 and B0 maps | MTR unmerged, trimmed (`mtr-trim`; the fuller version on `mtr`); MTsat, B1, B0 planned; `equip mtr` planned |
-| 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built (renamed `QMTYarnykh`, `QMTRamani`, `QMTCW` on `qmt-names`); MAMT unmerged (`QMTMAMT` on `mtr-trim`); Sled & Pike, single-point MPF, bSSFP, the excitation's bound-pool saturation planned |
+| 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built (renamed `QMTYarnykh`, `QMTRamani`, `QMTCW` on `qmt-names`); MAMT unmerged (`QMTMAMT` on `mtr-trim`); next, in the owner's order (2026-11-28): MAMT merged, an ODE model (the whole sequence, the excitation's bound-pool saturation included), perhaps Sled & Pike's; single-point MPF, bSSFP planned |
 | 7 | NODDI and SMT | built (four NODDIs, three SMTs); Bingham–NODDI faster planned |
 | 8 | custom models, coming from other fitters | `@mrimodel`, `newmodel` built; the LsqFit bridge and a "coming from" page planned |
 | 9 | data I/O | built; protocol files, more formats, MRImages' own repository planned |
