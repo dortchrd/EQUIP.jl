@@ -1,4 +1,4 @@
-# The time-averaged (first order in TR) pulsed-MT SPGR form against the exact QMTSPGRYarnykh (docs/design.md,
+# The time-averaged (first order in TR) pulsed-MT SPGR form against the exact QMTYarnykh (docs/design.md,
 # item 6): excitation and MT pulse as continuous rates over TR, 0 = (A − s·W + ln(C)/TR)·M + R1·M0, s = tm/TR.
 #   julia --project=test bench/qmt/averaged.jl
 using EQUIP, StaticArrays, LinearAlgebra, Printf, Random
@@ -6,7 +6,7 @@ import EQUIP: MRIModel, parameters, signal!
 struct AvgSPGR{M} <: MRIModel
     m::M
 end
-parameters(::Type{<:AvgSPGR}) = parameters(QMTCWHenkelman)
+parameters(::Type{<:AvgSPGR}) = parameters(QMTCW)
 EQUIP.nobs(a::AvgSPGR) = nobs(a.m)
 function signal!(out, a::AvgSPGR, p)
     (; offset, B1e, tm, TR, FA, lineshape) = a.m
@@ -26,7 +26,7 @@ function signal!(out, a::AvgSPGR, p)
     out
 end
 off = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
-m = QMTSPGRYarnykh(offset = [off; off; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+m = QMTYarnykh(offset = [off; off; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
 a = AvgSPGR(m)
 # 1. under Yarnykh's assumptions (R1F = R1B, no direct saturation of the free pool), the averaged
 #    solve's MT/MT-off ratio against his P, Q formula (Mossahebi et al. 2014, Eqs. 8-10)

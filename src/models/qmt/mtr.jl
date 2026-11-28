@@ -75,20 +75,20 @@ end
 # Acquisition values are compared exactly: they are the protocol's numbers, not measurements.
 
 # The models whose acquisitions give each image's MT offset and power
-const _MTRMODELS = Union{QMTSPGRYarnykh,QMTSPGRRamani,QMTSPGRPortnoy,QMTCWHenkelman}
+const _MTRMODELS = Union{QMTYarnykh,QMTRamani,QMTMAMT,QMTCW}
 
 # Each image's MT power, by the model's own name for it (µT)
-_mtpowername(::Union{QMTSPGRYarnykh,QMTSPGRRamani,QMTSPGRPortnoy}) = :B1e
-_mtpowername(::QMTCWHenkelman) = :B1cw
+_mtpowername(::Union{QMTYarnykh,QMTRamani,QMTMAMT}) = :B1e
+_mtpowername(::QMTCW) = :B1cw
 _mtpower(m, j) = getfield(m, _mtpowername(m))[j]
 
 # Two images acquired the same way but for the offset (the same MT pulse, TR and excitation), or
 # with the same readout (TR and flip angle: what an MT-off reference must share with an MT image)
-_samereadout(m::Union{QMTSPGRYarnykh,QMTSPGRRamani,QMTSPGRPortnoy}, j, k) = m.TR[j] == m.TR[k] && m.FA[j] == m.FA[k]
-_samereadout(::QMTCWHenkelman, j, k) = true
-_sameacquisition(m::Union{QMTSPGRYarnykh,QMTSPGRRamani,QMTSPGRPortnoy}, j, k) =
+_samereadout(m::Union{QMTYarnykh,QMTRamani,QMTMAMT}, j, k) = m.TR[j] == m.TR[k] && m.FA[j] == m.FA[k]
+_samereadout(::QMTCW, j, k) = true
+_sameacquisition(m::Union{QMTYarnykh,QMTRamani,QMTMAMT}, j, k) =
     m.B1e[j] == m.B1e[k] && m.tm[j] == m.tm[k] && m.ts[j] == m.ts[k] && _samereadout(m, j, k)
-_sameacquisition(m::QMTCWHenkelman, j, k) = m.B1cw[j] == m.B1cw[k]
+_sameacquisition(m::QMTCW, j, k) = m.B1cw[j] == m.B1cw[k]
 
 # Which images are references (a Bool per image), from the `reference` keyword
 function _isreference(m, reference)
@@ -179,8 +179,8 @@ _mtrresult(m, v, images, refs, given) =
     mtr(m, θ; reference = nothing)
     mtr(m, data; reference = nothing, mask = nothing)
 
-MTR from a qMT acquisition (`m`: [`QMTSPGRYarnykh`](@ref), [`QMTSPGRRamani`](@ref),
-[`QMTCWHenkelman`](@ref)), one for every MT image, each against its references: predicted for a
+MTR from a qMT acquisition (`m`: [`QMTYarnykh`](@ref), [`QMTRamani`](@ref),
+[`QMTCW`](@ref)), one for every MT image, each against its references: predicted for a
 tissue from the model's noise-free signals (`θ`, every parameter's value, as for `signal`), or
 from data (an array with the images along its last dimension, as for `fit`: one map per MT image
 along the last dimension; NaN outside `mask`, and where a reference is 0, negative or not
@@ -199,8 +199,8 @@ An [`MTRResult`](@ref): `mtr` (the values, or the maps), and per MT image `image
 [`writemaps`](@ref) writes the maps.
 
 ```julia
-m = QMTSPGRYarnykh(offset = [offsets; 100e3; offsets; 100e3], B1e = [fill(4.0, 7); fill(8.0, 7)],
-                   tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+m = QMTYarnykh(offset = [offsets; 100e3; offsets; 100e3], B1e = [fill(4.0, 7); fill(8.0, 7)],
+               tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
 θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 1.0, B0 = 0.0)
 p = mtr(m, θ; reference = :maxoffset)                    # predicted: p.mtr, p.offset, p.B1e
 M = mtr(m, data; reference = :maxoffset, mask = brain)   # maps: M.mtr[:, :, :, k] is image M.image[k]

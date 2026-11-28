@@ -1,7 +1,7 @@
 # =================================================================================================
 # Two-pool qMT under continuous-wave (CW) saturation: the steady state, and the family's parameters
 #
-#   QMTCWHenkelman   CW off-resonance irradiation until the steady state (Henkelman et al., Magn
+#   QMTCW   CW off-resonance irradiation until the steady state (Henkelman et al., Magn
 #                    Reson Med 1993): the free pool's Mz in closed form
 #
 # The two-pool model under saturation, which the pulsed-MT models approximate (qmt_spgr.jl:
@@ -28,7 +28,7 @@
 const _GAMMA_H = 2π * 42.577478518
 
 """
-    QMTCWHenkelman(; offset, B1cw, lineshape = superlorentzian)
+    QMTCW(; offset, B1cw, lineshape = superlorentzian)
 
 Two-pool qMT under continuous-wave (CW) off-resonance saturation, at the steady state
 (Henkelman et al., Magn Reson Med 1993): free water (f) and macromolecules (m) exchanging, both
@@ -38,8 +38,8 @@ macromolecular pool's `lineshape`), the signal the free pool's Mz:
     S = M0f·Mzf,   (W − A)·Mss = R1·M0   (twopool.jl: the steady state under constant saturation)
 
 equal to Henkelman's closed form (the free pool's Lorentzian in full, not only far from
-resonance). The two-pool model under saturation: the pulsed-MT models, [`QMTSPGRYarnykh`](@ref)
-and [`QMTSPGRRamani`](@ref), approximate it and take its parameters.
+resonance). The two-pool model under saturation: the pulsed-MT models, [`QMTYarnykh`](@ref)
+and [`QMTRamani`](@ref), approximate it and take its parameters.
 
 - acquisition: `offset` (Hz), the irradiation's offset from water, per image; `B1cw` (µT), its
   amplitude, one number for all images or one per image (0: no irradiation, the reference image
@@ -57,26 +57,26 @@ and [`QMTSPGRRamani`](@ref), approximate it and take its parameters.
   moves every offset)
 
 ```julia
-m = QMTCWHenkelman(offset = [1e3, 2e3, 4e3, 8e3, 16e3, 0], B1cw = [fill(2.0, 5); 0])
+m = QMTCW(offset = [1e3, 2e3, 4e3, 8e3, 16e3, 0], B1cw = [fill(2.0, 5); 0])
 ```
 """
-struct QMTCWHenkelman{A<:AbstractVector,L} <: MRIModel
+struct QMTCW{A<:AbstractVector,L} <: MRIModel
     offset::A           # the irradiation's offset from water (Hz)
     B1cw::A             # its amplitude (µT); 0: none
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
 end
-function QMTCWHenkelman(; offset, B1cw, lineshape = superlorentzian)
+function QMTCW(; offset, B1cw, lineshape = superlorentzian)
     n = length(offset)
     b = B1cw isa Real ? fill(Float64(B1cw), n) : length(B1cw) == n ? Float64.(collect(B1cw)) :
-        throw(DimensionMismatch("QMTCWHenkelman: B1cw has $(length(B1cw)) values for $n offsets (one number, or one per image)"))
-    all(>=(0), b) || throw(ArgumentError("QMTCWHenkelman: B1cw ≥ 0 (µT); got $(b)"))
-    return QMTCWHenkelman(Float64.(collect(offset)), b, lineshape)
+        throw(DimensionMismatch("QMTCW: B1cw has $(length(B1cw)) values for $n offsets (one number, or one per image)"))
+    all(>=(0), b) || throw(ArgumentError("QMTCW: B1cw ≥ 0 (µT); got $(b)"))
+    return QMTCW(Float64.(collect(offset)), b, lineshape)
 end
 
 # The parameters of the two-pool model under saturation, which the pulsed models take as theirs
-# (qmt_spgr.jl: `parameters(::Type{<:QMTSPGRYarnykh}) = parameters(QMTCWHenkelman)`, and Ramani's).
+# (qmt_spgr.jl: `parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`, and Ramani's).
 # Julia has no subclasses of a concrete type: a model "inherits" by delegating to this method.
-parameters(::Type{<:QMTCWHenkelman}) = (
+parameters(::Type{<:QMTCW}) = (
     PSR = Free(start = 0.15, lower = 0, upper = 1),
     kmf = Free(start = 20.0, lower = 0),            # 1/s; kfm = kmf·PSR
     T2f = Free(start = 0.04, lower = 1e-3, upper = 0.5),
@@ -109,7 +109,7 @@ _r1ffromobserved(p) = p.R1obs - p.kmf * p.PSR * (p.R1m - p.R1obs) / (p.R1m + p.k
 # (each division of dual numbers is the quotient rule for every partial: with three, as Henkelman
 # wrote it, a fit's signal was 1.5× the 2×2 solve's, bench/qmt/cw_form.jl). No saturation where
 # the amplitude is 0, whatever the lineshape gives at that offset: Mzf/M0f = 1.
-function signal!(out, m::QMTCWHenkelman, p)
+function signal!(out, m::QMTCW, p)
     (; offset, B1cw, lineshape) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
     kfm = kmf * PSR                                         # exchange f→m (Henkelman's R·M0B)

@@ -1,11 +1,11 @@
-# A whole brain on 4 threads: the pulsed-MT model (QMTSPGRYarnykh) and SIR beside the diffusion
+# A whole brain on 4 threads: the pulsed-MT model (QMTYarnykh) and SIR beside the diffusion
 # models, timed in one session on one machine so the numbers compare (docs/design.md, item 6).
 # 128×128×60 at 30%: 294,912 voxels; tissue varied in every voxel; Rician noise. Each model fits
 # data it made, from its default starts (the best of two timings, after a warm-up on 100 voxels,
 # so compilation is not counted; BinghamNODDI timed once).
 #   diffusion: 63 images (3 at b = 0, 30 directions at b 1000 and 2500; DKI: 1 + 30 at b 1000 and
 #              2000), b = 0 SNR 30
-#   QMTSPGRYarnykh: 13 images (offsets 1–32 kHz at B1e 4 and 8 µT, one without the MT pulse;
+#   QMTYarnykh: 13 images (offsets 1–32 kHz at B1e 4 and 8 µT, one without the MT pulse;
 #              tm 12 ms, ts 2 ms, TR 30 ms, 10°), and 25 (12 offsets, 0.5–64 kHz, at the two
 #              powers, and one without); SNR 100 in the image without the MT pulse (snr = 800
 #              relative to M0f); R1obs a map
@@ -42,11 +42,11 @@ cases = [
 ]
 off13 = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
 off25 = [0.5e3, 1e3, 1.5e3, 2e3, 3e3, 4e3, 6e3, 8e3, 12e3, 16e3, 32e3, 64e3]
-mt(off) = QMTSPGRYarnykh(offset = [off; off; 0], B1e = [fill(4.0, length(off)); fill(8.0, length(off)); 0], tm = 0.012,
-                         ts = 0.002, TR = 0.030, FA = 10)
+mt(off) = QMTYarnykh(offset = [off; off; 0], B1e = [fill(4.0, length(off)); fill(8.0, length(off)); 0], tm = 0.012,
+                     ts = 0.002, TR = 0.030, FA = 10)
 R1obs = u(rng, 0.6, 1.4)
 spgr = (PSR = u(rng, 0.05, 0.25), kmf = u(rng, 10, 40), T2f = u(rng, 0.02, 0.08), T2m = 1e-6 .* u(rng, 8, 16), M0f = fill(1000.0, N))
-for (lab, m) in (("QMTSPGRYarnykh", mt(off13)), ("QMTSPGRYarnykh", mt(off25)))
+for (lab, m) in (("QMTYarnykh", mt(off13)), ("QMTYarnykh", mt(off25)))
     push!(cases, (lab, m, merge(map(x -> x isa Real ? fill(x, N) : x, nominal(m)), spgr, (R1obs = R1obs,)), 800))
 end
 sir = (PSR = u(rng, 0.05, 0.25), R1f = u(rng, 0.6, 1.4), Sf = u(rng, -1.0, -0.9), M0f = fill(1000.0, N))
@@ -58,7 +58,7 @@ println("| model | images | free parameters | whole brain | µs a voxel (one thr
 println("|---|---:|---:|---:|---:|---:|---:|")
 for (lab, m, θ, snr) in cases
     Y = simulate(m, θ; snr, noise = :rician, rng = MersenneTwister(9))
-    kw = m isa QMTSPGRYarnykh ? (R1obs = θ.R1obs,) : (;)
+    kw = m isa QMTYarnykh ? (R1obs = θ.R1obs,) : (;)
     fit(m, Y[1:100, :]; map(x -> x isa AbstractVector ? x[1:100] : x, kw)...)      # warm-up: compile
     reps = lab == "BinghamNODDI" ? 1 : 2
     t = minimum(@elapsed(fit(m, Y; kw...)) for _ in 1:reps)

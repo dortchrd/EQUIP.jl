@@ -10,11 +10,11 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 
 | branch | at | what it is |
 |---|---|---|
-| `main` | 18974d4 | the released work (EQUIP 0.3.0 and since): every built-in model but `QMTSPGRPortnoy`; CI passed |
+| `main` | 18974d4 | the released work (EQUIP 0.3.0 and since): every built-in model but `QMTMAMT`; CI passed |
 | `qmt-names` | 7ea8d90 | `main` plus two commits, waiting for the owner to merge (a fast-forward): the design fix, 106ac33 (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible; below), and the shorter names, 7ea8d90 (`QMTCW`, `QMTYarnykh`, `QMTRamani`; design.md item 6, "Shorter names"). Each passed the full `Pkg.test` (3552) and the precompile workload; CI runs on the branch (it changes the workload, so CI before merging) |
 | `mtr` | 500951f | MTR, unmerged: `mtr`, `MTRResult`, `writemaps` for MTR maps, `propagate(m, θ, g)` and `montecarlo(m, θ, g)` (src/errors/images.jl), `design(f, m)` (src/design/objective.jl), examples/mtr_design.jl; CI passed |
-| `mamt-proto` | 05815e3 | `mtr` plus `QMTSPGRPortnoy` (MAMT), unmerged |
-| `claude/peaceful-lovelace-lybjbl` | (newest) | `mamt-proto` plus QMTSPGRPortnoy's tests (43a1ef6) and the documentation review of 2026-11-28. **Start a session here**, or on `mamt-proto` once the owner fast-forwards it to this |
+| `mamt-proto` | 05815e3 | `mtr` plus `QMTMAMT` (MAMT), unmerged |
+| `claude/peaceful-lovelace-lybjbl` | (newest) | `mamt-proto` plus QMTMAMT's tests (43a1ef6) and the documentation review of 2026-11-28. **Start a session here**, or on `mamt-proto` once the owner fast-forwards it to this |
 | `bestof-proto` | 0e2e123 | the dictionary start, on hold (roadmap item 4) |
 | `experiments` | 02e5f22 | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted") |
 | `lean` | fae57ba | where `main` started on 2026-11-08; holds nothing `main` lacks. Whether to delete it: the owner |
@@ -36,7 +36,7 @@ into overengineering territory. remember goals and keep it simple"): no MTR-spec
 the objectives as recipes on what exists.
 
 **Done.** MTR and its errors from the images, and `design(f, m)` (branch `mtr`; design.md item
-5). `QMTSPGRPortnoy` (branch `mamt-proto`; design.md item 6, "The exact reference"): the
+5). `QMTMAMT` (branch `mamt-proto`; design.md item 6, "The exact reference"): the
 two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's model was missing
 (Yarnykh's is +20% and +79% above it at 1 kHz for 4 and 8 µT, +9% and +5% at 2 kHz). Step 1,
 its tests (2026-11-28; design.md item 6, "Tested"): RK4, the CW and far-off-resonance limits,
@@ -47,14 +47,14 @@ passes (1561), and roles and starts_solver (292); the full `Pkg.test` not yet ru
 
 0. The owner's decision on the audit below (it changes what steps 3 and 4 build on), and the
    merge of `qmt-names` into `main`. Then this branch takes `main` (a merge): its code
-   renamed as `main`'s (`QMTSPGRPortnoy` → `QMTMAMT`, the owner, 2026-11-28; the old names
+   renamed as `main`'s (`QMTMAMT` → `QMTMAMT`, the owner, 2026-11-28; the old names
    in mtr.jl, images.jl, the tests, the example and these documents), `QMTMAMT` added to the
    TR rule (`_acquisitionviolation`, qmt_spgr.jl), and `design(f, m)` given the same rule or
    trimmed.
-1. ~~Tests for `QMTSPGRPortnoy`~~ (done, above).
+1. ~~Tests for `QMTMAMT`~~ (done, above).
 2. Its speed against Yarnykh's (a block: one 5×5 exponential an image; a shape: one a segment),
    by adding it to bench/qmt/speed.jl.
-3. examples/mtr_design.jl again with `QMTSPGRPortnoy`: do the 1-2 kHz optima found with
+3. examples/mtr_design.jl again with `QMTMAMT`: do the 1-2 kHz optima found with
    Yarnykh's model hold? (They are where Yarnykh's is biased.)
 4. The owner's objectives as recipes on what exists (no new API): MTR's SNR, ∂MTR/∂PSR, per
    noise, CNR, B1 and R1 robustness, scan time, SAR (B1e²·tm/TR as a constraint); `tm` searched
@@ -62,7 +62,7 @@ passes (1561), and roles and starts_solver (292); the full `Pkg.test` not yet ru
 5. Merge `mtr`, then `mamt-proto`: the full `Pkg.test`, then CI (the precompile workload runs
    `design`). Only when the owner says.
 
-**Open, the owner's to decide:** the new model's name (`QMTSPGRPortnoy`, Claude's choice by the
+**Open, the owner's to decide:** the new model's name (`QMTMAMT`, Claude's choice by the
 convention of naming after the paper's first author; not yet confirmed); the excitation's
 saturation of the bound pool (neglected now; matters at high flip angles and short TR); the
 sequence's structure (an MT pulse every TR, as now, or every N excitations, or MT-prepared TSE);
@@ -78,16 +78,16 @@ code was changed; the documentation was.
 tests: about 3550 at the last full run; the unit group "about a minute": 5 minutes measured in a
 cloud container), its file map (moved to architecture.md; it lacked src/fit/rician.jl and
 src/sim/tissues.jl), the precompile workload's coverage (not DKI, the SMT models or
-`QMTSPGRPortnoy`). This file: four branches listed "to delete" that are gone; the history mixed
+`QMTMAMT`). This file: four branches listed "to delete" that are gone; the history mixed
 with the current state (moved to history.md). design.md: headings saying "proposed" or "the
 plan" for what is built (now indexed with a status each); item 6's plan bullets for MAMT ("as I
 recall") after it was built; "Scope so far" from 2026-10-31. The guide: `mtr`'s list of models
-without `QMTSPGRPortnoy`, and the MTR design's 1-2 kHz optima stated without saying they come
+without `QMTMAMT`, and the MTR design's 1-2 kHz optima stated without saying they come
 from Yarnykh's model where it is biased (both now said).
 
 **Drift in the code, not fixed** (no code changes were asked for): src/EQUIP.jl's export
 comment, `diffusionencoding # .bval + .bvec -> b, gx, gy, gz` (it returns b and g since
-2026-11-25); `mtr`'s docstring names three models, not `QMTSPGRPortnoy`; `QMTSPGRPortnoy` keeps a
+2026-11-25); `mtr`'s docstring names three models, not `QMTMAMT`; `QMTMAMT` keeps a
 helper used once, `_mtamplitude`, against the self-contained rule.
 
 **A latent bug, in both protocol searches**: they build candidate protocols with the model's
@@ -121,13 +121,13 @@ there:
   numbers to keep, `shared`, `round` by field, `constraints`, protocols rebuilt from the search's
   values (the bug above). The search over a plain vector within bounds, with the user's `f(x)`
   building the protocol by the keyword constructor (which checks it), would do the same.
-- **QMTSPGRPortnoy's pulse** (`mamt-proto`), given three ways: a block from `B1e` and `tm`;
+- **QMTMAMT's pulse** (`mamt-proto`), given three ways: a block from `B1e` and `tm`;
   `mtshape`, scaled to `B1e` and stretched to `tm` (its own durations ignored, a trap); or
   `mtpulse` and `mtflip`. Two would do: the block, and `mtpulse` with `mtflip`.
 - **On `main`**: `_MT_NAMEHINTS` (mtnames.jl), 35 other conventions' names mapped to hints. Small
   and harmless, but breadth beyond any need met so far.
 
-The core is sound and tested: `QMTSPGRPortnoy`'s signal (RK4, two physical limits), the qMT
+The core is sound and tested: `QMTMAMT`'s signal (RK4, two physical limits), the qMT
 models on `main`, `mtr(S, Sref)`, reusing the protocol search for any objective. Claude's
 recommendation: before steps 3 and 4, a branch that trims `mtr`'s additions to what the goal
 uses (`mtr(S, Sref)`, MTR from an acquisition by indices, one function for an image quantity's

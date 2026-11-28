@@ -61,7 +61,7 @@ io/       encoding.jl: .bval/.bvec      data.jl: readdata, readmap      maps.jl:
 ```
 
 `src/EQUIP.jl` includes them in this order and holds the export list; `src/precompile.jl` is the
-precompile workload (most built-in models' fits: not DKI's, the SMT models' or QMTSPGRPortnoy's;
+precompile workload (most built-in models' fits: not DKI's, the SMT models' or QMTMAMT's;
 crlb, montecarlo, a design; 65 s to precompile, first calls then under 0.3 s).
 
 ## The model interface (src/models/interface.jl)
@@ -107,14 +107,14 @@ dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directio
 | | `NODDI`, `NODDIConvolved`, `BinghamNODDI`, `BinghamNODDIConvolved` | diffusion/noddi.jl | main |
 | | `IVIM` | diffusion/ivim.jl | main |
 | qMT | `QMTSIR`, `QMTSIREqualR1` (selective inversion recovery) | qmt/qmt_sir.jl | main |
-| | `QMTCWHenkelman` (CW saturation; holds the family's parameters and R1f tie) | qmt/qmt_cw.jl | main |
-| | `QMTSPGRYarnykh`, `QMTSPGRRamani` (pulsed MT with SPGR) | qmt/qmt_spgr.jl | main |
-| | `QMTSPGRPortnoy` (MAMT: the two-pool Bloch equations through the MT pulse) | qmt/qmt_spgr.jl | `mamt-proto` |
+| | `QMTCW` (CW saturation; holds the family's parameters and R1f tie) | qmt/qmt_cw.jl | main |
+| | `QMTYarnykh`, `QMTRamani` (pulsed MT with SPGR) | qmt/qmt_spgr.jl | main |
+| | `QMTMAMT` (MAMT: the two-pool Bloch equations through the MT pulse) | qmt/qmt_spgr.jl | `mamt-proto` |
 | noise | `RicianMean(m)` (any model's Rician mean) | rician.jl | main |
 
 Time and rate forms are separate types (`T2Decay` calls `R2Decay`'s signal). The pulsed-MT models
 share one acquisition constructor (`_pulsedspgr`) and take Henkelman's parameters by delegation
-(`parameters(::Type{<:QMTSPGRYarnykh}) = parameters(QMTCWHenkelman)`). MTR is a calculation, not a
+(`parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`). MTR is a calculation, not a
 model: `mtr` in qmt/mtr.jl (on `mtr` and `mamt-proto`, unmerged). Tissue presets (`TISSUES`, e.g.
 `SIR_WM_I`, `DKI_WM`) and protocols (`SIR_5POINT`, `SMT_PROTOCOLS`) are in src/sim/tissues.jl and
 the model files. The command line (`equip fit`) covers the relaxometry, diffusion (not SMT) and SIR models,
@@ -176,9 +176,9 @@ regression value, not a check (CLAUDE.md, Tests).
 | super-Lorentzian G, table (lineshapes.jl) | 1e-12 (first derivative 1e-10, second 1e-8) | QuadGK in BigFloat |
 | Watson stick's kₗ, table (NODDI) | Jacobians 4e-13, Hessians 1.4e-8 of the series | the 8-shell series it replaced |
 | QMTSIR closed form (Li et al. 2010) | 1e-14 (random values 1e-10) | the matrix form (Dortch 2018, Eq. 1), RK4 3e-13 |
-| QMTSPGRYarnykh | 7e-15; 1e-12 | the lab's MATLAB; the sequence played TR by TR |
-| QMTCWHenkelman (closed form) | 1e-12 | the two-pool linear system |
-| QMTSPGRPortnoy (5×5 exponentials) | 3.6e-10 (RK4's own error); CW limit 2e-13 | RK4 of Eqs. 1a–1d; Henkelman's form |
+| QMTYarnykh | 7e-15; 1e-12 | the lab's MATLAB; the sequence played TR by TR |
+| QMTCW (closed form) | 1e-12 | the two-pool linear system |
+| QMTMAMT (5×5 exponentials) | 3.6e-10 (RK4's own error); CW limit 2e-13 | RK4 of Eqs. 1a–1d; Henkelman's form |
 | StaticArrays' 5×5 `exp` at large \|Hτ\| | 5e-15 (1 kHz) to 2.5e-13 (100 kHz) | BigFloat |
 | Rician functions (Chebyshev Bessel fits, src/models/rician.jl) | 3e-14 | `besselix` (AMOS) |
 | `inner` against LinearAlgebra's `⋅` | the last bits | (the order of the sum) |
@@ -203,8 +203,8 @@ main paths' times (about 1–2 minutes), bench/qmt/speed.jl the qMT models'.
 | … StickZeppelinBall, NODDI, NODDIConvolved | 3.2 s, 15.4 s, 30.6 s | same |
 | … BinghamNODDI, BinghamNODDIConvolved | 95 s, 177 s | same; bench/noddi/four_brain.jl |
 | … QMTSIR, QMTSIREqualR1 | 0.18 s, 0.13 s | bench/qmt/speed.jl (2026-11-27) |
-| … QMTSPGRYarnykh, QMTSPGRRamani, QMTCWHenkelman (13 images) | 2.2 s, 0.9 s, 0.85 s | same |
-| QMTSPGRPortnoy | not yet measured (status.md, next step 2); its 5×5 `exp` 0.4 µs plain, 6.6 µs with 10 partials | design.md item 6 |
+| … QMTYarnykh, QMTRamani, QMTCW (13 images) | 2.2 s, 0.9 s, 0.85 s | same |
+| QMTMAMT | not yet measured (status.md, next step 2); its 5×5 `exp` 0.4 µs plain, 6.6 µs with 10 partials | design.md item 6 |
 | against other solvers (4-point SIR, 4 threads, µs a voxel) | EQUIP 0.94, NonlinearSolve TrustRegion 3.5, LsqFit 18, NonlinearSolve LM 155 | bench/solvers.jl |
 | solver size | P = 7: 2.4 µs, P = 22: 64 µs, P = 28: 74 µs a fit | Performance notes |
 | precompiling EQUIP / first calls after | 65 s / under 0.3 s | src/precompile.jl |

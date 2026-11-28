@@ -5,7 +5,7 @@
 #
 # MTR is calculated from images, not fitted, so the protocol is judged by what MTR shows: the
 # contrast between two tissues against MTR's noise, per √(scan time). One MT image and its
-# reference (the MT pulse off), pulsed MT with SPGR (QMTSPGRYarnykh's model), the MT pulse 12 ms;
+# reference (the MT pulse off), pulsed MT with SPGR (QMTYarnykh's model), the MT pulse 12 ms;
 # searched: the MT pulse's offset and power, TR and the flip angle (one each, shared by the two
 # images, so the reference matches the MT image's readout), under a SAR limit, the MT pulse's
 # power over TR at most that of 8 µT for 12 ms every 30 ms (B1e²·tm/TR ≤ 25.6 µT²; the
@@ -38,7 +38,7 @@ function cnrefficiency(p)
 end
 
 # A common protocol, for comparison: 2 kHz, 6 µT, TR 30 ms, 10°
-m = QMTSPGRYarnykh(offset = [2e3, 0.0], B1e = [6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+m = QMTYarnykh(offset = [2e3, 0.0], B1e = [6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
 sar(p) = 25.6 - p.B1e[1]^2 * p.tm[1] / p.TR[1]
 
 r = design(p -> -cnrefficiency(p), m;

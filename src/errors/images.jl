@@ -133,7 +133,7 @@ SD (B1 across a region, uncorrected): (∂g/∂B1)²·0.05², with correlated in
 [`montecarlo`](@ref)`(m, θ, g; ...)` measures the same.
 
 ```julia
-m = QMTSPGRYarnykh(...)
+m = QMTYarnykh(...)
 θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 1.0, B0 = 0.0)
 g(y) = mtr(m, y; reference = :maxoffset).mtr
 e = propagate(m, θ, g; snr = 800)          # e.truth, e.sd, e.cov; e.sensitivity.PSR: ∂MTR/∂PSR

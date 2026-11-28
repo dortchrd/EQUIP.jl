@@ -186,8 +186,8 @@
     @test occursin("the data's images are 60", msg(() -> readmap(path("data4.mat:S"), im)))
 
     # MTR maps: one file, a volume per MT image, in the data's geometry; the pairing in its sidecar
-    mq = QMTSPGRYarnykh(offset = [2e3, 8e3, 100e3, 0.0], B1e = [4, 4, 4, 0], tm = 0.012, ts = 0.002,
-                        TR = 0.030, FA = 10)
+    mq = QMTYarnykh(offset = [2e3, 8e3, 100e3, 0.0], B1e = [4, 4, 4, 0], tm = 0.012, ts = 0.002,
+                    TR = 0.030, FA = 10)
     Q = Float32.(500 .+ 400 .* rand(MersenneTwister(2), 6, 5, 2, 4))
     niwrite(path("mt.nii.gz"), Q)
     dq, iq = readdata(path("mt.nii.gz"))
@@ -198,7 +198,7 @@
     @test size(mi) == (6, 5, 2, 2) && isequal(mi.data, Float64.(Float32.(M.mtr)))
     @test samegeometry(mi, readimage(path("mt.nii.gz")))
     car = JSON.parsefile(EQUIP.MRImages.sidecarpath(fq[1]))
-    @test car["Model"] == "QMTSPGRYarnykh" && startswith(car["References"], "maxoffset") && car["Data"] == "mt.nii.gz"
+    @test car["Model"] == "QMTYarnykh" && startswith(car["References"], "maxoffset") && car["Data"] == "mt.nii.gz"
     @test car["Volumes"][2] == Dict("Image" => 2, "Offset" => 8000.0, "B1e" => 4.0, "Reference" => [3])
     # one MT image: a 3-D map; a prediction (or one voxel's) has no maps
     @test size(readimage(writemaps(path("mtr1/x_"), mtr(mq, dq; reference = [2, 3]), iq)[1])) == (6, 5, 2)

@@ -6,9 +6,9 @@ using EQUIP, ForwardDiff, Random, Printf
 const D = ForwardDiff.Dual{Nothing}
 dual(x, i) = D(x, ntuple(k -> Float64(k == i), 5))
 off = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
-models = (("QMTCWHenkelman, 13 images", QMTCWHenkelman(offset = [off; off; 0.0], B1cw = [fill(1.5, 6); fill(3.0, 6); 0.0]), 100),
-          ("QMTSPGRRamani, 13 images", QMTSPGRRamani(offset = [off; off; 0.0], B1e = [fill(4.0, 6); fill(8.0, 6); 0.0], tm = 0.012,
-                                                      ts = 0.002, TR = 0.030, FA = 10), 100))
+models = (("QMTCW, 13 images", QMTCW(offset = [off; off; 0.0], B1cw = [fill(1.5, 6); fill(3.0, 6); 0.0]), 100),
+          ("QMTRamani, 13 images", QMTRamani(offset = [off; off; 0.0], B1e = [fill(4.0, 6); fill(8.0, 6); 0.0], tm = 0.012,
+                                              ts = 0.002, TR = 0.030, FA = 10), 100))
 N = 294912
 for (lab, m, snr) in models
     θ = resolve(m, merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0, R1obs = 1.1)))

@@ -266,7 +266,7 @@ _objective(r::Tuple) = r[1] > 0 ? Inf : r[2]          # Inf where a constraint i
 # element by element, so `isless` on them is exactly that rule.
 _rank(d::ProtocolDesign, x::AbstractVector{<:Real}) = _rank(d, _protocol(d, x))
 function _rank(d::ProtocolDesign, p::MRIModel)
-    v = _violation(d.constraints, p)
+    v = _violation(d.constraints, p) + _acquisitionviolation(p)
     v > 0 && return (v, Inf)
     T = Float64(d.scantime(p))
     τ = d.budget === nothing ? 1.0 : T / d.budget        # the variance's share of the budget
@@ -280,6 +280,14 @@ _violation(::Nothing, p) = 0.0
 _violation(g, p) = _negpart(g(p))
 _negpart(g::Real) = max(0.0, -Float64(g))
 _negpart(g) = sum(x -> max(0.0, -Float64(x)), g; init = 0.0)
+
+# ... and how far the protocol is from one its model can play, by a rule between its fields that
+# the bounds cannot express: 0 for most models; the pulsed-MT SPGR models' TR ≥ tm + ts
+# (qmt_spgr.jl). Needed because `_protocol` builds each candidate with the model's positional
+# constructor (static vectors, nothing allocated), which skips the checks of its keyword
+# constructor. A model whose keyword constructor checks such a rule adds a method (found
+# 2026-11-28: without it, the search returned TR = 5 ms for a 12-ms MT pulse as its optimum).
+_acquisitionviolation(::MRIModel) = 0.0
 
 # Each scenario's Σⱼ Wⱼ(bⱼ² + τσⱼ²)/θⱼ², group by group. The groups are a tuple of different
 # types (different fits), so they are taken one at a time by recursion (`first`, `Base.tail`),

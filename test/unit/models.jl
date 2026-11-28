@@ -215,8 +215,8 @@ end
     @test EQUIP._jsonvalue(blk) == Dict("flip" => [180.0], "phase" => [0.0], "duration" => [1e-3])
 end
 
-@testset "QMTSPGRYarnykh: the lab's MATLAB, brute force, limits, the two pulse forms, B1 and B0" begin
-    m = QMTSPGRYarnykh(; SPGR_ACQ...)
+@testset "QMTYarnykh: the lab's MATLAB, brute force, limits, the two pulse forms, B1 and B0" begin
+    m = QMTYarnykh(; SPGR_ACQ...)
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.0, B1 = 1.0, B0 = 0.0)
     # the lab's yarnykh_pulseMT.m (A. Smith, 2013), run in GNU Octave 9 (2026-11-26) with the same
     # values (kab = kfm = 3, the excitation 10° in radians, as its code takes it; B1e as a column:
@@ -226,7 +226,7 @@ end
     matlab = [0.46211402574358929, 0.50211831922905914, 0.51687069041057643, 0.53534459786136468, 0.59401812191124237,
               0.70943232855283989, 0.27361348865082347, 0.34007194275486763, 0.36441653179065386, 0.38202376858950554,
               0.43851954163236384, 0.65700597281971629]
-    mg = QMTSPGRYarnykh(; SPGR_ACQ..., B1e = SPGR_ACQ.B1e .* (42.58 / 42.577478518), lineshape = gaussian)
+    mg = QMTYarnykh(; SPGR_ACQ..., B1e = SPGR_ACQ.B1e .* (42.58 / 42.577478518), lineshape = gaussian)
     @test signal(mg, θ)[1:12] ./ sind(10) ≈ matlab rtol = 1e-12
     # against the sequence played TR after TR to its steady state (test/setup.jl), the
     # super-Lorentzian, every image, the MT-off one too
@@ -236,8 +236,8 @@ end
     @test y ≈ sind(10) .* bf rtol = 1e-12
     # ... and where TR and ts change between images (the free recoveries, made once and reused
     # while the timings are the same, made again where they change)
-    mv = QMTSPGRYarnykh(; offset = [1e3, 4e3, 4e3, 16e3, 0.0], B1e = [4.0, 4.0, 8.0, 8.0, 0.0], tm = 0.012,
-                        ts = [0.002, 0.002, 0.004, 0.004, 0.002], TR = [0.030, 0.050, 0.050, 0.030, 0.030], FA = 10)
+    mv = QMTYarnykh(; offset = [1e3, 4e3, 4e3, 16e3, 0.0], B1e = [4.0, 4.0, 8.0, 8.0, 0.0], tm = 0.012,
+                    ts = [0.002, 0.002, 0.004, 0.004, 0.002], TR = [0.030, 0.050, 0.050, 0.030, 0.030], FA = 10)
     @test signal(mv, θ) ≈ sind(10) .* [spgr_bruteforce(; offset = mv.offset[j], B1e = mv.B1e[j], tm = 0.012, ts = mv.ts[j],
                                        TR = mv.TR[j], FA = 10.0, lineshape = superlorentzian, θ...) for j in 1:5] rtol = 1e-12
     # no macromolecular pool and no MT pulse: the Ernst equation, sin α·(1 − E1)/(1 − cos α·E1)
@@ -245,16 +245,16 @@ end
     @test signal(m, merge(θ, (PSR = 0.0,)))[13] ≈ sind(10) * (1 - E1) / (1 - cosd(10) * E1) rtol = 1e-13
     # the MT pulse as its shape and flip angle: a block of flip angle θ over tm has B1e = (θ/tm)/γ
     θmt = rad2deg(4.0 * 2π * 42.577478518 * 0.012)                    # the flip angle that gives B1e = 4 µT
-    mp = QMTSPGRYarnykh(; offset = SPGR_ACQ.offset[1:6], mtpulse = blockpulse(θmt, 0.012), mtflip = θmt, ts = 0.002, TR = 0.030, FA = 10)
+    mp = QMTYarnykh(; offset = SPGR_ACQ.offset[1:6], mtpulse = blockpulse(θmt, 0.012), mtflip = θmt, ts = 0.002, TR = 0.030, FA = 10)
     @test mp.B1e ≈ fill(4.0, 6) && mp.tm == fill(0.012, 6) && signal(mp, θ) ≈ y[1:6]
     # ... and a shape: its B1e the root mean square of its amplitude, scaled by mtflip/its own net flip
     ps = RFPulse([10, 20, 30, 20, 10], [0, 0, 0, 0, 0], 0.010)
-    ms = QMTSPGRYarnykh(; offset = [2e3], mtpulse = ps, mtflip = 450, ts = 0.002, TR = 0.030, FA = 10)
+    ms = QMTYarnykh(; offset = [2e3], mtpulse = ps, mtflip = 450, ts = 0.002, TR = 0.030, FA = 10)
     @test ms.B1e[1] ≈ (450 / 90) * sqrt(sum(abs2, deg2rad.([10, 20, 30, 20, 10]) ./ 0.002) / 5) / (2π * 42.577478518)
     # B1 scales the excitation and the MT pulse; B0 moves every offset
-    m11 = QMTSPGRYarnykh(; SPGR_ACQ..., B1e = 1.1 .* SPGR_ACQ.B1e, FA = 11)
+    m11 = QMTYarnykh(; SPGR_ACQ..., B1e = 1.1 .* SPGR_ACQ.B1e, FA = 11)
     @test signal(m, merge(θ, (B1 = 1.1,))) ≈ signal(m11, θ) rtol = 1e-13
-    mb0 = QMTSPGRYarnykh(; SPGR_ACQ..., offset = SPGR_ACQ.offset .- 150)
+    mb0 = QMTYarnykh(; SPGR_ACQ..., offset = SPGR_ACQ.offset .- 150)
     @test signal(m, merge(θ, (B0 = 150.0,))) ≈ signal(mb0, θ) rtol = 1e-13
     # R1f tied to R1obs by default: the two pools' slower recovery rate is R1obs
     q = resolve(m, merge(nominal(m), (PSR = 0.15, kmf = 20.0, R1obs = 1.1)))
@@ -279,14 +279,14 @@ end
     # the acquisition's checks: one MT pulse form; one value or one per image; TR ≥ tm + ts
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
     base = (offset = [1e3, 2e3], ts = 0.002, TR = 0.030, FA = 10)
-    @test occursin("B1e", msg(() -> QMTSPGRYarnykh(; base...)))
-    @test occursin("not both", msg(() -> QMTSPGRYarnykh(; base..., B1e = 4.0, tm = 0.012, mtpulse = blockpulse(500, 0.012), mtflip = 500)))
-    @test occursin("mtflip", msg(() -> QMTSPGRYarnykh(; base..., mtpulse = blockpulse(500, 0.012))))
-    @test occursin("B1e has 3", msg(() -> QMTSPGRYarnykh(; base..., B1e = [4.0, 4.0, 4.0], tm = 0.012)))
-    @test occursin("TR = 0.01", msg(() -> QMTSPGRYarnykh(; base..., TR = 0.010, B1e = 4.0, tm = 0.012)))
+    @test occursin("B1e", msg(() -> QMTYarnykh(; base...)))
+    @test occursin("not both", msg(() -> QMTYarnykh(; base..., B1e = 4.0, tm = 0.012, mtpulse = blockpulse(500, 0.012), mtflip = 500)))
+    @test occursin("mtflip", msg(() -> QMTYarnykh(; base..., mtpulse = blockpulse(500, 0.012))))
+    @test occursin("B1e has 3", msg(() -> QMTYarnykh(; base..., B1e = [4.0, 4.0, 4.0], tm = 0.012)))
+    @test occursin("TR = 0.01", msg(() -> QMTYarnykh(; base..., TR = 0.010, B1e = 4.0, tm = 0.012)))
 end
 
-@testset "QMTSPGRPortnoy (MAMT): the Bloch equations by RK4, the CW and far-off-resonance limits, the pulse forms" begin
+@testset "QMTMAMT (MAMT): the Bloch equations by RK4, the CW and far-off-resonance limits, the pulse forms" begin
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 0.95, B0 = 30.0)
     off, b1e = [1e3, 2e3, 5e3, 1e3, 2e3, 5e3, 0.0], [fill(4.0, 3); fill(8.0, 3); 0.0]
     # Portnoy & Stanisz's Eqs. 1a-1d integrated by RK4 (test/setup.jl: no matrix exponential, the
@@ -295,44 +295,44 @@ end
     # negative lobe (phase 180°), so the segments' order and sign count (played in reverse, the
     # signal changes by up to 13%; with the lobe made positive, up to 6 times, its sharp edge
     # broadening the pulse's spectrum). 3.6e-10 and 3.2e-10 measured, the largest of the images
-    mb = QMTSPGRPortnoy(offset = off, B1e = b1e, tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+    mb = QMTMAMT(offset = off, B1e = b1e, tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
     @test signal(mb, θ) ≈ mamt_rk4(mb, θ) rtol = 1e-9
     a = [range(0.2, 1.0; length = 12); 0.6; 0.4; 0.3; 0.2]
     shape = RFPulse(10 .* a, [fill(0, 12); fill(180, 4)], 0.010)
-    ma = QMTSPGRPortnoy(offset = off, B1e = b1e, tm = 0.010, ts = 0.002, TR = 0.030, FA = 10, mtshape = shape)
+    ma = QMTMAMT(offset = off, B1e = b1e, tm = 0.010, ts = 0.002, TR = 0.030, FA = 10, mtshape = shape)
     @test signal(ma, θ) ≈ mamt_rk4(ma, θ) rtol = 1e-9
     # the continuous-wave limit: a block filling TR (ts = 0), long against T1, at a small flip
-    # angle, is Henkelman's steady state (QMTCWHenkelman, its closed form checked against the
+    # angle, is Henkelman's steady state (QMTCW, its closed form checked against the
     # linear system), near resonance too: for CW the free pool's transverse steady state makes its
     # saturation exactly the Lorentzian rate, which the pulsed approximations take everywhere
     # (2e-13 measured)
     o, b = [200.0, 1e3, 2e3, 5e3, 0.0], [2.0, 2.0, 4.0, 4.0, 0.0]
-    mcw = QMTSPGRPortnoy(offset = o, B1e = b, tm = 20.0, ts = 0.0, TR = 20.0, FA = 1)
-    @test signal(mcw, θ) ./ sind(0.95) ≈ signal(QMTCWHenkelman(offset = o, B1cw = b), θ) rtol = 1e-11
+    mcw = QMTMAMT(offset = o, B1e = b, tm = 20.0, ts = 0.0, TR = 20.0, FA = 1)
+    @test signal(mcw, θ) ./ sind(0.95) ≈ signal(QMTCW(offset = o, B1cw = b), θ) rtol = 1e-11
     # far from resonance, Yarnykh's model (the free pool's saturation as a rate, right where the
     # offset is large against ω1 and 1/T2f): above MAMT by a difference second order in ω1/Δω,
     # quadrupled when the offset halves (3.99 and 3.94 measured), under 3e-4 at 100 kHz
     d(o) = (acq = (offset = [o, o], B1e = [4.0, 8.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10);
-            signal(QMTSPGRYarnykh(; acq...), θ) ./ signal(QMTSPGRPortnoy(; acq...), θ) .- 1)
+            signal(QMTYarnykh(; acq...), θ) ./ signal(QMTMAMT(; acq...), θ) .- 1)
     @test all(0 .< d(100e3) .< 3e-4)
     @test d(50e3) ./ d(100e3) ≈ [4, 4] rtol = 0.03
     # the images without the MT pulse: Yarnykh's (the two pools' SPGR steady state, which the
     # sequence played TR by TR checks), at several flip angles and TRs (VFA images in one acquisition)
     v = (offset = [2e3, 0, 0, 0], B1e = [6.0, 0, 0, 0], tm = 0.012, ts = 0.002, TR = [0.030, 0.030, 0.015, 0.015], FA = [10, 10, 3, 20])
-    @test signal(QMTSPGRPortnoy(; v...), θ)[2:4] ≈ signal(QMTSPGRYarnykh(; v...), θ)[2:4] rtol = 1e-13
+    @test signal(QMTMAMT(; v...), θ)[2:4] ≈ signal(QMTYarnykh(; v...), θ)[2:4] rtol = 1e-13
     # the MT pulse as its shape and flip angle (`mtpulse`, `mtflip`): played as given, scaled by
     # mtflip over its net flip angle (the negative lobe subtracted), so at twice its net flip, the
     # shape above at twice its own root-mean-square amplitude, √(mean ω1ₖ²) with ω1ₖ = αₖ/τₖ
     net = 10 * (sum(a[1:12]) - sum(a[13:16]))
     ω1rms = sqrt(sum(abs2, deg2rad.(10 .* a) ./ (0.010 / 16)) / 16)
-    mp = QMTSPGRPortnoy(offset = off[1:3], mtpulse = shape, mtflip = 2 * net, ts = 0.002, TR = 0.030, FA = 10)
-    @test signal(mp, θ) ≈ signal(QMTSPGRPortnoy(offset = off[1:3], mtshape = shape, B1e = 2 * ω1rms / (2π * 42.577478518),
-                                                 tm = 0.010, ts = 0.002, TR = 0.030, FA = 10), θ) rtol = 1e-13
+    mp = QMTMAMT(offset = off[1:3], mtpulse = shape, mtflip = 2 * net, ts = 0.002, TR = 0.030, FA = 10)
+    @test signal(mp, θ) ≈ signal(QMTMAMT(offset = off[1:3], mtshape = shape, B1e = 2 * ω1rms / (2π * 42.577478518),
+                                          tm = 0.010, ts = 0.002, TR = 0.030, FA = 10), θ) rtol = 1e-13
     # the fit's derivatives (dual numbers through the 5×5 exponentials) against central
     # differences, B1 and B0 freed too (B0 through the rotation's Δω); steps of 1e-4 of each value,
     # since the exponentials' rounding (2.5e-13 at 100 kHz, against BigFloat) swamps smaller ones'
     # differences (1e-6 gave up to 1e-5); 2e-7 measured
-    m = QMTSPGRPortnoy(; SPGR_ACQ...)
+    m = QMTMAMT(; SPGR_ACQ...)
     J = jacobian(m, θ; B1 = Free(), B0 = Free())
     for (k, name) in enumerate((:PSR, :kmf, :T2f, :T2m, :M0f, :B1, :B0))
         h = 1e-4 * θ[name]
@@ -342,18 +342,18 @@ end
     # the shape's checks, and one pulse form: one per error path
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
     base = (offset = [1e3, 0.0], B1e = [4.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
-    @test occursin("Vector{Int64}", msg(() -> QMTSPGRPortnoy(; base..., mtshape = [1, 2, 3])))
-    @test occursin("equal duration", msg(() -> QMTSPGRPortnoy(; base..., mtshape = RFPulse([10, 20], [0, 0], [1e-3, 2e-3]))))
-    @test occursin("phases", msg(() -> QMTSPGRPortnoy(; base..., mtshape = RFPulse([10, 20], [0, 90], 2e-3))))
-    @test occursin("zero", msg(() -> QMTSPGRPortnoy(; base..., mtshape = RFPulse([0, 0], [0, 0], 2e-3))))
-    @test occursin("`mtshape`", msg(() -> QMTSPGRPortnoy(offset = [1e3, 0.0], mtpulse = shape, mtflip = [500, 0], mtshape = shape,
-                                                         ts = 0.002, TR = 0.030, FA = 10)))
+    @test occursin("Vector{Int64}", msg(() -> QMTMAMT(; base..., mtshape = [1, 2, 3])))
+    @test occursin("equal duration", msg(() -> QMTMAMT(; base..., mtshape = RFPulse([10, 20], [0, 0], [1e-3, 2e-3]))))
+    @test occursin("phases", msg(() -> QMTMAMT(; base..., mtshape = RFPulse([10, 20], [0, 90], 2e-3))))
+    @test occursin("zero", msg(() -> QMTMAMT(; base..., mtshape = RFPulse([0, 0], [0, 0], 2e-3))))
+    @test occursin("`mtshape`", msg(() -> QMTMAMT(offset = [1e3, 0.0], mtpulse = shape, mtflip = [500, 0], mtshape = shape,
+                                                  ts = 0.002, TR = 0.030, FA = 10)))
 end
 
-@testset "QMTCWHenkelman and QMTSPGRRamani: Henkelman's closed form, the Bloch steady state, the CWPE" begin
+@testset "QMTCW and QMTRamani: Henkelman's closed form, the Bloch steady state, the CWPE" begin
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.0, B1 = 0.95, B0 = 30.0)
     off, b1 = [0.5e3, 1e3, 2e3, 4e3, 8e3, 16e3, 0.0], [fill(2.0, 6); 0.0]
-    mc = QMTCWHenkelman(offset = off, B1cw = b1)
+    mc = QMTCW(offset = off, B1cw = b1)
     # The model is Henkelman et al. 1993's closed form; against the two-pool steady state as the
     # linear system it solves, (W − A)·Mss = R1·M0, solved by LinearAlgebra (kfm = kmf·PSR; the
     # irradiation scaled by B1, the offsets moved by B0)
@@ -374,21 +374,21 @@ end
     ω1², Δω = (2π * 42.577478518 * 0.95 * 2.0)^2, 2π * (1e3 - 30.0)
     @test signal(mc, merge(θ, (PSR = 0.0,)))[2] ≈ (1 + (Δω * 0.04)^2) / (1 + (Δω * 0.04)^2 + ω1² * 0.04 / 1.2) rtol = 1e-12
     # Ramani's: Henkelman's steady state at the continuous-wave power equivalent, ω1² = (tm/TR)·ω1e²
-    # (the MT pulse's power over TR), its acquisition QMTSPGRYarnykh's; ts and FA not used
-    mr = QMTSPGRRamani(; SPGR_ACQ...)
+    # (the MT pulse's power over TR), its acquisition QMTYarnykh's; ts and FA not used
+    mr = QMTRamani(; SPGR_ACQ...)
     s = sqrt(SPGR_ACQ.tm / SPGR_ACQ.TR)
-    @test signal(mr, θ) ≈ signal(QMTCWHenkelman(offset = SPGR_ACQ.offset, B1cw = s .* SPGR_ACQ.B1e), θ) rtol = 1e-14
-    @test signal(QMTSPGRRamani(; SPGR_ACQ..., FA = 30, ts = 0.004), θ) == signal(mr, θ)
+    @test signal(mr, θ) ≈ signal(QMTCW(offset = SPGR_ACQ.offset, B1cw = s .* SPGR_ACQ.B1e), θ) rtol = 1e-14
+    @test signal(QMTRamani(; SPGR_ACQ..., FA = 30, ts = 0.004), θ) == signal(mr, θ)
     # the family's parameters: Henkelman's, which the pulsed models take
-    @test parameters(QMTSPGRYarnykh) == parameters(QMTSPGRRamani) == parameters(QMTCWHenkelman)
+    @test parameters(QMTYarnykh) == parameters(QMTRamani) == parameters(QMTCW)
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
-    @test occursin("QMTSPGRRamani: TR", msg(() -> QMTSPGRRamani(; SPGR_ACQ..., TR = 0.010)))
+    @test occursin("QMTRamani: TR", msg(() -> QMTRamani(; SPGR_ACQ..., TR = 0.010)))
     # an MT pulse's shape with no net flip angle (a 1-1̄ binomial; in floating point its sum is
     # 1e-14°, not 0, which had passed and given a B1e 10¹⁶ too large) is refused, the message
     # naming the model it was given to
-    @test occursin("QMTSPGRRamani: the MT pulse", msg(() -> QMTSPGRRamani(offset = [1e3, 0], ts = 0.002, TR = 0.030,
+    @test occursin("QMTRamani: the MT pulse", msg(() -> QMTRamani(offset = [1e3, 0], ts = 0.002, TR = 0.030,
         FA = 10, mtpulse = RFPulse([90, 90], [0, 180], 1e-3), mtflip = [600, 0])))
-    @test occursin("B1cw has 2", msg(() -> QMTCWHenkelman(offset = [1e3, 2e3, 0.0], B1cw = [1.0, 2.0])))
+    @test occursin("B1cw has 2", msg(() -> QMTCW(offset = [1e3, 2e3, 0.0], B1cw = [1.0, 2.0])))
 end
 
 @testset "mtr: MTR from an MT image and its reference" begin
@@ -418,7 +418,7 @@ end
     # two MT powers, each with a reference at 100 kHz (at 4 µT also one at −100 kHz), an image with
     # the MT pulse off, and a third power with no reference of its own
     off = [2e3, 8e3, 100e3, 2e3, 8e3, 100e3, 0.0, 4e3, -100e3]
-    m = QMTSPGRYarnykh(offset = off, B1e = [4, 4, 4, 8, 8, 8, 0, 6, 4], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+    m = QMTYarnykh(offset = off, B1e = [4, 4, 4, 8, 8, 8, 0, 6, 4], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.0, B1 = 1.0, B0 = 0.0)
     S = signal(m, θ)
     # by default only the MT-off image (7) is a reference: every other image against it
@@ -434,7 +434,7 @@ end
     for q in (mtr(m, θ; reference = [3, 6, 9]), mtr(m, θ; reference = abs.(off) .== 100e3))
         @test q.mtr == p.mtr && q.reference == p.reference            # the same, named another way
     end
-    @test occursin("MTRResult: QMTSPGRYarnykh, 5 MT images, predicted", sprint(show, MIME("text/plain"), p))
+    @test occursin("MTRResult: QMTYarnykh, 5 MT images, predicted", sprint(show, MIME("text/plain"), p))
     # from data: one map per MT image, the same as predicted voxel by voxel (each voxel a tissue)
     psr = [0.05 0.1 0.15; 0.2 0.25 0.3]
     data = zeros(2, 3, 9)
@@ -449,11 +449,11 @@ end
     @test mtr(m, S).mtr ≈ mtr(m, θ).mtr                      # one voxel: a vector
     # the error paths, each naming what it is about
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
-    nooff = QMTSPGRYarnykh(offset = [2e3, 100e3], B1e = 4, tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+    nooff = QMTYarnykh(offset = [2e3, 100e3], B1e = 4, tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
     @test occursin("reference = :maxoffset", msg(() -> mtr(nooff, θ)))        # no reference: how to name one
     @test occursin(":max`", msg(() -> mtr(m, θ; reference = :max)))
     @test occursin("reference image 12", msg(() -> mtr(m, θ; reference = [12])))
-    other = QMTSPGRYarnykh(offset = [2e3, 0.0], B1e = [4, 0], tm = 0.012, ts = 0.002, TR = 0.030, FA = [10, 5])
+    other = QMTYarnykh(offset = [2e3, 0.0], B1e = [4, 0], tm = 0.012, ts = 0.002, TR = 0.030, FA = [10, 5])
     @test occursin("image 1 ", msg(() -> mtr(other, θ)))                     # the MT-off image at another FA
     @test_throws DimensionMismatch mtr(m, data[:, :, 1:8])
     @test_throws DimensionMismatch mtr(m, θ; reference = trues(4))

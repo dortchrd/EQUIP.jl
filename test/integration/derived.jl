@@ -293,7 +293,7 @@ end
 @testset "propagate and montecarlo from the images: a quantity calculated, not fitted (MTR)" begin
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
     # two MT images and one reference (the MT pulse off), the same noise σ in each
-    m = QMTSPGRYarnykh(offset = [2e3, 8e3, 0.0], B1e = [6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+    m = QMTYarnykh(offset = [2e3, 8e3, 0.0], B1e = [6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 1.0, B0 = 0.0)
     g(y) = mtr(m, y).mtr
     S = signal(m, θ)
@@ -323,7 +323,7 @@ end
     en = propagate(m, θ, y -> (low = mtr(y[1], y[3]), high = mtr(y[2], y[3])); snr = 400)
     @test en.sd.high ≈ e.sd[2] rtol = 1e-12
     @test en.sensitivity.PSR.low ≈ e.sensitivity.PSR[1] rtol = 1e-12
-    @test occursin("propagate for QMTSPGRYarnykh's images", sprint(show, MIME("text/plain"), e))
+    @test occursin("propagate for QMTYarnykh's images", sprint(show, MIME("text/plain"), e))
     # montecarlo: g on each noisy copy, the prediction alongside; copies with no answer (the
     # reference ≤ 0, at a reference SNR near 1) counted out (the agreement itself: validation)
     mc = montecarlo(m, θ, g; snr = 400, noise = :gaussian, n = 2000, rng = Xoshiro(1))
@@ -346,8 +346,8 @@ end
     c = crlb(m, θ; snr = 200, kmf = Free())
     @test keys(c.sd)[end] === :MPF && c.fit.MPF ≈ θ.PSR / (1 + θ.PSR)
     @test c.sd.MPF ≈ c.sd.PSR / (1 + θ.PSR)^2 rtol = 1e-10
-    # nominal takes it, back to PSR, for every MT model (QMTSPGRYarnykh's here)
-    ms = QMTSPGRYarnykh(; SPGR_ACQ...)
+    # nominal takes it, back to PSR, for every MT model (QMTYarnykh's here)
+    ms = QMTYarnykh(; SPGR_ACQ...)
     q = nominal(ms; MPF = 0.13)
     @test q.PSR ≈ 0.13 / 0.87 && derived(ms, resolve(ms, q)).MPF ≈ 0.13
     @test occursin("MPF = 1.2", msg(() -> nominal(m; MPF = 1.2)))

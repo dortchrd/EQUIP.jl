@@ -117,7 +117,7 @@ their order.
 ```julia
 # MTR's CNR between white matter and a lesion, per √(scan time): one MT image, its reference
 # with the MT pulse off, TR and the flip angle shared, a SAR limit
-m = QMTSPGRYarnykh(offset = [2e3, 0.0], B1e = [6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+m = QMTYarnykh(offset = [2e3, 0.0], B1e = [6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
 function f(p)
     g(y) = mtr(p, y).mtr[1]
     a, b = propagate(p, wm, g; snr = 800), propagate(p, lesion, g; snr = 800)

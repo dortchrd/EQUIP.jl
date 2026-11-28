@@ -338,10 +338,10 @@ start. It costs about 1 µs per voxel; giving T1 (or R1) a start, `T1 = Free(sta
 | | `SMTT2(b = ..., TE = ...)` | `SMT` with a T2 per compartment, shells at several echo times (Veraart et al., NeuroImage 2018; McKinnon & Jensen, MRM 2019): vax the volume fraction, not SMT's T2-weighted one | S0, vax, Dax, T2ax, T2ex | |
 | qMT | `QMTSIR(TI = ..., TD = ..., magnitude = true)` | selective inversion recovery, two-pool qMT (Li et al., MRM 2010; Dortch et al., MRM 2018); TD one number or one per TI | PSR, R1f, Sf, M0f | kmf = 12.5 (≥ 0 when estimated), R1m = R1f, Sm = 0.83, Mzf_td0 = Mzm_td0 = 0 (both pools saturated at the start of TD) |
 | | `QMTSIREqualR1(TI = ..., TD = ..., magnitude = true)` | `QMTSIR` with its two assumptions built in (R1m = R1f, both pools saturated at the start of TD), so the signal is one line: M0f·{1 + E_i·[(1 − E_d)·(a + b·E_k) − 1]}, with E_i = e^(−R1f·TI), E_d = e^(−R1f·TD), E_k = e^(−k·TI), k = kmf·(1 + PSR), a = (Sf + PSR·Sm)/(1 + PSR), b = PSR·(Sf − Sm)/(1 + PSR). Inversion recovery whose inversion efficiency, a + b·E_k, relaxes during TI from Sf toward the pools' weighted mean a at the exchange rate k; TD carries no exchange. The same fits as `QMTSIR`'s defaults in 0.6–0.75 of the time; defined at kmf = 0; the SIR protocols apply | PSR, R1f, Sf, M0f | kmf = 12.5 (≥ 0 when estimated), Sm = 0.83 |
-| | `QMTCWHenkelman(offset = ..., B1cw = ...)` | two-pool qMT under continuous-wave off-resonance irradiation at its steady state (Henkelman et al., MRM 1993): S = M0f·Mzf, Henkelman's closed form (the free pool's Lorentzian in full); `B1cw` the irradiation's amplitude (µT), 0 for the reference image. The two-pool model under saturation, which the pulsed models below approximate: its parameters are theirs | PSR, kmf, T2f, T2m, M0f | R1m = 1, R1f tied to R1obs = 1.0, B1 = 1, B0 = 0 |
-| | `QMTSPGRYarnykh(offset = ..., B1e = ..., tm = ..., ts = ..., TR = ..., FA = ...)`, or the MT pulse as `mtpulse = RFPulse(...)`, `mtflip = ...` | pulsed MT with a spoiled gradient echo, Yarnykh's two-pool model (MRM 2002; Yarnykh & Yuan, NeuroImage 2004): each TR an excitation (FA, degrees; the free pool only), free recovery, then an off-resonance MT pulse (`offset`, Hz) of power-equivalent amplitude `B1e` (µT) over `tm`, saturating each pool at π·ω1²·g (the free pool's Lorentzian; the macromolecular pool's `lineshape`, `superlorentzian` by default), `ts` before the next excitation; the steady state in closed form; S = M0f·sin α·Mzf. Include an image without the MT pulse (`B1e = 0`): it is fitted with the others, not divided into them. R1f by default from an observed R1 map, `R1obs = r1map`, so the pools' slower recovery rate is R1obs (or `R1f = Free(start = 1.0)` with images at several flip angles); `B1` scales the excitation and the MT pulse, `B0` (Hz) moves every offset | as `QMTCWHenkelman` | as `QMTCWHenkelman` |
-| | `QMTSPGRRamani(...)`, the same keywords as `QMTSPGRYarnykh` | pulsed MT with SPGR, Ramani et al.'s approximation (MRI 2002): the MT pulse replaced by continuous-wave saturation of its power averaged over TR (ω1² = (tm/TR)·(γ·B1·B1e)²), the excitations neglected, so Henkelman's CW steady state, S = M0f·Mzf: a 2×2 solve an image, 3× faster than `QMTSPGRYarnykh`; `ts` and `FA` taken and unused, the images at one flip angle and TR (no VFA images in the same fit). Biased on data the pulsed model describes: PSR −29% at 10°, −8% at 5° (white matter; bench/qmt/ramani.jl) | as `QMTCWHenkelman` | as `QMTCWHenkelman` |
-| | `QMTSPGRPortnoy(...)`, the keywords of `QMTSPGRYarnykh`, and the MT pulse's shape, `mtshape = RFPulse(...)` (a block by default) | pulsed MT with SPGR by the two-pool Bloch equations, Portnoy & Stanisz's minimal approximation (MAMT; MRM 2007): the free pool's Mx, My and Mz through the MT pulse, so its direct saturation is its own rotation and relaxation, not a rate; the macromolecular pool saturated at π·ω1²·g; the pulse segment by segment, each an exact 5×5 matrix exponential (`mtshape`'s segments, of equal duration and real amplitude, phases 0 or 180°, scaled to `B1e` and stretched to `tm`; or `mtpulse` and `mtflip`, as for Yarnykh's); ideal spoiling. The reference for the other two: Yarnykh's signal is above it near resonance (white matter, 12-ms block, TR 30 ms, 10°: at 4 and 8 µT, +20% and +79% at 1 kHz, +9% and +5% at 2 kHz, +2% and +4% at 5 kHz; under 0.1% from 50 kHz; bench/qmt/mamt_rk4.jl). Checked against an RK4 integration of its equations, Henkelman's steady state in the continuous-wave limit, and Yarnykh's model far from resonance | as `QMTCWHenkelman` | as `QMTCWHenkelman` |
+| | `QMTCW(offset = ..., B1cw = ...)` | two-pool qMT under continuous-wave off-resonance irradiation at its steady state (Henkelman et al., MRM 1993): S = M0f·Mzf, Henkelman's closed form (the free pool's Lorentzian in full); `B1cw` the irradiation's amplitude (µT), 0 for the reference image. The two-pool model under saturation, which the pulsed models below approximate: its parameters are theirs | PSR, kmf, T2f, T2m, M0f | R1m = 1, R1f tied to R1obs = 1.0, B1 = 1, B0 = 0 |
+| | `QMTYarnykh(offset = ..., B1e = ..., tm = ..., ts = ..., TR = ..., FA = ...)`, or the MT pulse as `mtpulse = RFPulse(...)`, `mtflip = ...` | pulsed MT with a spoiled gradient echo, Yarnykh's two-pool model (MRM 2002; Yarnykh & Yuan, NeuroImage 2004): each TR an excitation (FA, degrees; the free pool only), free recovery, then an off-resonance MT pulse (`offset`, Hz) of power-equivalent amplitude `B1e` (µT) over `tm`, saturating each pool at π·ω1²·g (the free pool's Lorentzian; the macromolecular pool's `lineshape`, `superlorentzian` by default), `ts` before the next excitation; the steady state in closed form; S = M0f·sin α·Mzf. Include an image without the MT pulse (`B1e = 0`): it is fitted with the others, not divided into them. R1f by default from an observed R1 map, `R1obs = r1map`, so the pools' slower recovery rate is R1obs (or `R1f = Free(start = 1.0)` with images at several flip angles); `B1` scales the excitation and the MT pulse, `B0` (Hz) moves every offset | as `QMTCW` | as `QMTCW` |
+| | `QMTRamani(...)`, the same keywords as `QMTYarnykh` | pulsed MT with SPGR, Ramani et al.'s approximation (MRI 2002): the MT pulse replaced by continuous-wave saturation of its power averaged over TR (ω1² = (tm/TR)·(γ·B1·B1e)²), the excitations neglected, so Henkelman's CW steady state, S = M0f·Mzf: a 2×2 solve an image, 3× faster than `QMTYarnykh`; `ts` and `FA` taken and unused, the images at one flip angle and TR (no VFA images in the same fit). Biased on data the pulsed model describes: PSR −29% at 10°, −8% at 5° (white matter; bench/qmt/ramani.jl) | as `QMTCW` | as `QMTCW` |
+| | `QMTMAMT(...)`, the keywords of `QMTYarnykh`, and the MT pulse's shape, `mtshape = RFPulse(...)` (a block by default) | pulsed MT with SPGR by the two-pool Bloch equations, Portnoy & Stanisz's minimal approximation (MAMT; MRM 2007): the free pool's Mx, My and Mz through the MT pulse, so its direct saturation is its own rotation and relaxation, not a rate; the macromolecular pool saturated at π·ω1²·g; the pulse segment by segment, each an exact 5×5 matrix exponential (`mtshape`'s segments, of equal duration and real amplitude, phases 0 or 180°, scaled to `B1e` and stretched to `tm`; or `mtpulse` and `mtflip`, as for Yarnykh's); ideal spoiling. The reference for the other two: Yarnykh's signal is above it near resonance (white matter, 12-ms block, TR 30 ms, 10°: at 4 and 8 µT, +20% and +79% at 1 kHz, +9% and +5% at 2 kHz, +2% and +4% at 5 kHz; under 0.1% from 50 kHz; bench/qmt/mamt_rk4.jl). Checked against an RK4 integration of its equations, Henkelman's steady state in the continuous-wave limit, and Yarnykh's model far from resonance | as `QMTCW` | as `QMTCW` |
 
 ### SIR's Sf and Sm from the inversion pulse
 
@@ -403,8 +403,8 @@ says which of EQUIP's it is: kfm = kmf·PSR is the rate from f to m (often kf), 
 
 ```julia
 offsets = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
-m = QMTSPGRYarnykh(offset = [offsets; offsets; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0],   # µT; 0: MT off
-                   tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+m = QMTYarnykh(offset = [offsets; offsets; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0],   # µT; 0: MT off
+               tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
 r = fit(m, data; R1obs = r1map, B1 = b1map, B0 = b0map)       # maps from other scans (Hz for B0)
 ```
 
@@ -414,25 +414,25 @@ TRs are allowed). The MT pulse is given either by its power-equivalent amplitude
 RFPulse(...)` (pulses.jl's segments; its duration is tm) and `mtflip` (degrees), from which EQUIP
 works out B1e. The macromolecular pool's `lineshape` is any function `(T2, Δ) -> g`.
 
-**Ramani's approximation.** `QMTSPGRRamani` takes the same acquisition and replaces the pulsed
+**Ramani's approximation.** `QMTRamani` takes the same acquisition and replaces the pulsed
 sequence by continuous-wave saturation of the MT pulse's power averaged over TR, leaving out the
 excitations (Ramani et al., MRI 2002): three times faster (a whole brain in 0.8 s against 2.4 s,
 4 threads), and as precise on its own data, but biased where the excitations matter. Fitted to
-signals `QMTSPGRYarnykh` describes (white matter, the protocol above), PSR comes out 28–30% low at
+signals `QMTYarnykh` describes (white matter, the protocol above), PSR comes out 28–30% low at
 10° and 8% low at 5°, T2f 40% and 9% high (bench/qmt/ramani.jl): the excitation acts on the free
 pool as an extra loss of about −ln(cos α)/TR, 0.5 s⁻¹ at 10° and TR 30 ms, against R1f ≈ 1 s⁻¹.
-Use it for small flip angles, or to compare with work done with it. `QMTCWHenkelman` is the
+Use it for small flip angles, or to compare with work done with it. `QMTCW` is the
 continuous-wave experiment itself (irradiation until the steady state, then the readout), and the
 family's model: the two pools under saturation, whose parameters, defaults and R1f tie
-`QMTSPGRYarnykh` and `QMTSPGRRamani` take.
+`QMTYarnykh` and `QMTRamani` take.
 
 **T1 and qMT together.** Variable-flip-angle images are SPGR images without the MT pulse, so they
 go in the same acquisition (`B1e = 0` at their flip angles and TR) and the fit takes R1f from
 them, `R1f = Free(start = 1.0)`, in place of an R1 map:
 
 ```julia
-m = QMTSPGRYarnykh(offset = [offsets; offsets; 0; 0; 0; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0; 0; 0; 0],
-                   TR = [fill(0.030, 13); fill(0.015, 3)], FA = [fill(10, 13); 3; 10; 20], tm = 0.012, ts = 0.002)
+m = QMTYarnykh(offset = [offsets; offsets; 0; 0; 0; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0; 0; 0; 0],
+               TR = [fill(0.030, 13); fill(0.015, 3)], FA = [fill(10, 13); 3; 10; 20], tm = 0.012, ts = 0.002)
 r = fit(m, data; R1f = Free(start = 1.0), B1 = b1map)
 ```
 
@@ -463,7 +463,7 @@ image's edge), negative or not finite, and outside `mask`. Nothing is clamped: i
 no MT effect (CSF), noise makes MTR negative about half the time, and keeping those values keeps
 a region's mean unbiased.
 
-With a qMT acquisition (`QMTSPGRYarnykh`, `QMTSPGRRamani`, `QMTSPGRPortnoy`, `QMTCWHenkelman`), `mtr` finds the
+With a qMT acquisition (`QMTYarnykh`, `QMTRamani`, `QMTMAMT`, `QMTCW`), `mtr` finds the
 references and gives one MTR for every MT image, from data (the images along the last dimension,
 as for `fit`) or predicted for a tissue from the model's noise-free signals:
 
@@ -1193,6 +1193,9 @@ r.rounded, r.rounded_value      # to the ms: 0.243312
 
 - `d(x)`, x the varied values (the TIs, then the TDs), takes 11 µs here and allocates nothing:
   one cache per fit (the four tissues share one), the kernel once per scenario.
+- A model's own rules between acquisition fields are kept as constraints without being given:
+  for pulsed MT (`QMTYarnykh`, `QMTRamani`) TR ≥ tm + ts, so a search over TR does not
+  return a TR the MT pulse cannot fit in. Rules on one field (tm > 0) are the bounds' to keep.
 - In one call, `design(m, ss; snr = 200, acquisition, constraints, scantime, starts = 8, rng)`:
   `ProtocolDesign`'s keywords and the search's together, the objective made inside (as
   `fit(m, data)` is `init` then `fit!`). (`design` was `optimize_protocol` until 2026-11-09.)
@@ -1248,7 +1251,7 @@ function cnrefficiency(p)
     a, b = propagate(p, wm, g; snr = 800), propagate(p, lesion, g; snr = 800)
     return abs(a.truth - b.truth) / sqrt(a.sd^2 + b.sd^2) / sqrt(2 * p.TR[1])
 end
-m = QMTSPGRYarnykh(offset = [2e3, 0.0], B1e = [6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+m = QMTYarnykh(offset = [2e3, 0.0], B1e = [6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
 r = design(p -> -cnrefficiency(p), m;                 # a maximum, searched as a negative minimum
            acquisition = (offset = [(2e3, 20e3), 0.0], B1e = [(1.0, 12.0), 0.0], TR = (0.02, 0.1), FA = (3.0, 30.0)),
            shared = (:TR, :FA), constraints = p -> 25.6 - p.B1e[1]^2 * p.tm[1] / p.TR[1],
@@ -1258,7 +1261,7 @@ r = design(p -> -cnrefficiency(p), m;                 # a maximum, searched as a
 examples/mtr_design.jl runs it (illustrative tissues; 3 s): 2 kHz, 6.5 µT, TR 20 ms, 13°, at
 the SAR limit, a CNR per √s of 31.0 against 25.6 for 2 kHz, 6 µT, TR 30 ms, 10°. The offset and
 TR end on their lower bounds; allowed down to 1 kHz the search goes there (32.1), where
-Yarnykh's model is least exact: at 1-2 kHz its signal is 5-79% above `QMTSPGRPortnoy`'s (the
+Yarnykh's model is least exact: at 1-2 kHz its signal is 5-79% above `QMTMAMT`'s (the
 two-pool Bloch equations), so these optima are to be checked with that model before they are
 relied on. The objective is called from several threads at once (a start
 each): it must not share buffers between calls.

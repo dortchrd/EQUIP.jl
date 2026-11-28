@@ -78,7 +78,7 @@ end
     # the second order's; the SDs within 2% (measured 2026-11-27: z 1.1 and 1.0; SD ratios 0.995,
     # 1.006). At a reference SNR of 5 the second order falls short (bias −0.0208 measured against
     # −0.0179), as for a fit's: montecarlo is the reference there.
-    m = QMTSPGRYarnykh(offset = [2e3, 8e3, 0.0], B1e = [6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+    m = QMTYarnykh(offset = [2e3, 8e3, 0.0], B1e = [6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 1.0, B0 = 0.0)
     mc = montecarlo(m, θ, y -> mtr(m, y).mtr; snr = 200, noise = :gaussian, n = 100_000, rng = Xoshiro(3))
     @test all(abs.((mc.bias .- mc.predicted.bias) ./ mc.se) .< 4)

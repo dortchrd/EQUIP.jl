@@ -2730,6 +2730,17 @@ T2m/√(2π), as `calcSm_blockPulse.m`; the 1-ms block gives Sm = 0.831 at T2m =
   0.8 s for SAR at 3 T with t_FSE = 0.3 s), one shared TD (the MATLAB `tdType = 'fixed'`),
   rounding to the ms at the end, and a canonical order (sorted by TI: reordering the points gives
   the same scheme, which a search should not count twice).
+- **A model's own rules between fields** (2026-11-28): the search builds each candidate with
+  the model's positional constructor (static vectors, so the objective allocates nothing),
+  which skips the checks of its keyword constructor. For a rule on one field the bounds
+  suffice; a rule between fields needs a constraint, now added by the model itself:
+  `_acquisitionviolation(m)` (0 by default; the pulsed-MT SPGR models, Σ max(0, tm + ts − TR))
+  is added to the constraints' violation, so such a candidate ranks infeasible. Found in the
+  audit of 2026-11-28: before it, a candidate with TR < tm + ts had a negative free recovery
+  and finite signals, and a search over TR (Ramani's model, a 12-ms MT pulse, TR from 5 ms)
+  returned TR = 5 ms as its optimum; now 14 ms. Not the keyword constructor in the search: it
+  allocates (vectors), and the objective's being allocation-free is checked. SIR's designs
+  unchanged by construction (0.0 added to the violation); Table 2's tests pass as before.
 - Scan time per model, `scantime(m)`; for SIR Σ(TI + TD + t_FSE). t_FSE is a property of the
   sequence that QMTSIR does not hold yet: a keyword of the design call, or a field.
 - The number of points is scanned (Li: precision efficiency nearly flat in N, 2–4% lower at small
@@ -6732,6 +6743,14 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        in both precisions (Float32's signal within 1.5e-6 of Float64's) and `fit!` checked
        allocation-free. Found with the tests: `mtshape` given with `mtpulse` was silently ignored;
        now refused, as `mtflip` with `B1e` is.
+     - **Shorter names** (the owner, 2026-11-28: "Can we simplify names: remove the spgr? Mamt
+       instead of portnoy? And just cw"; branch `qmt-names`): `QMTCWHenkelman` → `QMTCW`,
+       `QMTSPGRYarnykh` → `QMTYarnykh`, `QMTSPGRRamani` → `QMTRamani`, and on the MT branches
+       `QMTSPGRPortnoy` → `QMTMAMT` (the method's name, Portnoy & Stanisz's). Every pulsed model
+       here has an SPGR readout, so SPGR said nothing; a model for another readout gets its own
+       name. No aliases (as for `optimize_protocol` → `design`): the command line and MATLAB do
+       not expose these models. The entries above and the history keep the names they were
+       written with.
      - **The lineshapes once per distinct offset: measured, not adopted** (the owner, 2026-11-27:
        "would it be more efficient for lineshape to take all deltas at same time and calc once",
        then "benchmark the cache offset idea on a new branch", then, seeing the code, "worry about

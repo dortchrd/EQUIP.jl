@@ -240,13 +240,13 @@ const CASES = [
     (QMTSIR(TI = TI5, TD = TD5, pulse = blockpulse(180, 1e-3)),         # Sm from the pulse: T2m, B1, B0
      (PSR = 0.12, R1f = 1.0, Sf = -0.95, M0f = 1000.0, kmf = 12.5, R1m = 1.0, T2m = 15e-6, B1 = 1.0, B0 = 0.0,
       Mzf_td0 = 0.0, Mzm_td0 = 0.0)),
-    (QMTSPGRYarnykh(; SPGR_ACQ...), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0, R1f = 1.0, R1m = 1.0,
-                                      R1obs = 1.0, B1 = 1.0, B0 = 0.0)),     # R1obs = R1m: the tie gives R1f = 1.0
-    (QMTSPGRRamani(; SPGR_ACQ...), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0, R1f = 1.0, R1m = 1.0,
-                                     R1obs = 1.0, B1 = 1.0, B0 = 0.0)),
-    (QMTSPGRPortnoy(; SPGR_ACQ...), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0, R1f = 1.0, R1m = 1.0,
-                                      R1obs = 1.0, B1 = 1.0, B0 = 0.0)),
-    (QMTCWHenkelman(offset = [1e3, 2e3, 4e3, 8e3, 16e3, 1e3, 2e3, 4e3, 8e3, 16e3, 0.0], B1cw = [fill(1.5, 5); fill(3.0, 5); 0.0]),
+    (QMTYarnykh(; SPGR_ACQ...), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0, R1f = 1.0, R1m = 1.0,
+                                  R1obs = 1.0, B1 = 1.0, B0 = 0.0)),     # R1obs = R1m: the tie gives R1f = 1.0
+    (QMTRamani(; SPGR_ACQ...), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0, R1f = 1.0, R1m = 1.0,
+                                 R1obs = 1.0, B1 = 1.0, B0 = 0.0)),
+    (QMTMAMT(; SPGR_ACQ...), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0, R1f = 1.0, R1m = 1.0,
+                               R1obs = 1.0, B1 = 1.0, B0 = 0.0)),
+    (QMTCW(offset = [1e3, 2e3, 4e3, 8e3, 16e3, 1e3, 2e3, 4e3, 8e3, 16e3, 0.0], B1cw = [fill(1.5, 5); fill(3.0, 5); 0.0]),
      (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0, R1f = 1.0, R1m = 1.0, R1obs = 1.0, B1 = 1.0, B0 = 0.0)),
     (IVIM(b = [0.0, 10, 20, 30, 50, 80, 100, 150, 200, 300, 400, 600, 800]), (S0 = 1000.0, f = 0.1, Dstar = 0.02, D = 1.0e-3)),
     (StickZeppelin(; DWI_ACQ...), (S0 = 1000.0, vax = 0.6, Dax = 1.9e-3, theta = 0.7, phi = 0.3)),
@@ -263,7 +263,7 @@ const CASES = [
 # `c.cov` is over the parameters alone, so its size says how many there are
 params_only(c, x) = NamedTuple{keys(x)[1:size(c.cov, 1)]}(x)
 
-# Pulsed-MT SPGR by brute force (QMTSPGRYarnykh's independent reference): the sequence played TR
+# Pulsed-MT SPGR by brute force (QMTYarnykh's independent reference): the sequence played TR
 # after TR, from equilibrium, until it no longer changes (contracting by about e^(−R1·TR)·cos α a
 # TR: 4000 TRs reach the steady state to rounding), with LinearAlgebra's matrix exponentials and
 # the saturated steady state solved as a linear system; one image at a time. Returns the free
@@ -287,7 +287,7 @@ function spgr_bruteforce(; offset, B1e, tm, ts, TR, FA, lineshape, PSR, kmf, T2f
     return M[1]
 end
 
-# Pulsed-MT SPGR by the two-pool Bloch equations (QMTSPGRPortnoy's independent reference):
+# Pulsed-MT SPGR by the two-pool Bloch equations (QMTMAMT's independent reference):
 # Portnoy & Stanisz's Eqs. 1a-1d (Magn Reson Med 2007;58:144) integrated by fourth-order
 # Runge–Kutta, with no matrix exponential, from the model's acquisition (its offsets, B1e, timings
 # and MT pulse shape) and θ, every parameter by name:
