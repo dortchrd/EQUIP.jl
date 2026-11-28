@@ -46,8 +46,8 @@ adopted** (tried, measured, and left out), **undone** (built, then removed).
 | 2 | simulation, phantoms, benchmarks | `simulate` built; phantoms and BrainWeb planned |
 | 3 | uncertainty: crlb, its objective, design | built; IRWLS, sensitivity–efficiency plots, the worst case in a box planned |
 | 4 | starting values and outliers | the baseline built; the dictionary start on hold (`bestof-proto`); plausible ranges per model planned (priority 6) |
-| 5 | MTR, MTsat, B1 and B0 maps | MTR unmerged (`mtr`, `mamt-proto`); MTsat, B1, B0 planned; `equip mtr` planned |
-| 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built; Portnoy (MAMT) unmerged (`mamt-proto`); Sled & Pike, single-point MPF, bSSFP, the excitation's bound-pool saturation planned |
+| 5 | MTR, MTsat, B1 and B0 maps | MTR unmerged, trimmed (`mtr-trim`; the fuller version on `mtr`); MTsat, B1, B0 planned; `equip mtr` planned |
+| 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built (renamed `QMTYarnykh`, `QMTRamani`, `QMTCW` on `qmt-names`); MAMT unmerged (`QMTMAMT` on `mtr-trim`); Sled & Pike, single-point MPF, bSSFP, the excitation's bound-pool saturation planned |
 | 7 | NODDI and SMT | built (four NODDIs, three SMTs); Bingham–NODDI faster planned |
 | 8 | custom models, coming from other fitters | `@mrimodel`, `newmodel` built; the LsqFit bridge and a "coming from" page planned |
 | 9 | data I/O | built; protocol files, more formats, MRImages' own repository planned |
@@ -102,6 +102,7 @@ Each was built or prototyped and measured; the code of most is kept on the `expe
 | MRIgeneralizedBloch.jl for MAMT | rectangular pulses only, its own derivatives, heavy dependencies | item 6 |
 | mirroring qMRLab's core (parallel vectors, settings on the model) | its vocabulary taken, not its structure: unsafe across threads | item 8 |
 | preparing per-fit work once (`prepare-proto`) | NODDI 9%, DKI nothing; low priority | item 28 |
+| MTR's fuller interface: references found from an acquisition, `MTRResult`, the MTRmap writer, image quantities' second order, uncertain inputs and Monte Carlo, `ObjectiveDesign` | trimmed 2026-11-28: beyond the goal, and an API before the need (the owner's rule); the core kept (`mtr`, `propagate` on images, `design(f, lower, upper)`) | item 5, "Trimmed"; branch `mtr` |
 
 ### Decisions that constrain new work
 
@@ -6323,6 +6324,29 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        predicted, `mtr(m, θ)`, and `mtr(m, data)` with the same pairing; 3. the errors from the
        images (first and second order, Monte Carlo, uncertain inputs), checked against each
        other; 4. `design` over any objective, and MTR's CNR efficiency with QMTSPGRYarnykh.
+     - **Trimmed** (2026-11-28, branch `mtr-trim`; the owner: "what would trimming mtr code
+       look like", then "Keep propagate on image", "keep the mtr with ref method"). The audit of
+       that day found about 800 lines of src/ for a one-line formula and its design, much of it
+       beyond the goal (protocol optimization) and the owner's rule, no API until the need has
+       come up twice. Kept: `mtr(S, Sref)`; `mtr(y; reference)`, every image against the image or
+       images named by index (a keyword, since `mtr(y, [7, 14])` would read as reference values),
+       the images' order kept, the reference's own MTR 0; `propagate(m, θ, g)` on images,
+       returning a named tuple (`truth`, `sd`, `cov`, `sensitivity`; the name kept: the delta
+       method, as `propagate(c, g)`); `design(f, lower, upper)`, the search over a plain vector,
+       f building its protocol with the model's keyword constructor and `constraints` checked
+       before f is called (so f never sees a protocol its constructor refuses: the hole step 4's
+       `ObjectiveDesign` had, design.md "The protocol space and constraints"). Removed (on branch
+       `mtr`): the references found from an acquisition's offsets and powers (`:maxoffset`,
+       Bool per image, the pairing and its fallback), `MTRResult` and its `getproperty` alias,
+       the MTRmap writer, `montecarlo(m, θ, g)`, the second-order bias and uncertain inputs for
+       image quantities, `ImagePropagation`, `ImageMonteCarlo`, `ObjectiveDesign` (bounds per
+       image, `shared`, rounding by field). Each can come back when a need appears (maps from an
+       acquisition with `equip mtr`; low-SNR MTR). Checked unchanged: `propagate`'s values, SDs,
+       covariance and sensitivities bit for bit; the example's search (4 starts, a fixed seed)
+       the same protocol, values, every start and 35,173 evaluations, in 6.1 s against 10.5 s
+       (the pairing is no longer redone per evaluation). In src/, about 800 lines to about 310, half
+       of them comments and docstrings (mtr.jl 88, images.jl 69, objective.jl 103, search.jl's
+       changes about 50).
    - **MTsat** (Helms et al., MRM 2008), with the inputs of qMRLab's `mt_sat`: MT-, T1- and
      PD-weighted SPGR images, a flip angle and TR per image, a B1 map and a mask. Parameters the
      apparent amplitude A (`:scale`), R1 (or T1) and MTsat; signal the SPGR equation with the MT

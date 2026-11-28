@@ -101,38 +101,37 @@
                                                                           snr = 200, acquisition = space, scantime = st)))
 end
 
-@testset "design for an objective of your own: known optima, kept entries, shared, rounding" begin
+@testset "design for an objective of your own: known optima, constraints, the start, rounding" begin
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
-    m = QMTYarnykh(offset = [2e3, 8e3, 0.0], B1e = [6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
-    # a bowl with its minimum at offset₁ = 7 kHz, B1e₁ = 3.3 µT, TR = 45 ms: where the search must land
-    bowl(p) = ((p.offset[1] - 7e3) / 1e3)^2 + (p.B1e[1] - 3.3)^2 + ((p.TR[1] - 0.045) / 0.01)^2
-    acq = (offset = [(1e3, 20e3), 9e3, 0.0], B1e = [(1.0, 12.0), 6.0, 0.0], TR = (0.02, 0.1))
-    r = design(bowl, m; acquisition = acq, shared = (:TR,), starts = 2, rng = MersenneTwister(1),
-               round = (offset = 100, B1e = 0.1))
-    p = r.protocol
-    @test p.offset[1] ≈ 7e3 rtol = 1e-6
-    @test p.B1e[1] ≈ 3.3 rtol = 1e-6
-    @test all(≈(0.045; rtol = 1e-6), p.TR)                                # shared: one TR, every image
-    @test p.offset[2:3] == [9e3, 0.0] && p.B1e[2:3] == [6.0, 0.0]          # kept, at the values given
-    @test r.rounded.offset[1] == 7e3 && r.rounded.B1e[1] ≈ 3.3 && r.rounded.TR == p.TR   # TR not rounded
-    @test r.value ≈ bowl(p) && r.rounded_value ≈ bowl(r.rounded)
+    # a bowl with its minimum at (7 kHz, 3.3 µT, 45 ms), offset, B1e and TR say: where the search
+    # must land (f builds its protocol from x itself; here there is none to build)
+    bowl(x) = ((x[1] - 7e3) / 1e3)^2 + (x[2] - 3.3)^2 + ((x[3] - 0.045) / 0.01)^2
+    lo, hi = [1e3, 1.0, 0.02], [20e3, 12.0, 0.1]
+    r = design(bowl, lo, hi; starts = 2, rng = MersenneTwister(1), round = [100, 0.1, nothing])
+    @test r.protocol ≈ [7e3, 3.3, 0.045] rtol = 1e-6
+    @test r.rounded[1] == 7e3 && r.rounded[2] ≈ 3.3 && r.rounded[3] == r.protocol[3]   # the third kept
+    @test r.value ≈ bowl(r.protocol) && r.rounded_value ≈ bowl(r.rounded)
+    @test startswith(sprint(show, MIME("text/plain"), r), "DesignResult for an objective of 3 values")
     # a maximum searched as a negative minimum: the starts near the best are counted (the count
     # was written for Eq. 5's positive values, `v ≤ 1.01·value`, and gave 0 here)
-    rn = design(p -> bowl(p) - 10, m; acquisition = acq, shared = (:TR,), starts = 2, rng = MersenneTwister(1))
+    rn = design(x -> bowl(x) - 10, lo, hi; starts = 2, rng = MersenneTwister(1))
     @test occursin("2 starts, 2 within 1% of the best", sprint(show, MIME("text/plain"), rn))
-    # a constraint moves the optimum onto it: offset₁ ≤ 5 kHz
-    rc = design(bowl, m; acquisition = acq, shared = (:TR,), constraints = p -> 5e3 - p.offset[1],
-                starts = 2, rng = MersenneTwister(2))
-    @test rc.protocol.offset[1] ≈ 5e3 rtol = 1e-5
-    @test rc.rounded.offset == rc.protocol.offset && rc.rounded_value == rc.value  # round = nothing
-    # NaN where a protocol is no good reads as Inf; a broken constraint is Inf
-    d = ObjectiveDesign(p -> p.B1e[1] > 10 ? NaN : bowl(p), m; acquisition = acq)
-    @test d([7e3, 11.0, 0.045, 0.045, 0.045]) == Inf
-    @test d(m) == bowl(m)                                  # a protocol given as a model
-    @test startswith(sprint(show, d), "ObjectiveDesign(QMTYarnykh, 3 images: offset[1] ∈ [1000.0, 20000.0]")
+    # a constraint moves the optimum onto it, offset ≤ 5 kHz; it is checked first, so f is never
+    # called where it is broken (this f would throw there: a rule f's protocol's constructor
+    # refuses, as pulsed MT's TR ≥ tm + ts, is safe as a constraint)
+    rc = design(x -> x[1] > 5e3 ? error("f called where the constraint is broken") : bowl(x), lo, hi;
+                constraints = x -> 5e3 - x[1], starts = 2, rng = MersenneTwister(2))
+    @test rc.protocol[1] ≈ 5e3 rtol = 1e-5
+    @test rc.rounded == rc.protocol && rc.rounded_value == rc.value     # round = nothing by default
+    # the start is one member of the first population: here the minimum itself, so one
+    # generation finds 0; NaN where a protocol is no good reads as Inf
+    rs = design(x -> x[2] > 10 ? NaN : bowl(x), lo, hi; start = [7e3, 3.3, 0.045], starts = 1,
+                generations = 1, polish = false, rng = MersenneTwister(3))
+    @test rs.value == 0
+    @test EQUIP._rank(rs.design, [7e3, 11.0, 0.045]) == (0.0, Inf)
     # the error paths, each naming what it is about
-    @test occursin("give `acquisition`", msg(() -> design(bowl, m)))
-    @test occursin("`lineshape` is not a per-image", msg(() -> design(bowl, m; acquisition = (lineshape = (0, 1),))))
-    @test occursin("`offset`'s entry 2", msg(() -> design(bowl, m; acquisition = (offset = [(1e3, 2e3), (5e3, 1e3), 0.0],))))
-    @test occursin("`round`: `TR`", msg(() -> design(bowl, m; acquisition = (offset = (1e3, 2e4),), round = (TR = 0.001,))))
+    @test occursin("value 2's bounds", msg(() -> design(bowl, [1e3, 5.0], [2e3, 1.0])))
+    @test occursin("have 2 and 3 values", msg(() -> design(bowl, [1e3, 1.0], hi)))
+    @test occursin("`start` has 2", msg(() -> design(bowl, lo, hi; start = [7e3, 3.3])))
+    @test occursin("one per value (3)", msg(() -> design(bowl, lo, hi; round = [100, 0.1])))
 end

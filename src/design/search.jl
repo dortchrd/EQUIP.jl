@@ -22,12 +22,13 @@
 
 What [`design`](@ref) returns:
 
-- `protocol`: the best protocol found, a model (for `ProtocolDesign`, points sorted by the
-  first varied field; for an objective of your own, the images in their order), and `value`,
-  the objective there
-- `rounded` and `rounded_value`: the same protocol rounded (to the ms by default for a fit's
-  errors, `ProtocolDesign`; as `round` says for an objective of your own) and its objective: of the ways to round each value down or up, the best, since rounding each to the
-  nearest step can raise one of the scenarios that tie at the optimum
+- `protocol`: the best protocol found, a model, points sorted by the first varied field (for
+  an objective of your own, `design(f, lower, upper)`: the values x), and `value`, the
+  objective there
+- `rounded` and `rounded_value`: the same rounded (to the ms by default for a fit's errors,
+  `ProtocolDesign`; as `round` says for an objective of your own) and its objective: of the
+  ways to round each value down or up, the best, since rounding each to the nearest step can
+  raise one of the scenarios that tie at the optimum
 - `x`: the best values as the search saw them (the varied fields one after the other)
 - `starts`: every start's best value, in order, so their spread shows how reliable the search
   is; `evaluations` (all starts together) and `time` (s)
@@ -63,8 +64,7 @@ line's `equip design`.)
 - `popsize`: the population of each start (default 10 per variable); `generations`: at most
   this many, fewer when the population has converged (its values within 1e-6 of each other).
 - `polish`: Nelder–Mead after differential evolution.
-- `round`: the step the result is rounded to (s), or `nothing`; or steps by field,
-  `(TI = 0.001, TD = 0.005)`.
+- `round`: the step the result is rounded to (s), or `nothing`.
 
 ```julia
 r = design(d; starts = 24, rng = MersenneTwister(1))
@@ -72,7 +72,7 @@ r.protocol, r.value            # the best protocol and its Eq. 5
 r.rounded, r.rounded_value     # rounded to the ms
 ```
 """
-function design(d::Union{ProtocolDesign,ObjectiveDesign}; starts::Integer = 2 * Threads.nthreads(),
+function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 2 * Threads.nthreads(),
                 rng::AbstractRNG = Random.default_rng(),
                 popsize::Integer = 10 * length(d.lower), generations::Integer = 1000,
                 polish::Bool = true, round = _defaultround(d))
@@ -80,7 +80,7 @@ function design(d::Union{ProtocolDesign,ObjectiveDesign}; starts::Integer = 2 * 
     popsize >= 4 || throw(ArgumentError("`popsize` must be at least 4 (a trial uses three others)"))
     t0 = time()
     seeds = [rand(rng, UInt64) for _ in 1:starts]
-    x0 = _x(d, d.model)
+    x0 = _start(d)
     # One task per start, each with its own copy of the design (buffers) and random stream.
     tasks = [Threads.@spawn _onestart(copy(d), Xoshiro(seeds[i]), i == 1 ? x0 : nothing,
                                       popsize, generations, polish) for i in 1:starts]
@@ -99,40 +99,6 @@ function design(m::MRIModel, scenarios; starts::Integer = 2 * Threads.nthreads()
                 rng::AbstractRNG = Random.default_rng(), popsize = nothing,
                 generations::Integer = 1000, polish::Bool = true, round = 0.001, kwargs...)
     d = ProtocolDesign(m, scenarios; kwargs...)
-    return design(d; starts, rng, popsize = something(popsize, 10 * length(d.lower)),
-                  generations, polish, round)
-end
-
-"""
-    design(f, m; acquisition, shared = (), constraints = nothing, starts, rng, popsize,
-           generations = 1000, polish = true, round = nothing) -> DesignResult
-
-Search the protocol that minimizes an objective of your own, `f(p)` for a candidate protocol
-`p` (a model like `m`, its `acquisition` fields varied: [`ObjectiveDesign`](@ref)), with the
-same search as for a fit's errors: differential evolution, then Nelder–Mead, `starts` starts on
-threads. `round`: the result's step per field, `(offset = 100, B1e = 0.1)` (Hz, µT), or one for
-every variable; `nothing` (the default) keeps the values as found. The protocol's images keep
-their order.
-
-```julia
-# MTR's CNR between white matter and a lesion, per √(scan time): one MT image, its reference
-# with the MT pulse off, TR and the flip angle shared, a SAR limit
-m = QMTYarnykh(offset = [2e3, 0.0], B1e = [6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
-function f(p)
-    g(y) = mtr(p, y).mtr[1]
-    a, b = propagate(p, wm, g; snr = 800), propagate(p, lesion, g; snr = 800)
-    return -abs(a.truth - b.truth) / sqrt(a.sd^2 + b.sd^2) / sqrt(sum(p.TR))
-end
-r = design(f, m; acquisition = (offset = [(1e3, 20e3), 0.0], B1e = [(1.0, 12.0), 0.0],
-                                TR = (0.02, 0.1), FA = (3.0, 30.0)), shared = (:TR, :FA),
-           constraints = p -> 25.6 - p.B1e[1]^2 * p.tm[1] / p.TR[1], round = (offset = 100, B1e = 0.1))
-r.rounded, -r.rounded_value        # the protocol, its CNR per √s
-```
-"""
-function design(f::Function, m::MRIModel; acquisition = nothing, shared = (), constraints = nothing,
-                starts::Integer = 2 * Threads.nthreads(), rng::AbstractRNG = Random.default_rng(),
-                popsize = nothing, generations::Integer = 1000, polish::Bool = true, round = nothing)
-    d = ObjectiveDesign(f, m; acquisition, shared, constraints)
     return design(d; starts, rng, popsize = something(popsize, 10 * length(d.lower)),
                   generations, polish, round)
 end
@@ -301,23 +267,20 @@ function _rounded(d, x, round)
     return best, sbest, n
 end
 
-# Each variable's rounding step from `round`: one number for all, or by field (a named tuple:
-# the fields not named are kept as found)
+# Each value's rounding step from `round`: one number for all; for an objective of your own
+# (`design(f, lower, upper)`) also one per value, `nothing` to keep that value as found
 function _roundsteps(d, round)
-    F = _varfields(d)
-    step(s, f) = s isa Real && isfinite(s) && s > 0 ? Float64(s) :
-        throw(ArgumentError("`round`: the step of `$f` must be a number > 0, got $(repr(s))"))
-    round isa Real && return Union{Nothing,Float64}[step(round, f) for f in F]
-    round isa NamedTuple || throw(ArgumentError("`round`: a step (one number for every value), " *
-        "steps by field, `(offset = 100, B1e = 0.1)`, or `nothing`"))
-    for f in keys(round)
-        f in F || throw(ArgumentError("`round`: `$f` is not a varied field ($(join(unique(F), ", ")))"))
-    end
-    return Union{Nothing,Float64}[haskey(round, f) ? step(round[f], f) : nothing for f in F]
+    D = length(d.lower)
+    step(s, j) = s === nothing ? nothing : s isa Real && isfinite(s) && s > 0 ? Float64(s) :
+        throw(ArgumentError("`round`: value $j's step must be a number > 0 (or nothing), got $(repr(s))"))
+    round isa Real && return Union{Nothing,Float64}[step(round, j) for j in 1:D]
+    d isa VectorObjective && round isa AbstractVector && length(round) == D &&
+        return Union{Nothing,Float64}[step(round[j], j) for j in 1:D]
+    throw(ArgumentError("`round`: a step (one number for every value)" *
+        (d isa VectorObjective ? ", one per value ($D)" : "") * ", or `nothing`; got $(repr(round))"))
 end
-# Each variable's field, for ProtocolDesign: its varied fields, one value per point unless shared
-_varfields(d::ProtocolDesign{N,V}) where {N,V} = reduce(vcat, (fill(f, d.shared[j] ? 1 : N) for (j, f) in enumerate(V)))
 _defaultround(::ProtocolDesign) = 0.001
+_start(d::ProtocolDesign) = _x(d, d.model)          # the protocol given, as the search's values
 
 # -------------------------------------------------------------------------------------------------
 # The result: the protocol as a plain model, points sorted
@@ -334,16 +297,21 @@ function _sortedprotocol(d::ProtocolDesign{N,V,W}, x) where {N,V,W}
 end
 
 function Base.show(io::IO, ::MIME"text/plain", r::DesignResult)
-    d = r.design
     f(x) = string(round(x; sigdigits = 6))
     good = count(v -> v - r.value <= 0.01 * abs(r.value), r.starts)    # (a negative value too: a maximum, negated)
-    print(io, "DesignResult for ", nameof(typeof(r.protocol)), ", ", nobs(r.protocol), " points: ",
-          "value ", f(r.value), " (rounded: ", f(r.rounded_value), "); ", length(r.starts),
-          " starts, ", good, " within 1% of the best; ", r.evaluations, " evaluations, ",
+    model = r.protocol isa MRIModel
+    print(io, "DesignResult for ", model ? "$(nameof(typeof(r.protocol))), $(nobs(r.protocol)) points" :
+          "an objective of $(length(r.x)) values", ": value ", f(r.value), " (rounded: ", f(r.rounded_value), "); ",
+          length(r.starts), " starts, ", good, " within 1% of the best; ", r.evaluations, " evaluations, ",
           string(round(r.time; sigdigits = 3)), " s")
-    names = [n for n in fieldnames(typeof(r.rounded)) if getfield(r.rounded, n) isa AbstractVector{<:Real}]
-    print(io, "\n  rounded:  ", join(("$n = " * _acqvalue(getfield(r.rounded, n)) for n in names), ", "))
-    print(io, "\n  found:    ", join(("$n = " * _acqvalue(getfield(r.protocol, n)) for n in names), ", "))
+    if model
+        names = [n for n in fieldnames(typeof(r.rounded)) if getfield(r.rounded, n) isa AbstractVector{<:Real}]
+        print(io, "\n  rounded:  ", join(("$n = " * _acqvalue(getfield(r.rounded, n)) for n in names), ", "))
+        print(io, "\n  found:    ", join(("$n = " * _acqvalue(getfield(r.protocol, n)) for n in names), ", "))
+    else
+        print(io, "\n  rounded:  x = ", _acqvalue(r.rounded), "\n  found:    x = ", _acqvalue(r.protocol))
+    end
 end
 Base.show(io::IO, r::DesignResult) =
-    print(io, "DesignResult(", nameof(typeof(r.protocol)), ", value ", round(r.value; sigdigits = 6), ")")
+    print(io, "DesignResult(", r.protocol isa MRIModel ? nameof(typeof(r.protocol)) : "values", ", value ",
+          round(r.value; sigdigits = 6), ")")

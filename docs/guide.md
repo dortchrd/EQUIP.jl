@@ -463,61 +463,41 @@ image's edge), negative or not finite, and outside `mask`. Nothing is clamped: i
 no MT effect (CSF), noise makes MTR negative about half the time, and keeping those values keeps
 a region's mean unbiased.
 
-With a qMT acquisition (`QMTYarnykh`, `QMTRamani`, `QMTMAMT`, `QMTCW`), `mtr` finds the
-references and gives one MTR for every MT image, from data (the images along the last dimension,
-as for `fit`) or predicted for a tissue from the model's noise-free signals:
+With an acquisition's images, every image against the reference, named by its index (which
+image is the reference is the protocol's; you know it): one voxel's images as a vector, or maps
+with the images along the last dimension, as for `fit`. The result keeps the images' order
+(image j's MTR at index j; the reference's own is 0).
 
 ```julia
-M = mtr(m, data; reference = :maxoffset, mask = brain)   # M.mtr[:, :, :, k]: image M.image[k]
-p = mtr(m, θ; reference = :maxoffset)                    # predicted: p.mtr, p.offset, p.B1e
+mtr(signal(m, θ); reference = 13)                 # each image's MTR, predicted for a tissue
+M = mtr(data; reference = 13, mask = brain)       # maps: M[:, :, :, j] is image j's MTR
+M = mtr(data; reference = [13, 26])               # against the mean of two (±100 kHz, say)
 ```
 
-- **Which images are references**: an image with the MT pulse off always is one. Others only
-  when named: `reference = :maxoffset` (at each power, the images at the largest |offset|, e.g.
-  ±100 kHz; not a power's only image), their indices (`reference = [13, 26]`), or a Bool per
-  image (`reference = m.offset .>= 50e3`). Not the largest offset by default: in a protocol
-  without a reference it is a data point (a Z-spectrum ending at 16 kHz is 15% saturated there at
-  8 µT, in white matter).
-- **Pairing**: each MT image is divided by the mean of its references acquired as it was but for
-  the offset (the same MT pulse, TR and flip angle: one reference per power, as sequence
-  constraints often make them); if it has none, by those with the MT pulse off at its TR and flip
-  angle; if none, it is an error naming the image.
-- The result, an `MTRResult`: `mtr` (the values or maps), and per MT image `image` (its index),
-  `offset`, its power (`B1e`, or `B1cw`) and `reference` (the images it was divided by).
-- `writemaps(prefix, M, info)` writes the maps as one file, `prefix * "MTRmap.nii.gz"` (BIDS
-  qMRI's name), a volume per MT image, in the data's geometry. Its sidecar records the model,
-  the acquisition, the references' rule and, per volume (`"Volumes"`), the image, its offset, its
-  power and the references it was divided by. For MATLAB data, `MTRmap.mat` and `MTRmap.json`.
+With a reference per MT power, one call per reference. Write the maps as any array, with
+`writeimage` (MRImages).
 
 **MTR's errors, from the images.** MTR is not fitted, so its errors come from the images' own
-noise, not from a fit's covariance: `propagate` and `montecarlo` take a model, a tissue and any
-function `g` of one voxel's images, and give that function's errors.
+noise, not from a fit's covariance: `propagate` takes a model, a tissue and any function `g` of
+one voxel's images (a number or a vector), and gives that function's errors by the delta method
+(as `propagate(c, g)` does for a function of a fit's parameters).
 
 ```julia
-g(y) = mtr(m, y; reference = :maxoffset).mtr          # every MT image's MTR, from one voxel's images
-e = propagate(m, θ, g; snr = 800)                     # e.truth, e.sd, e.cov (between MT images)
-e.sensitivity.PSR                                     # ∂MTR/∂PSR, each MT image's: the physics
-propagate(m, θ, g; snr = 800, secondorder = true)     # the ratio's bias too
-propagate(m, θ, g; snr = 800, uncertain = (B1 = 0.05,))   # B1 across a region, uncorrected
-mc = montecarlo(m, θ, g; snr = 800, noise = :rician, n = 20_000)   # measured: mc.bias, mc.se, mc.predicted
+g(y) = mtr(y; reference = 3)[1:2]                 # images 1 and 2 against image 3
+e = propagate(m, θ, g; snr = 800)                 # e.truth, e.sd, e.cov (between the MT images)
+e.sensitivity.PSR, e.sensitivity.B1               # ∂MTR/∂PSR, ∂MTR/∂B1: the physics
 ```
 
-- By the delta method: SD and covariance ∇g·Σ·∇gᵀ, Σ the noise model's (`snr` relative to M0f,
-  `σ`, `Σ`, `averages`). For one MT image against one reference, SD = (σ/S_ref)·√(1 + (S/S_ref)²).
-  MTRs sharing a reference are correlated, which `cov` gives (an MTR asymmetry's error, a CNR
-  across offsets).
-- `secondorder = true`: the noise's own bias, ½·tr(∇²g·Σ); for MTR, −S·σ²/S_ref³ (a ratio's).
-  Measured against 100,000 copies at a reference SNR of 25: within 1.1 standard errors; at a
-  reference SNR of 5 it falls short (−0.018 predicted, −0.021 measured), and with Rician noise
-  the magnitude floor adds more (−0.057): there, `montecarlo` is the reference.
-- `sensitivity`: ∂g/∂p for every parameter of the tissue given as a number, through the model
-  (how MTR moves with PSR, with B1).
-- `uncertain`: a parameter of the tissue known only to within an SD, B1 across a region with no
-  correction, adds (∂g/∂B1)²·sd² (correlated inputs as for `crlb`). Not the same as `crlb`'s
-  uncertain inputs (a value the fit assumes, measured with an error): MTR assumes nothing, so the
-  SD is how much what the scan measures moves with the true B1.
-
-Next (docs/design.md, roadmap item 5): choosing a protocol by MTR's SNR or CNR efficiency.
+- SD and covariance ∇g·Σ·∇gᵀ, Σ the noise model's (`snr` relative to M0f, `σ`, `Σ`,
+  `averages`). For one MT image against one reference, SD = (σ/S_ref)·√(1 + (S/S_ref)²). MTRs
+  sharing a reference are correlated, which `cov` gives (an MTR asymmetry's error, a CNR across
+  offsets). Checked against 100,000 simulated copies at a reference SNR of 25: the SDs within
+  2%. The ratio's own bias, −S·σ²/S_ref³, is about 1% of its SD there, and not given; at low SNR
+  (a reference SNR near 5), or with Rician noise, simulate: `simulate(m, θ; snr, noise, n)`
+  and the same `g` on each copy.
+- `sensitivity`: ∂g/∂p for every parameter of the tissue given as a number, through the model:
+  how MTR moves with PSR, or with B1. A B1 known only to within σ_B1 gives MTR an error of
+  |∂MTR/∂B1|·σ_B1, which an objective adds to the SD in quadrature.
 
 ## Writing a model
 
@@ -1236,26 +1216,28 @@ r.rounded, r.rounded_value      # to the ms: 0.243312
 ### An objective of your own: MTR's CNR efficiency
 
 `ProtocolDesign` judges a protocol by a fit's errors. For a quantity calculated from the images
-(MTR), or anything else, give the objective yourself: `design(f, m; acquisition, ...)` searches
-`f(p)` (a number to minimize) over candidate protocols `p`, with the same search. Each varied
-field takes its bounds for every image, `(lo, hi)`, or one entry per image, a range to vary or
-a number to keep, so that an MTR protocol's reference stays where it is; `shared` gives a
-field's varied entries one value; `constraints` as above; `round` by field (none by default).
-The images keep their order.
+(MTR), or anything else, give the objective yourself: `design(f, lower, upper)` searches `f(x)`
+(a number to minimize) over the values x within the bounds, with the same search. `f` builds its
+protocol from x with the model's own constructor, so which values vary, which are shared between
+images and which stay put is plain code; `constraints(x)` (values that must all be ≥ 0) are
+checked first, and `f` is called only where they hold; `start`, a point the search includes;
+`round`, a step per value (none by default). The result's `protocol` and `rounded` are x.
 
 ```julia
 # MTR's CNR between white matter and a lesion per √(scan time): one MT image and its MT-off
-# reference, TR and the flip angle shared (the reference's readout the MT image's), a SAR limit
-function cnrefficiency(p)
-    g(y) = mtr(p, y).mtr[1]
+# reference, one TR and flip angle for both (the reference's readout the MT image's), a SAR limit
+protocol(x) = QMTYarnykh(offset = [x[1], 0.0], B1e = [x[2], 0.0], tm = 0.012, ts = 0.002, TR = x[3], FA = x[4])
+function cnrefficiency(x)
+    p = protocol(x)
+    g(y) = mtr(y[1], y[2])
     a, b = propagate(p, wm, g; snr = 800), propagate(p, lesion, g; snr = 800)
-    return abs(a.truth - b.truth) / sqrt(a.sd^2 + b.sd^2) / sqrt(2 * p.TR[1])
+    return abs(a.truth - b.truth) / sqrt(a.sd^2 + b.sd^2) / sqrt(2 * x[3])
 end
-m = QMTYarnykh(offset = [2e3, 0.0], B1e = [6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
-r = design(p -> -cnrefficiency(p), m;                 # a maximum, searched as a negative minimum
-           acquisition = (offset = [(2e3, 20e3), 0.0], B1e = [(1.0, 12.0), 0.0], TR = (0.02, 0.1), FA = (3.0, 30.0)),
-           shared = (:TR, :FA), constraints = p -> 25.6 - p.B1e[1]^2 * p.tm[1] / p.TR[1],
-           round = (offset = 100, B1e = 0.1, TR = 0.001, FA = 0.5))
+r = design(x -> -cnrefficiency(x), [2e3, 1.0, 0.02, 3.0], [20e3, 12.0, 0.1, 30.0];   # a maximum, negated
+           start = [2e3, 6.0, 0.030, 10.0],
+           constraints = x -> [25.6 - x[2]^2 * 0.012 / x[3], x[3] - 0.014],         # SAR; TR ≥ tm + ts
+           round = [100, 0.1, 0.001, 0.5])
+protocol(r.rounded), -r.rounded_value
 ```
 
 examples/mtr_design.jl runs it (illustrative tissues; 3 s): 2 kHz, 6.5 µT, TR 20 ms, 13°, at
@@ -1263,8 +1245,8 @@ the SAR limit, a CNR per √s of 31.0 against 25.6 for 2 kHz, 6 µT, TR 30 ms, 1
 TR end on their lower bounds; allowed down to 1 kHz the search goes there (32.1), where
 Yarnykh's model is least exact: at 1-2 kHz its signal is 5-79% above `QMTMAMT`'s (the
 two-pool Bloch equations), so these optima are to be checked with that model before they are
-relied on. The objective is called from several threads at once (a start
-each): it must not share buffers between calls.
+relied on. The objective is called from several threads at once (a start each): it must not
+share buffers between calls.
 
 ## Data files
 

@@ -1,144 +1,103 @@
 # =================================================================================================
-# ObjectiveDesign: a protocol search for an objective of your own
+# A protocol search for an objective of your own
 #
-#   design(f, m; acquisition, shared, constraints, round)   f(p) → a number to minimize, p a
-#                                                            candidate protocol (a model)
+#   design(f, lower, upper; start, constraints, round)   f(x) → a number to minimize, x a vector
+#                                                        of acquisition values within the bounds
 #
 # ProtocolDesign's objective is Eq. 5, a fit's errors from crlb; some protocols are judged by
-# something else: MTR's CNR between two tissues per √(scan time), from `propagate(m, θ, g)`
-# (the owner, 2026-11-27: "we often want to optimize SNR efficiency or CNR efficiency for MTR
-# for a given pulse sequence"; docs/design.md, item 5). The search is the same (search.jl:
-# differential evolution, then Nelder–Mead, starts on threads, feasibility first); only the
-# objective is the user's.
+# something else: MTR's CNR between two tissues per √(scan time), from `propagate(m, θ, g)` (the
+# owner, 2026-11-27: "we often want to optimize SNR efficiency or CNR efficiency for MTR for a
+# given pulse sequence"; docs/design.md, item 5). The search is the same (search.jl:
+# differential evolution, then Nelder–Mead, starts on threads, feasibility first); the objective
+# and the protocol are the user's. f builds its candidate protocol from x with the model's keyword
+# constructor, so the model checks it, and which values vary, which are shared between images and
+# which are kept is plain code in f. (Trimmed 2026-11-28 from `ObjectiveDesign`, which took them
+# as a specification by field and image, and built candidates without the constructor's checks;
+# on branch `mtr`.)
 #
-# The protocol space: `acquisition` names the fields to vary, each with its bounds, (lo, hi) for
-# every image, or one entry per image, a range to vary or a number to keep (an MTR protocol's
-# reference stays where it is: `offset = [(1e3, 20e3), 100e3]`). With `shared = (:TR,)` a
-# field's varied entries take one value. Not sorted after the search, as ProtocolDesign's are:
-# the objective may depend on the images' order (a reference given by its index).
-#
-# Not allocation-free, as ProtocolDesign is (its kernel): the objective is the user's code, and
-# a few tens of microseconds an evaluation is fast enough for a search of a few variables.
+# `constraints(x)`: values that must all be ≥ 0, checked before f is called (feasibility first,
+# as ProtocolDesign's), so f is called only where they hold: a rule the protocol's constructor
+# would refuse (TR ≥ tm + ts) is a constraint, and f never sees it broken. Not allocation-free,
+# as ProtocolDesign is: the objective is the user's code.
 # =================================================================================================
 
-"""
-    ObjectiveDesign(f, m; acquisition, shared = (), constraints = nothing)
-
-A protocol search's objective of your own: `f(p)`, a number to minimize, for a candidate
-protocol `p` (a model like `m`, its `acquisition` fields varied). [`design`](@ref)`(f, m; ...)`
-makes one and searches it; `d(p)` evaluates it.
-
-- `acquisition`: the fields to vary with their bounds, `(lo, hi)` for every image, or one entry
-  per image, `(lo, hi)` to vary it or a number to keep it (`offset = [(1e3, 20e3), 100e3]`: the
-  MT image's offset varied, the reference's kept)
-- `shared`: fields whose varied entries take one value (`shared = (:TR, :FA)`)
-- `constraints`: a function of the protocol whose values must all be ≥ 0 (a SAR limit:
-  `p -> 25.6 .- p.B1e .^ 2 .* p.tm ./ p.TR`), or `nothing`
-
-`f` may return `Inf` (or `NaN`, read as `Inf`) where a protocol is no good. The search calls it
-from several threads at once (a start each): it must not share buffers between calls.
-"""
-struct ObjectiveDesign{F,M<:MRIModel,C}
+# The objective as the search takes it: f, its bounds, a start (or none) and the constraints
+struct VectorObjective{F,C}
     f::F
-    model::M
-    fields::Vector{Symbol}         # each variable's field,
-    entries::Vector{Vector{Int}}   #   and the entries (images) it sets
     lower::Vector{Float64}
     upper::Vector{Float64}
+    start::Union{Nothing,Vector{Float64}}
     constraints::C
 end
 
-function ObjectiveDesign(f, m::MRIModel; acquisition = nothing, shared = (), constraints = nothing)
-    acquisition === nothing && throw(ArgumentError("give `acquisition`, the fields to vary with their " *
-        "bounds: `acquisition = (offset = (1e3, 20e3),)`, or one entry per image, `offset = [(1e3, 20e3), 100e3]`"))
-    acquisition = _byname(acquisition, "acquisition", "(offset = (1e3, 20e3),)")
-    isempty(acquisition) && throw(ArgumentError("`acquisition`: give at least one field to vary"))
-    N = nobs(m)
-    names = fieldnames(typeof(m))
-    bounds(b) = b isa Tuple{Real,Real} && isfinite(b[1]) && isfinite(b[2]) && b[1] < b[2]
-    fields, entries, lower, upper = Symbol[], Vector{Int}[], Float64[], Float64[]
-    for f_ in shared
-        haskey(acquisition, f_) || throw(ArgumentError("`shared`: `$f_` is not in `acquisition`"))
-    end
-    for (f_, b) in pairs(acquisition)
-        f_ in names || throw(ArgumentError("`acquisition`: $(nameof(typeof(m))) has no field `$f_`; " *
-            "its fields are $(join(names, ", "))"))
-        getfield(m, f_) isa AbstractVector{<:Real} && length(getfield(m, f_)) == N ||
-            throw(ArgumentError("`acquisition`: `$f_` is not a per-image field (a vector of $N numbers)"))
-        spec = b isa AbstractVector ? b : fill(b, N)          # one entry per image
-        length(spec) == N || throw(DimensionMismatch("`acquisition`: `$f_` has $(length(spec)) entries for $N images"))
-        varied = Int[]
-        for (j, s) in enumerate(spec)
-            s isa Real && continue                            # kept: the protocol's own value below
-            bounds(s) || throw(ArgumentError("`acquisition`: `$f_`'s entry $j: a range (lower, upper), " *
-                                             "finite, lower < upper, or a number to keep"))
-            push!(varied, j)
-        end
-        isempty(varied) && throw(ArgumentError("`acquisition`: `$f_` has no entry to vary"))
-        groups = f_ in shared ? [varied] : [[j] for j in varied]
-        for g in groups
-            lo, hi = maximum(j -> spec[j][1], g), minimum(j -> spec[j][2], g)   # shared: the common range
-            lo < hi || throw(ArgumentError("`acquisition`: `$f_`'s shared entries have no common range"))
-            push!(fields, f_); push!(entries, g); push!(lower, lo); push!(upper, hi)
-        end
-    end
-    # the kept entries take the values given in `acquisition` (numbers), the rest m's own
-    base = deepcopy(m)
-    for (f_, b) in pairs(acquisition)
-        b isa AbstractVector || continue
-        v = getfield(base, f_)
-        for (j, s) in enumerate(b)
-            s isa Real && (v[j] = s)
-        end
-    end
-    d = ObjectiveDesign(f, base, fields, entries, lower, upper, constraints)
-    d(base)                         # once, so a mistake in f or the constraints shows here
-    return d
-end
-
-# The protocol for the values x: a copy of the model with each variable's entries set. The
-# fields go back to the model's positional constructor (`W(...)`) in order, as ProtocolDesign's.
-function _protocol(d::ObjectiveDesign, x::AbstractVector)
-    m = d.model
-    fs = Dict{Symbol,Vector{Float64}}()
-    for (k, f) in enumerate(d.fields)
-        v = get!(() -> Float64.(collect(getfield(m, f))), fs, f)
-        for j in d.entries[k]
-            v[j] = x[k]
-        end
-    end
-    W = Base.typename(typeof(m)).wrapper
-    return W((haskey(fs, n) ? fs[n] : getfield(m, n) for n in fieldnames(typeof(m)))...)
-end
-
-"""
-    (d::ObjectiveDesign)(x) -> Float64
-    (d::ObjectiveDesign)(p::MRIModel) -> Float64
-
-The objective at the values `x` (the variables in `acquisition`'s order) or at a protocol `p`:
-`Inf` where a constraint is broken, or where `f` gives `Inf` or `NaN`.
-"""
-(d::ObjectiveDesign)(x::AbstractVector{<:Real}) = _objective(_rank(d, x))
-(d::ObjectiveDesign)(p::MRIModel) = _objective(_rank(d, p))
-_rank(d::ObjectiveDesign, x::AbstractVector{<:Real}) = _rank(d, _protocol(d, x))
-function _rank(d::ObjectiveDesign, p::MRIModel)
-    v = _violation(d.constraints, p)
+# (how much the constraints are broken, the objective): the search's order, as ProtocolDesign's;
+# f only where the constraints hold, NaN read as Inf
+function _rank(d::VectorObjective, x::AbstractVector{<:Real})
+    v = _violation(d.constraints, x)
     v > 0 && return (v, Inf)
-    y = Float64(d.f(p))
+    y = Float64(d.f(x))
     return (0.0, isnan(y) ? Inf : y)
 end
 
-# The search's other needs: a copy per start (nothing to copy: the objective holds no buffers of
-# EQUIP's), the protocol's own values as x, and the result's protocol (in the images' order)
-Base.copy(d::ObjectiveDesign) = d
-_x(d::ObjectiveDesign, m) = clamp.([Float64(getfield(m, f)[first(d.entries[k])]) for (k, f) in enumerate(d.fields)],
-                                   d.lower, d.upper)
-_sortedprotocol(d::ObjectiveDesign, x) = _protocol(d, x)
-_varfields(d::ObjectiveDesign) = d.fields
-_defaultround(::ObjectiveDesign) = nothing
+# The search's other needs: a copy per start (nothing to copy: no buffers of EQUIP's), the start,
+# the result's protocol (the values themselves), no rounding unless asked
+Base.copy(d::VectorObjective) = d
+_start(d::VectorObjective) = d.start
+_sortedprotocol(d::VectorObjective, x) = copy(x)
+_defaultround(::VectorObjective) = nothing
 
-function Base.show(io::IO, d::ObjectiveDesign)
-    b(k) = "$(d.fields[k])[$(join(d.entries[k], ","))] ∈ [$(d.lower[k]), $(d.upper[k])]"
-    print(io, "ObjectiveDesign(", nameof(typeof(d.model)), ", ", nobs(d.model), " images: ",
-          join((b(k) for k in eachindex(d.fields)), ", "), ")")
+"""
+    design(f, lower, upper; start = nothing, constraints = nothing, round = nothing,
+           starts = 2 * Threads.nthreads(), rng, popsize, generations = 1000, polish = true) -> DesignResult
+
+Search the values x within `lower` and `upper` (one bound each) that minimize an objective of
+your own, `f(x)` (a number; `Inf` or `NaN` where a protocol is no good), with the same search
+as for a fit's errors: differential evolution, then Nelder–Mead, `starts` starts on threads. `f`
+builds its candidate protocol from x, with the model's keyword constructor.
+
+- `constraints`: a function of x whose values must all be ≥ 0, checked first: f is called only
+  where they hold (a SAR limit; TR ≥ tm + ts, which the pulsed-MT models' constructor checks)
+- `start`: a point that the first start's population includes (today's protocol, say)
+- `round`: the result's step, one number for every value or one per value (`nothing` keeps
+  that value as found); `nothing` by default
+- the result's `protocol` and `rounded` are the values x (`r.rounded`, `-r.rounded_value` for a
+  maximum searched as a negative minimum)
+
+`f` is called from several threads at once (a start each): it must not share buffers between
+calls.
+
+```julia
+# MTR's CNR between two tissues per √s: x = (offset, B1e, TR, FA), one MT image and its
+# MT-off reference at one TR and flip angle
+protocol(x) = QMTYarnykh(offset = [x[1], 0.0], B1e = [x[2], 0.0], tm = 0.012, ts = 0.002, TR = x[3], FA = x[4])
+function cnrefficiency(x)
+    p = protocol(x)
+    g(y) = mtr(y[1], y[2])
+    a, b = propagate(p, wm, g; snr = 800), propagate(p, lesion, g; snr = 800)
+    return abs(a.truth - b.truth) / sqrt(a.sd^2 + b.sd^2) / sqrt(2 * x[3])
+end
+r = design(x -> -cnrefficiency(x), [2e3, 1.0, 0.02, 3.0], [20e3, 12.0, 0.1, 30.0];
+           constraints = x -> [25.6 - x[2]^2 * 0.012 / x[3], x[3] - 0.014],   # SAR; TR ≥ tm + ts
+           round = [100, 0.1, 0.001, 0.5])
+protocol(r.rounded), -r.rounded_value
+```
+"""
+function design(f, lower::AbstractVector{<:Real}, upper::AbstractVector{<:Real}; start = nothing,
+                constraints = nothing, round = nothing, starts::Integer = 2 * Threads.nthreads(),
+                rng::AbstractRNG = Random.default_rng(), popsize = nothing,
+                generations::Integer = 1000, polish::Bool = true)
+    D = length(lower)
+    D >= 1 && length(upper) == D ||
+        throw(DimensionMismatch("design: `lower` and `upper` have $D and $(length(upper)) values"))
+    for j in 1:D
+        isfinite(lower[j]) && isfinite(upper[j]) && lower[j] < upper[j] ||
+            throw(ArgumentError("design: value $j's bounds must be finite, lower < upper; got $(lower[j]), $(upper[j])"))
+    end
+    start === nothing || length(start) == D ||
+        throw(DimensionMismatch("design: `start` has $(length(start)) values for $D bounds"))
+    lo, hi = Float64.(collect(lower)), Float64.(collect(upper))
+    s = start === nothing ? nothing : clamp.(Float64.(collect(start)), lo, hi)
+    d = VectorObjective(f, lo, hi, s, constraints)
+    _rank(d, something(s, (lo .+ hi) ./ 2))         # once, so a mistake in f or the constraints shows here
+    return design(d; starts, rng, popsize = something(popsize, 10 * D), generations, polish, round)
 end

@@ -52,10 +52,10 @@ errors/   scenario.jl: Scenario (a truth + the fit judged against it)
           derivatives.jl: crlb's pieces, allocation-free      crlb.jl: crlb, crlb! (bias, SD, RMSE)
           montecarlo.jl      compare.jl      diagnostics.jl: cond, cor, leakage
           propagate.jl: propagate(c, g)      sweep.jl: over SNR and true values; scenarios
-          images.jl (unmerged): a quantity calculated from the images, propagate(m, θ, g)
+          images.jl (unmerged): propagate(m, θ, g), a quantity calculated from the images (MTR)
   │
 design/   design.jl: ProtocolDesign (Eq. 5)      search.jl: design (DE, then Nelder–Mead)
-          objective.jl (unmerged): ObjectiveDesign, design(f, m)
+          objective.jl (unmerged): design(f, lower, upper), a search for an objective of your own
   │
 io/       encoding.jl: .bval/.bvec      data.jl: readdata, readmap      maps.jl: writemaps      tables.jl
 ```
@@ -109,13 +109,14 @@ dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directio
 | qMT | `QMTSIR`, `QMTSIREqualR1` (selective inversion recovery) | qmt/qmt_sir.jl | main |
 | | `QMTCW` (CW saturation; holds the family's parameters and R1f tie) | qmt/qmt_cw.jl | main |
 | | `QMTYarnykh`, `QMTRamani` (pulsed MT with SPGR) | qmt/qmt_spgr.jl | main |
-| | `QMTMAMT` (MAMT: the two-pool Bloch equations through the MT pulse) | qmt/qmt_spgr.jl | `mamt-proto` |
+| | `QMTMAMT` (MAMT: the two-pool Bloch equations through the MT pulse) | qmt/qmt_spgr.jl | `mamt-proto` (as `QMTSPGRPortnoy`), `mtr-trim` |
 | noise | `RicianMean(m)` (any model's Rician mean) | rician.jl | main |
 
 Time and rate forms are separate types (`T2Decay` calls `R2Decay`'s signal). The pulsed-MT models
 share one acquisition constructor (`_pulsedspgr`) and take Henkelman's parameters by delegation
 (`parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`). MTR is a calculation, not a
-model: `mtr` in qmt/mtr.jl (on `mtr` and `mamt-proto`, unmerged). Tissue presets (`TISSUES`, e.g.
+model: `mtr(S, Sref)` and `mtr(y; reference)` in qmt/mtr.jl (on `mtr-trim`, unmerged; the
+fuller version on `mtr`). Tissue presets (`TISSUES`, e.g.
 `SIR_WM_I`, `DKI_WM`) and protocols (`SIR_5POINT`, `SMT_PROTOCOLS`) are in src/sim/tissues.jl and
 the model files. The command line (`equip fit`) covers the relaxometry, diffusion (not SMT) and SIR models,
 not the CW or pulsed-MT ones, nor MTR (cli/src/models.jl).

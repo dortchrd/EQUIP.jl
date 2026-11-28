@@ -57,7 +57,7 @@ place and point to it from the others.
 - Examples, one per part, each under a minute: examples/fit_maps.jl (files to maps), crlb.jl,
   montecarlo.jl, protocol_design.jl (Dortch 2018 Table 2), sir_4point_range.jl and
   sir_wm_4point.jl (4-point SIR, CSV output), one_free_parameter.jl, compartments.jl,
-  directional_models.jl, dki.jl, mtr_design.jl (on `mtr`): `julia -t auto --project=.
+  directional_models.jl, dki.jl, mtr_design.jl (on `mtr-trim`): `julia -t auto --project=.
   examples/NAME.jl`
 - Benchmarks (ask first: Working agreements, below): the main paths' speed,
   `julia -t auto --project=. bench/speed.jl` (about 1–2 minutes); against LsqFit, NonlinearSolve
@@ -139,7 +139,9 @@ place and point to it from the others.
   values (compare fields); arrays with NaN compare with `isequal`; EQUIP does not export
   `sidecarpath` (`EQUIP.MRImages.sidecarpath`); every vector field of a model must have one value
   per image (a pulse shape is held as an `RFPulse`, as QMTSIR's pulse); a new qMT model joins the
-  unions `_MTMODELS` (mtnames.jl) and `_MTRMODELS` (mtr.jl); central differences on a signal made
+  union `_MTMODELS` (mtnames.jl); a model whose keyword constructor checks a rule between
+  acquisition fields (pulsed MT's TR ≥ tm + ts) adds an `_acquisitionviolation` method, which the
+  protocol search keeps (design.jl); central differences on a signal made
   by large matrix exponentials (QMTMAMT's) need steps of about 1e-4 of the value, not
   1e-6: the exponential's rounding (2.5e-13 at 100 kHz) swamps a smaller step's differences.
 - Run the file or group being changed while developing (`julia -t auto --project=test
