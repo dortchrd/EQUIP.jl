@@ -1118,6 +1118,9 @@ r.rounded, r.rounded_value      # to the ms: 0.243312
 
 - `d(x)`, x the varied values (the TIs, then the TDs), takes 11 µs here and allocates nothing:
   one cache per fit (the four tissues share one), the kernel once per scenario.
+- A model's own rules between acquisition fields are kept as constraints without being given:
+  for pulsed MT (`QMTSPGRYarnykh`, `QMTSPGRRamani`) TR ≥ tm + ts, so a search over TR does not
+  return a TR the MT pulse cannot fit in. Rules on one field (tm > 0) are the bounds' to keep.
 - In one call, `design(m, ss; snr = 200, acquisition, constraints, scantime, starts = 8, rng)`:
   `ProtocolDesign`'s keywords and the search's together, the objective made inside (as
   `fit(m, data)` is `init` then `fit!`). (`design` was `optimize_protocol` until 2026-11-09.)

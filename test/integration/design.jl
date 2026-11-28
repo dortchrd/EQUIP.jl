@@ -1,12 +1,13 @@
 # =================================================================================================
 # test/integration/design.jl: Protocol design: ProtocolDesign's objective (Eq. 5) at Dortch et al., MRM 2018, Table 2,
-# and design's search (named optimize_protocol until 2026-11-09).
+# and design's search (named optimize_protocol until 2026-11-09); a model's own acquisition rule
+# kept by the search (pulsed MT's TR ≥ tm + ts).
 #
 # Part of EQUIP's tests (test/runtests.jl runs it, after test/setup.jl). Alone, from the repository:
 #     julia -t auto --project=test test/runtests.jl design
 # =================================================================================================
 
-@testset "ProtocolDesign and design: Dortch 2018 Table 2 by search" begin
+@testset "ProtocolDesign and design: Dortch 2018 Table 2 by search; a model's own acquisition rule" begin
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
     tissues = (:SIR_WM_I, :SIR_WM_II, :SIR_GM, :SIR_lesion)
     # Eq. 5 with the MATLAB code's settings, as in the crlb tests: signed signal, t_FSE 0.3 s,
@@ -65,6 +66,20 @@
     x3 = design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x
     @test design(m4, s4; snr = 200, acquisition = space, scantime = st, constraints = g,
                  starts = 2, generations = 50, rng = MersenneTwister(3)).x == x3
+    # a model's own rule between acquisition fields, which bounds cannot express, kept by the
+    # search as a constraint: pulsed MT's TR ≥ tm + ts. The search builds its candidates with the
+    # model's positional constructor, which skips the keyword constructor's check: before
+    # 2026-11-28 a candidate with TR < tm + ts had finite signals, and this search returned
+    # TR = 5 ms for the 12-ms MT pulse as its optimum (Ramani's model: Yarnykh's rule and path)
+    θmt = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.0, R1m = 1.0, R1obs = 1.0, B1 = 1.0, B0 = 0.0)
+    mr = QMTSPGRRamani(offset = [2e3, 8e3, 0.0], B1e = [6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+    dr = ProtocolDesign(mr, [Scenario(QMTSPGRRamani, θmt; kmf = 20.0, T2f = 0.04, T2m = 12e-6)]; snr = 800,
+                        acquisition = (TR = (0.005, 0.1),), shared = (:TR,), scantime = p -> sum(p.TR))
+    @test isfinite(dr([0.030])) && dr([0.010]) == Inf
+    allocs(dr, [0.030])
+    @test_noalloc allocs(dr, [0.030]) == 0
+    rr = design(dr; starts = 2, generations = 60, rng = MersenneTwister(1))
+    @test all(p -> all(p.TR .>= p.tm .+ p.ts), (rr.protocol, rr.rounded))
     s = sprint(show, MIME"text/plain"(), r4)
     @test startswith(s, "DesignResult for QMTSIR, 4 points: value 0.2432") && occursin("\n  rounded:  TI = [0.01, 0.01,", s)
     @test sprint(show, d4) == "ProtocolDesign(QMTSIR, 4 points: TI ∈ [0.01, 10.0], TD ∈ [0.01, 10.0]; 4 scenarios)"

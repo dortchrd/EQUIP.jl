@@ -230,6 +230,15 @@ struct QMTSPGRRamani{A<:AbstractVector,L} <: MRIModel
 end
 QMTSPGRRamani(; kw...) = QMTSPGRRamani(_pulsedspgr(QMTSPGRRamani; kw...)...)
 
+# How far a pulsed-MT SPGR protocol is from one the sequence can play, for the protocol search
+# (design.jl, `_acquisitionviolation`): `_pulsedspgr`'s rule that relates fields, TR ≥ tm + ts,
+# as how much each image's TR falls short (s), summed; 0 when every image can be played. The
+# search builds its candidates without the keyword constructor, so this keeps the rule there
+# (without it a candidate with TR < tm + ts had a negative free recovery, finite signals and a
+# rank). The single-field rules (tm > 0, ts ≥ 0, B1e ≥ 0) are the search's bounds' to keep.
+_acquisitionviolation(m::Union{QMTSPGRYarnykh,QMTSPGRRamani}) =
+    sum(j -> max(0.0, Float64(m.tm[j] + m.ts[j] - m.TR[j])), eachindex(m.TR); init = 0.0)
+
 # The parameters: QMTCWHenkelman's, as QMTSPGRYarnykh's
 parameters(::Type{<:QMTSPGRRamani}) = parameters(QMTCWHenkelman)
 
