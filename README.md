@@ -127,6 +127,24 @@ Pkg.instantiate()'` once).
 - [MRImages](MRImages/): MRI images in and out of files (NIfTI, BIDS sidecars, `.bval`/`.bvec`,
   MATLAB), a package of its own in this repository.
 
+## Validation
+
+Each model climbs four stages: **verified** (its signal against independent references),
+**benchmarked** (simulated data: the truth recovered as predicted, and the same data through
+established software), **internal** (the lab's own data) and **external** (shared and public
+data, anyone can rerun). Where each stands, and the evidence: [docs/validation.md](docs/validation.md).
+
+| family | verified | benchmarked | internal | external |
+|---|:-:|:-:|:-:|:-:|
+| T1, T2 relaxometry | ✓ (T1 saturation recovery, bi-exponential T2: partly) | partly | – | – |
+| Diffusion: ADC, DTI, DKI | ✓ | partly | – | – |
+| Diffusion microstructure: SMT, multi-compartment, NODDI | ✓ (IVIM: partly) | partly | – | – |
+| qMT: SIR | ✓ | partly | – | – |
+| qMT: CW and pulsed (Yarnykh, Ramani, MAMT) | ✓ | partly (MAMT: –) | – | – |
+
+"Partly" for benchmarked: the fits are checked against the truth and crlb; the comparisons with
+other software are next.
+
 ## Roadmap
 
 In order of priority (agreed 2026-11-08; docs/design.md has each item, docs/status.md what is
