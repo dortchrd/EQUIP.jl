@@ -187,10 +187,37 @@ end
     inversionefficiency(cmp; B1 = 0.9); saturationefficiency(cmp, 15e-6)
     @test_noalloc @allocated(inversionefficiency(cmp; B1 = 0.9)) == 0
     @test_noalloc @allocated(superlorentzian(12e-6, 2e3)) == 0
+    # the stock shapes (qMRLab's, from Bernstein et al. 2004): properties, not the formulas again.
+    # The net flip angle is the one asked; on a 5-µs raster by default; the Gaussian truncated at
+    # 60 dB (its first segment 1.0e-3 of its peak), or its spectrum's FWHM the `bw` asked (by a
+    # direct Fourier sum, 500 Hz on a 5-Hz grid); the sinc's band tbw/T wide (4.5% narrower,
+    # truncated; 1% with the Hann window), its negative lobes at 180° (tbw = 4: half the
+    # segments); the Hann window zero at the ends
+    function fwhm(p)
+        t = ((1:length(p.flip)) .- 0.5) .* p.duration[1]
+        a = p.flip .* cosd.(p.phase)
+        f = range(-20e3, 20e3; length = 8001)
+        S = [abs(sum(a .* cis.(-2π * fk .* t))) for fk in f]
+        h = S .>= maximum(S) / 2
+        return f[findlast(h)] - f[findfirst(h)]
+    end
+    pg = gaussianpulse(500, 12e-3)
+    @test length(pg.flip) == 2400
+    @test sum(pg.flip .* cosd.(pg.phase)) ≈ 500 rtol = 1e-14
+    @test pg.flip[1] / maximum(pg.flip) ≈ 1e-3 rtol = 0.01
+    @test fwhm(gaussianpulse(500, 10e-3; bw = 500)) ≈ 500 atol = 5
+    ps = sincpulse(90, 2e-3)
+    @test fwhm(ps) ≈ 2000 rtol = 0.05
+    @test fwhm(sincpulse(90, 2e-3; hann = true)) ≈ 2000 rtol = 0.02
+    @test count(==(180), ps.phase) == length(ps.phase) ÷ 2
+    @test sum(ps.flip .* cosd.(ps.phase)) ≈ 90 rtol = 1e-12
+    @test gaussianpulse(500, 12e-3; hann = true).flip[1] / maximum(pg.flip) < 1e-9
+    @test length(gaussianpulse(500, 12e-3; raster = 50e-6).flip) == 240
     # a pulse's segments: one flip, phase and duration each; durations > 0; a number split evenly
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
     @test occursin("phase (1)", msg(() -> RFPulse([90, 90], [0], [1e-3, 1e-3])))
     @test occursin("-0.001", msg(() -> blockpulse(180, -1e-3)))
+    @test occursin("-0.001", msg(() -> gaussianpulse(500, -1e-3)))     # a stock shape's too
     @test RFPulse([90, 180, 90], [0, 90, 0], 3e-3).duration == fill(1e-3, 3)
     # SIR with its inversion pulse: Sm not a parameter but made from it, T2m, B1 and B0 in its
     # place; the same signal as Sm given that value, in both SIR models; without the pulse, the

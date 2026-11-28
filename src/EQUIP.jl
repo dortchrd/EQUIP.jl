@@ -72,7 +72,8 @@ export QMTSIR, QMTSIREqualR1, SIR_5POINT, SIR_4POINT, SIR_16POINT           # qM
 export QMTYarnykh, QMTRamani, QMTMAMT, QMTCW
 export mtr                                                                  # MTR from images (its errors: propagate)
 export lorentzian, gaussian, superlorentzian                                # absorption lineshapes
-export RFPulse, blockpulse, inversionefficiency, saturationefficiency            # pulses: Sf and Sm
+export RFPulse, blockpulse, gaussianpulse, sincpulse                            # pulses: shapes
+export inversionefficiency, saturationefficiency                             # ... and SIR's Sf and Sm
 export simulate, TISSUES, tissue, nominal, compare, Comparison              # simulation
 export Scenario, scenarios, crlb, crlb!, CRLBCache, CRLBResult, montecarlo, MonteCarloResult, Sweep
 export noisecovariance, noisefree, bias, jacobian, hessian, biasgradient    # crlb's pieces

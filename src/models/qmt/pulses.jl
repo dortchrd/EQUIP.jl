@@ -65,6 +65,65 @@ Base.show(io::IO, p::RFPulse) = print(io, "RFPulse(", length(p.flip), length(p.f
 # ∫ω1² dt at B1 = 1 (rad²/s): Σ α_k²/τ_k
 _rfenergy(p::RFPulse) = sum(((α, τ),) -> deg2rad(α)^2 / τ, zip(p.flip, p.duration))
 
+# --- Stock shapes ---------------------------------------------------------------------------------
+# As qMRLab defines them (src/Common/pulse/gaussian_pulse.m, gausshann_pulse.m, sinc_pulse.m,
+# sinchann_pulse.m, read 2026-11-28; the owner: "use qmrlab pulses"), from Bernstein, King and
+# Zhou, Handbook of MRI Pulse Sequences (2004): the Gaussian, Eq. 4.10, truncated at 60 dB by
+# default (σ = T/7.434: exp(−(T/2)²/2σ²) = 1e-3 at the ends) or set by its bandwidth, the FWHM of
+# its spectrum (σ² = 2 ln 2/(π·bw)²); the sinc, Eqs. 2.2-2.4, sinc(TBW·(t − T/2)/T) with
+# sinc(x) = sin(πx)/(πx), TBW the time-bandwidth product (4 by default: for an even TBW, the
+# number of zero crossings, the ends included); either times a Hann window, 0.5·(1 − cos(2πt/T)),
+# Eq. 2.6. Sampled on a raster, 5 µs by default (the owner: "5 us for default since that's the
+# standard for the spectrometer"), the midpoint of each segment, scaled as qMRLab scales them, so
+# that the net flip angle (∫ω1 dt) is the one asked; a negative lobe as phase 180°.
+
+"""
+    gaussianpulse(flip, duration; bw = nothing, hann = false, raster = 5e-6)
+    sincpulse(flip, duration; tbw = 4, hann = false, raster = 5e-6)
+
+Stock RF pulse shapes, as [`RFPulse`](@ref)s, as qMRLab defines them (Bernstein et al., Handbook
+of MRI Pulse Sequences, 2004): `flip` the net flip angle (degrees, ∫ω1 dt), `duration` (s).
+
+- `gaussianpulse`: exp(−(t − T/2)²/2σ²), truncated at 60 dB (σ = T/7.434) or set by `bw`, its
+  spectrum's FWHM (Hz). The MT pulse's usual shape.
+- `sincpulse`: sinc(tbw·(t − T/2)/T), `tbw` its time-bandwidth product (for an even `tbw`, its
+  zero crossings, the ends included). An excitation's usual shape.
+- `hann = true`: times a Hann window, 0.5·(1 − cos 2πt/T) (qMRLab's `gausshann`, `sinchann`).
+- `raster`: the segments' duration, 5 µs by default (a scanner's RF raster is close to it). A
+  model that plays the pulse segment by segment (`QMTMAMT`) takes one matrix exponential each:
+  2400 for a 12-ms pulse at 5 µs. A coarser raster is as exact where its rate 1/raster is well
+  above the MT offsets (twice the largest: within 1e-6, bench/qmt/mamt_ode.jl).
+
+```julia
+p = gaussianpulse(500, 12e-3)                      # a 12-ms Gaussian MT pulse, 2400 segments
+m = QMTMAMT(offset = [1e3, 2e3, 0.0], mtpulse = p, mtflip = [500, 500, 0], ts = 0.002, TR = 0.030, FA = 10)
+sincpulse(10, 1e-3; tbw = 4, hann = true)          # a Hann-windowed sinc excitation
+```
+"""
+function gaussianpulse(flip::Real, duration::Real; bw = nothing, hann::Bool = false, raster::Real = 5e-6)
+    T = Float64(duration)
+    σ² = bw === nothing ? (T / 7.434)^2 : 2 * log(2) / (π * bw)^2
+    envelope(t) = exp(-(t - T / 2)^2 / (2σ²)) * (hann ? 0.5 * (1 - cos(2π * t / T)) : 1.0)
+    return _stockpulse(envelope, flip, T, raster, :gaussianpulse)
+end
+function sincpulse(flip::Real, duration::Real; tbw::Real = 4, hann::Bool = false, raster::Real = 5e-6)
+    T = Float64(duration)
+    envelope(t) = sinc(tbw * (t - T / 2) / T) * (hann ? 0.5 * (1 - cos(2π * t / T)) : 1.0)
+    return _stockpulse(envelope, flip, T, raster, :sincpulse)
+end
+@doc (@doc gaussianpulse) sincpulse
+
+# The envelope sampled at the segments' midpoints and scaled so the net flip angle is `flip`:
+# each segment's flip its |amplitude|, its phase 0 or 180° by the amplitude's sign
+function _stockpulse(envelope, flip, T, raster, name)
+    T > 0 && raster > 0 || throw(ArgumentError("$name: duration and raster must be > 0 (s); got $T, $raster"))
+    K = max(1, round(Int, T / raster))
+    τ = T / K
+    a = [envelope((k - 0.5) * τ) for k in 1:K]
+    net = sum(a)                     # > 0: a Gaussian's or a sinc's area over its window
+    return RFPulse(abs.(a) .* (flip / net), [x < 0 ? 180.0 : 0.0 for x in a], T)
+end
+
 """
     saturationefficiency(pulse, T2m; B1 = 1, Δ = 0, lineshape = gaussian)
 

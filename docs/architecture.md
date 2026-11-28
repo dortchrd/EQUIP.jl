@@ -88,7 +88,8 @@ own dual-number rule: the super-Lorentzian's G, the Watson stick's kₗ); the di
 compartments `iso`, `stick`, `zeppelin`, `powder` (src/models/diffusion/compartments.jl), their
 dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directionset`,
 `DiffusionDirections`, `checkencoding` (directions.jl); for qMT the lineshapes `lorentzian`,
-`gaussian`, `superlorentzian` (lineshapes.jl), `RFPulse`, `blockpulse`, `inversionefficiency`,
+`gaussian`, `superlorentzian` (lineshapes.jl), `RFPulse`, `blockpulse`, the stock shapes
+`gaussianpulse` and `sincpulse` (qMRLab's, on a 5-µs raster), `inversionefficiency`,
 `saturationefficiency` (pulses.jl), and `_expm2`, the 2×2 matrix exponential in closed form
 (twopool.jl).
 

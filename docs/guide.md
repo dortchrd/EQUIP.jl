@@ -423,6 +423,25 @@ TRs are allowed). The MT pulse is given either by its power-equivalent amplitude
 RFPulse(...)` (pulses.jl's segments; its duration is tm) and `mtflip` (degrees), from which EQUIP
 works out B1e. The macromolecular pool's `lineshape` is any function `(T2, Δ) -> g`.
 
+**Stock pulse shapes**, as qMRLab defines them (Bernstein et al., Handbook of MRI Pulse Sequences,
+2004), so a protocol's pulse can be written without its samples: `gaussianpulse(flip, duration;
+bw, hann)` (truncated at 60 dB, or set by its spectrum's FWHM `bw` in Hz; the usual MT pulse) and
+`sincpulse(flip, duration; tbw = 4, hann)` (`tbw` its time-bandwidth product; the usual
+excitation), either Hann-windowed with `hann = true`. Each is an `RFPulse` on a 5-µs raster (a
+scanner's RF raster is close to it; `raster` changes it), its net flip angle `flip`:
+
+```julia
+m = QMTMAMT(offset = [offsets; 0], mtpulse = gaussianpulse(500, 12e-3), mtflip = [fill(500, 6); 0],
+            ts = 0.002, TR = 0.030, FA = 10)
+```
+
+`QMTMAMT` plays the shape segment by segment, one matrix exponential each (2400 for 12 ms at
+5 µs). A coarser raster is as exact while its rate, 1/raster, is well above the MT offsets: with
+it twice the largest offset, within 1e-6 of the continuous pulse (bench/qmt/mamt_ode.jl, against
+SciML's ODE solvers); near a multiple of it, an offset sees the held segments' spectral copies
+(1e-3 at 5 kHz with 64 segments of a 12-ms pulse). `QMTYarnykh` and `QMTRamani` take only the
+shape's power (its B1e), so for them the raster does not matter.
+
 **Ramani's approximation.** `QMTRamani` takes the same acquisition and replaces the pulsed
 sequence by continuous-wave saturation of the MT pulse's power averaged over TR, leaving out the
 excitations (Ramani et al., MRI 2002): three times faster (a whole brain in 0.8 s against 2.4 s,

@@ -6798,6 +6798,20 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        the offsets (stock pulses, below), and shaped pulses' cost in a fit (about K exponentials
        an image: 512 segments, 13 images, about 30 ms a Jacobian) the next speed question (status
        next step 2). Benchmark B (MRIgeneralizedBloch.jl): held, the owner.
+     - **Stock pulse shapes: qMRLab's, on a 5-µs raster** (2026-11-28; the owner: "To start let's
+       do Gaussian for and sinc for excitation (maybe apodized) - do a lit search", "use qmrlab
+       pulses", "Maybe 5 us for default since that's the standard for the spectrometer").
+       `gaussianpulse` and `sincpulse` (pulses.jl), each with `hann`, as qMRLab's
+       gaussian_pulse.m, gausshann_pulse.m, sinc_pulse.m, sinchann_pulse.m (Bernstein et al.
+       2004, Eqs. 4.10, 2.2-2.6; their defaults: the Gaussian at 60 dB, σ = T/7.434; the sinc's
+       TBW 4), scaled to the net flip angle as qMRLab scales them; MRIgeneralizedBloch.jl defines
+       its sinc the same way, by side lobes (TBW = 2(N + 1)). Tested by properties, not the
+       formulas again: the net flip, the 60 dB, the Gaussian's spectral FWHM = bw, the sinc's band
+       tbw/T, the Hann window's zero ends. Not built: qMRLab's `sincgauss`, `fermi`, and scanner
+       pulses from their files (the owner: "we can give scanner specific ones later"). The cost of
+       5 µs in MAMT, measured: a 12-ms pulse in 2400 segments, one image's signal 1.0 ms and a
+       fit's Jacobian 7.1 ms (25 µs, 480 segments: 0.22 and 1.8 ms); 13 images and ten iterations,
+       about a second a voxel (status next step 2, speed).
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR
