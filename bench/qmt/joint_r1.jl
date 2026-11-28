@@ -3,7 +3,7 @@
 #   separate: R1obs from a variable-flip-angle fit (R1MFA: 3, 10, 20° at TR 15 ms) made with the
 #             B1 map, so its error is its own noise plus its slope on B1's error (R1MFA's leakage),
 #             chained into the MT fit (`uncertain = (B1 = ..., R1obs = (sd = ..., B1 = slope))`);
-#             and the single-pool fit's bias on two-pool data (R1MFA on QMTSPGRYarnykh's MT-off
+#             and the single-pool fit's bias on two-pool data (R1MFA on QMTYarnykh's MT-off
 #             images: R1obs is not the two pools' slower rate)
 #   joint:    the same flip-angle images in the MT model (MT pulse off), R1f fitted, no R1obs
 #   julia --project=test bench/qmt/joint_r1.jl
@@ -11,10 +11,10 @@ using EQUIP, Printf
 off = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
 mt = (offset = [off; off; 0.0], B1e = [fill(4.0, 6); fill(8.0, 6); 0.0], TR = fill(0.030, 13), FA = fill(10.0, 13))
 vfa = (offset = zeros(3), B1e = zeros(3), TR = fill(0.015, 3), FA = [3.0, 10.0, 20.0])
-ms = QMTSPGRYarnykh(; mt..., tm = 0.012, ts = 0.002)
-mj = QMTSPGRYarnykh(; offset = [mt.offset; vfa.offset], B1e = [mt.B1e; vfa.B1e], TR = [mt.TR; vfa.TR], FA = [mt.FA; vfa.FA],
-                    tm = 0.012, ts = 0.002)
-mv2 = QMTSPGRYarnykh(; vfa..., tm = 0.012, ts = 0.002)          # the VFA images, two-pool
+ms = QMTYarnykh(; mt..., tm = 0.012, ts = 0.002)
+mj = QMTYarnykh(; offset = [mt.offset; vfa.offset], B1e = [mt.B1e; vfa.B1e], TR = [mt.TR; vfa.TR], FA = [mt.FA; vfa.FA],
+                tm = 0.012, ts = 0.002)
+mv2 = QMTYarnykh(; vfa..., tm = 0.012, ts = 0.002)          # the VFA images, two-pool
 R1obs = 1.1
 θs = merge(nominal(ms), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0, R1obs = R1obs))
 R1f = resolve(ms, θs).R1f                                        # the two pools' slower rate is R1obs

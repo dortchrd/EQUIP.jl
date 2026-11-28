@@ -4,9 +4,9 @@
 #   julia --project=test bench/qmt/maperrors.jl
 using EQUIP, Printf
 off = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
-m = QMTSPGRYarnykh(offset = [off; off; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+m = QMTYarnykh(offset = [off; off; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
 θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0, R1obs = 1.1))
-println("QMTSPGRYarnykh, 13 images, white matter (PSR 0.15, kmf 20, T2m 12 µs, R1obs 1.1): relative bias, %")
+println("QMTYarnykh, 13 images, white matter (PSR 0.15, kmf 20, T2m 12 µs, R1obs 1.1): relative bias, %")
 println("| map error | PSR | MPF | kmf | T2f | T2m |")
 println("|---|---:|---:|---:|---:|---:|")
 c0 = crlb(m, θ; snr = 800)

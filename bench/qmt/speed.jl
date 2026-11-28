@@ -12,10 +12,10 @@ sir = (PSR = 0.12, R1f = 1.0, Sf = -0.95, M0f = 1000.0)
 cases = [("QMTSIR", QMTSIR(; SIR_5POINT...), sir, 200, (:PSR, :R1f, :Sf, :M0f)),
          ("QMTSIR with its pulse", QMTSIR(; SIR_5POINT..., pulse = blk), sir, 200, (:PSR, :R1f, :Sf, :M0f)),
          ("QMTSIREqualR1", QMTSIREqualR1(; SIR_5POINT...), sir, 200, (:PSR, :R1f, :Sf, :M0f)),
-         ("QMTSPGRYarnykh", QMTSPGRYarnykh(; spgr...), mt, 800, (:PSR, :kmf, :T2f, :T2m, :M0f))]
-isdefined(EQUIP, :QMTSPGRRamani) && push!(cases, ("QMTSPGRRamani", QMTSPGRRamani(; spgr...), mt, 100, (:PSR, :kmf, :T2f, :T2m, :M0f)))
-isdefined(EQUIP, :QMTCWHenkelman) && push!(cases, ("QMTCWHenkelman", QMTCWHenkelman(offset = spgr.offset, B1cw = spgr.B1e ./ 2.5), mt, 100,
-                                                  (:PSR, :kmf, :T2f, :T2m, :M0f)))
+         ("QMTYarnykh", QMTYarnykh(; spgr...), mt, 800, (:PSR, :kmf, :T2f, :T2m, :M0f))]
+isdefined(EQUIP, :QMTRamani) && push!(cases, ("QMTRamani", QMTRamani(; spgr...), mt, 100, (:PSR, :kmf, :T2f, :T2m, :M0f)))
+isdefined(EQUIP, :QMTCW) && push!(cases, ("QMTCW", QMTCW(offset = spgr.offset, B1cw = spgr.B1e ./ 2.5), mt, 100,
+                                                         (:PSR, :kmf, :T2f, :T2m, :M0f)))
 N = 294912
 println("| model | one signal | one signal, dual | one voxel's fit | whole brain ($(Threads.nthreads()) threads) |")
 println("|---|---:|---:|---:|---:|")

@@ -6466,6 +6466,14 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        every qMT model's signal and Jacobian bit for bit, both precisions; the compiled code the
        same (the table is a constant either way). With it, `_b1eperdegree`'s message names the
        model it was given to (it said QMTSPGRYarnykh for Ramani's too).
+     - **Shorter names** (the owner, 2026-11-28: "Can we simplify names: remove the spgr? Mamt
+       instead of portnoy? And just cw"; branch `qmt-names`): `QMTCWHenkelman` → `QMTCW`,
+       `QMTSPGRYarnykh` → `QMTYarnykh`, `QMTSPGRRamani` → `QMTRamani`, and on the MT branches
+       `QMTSPGRPortnoy` → `QMTMAMT` (the method's name, Portnoy & Stanisz's). Every pulsed model
+       here has an SPGR readout, so SPGR said nothing; a model for another readout gets its own
+       name. No aliases (as for `optimize_protocol` → `design`): the command line and MATLAB do
+       not expose these models. The entries above and the history keep the names they were
+       written with.
      - **The lineshapes once per distinct offset: measured, not adopted** (the owner, 2026-11-27:
        "would it be more efficient for lineshape to take all deltas at same time and calc once",
        then "benchmark the cache offset idea on a new branch", then, seeing the code, "worry about

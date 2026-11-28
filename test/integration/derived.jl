@@ -299,8 +299,8 @@ end
     c = crlb(m, θ; snr = 200, kmf = Free())
     @test keys(c.sd)[end] === :MPF && c.fit.MPF ≈ θ.PSR / (1 + θ.PSR)
     @test c.sd.MPF ≈ c.sd.PSR / (1 + θ.PSR)^2 rtol = 1e-10
-    # nominal takes it, back to PSR, for every MT model (QMTSPGRYarnykh's here)
-    ms = QMTSPGRYarnykh(; SPGR_ACQ...)
+    # nominal takes it, back to PSR, for every MT model (QMTYarnykh's here)
+    ms = QMTYarnykh(; SPGR_ACQ...)
     q = nominal(ms; MPF = 0.13)
     @test q.PSR ≈ 0.13 / 0.87 && derived(ms, resolve(ms, q)).MPF ≈ 0.13
     @test occursin("MPF = 1.2", msg(() -> nominal(m; MPF = 1.2)))

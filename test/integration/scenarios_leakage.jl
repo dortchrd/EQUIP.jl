@@ -222,7 +222,7 @@ end
     # (sd = s, B1 = k)`: δR1obs = ε + k·δB1. The covariance adds D·V·Dᵀ with V = L·diag(sd²)·Lᵀ,
     # D by central differences of crlb's noise-free fits, V written out
     off = [1e3, 4e3, 16e3]
-    ms = QMTSPGRYarnykh(offset = [off; off; 0.0], B1e = [fill(4.0, 3); fill(8.0, 3); 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+    ms = QMTYarnykh(offset = [off; off; 0.0], B1e = [fill(4.0, 3); fill(8.0, 3); 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
     θs = merge(nominal(ms), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0, R1obs = 1.1))
     s0 = crlb(ms, θs; snr = 800)
     sc = crlb(ms, θs; snr = 800, uncertain = (B1 = 0.03, R1obs = (sd = 0.02, B1 = 2.2)))

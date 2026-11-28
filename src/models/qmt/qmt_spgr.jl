@@ -1,15 +1,15 @@
 # =================================================================================================
 # Pulsed MT with a spoiled gradient echo (SPGR): two-pool qMT from off-resonance MT pulses
 #
-#   QMTSPGRYarnykh   Yarnykh's model: the MT pulse as a rectangular pulse of the same energy over
+#   QMTYarnykh   Yarnykh's model: the MT pulse as a rectangular pulse of the same energy over
 #                    its duration (its power-equivalent amplitude B1e), each pool saturated at a
 #                    constant rate during it; the sequence's steady state in closed form
-#   QMTSPGRRamani    Ramani's: the MT pulse replaced by continuous-wave saturation of the same
+#   QMTRamani    Ramani's: the MT pulse replaced by continuous-wave saturation of the same
 #                    power averaged over TR (its continuous-wave power equivalent, CWPE), the
 #                    excitations neglected (Ramani et al., Magn Reson Imaging 2002;20:721-731):
 #                    Henkelman's CW steady state (qmt_cw.jl) at that amplitude
 #
-# Both approximate the two-pool model under saturation, QMTCWHenkelman (qmt_cw.jl), and take its
+# Both approximate the two-pool model under saturation, QMTCW (qmt_cw.jl), and take its
 # parameters. Their acquisition is one (a shared constructor, `_pulsedspgr`), so they compare on
 # one protocol.
 #
@@ -45,8 +45,8 @@
 # =================================================================================================
 
 """
-    QMTSPGRYarnykh(; offset, B1e, tm, ts, TR, FA, lineshape = superlorentzian)
-    QMTSPGRYarnykh(; offset, mtpulse, mtflip, ts, TR, FA, lineshape = superlorentzian)
+    QMTYarnykh(; offset, B1e, tm, ts, TR, FA, lineshape = superlorentzian)
+    QMTYarnykh(; offset, mtpulse, mtflip, ts, TR, FA, lineshape = superlorentzian)
 
 Pulsed magnetization transfer with a spoiled gradient echo (SPGR), Yarnykh's two-pool model
 (Yarnykh, Magn Reson Med 2002; Yarnykh & Yuan, NeuroImage 2004): free water (f) and
@@ -71,9 +71,9 @@ state under saturation (Henkelman et al., MRM 1993).
   - `FA` (degrees): the excitation's flip angle
 - an image without the MT pulse: `B1e = 0` (or `mtflip = 0`), its offset anything. Include
   one: it fixes M0f, and is fitted as any other image (not divided into the others)
-- option: `lineshape`, the macromolecular pool's, as [`QMTCWHenkelman`](@ref)'s
+- option: `lineshape`, the macromolecular pool's, as [`QMTCW`](@ref)'s
   (`superlorentzian` by default)
-- the parameters: `QMTCWHenkelman`'s, the two-pool model under saturation. Free by default:
+- the parameters: `QMTCW`'s, the two-pool model under saturation. Free by default:
   `PSR` (pool size ratio M0m/M0f), `kmf` (1/s, exchange m→f; kfm = kmf·PSR), `T2f` (s), `T2m`
   (s), `M0f`. Fixed by default: `R1m = 1` 1/s; `R1f` tied to `R1obs`, the R1 a separate
   (single-pool) R1 map measures (`fit(m, data; R1obs = r1map)`), or fitted,
@@ -83,13 +83,13 @@ state under saturation (Henkelman et al., MRM 1993).
 
 ```julia
 offsets = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
-m = QMTSPGRYarnykh(offset = [offsets; offsets; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0],
-                   tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+m = QMTYarnykh(offset = [offsets; offsets; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0],
+               tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
 p = RFPulse(fill(1.0, 64), fill(0.0, 64), 0.012)                       # a 12-ms MT pulse's shape
-m = QMTSPGRYarnykh(offset = [offsets; 0], mtpulse = p, mtflip = [fill(600, 6); 0], ts = 0.002, TR = 0.030, FA = 10)
+m = QMTYarnykh(offset = [offsets; 0], mtpulse = p, mtflip = [fill(600, 6); 0], ts = 0.002, TR = 0.030, FA = 10)
 ```
 """
-struct QMTSPGRYarnykh{A<:AbstractVector,L} <: MRIModel
+struct QMTYarnykh{A<:AbstractVector,L} <: MRIModel
     offset::A           # the MT pulse's offset from water (Hz)
     B1e::A              # its power-equivalent amplitude (µT): √(∫B1²dt/tm); 0, no MT pulse
     tm::A               # its duration (s)
@@ -99,11 +99,11 @@ struct QMTSPGRYarnykh{A<:AbstractVector,L} <: MRIModel
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
 end
 
-QMTSPGRYarnykh(; kw...) = QMTSPGRYarnykh(_pulsedspgr(QMTSPGRYarnykh; kw...)...)
+QMTYarnykh(; kw...) = QMTYarnykh(_pulsedspgr(QMTYarnykh; kw...)...)
 
 # A pulsed-MT SPGR acquisition from its keywords, checked, as the fields in order (offset, B1e,
 # tm, ts, TR, FA, lineshape): the MT pulse as B1e and tm, or as its shape and flip angle; each
-# field one number for every image or one per image. Shared by QMTSPGRYarnykh and QMTSPGRRamani
+# field one number for every image or one per image. Shared by QMTYarnykh and QMTRamani
 # (below), `M` naming the model in the messages.
 function _pulsedspgr(M; offset, ts, TR, FA, B1e = nothing, tm = nothing, mtpulse = nothing, mtflip = nothing,
                      lineshape = superlorentzian)
@@ -148,12 +148,12 @@ function _b1eperdegree(p::RFPulse, name)
     return sqrt(_rfenergy(p) / sum(p.duration)) / _GAMMA_H / net
 end
 
-# The parameters, their roles and the R1f tie: QMTCWHenkelman's (qmt_cw.jl), the two-pool model
+# The parameters, their roles and the R1f tie: QMTCW's (qmt_cw.jl), the two-pool model
 # under saturation that the pulsed models approximate (the method delegates: Julia's way to share
 # a definition between concrete types)
-parameters(::Type{<:QMTSPGRYarnykh}) = parameters(QMTCWHenkelman)
+parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)
 
-function signal!(out, m::QMTSPGRYarnykh, p)
+function signal!(out, m::QMTYarnykh, p)
     (; offset, B1e, tm, ts, TR, FA, lineshape) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
     kfm = kmf * PSR                                         # exchange f→m (mass balance)
@@ -203,23 +203,23 @@ end
 # against Yarnykh's model (the same acquisition): the saturation spread over the whole TR (exact
 # only for TR short against the exchange and relaxation), and the excitations' effect on the free
 # pool left out (small for small flip angles; the MT-off image then gives M0f). So its images are
-# all at one flip angle and TR: VFA images in the same fit (as QMTSPGRYarnykh takes) are not for it.
+# all at one flip angle and TR: VFA images in the same fit (as QMTYarnykh takes) are not for it.
 
 """
-    QMTSPGRRamani(; offset, B1e, tm, ts, TR, FA, lineshape = superlorentzian)
-    QMTSPGRRamani(; offset, mtpulse, mtflip, ts, TR, FA, lineshape = superlorentzian)
+    QMTRamani(; offset, B1e, tm, ts, TR, FA, lineshape = superlorentzian)
+    QMTRamani(; offset, mtpulse, mtflip, ts, TR, FA, lineshape = superlorentzian)
 
 Pulsed MT with a spoiled gradient echo, Ramani et al.'s approximation (Magn Reson Imaging 2002):
 the MT pulse replaced by continuous-wave saturation of the same power averaged over TR, its
 continuous-wave power equivalent ω1,CWPE² = (tm/TR)·(γ·B1·B1e)², and the excitations neglected,
-so the signal is [`QMTCWHenkelman`](@ref)'s steady state at that amplitude: S = M0f·Mzf. The
-acquisition as [`QMTSPGRYarnykh`](@ref)'s (the same keywords; `ts` and `FA` taken and unused:
+so the signal is [`QMTCW`](@ref)'s steady state at that amplitude: S = M0f·Mzf. The
+acquisition as [`QMTYarnykh`](@ref)'s (the same keywords; `ts` and `FA` taken and unused:
 the approximation leaves them out), so the two compare on one protocol. Its images are at one
 flip angle and TR, with an image without the MT pulse (`B1e = 0`) for M0f; VFA images in the
-same fit, as `QMTSPGRYarnykh` takes them, are not for it. The parameters: `QMTCWHenkelman`'s.
+same fit, as `QMTYarnykh` takes them, are not for it. The parameters: `QMTCW`'s.
 No exponentials: a 2×2 solve an image.
 """
-struct QMTSPGRRamani{A<:AbstractVector,L} <: MRIModel
+struct QMTRamani{A<:AbstractVector,L} <: MRIModel
     offset::A           # the MT pulse's offset from water (Hz)
     B1e::A              # its power-equivalent amplitude over its duration (µT); 0, no MT pulse
     tm::A               # its duration (s)
@@ -228,7 +228,7 @@ struct QMTSPGRRamani{A<:AbstractVector,L} <: MRIModel
     FA::A               # the excitation's flip angle (degrees): not used
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
 end
-QMTSPGRRamani(; kw...) = QMTSPGRRamani(_pulsedspgr(QMTSPGRRamani; kw...)...)
+QMTRamani(; kw...) = QMTRamani(_pulsedspgr(QMTRamani; kw...)...)
 
 # How far a pulsed-MT SPGR protocol is from one the sequence can play, for the protocol search
 # (design.jl, `_acquisitionviolation`): `_pulsedspgr`'s rule that relates fields, TR ≥ tm + ts,
@@ -236,15 +236,15 @@ QMTSPGRRamani(; kw...) = QMTSPGRRamani(_pulsedspgr(QMTSPGRRamani; kw...)...)
 # search builds its candidates without the keyword constructor, so this keeps the rule there
 # (without it a candidate with TR < tm + ts had a negative free recovery, finite signals and a
 # rank). The single-field rules (tm > 0, ts ≥ 0, B1e ≥ 0) are the search's bounds' to keep.
-_acquisitionviolation(m::Union{QMTSPGRYarnykh,QMTSPGRRamani}) =
+_acquisitionviolation(m::Union{QMTYarnykh,QMTRamani}) =
     sum(j -> max(0.0, Float64(m.tm[j] + m.ts[j] - m.TR[j])), eachindex(m.TR); init = 0.0)
 
-# The parameters: QMTCWHenkelman's, as QMTSPGRYarnykh's
-parameters(::Type{<:QMTSPGRRamani}) = parameters(QMTCWHenkelman)
+# The parameters: QMTCW's, as QMTYarnykh's
+parameters(::Type{<:QMTRamani}) = parameters(QMTCW)
 
-# Henkelman's steady state (QMTCWHenkelman's, qmt_cw.jl) at the continuous-wave power equivalent,
+# Henkelman's steady state (QMTCW's, qmt_cw.jl) at the continuous-wave power equivalent,
 # ω1² = (tm/TR)·ω1e²: the MT pulse's power spread over TR
-function signal!(out, m::QMTSPGRRamani, p)
+function signal!(out, m::QMTRamani, p)
     (; offset, B1e, tm, TR, lineshape) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
     kfm = kmf * PSR                                         # exchange f→m

@@ -72,8 +72,8 @@
     # 2026-11-28 a candidate with TR < tm + ts had finite signals, and this search returned
     # TR = 5 ms for the 12-ms MT pulse as its optimum (Ramani's model: Yarnykh's rule and path)
     θmt = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.0, R1m = 1.0, R1obs = 1.0, B1 = 1.0, B0 = 0.0)
-    mr = QMTSPGRRamani(offset = [2e3, 8e3, 0.0], B1e = [6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
-    dr = ProtocolDesign(mr, [Scenario(QMTSPGRRamani, θmt; kmf = 20.0, T2f = 0.04, T2m = 12e-6)]; snr = 800,
+    mr = QMTRamani(offset = [2e3, 8e3, 0.0], B1e = [6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+    dr = ProtocolDesign(mr, [Scenario(QMTRamani, θmt; kmf = 20.0, T2f = 0.04, T2m = 12e-6)]; snr = 800,
                         acquisition = (TR = (0.005, 0.1),), shared = (:TR,), scantime = p -> sum(p.TR))
     @test isfinite(dr([0.030])) && dr([0.010]) == Inf
     allocs(dr, [0.030])

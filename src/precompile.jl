@@ -41,11 +41,11 @@ using PrecompileTools: @setup_workload, @compile_workload
              (IVIM(b = [0.0, 10, 20, 50, 100, 200, 400, 600, 800]), (S0 = 1000.0, f = 0.1, Dstar = 0.02, D = 1e-3)),
              (QMTSIR(; SIR_5POINT...), (PSR = 0.12, R1f = 1.0, Sf = -0.95, M0f = 1000.0)),
              (QMTSIREqualR1(; SIR_5POINT...), (PSR = 0.12, R1f = 1.0, Sf = -0.95, M0f = 1000.0)),
-             (QMTSPGRYarnykh(offset = [1e3, 4e3, 16e3, 0.0], B1e = [6.0, 6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030,
-                             FA = 10), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0)),
-             (QMTSPGRRamani(offset = [1e3, 4e3, 16e3, 0.0], B1e = [6.0, 6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030,
-                            FA = 10), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0)),
-             (QMTCWHenkelman(offset = [1e3, 4e3, 16e3, 0.0], B1cw = [2.0, 2.0, 2.0, 0.0]),
+             (QMTYarnykh(offset = [1e3, 4e3, 16e3, 0.0], B1e = [6.0, 6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030,
+                         FA = 10), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0)),
+             (QMTRamani(offset = [1e3, 4e3, 16e3, 0.0], B1e = [6.0, 6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030,
+                        FA = 10), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0)),
+             (QMTCW(offset = [1e3, 4e3, 16e3, 0.0], B1cw = [2.0, 2.0, 2.0, 0.0]),
               (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0)))
     dirs = directionset(15)
     dwib = [0.0; fill(1000.0, 15); fill(2000.0, 15)]
