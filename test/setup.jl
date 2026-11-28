@@ -321,8 +321,8 @@ function mamt_rk4(m, θ; dt = 2.5e-7)
         end
         # segment k's amplitude: B1e (the pulse's root mean square) times its flip over the
         # shape's root mean square, signed by its phase (0 or 180°)
-        K = length(m.mtshape.flip); τ = m.tm[j] / K
-        amp(k) = m.mtshape.flip[k] * cosd(m.mtshape.phase[k]) / sqrt(sum(abs2, m.mtshape.flip) / K)
+        K = length(m.mtpulse.flip); τ = m.tm[j] / K
+        amp(k) = m.mtpulse.flip[k] * cosd(m.mtpulse.phase[k]) / sqrt(sum(abs2, m.mtpulse.flip) / K)
         ω1e = 2π * 42.577478518 * B1 * m.B1e[j]
         function trmap(z)
             x = SVector(0.0, 0.0, cos(α) * z[1], z[2])                 # excitation, spoiled

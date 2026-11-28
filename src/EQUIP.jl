@@ -83,7 +83,7 @@ export propagate, Propagation                                               # fu
 export ProtocolDesign, design, DesignResult                                # protocol design
 export informationmatrix, vcov, stderror                                    # StatsAPI's names
 export readdata, readmap, DataInfo, writemaps, writetable                  # data in, maps out
-export diffusionencoding                                                    # .bval + .bvec -> b, gx, gy, gz
+export diffusionencoding                                                    # .bval + .bvec -> b, g (a direction per image)
 export MRImage, readimage, writeimage, readvalues, readbvec                 # (from MRImages)
 
 # --- Source files, in layers ----------------------------------------------------------------

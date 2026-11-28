@@ -111,22 +111,24 @@ The owner: "make sure to keep points above on our radar. I want to revisit after
 ode and maybe sled pike." Each is small; none blocks the models. When those are in (next step 6
 above), take these up with the owner:
 
-1. **`QMTMAMT`'s MT pulse, given three ways**: a block from `B1e` and `tm`; `mtshape`, scaled to
-   `B1e` and stretched to `tm` (its own durations ignored, a trap); or `mtpulse` and `mtflip`.
-   Two would do: the block, and `mtpulse` with `mtflip`. The ODE model and Sled & Pike's will
-   take the same acquisition (`_pulsedspgr`), so decide it for all of them at once.
-2. **`_MT_NAMEHINTS`** (mtnames.jl, on `main`): 35 other conventions' names (F, BPF, kf, R,
-   T2r, ...) mapped to hints for a mistyped name. Small and harmless, but breadth beyond any need
-   met so far: keep, or drop.
-3. **Two stale bits of code**: src/EQUIP.jl's export comment, `diffusionencoding # .bval +
-   .bvec -> b, gx, gy, gz` (it returns b and g since 2026-11-25); `QMTMAMT`'s `_mtamplitude`, a
-   helper used once, against the self-contained rule (inline it in `signal!`).
-4. **What the trim removed** (design.md item 5, "Trimmed"; branch `mtr`): whether any of it
-   comes back, now that the models are in: MTR maps from an acquisition in one call (with `equip
-   mtr`), image quantities at low SNR (second order, Monte Carlo).
-5. **Branches**: once `mtr-trim` is accepted and merged, `mtr` archived in `experiments` (as the
-   earlier prototypes were), then `mtr`, `mamt-proto`, `qmt-names` and
-   `claude/peaceful-lovelace-lybjbl` deleted on GitHub (the owner deletes).
+1. ~~`QMTMAMT`'s MT pulse, given three ways~~: done (the owner: "just use 2 - maybe use stock
+   pulses for now and we can give scanner specific ones later"): a block from `B1e` and `tm`, or
+   `mtpulse` and `mtflip`; `mtshape` removed. Next with it: stock pulse shapes (to propose to the
+   owner first: which shapes, and how each is set: duration, bandwidth, segments).
+2. ~~`_MT_NAMEHINTS`~~: dropped (the owner: "drop it - can just put this in the readme"), with
+   the hook it used; the conventions are a table in the guide ("qMT's names"), the README
+   pointing to it.
+3. ~~Two stale bits of code~~: done (the export comment says b and g; `_mtamplitude` written
+   into `signal!`, its arithmetic unchanged).
+4. **What the trim removed** (design.md item 5, "Trimmed"; branch `mtr`): MTR maps, the owner:
+   "yes need this". Maps are calculated now (`mtr(data; reference = k, mask)`, then `writeimage`);
+   what is missing is writing them with a provenance sidecar and the command line (`equip mtr`,
+   and with it MATLAB): to propose to the owner. Image quantities at low SNR (second order, Monte
+   Carlo): not asked for.
+5. **Branches** (the owner: "yes move stuff not archived and that may come back into
+   experiments"): `mtr` and `bestof-proto` archived in `experiments`; then `mtr`, `mamt-proto`,
+   `qmt-names` (once merged), `bestof-proto` and `claude/peaceful-lovelace-lybjbl` deleted on
+   GitHub (the owner deletes).
 
 ## The priorities, and what is left in each
 

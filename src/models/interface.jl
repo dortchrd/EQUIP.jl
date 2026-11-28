@@ -568,14 +568,11 @@ function _check_tie(n, v::Symbol, vals)
 end
 _check_tie(n, v, vals) = nothing          # not a tie by name
 
-function _check_names(kind, given, known, m = nothing)
+function _check_names(kind, given, known)
     for n in given
-        n in known || throw(ArgumentError("unknown parameter `$n` in `$kind`; the parameters are $known" * _namehint(m, n)))
+        n in known || throw(ArgumentError("unknown parameter `$n` in `$kind`; the parameters are $known"))
     end
 end
-# What a name that is not a parameter may be (another convention's name for one of the model's
-# parameters, as qMT's: src/models/qmt/mtnames.jl), added to the message; none by default
-_namehint(m, n::Symbol) = ""
 
 # Roles are not values: `parameters(m)` says how each parameter is fitted (start, bounds), so
 # passing it, or a `Free(...)`/`Fixed(...)`, where values belong is an easy mistake that would

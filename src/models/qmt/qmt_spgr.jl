@@ -276,7 +276,7 @@ end
 # free pool alone (the macromolecular pool's saturation by it neglected, as in Yarnykh's model).
 
 """
-    QMTMAMT(; offset, B1e, tm, ts, TR, FA, mtshape = nothing, lineshape = superlorentzian)
+    QMTMAMT(; offset, B1e, tm, ts, TR, FA, lineshape = superlorentzian)
     QMTMAMT(; offset, mtpulse, mtflip, ts, TR, FA, lineshape = superlorentzian)
 
 Pulsed MT with a spoiled gradient echo, by the two-pool Bloch equations with no further
@@ -284,11 +284,11 @@ approximation: Portnoy & Stanisz's minimal approximation (MAMT; Magn Reson Med 2
 pool's magnetization (Mx, My, Mz) follows the MT pulse exactly, its direct saturation included;
 the macromolecular pool's Mz is saturated at π·ω1²·g(Δ); the shaped pulse is taken segment by
 segment, each an exact matrix exponential. Ideal spoiling. The reference for
-[`QMTYarnykh`](@ref) and [`QMTRamani`](@ref), whose acquisition it takes, with the MT
-pulse's shape: a block by default; `mtshape`, an [`RFPulse`](@ref) of equal segments (its
-amplitudes, real: phases 0 or 180°), scaled to the power-equivalent amplitude `B1e` and stretched
-to each image's `tm`; or `mtpulse` and `mtflip`, as for Yarnykh's. The parameters:
-`QMTCW`'s. A block pulse costs one 5×5 exponential an image, a shape one a segment.
+[`QMTYarnykh`](@ref) and [`QMTRamani`](@ref), whose acquisition it takes, the MT pulse given
+either way: a block, by its power-equivalent amplitude `B1e` and duration `tm`; or its shape,
+`mtpulse`, an [`RFPulse`](@ref) of equal segments with real amplitudes (phases 0 or 180°), and its
+nominal flip angle per image, `mtflip`, as the scanner gives them. The parameters: `QMTCW`'s. A
+block costs one 5×5 exponential an image, a shape one a segment.
 """
 struct QMTMAMT{A<:AbstractVector,L} <: MRIModel
     offset::A           # the MT pulse's offset from water (Hz)
@@ -297,29 +297,21 @@ struct QMTMAMT{A<:AbstractVector,L} <: MRIModel
     ts::A               # from its end to the excitation (s)
     TR::A               # repetition time (s)
     FA::A               # the excitation's flip angle (degrees)
-    mtshape::RFPulse    # its shape: equal segments, real amplitudes (scaled to B1e, stretched to tm)
+    mtpulse::RFPulse    # its shape: equal segments, real amplitudes (one segment for a block)
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
 end
-function QMTMAMT(; mtshape = nothing, mtpulse = nothing, kw...)
-    # a shape goes with B1e and tm; `mtpulse` is its own shape (given both, one would be ignored)
-    mtshape === nothing || mtpulse === nothing ||
-        throw(ArgumentError("QMTMAMT: `mtshape` goes with `B1e` and `tm`; with `mtpulse`, its own shape, leave it out"))
-    f = _pulsedspgr(QMTMAMT; mtpulse, kw...)
-    shape = mtpulse !== nothing ? mtpulse : mtshape === nothing ? blockpulse(90, 1e-3) : mtshape
-    shape isa RFPulse || throw(ArgumentError("QMTMAMT: `mtshape` is an RFPulse (its segments), got $(typeof(shape))"))
-    # (a shape, not one value per image: held as an RFPulse, as QMTSIR holds its inversion pulse)
+function QMTMAMT(; mtpulse = nothing, kw...)
+    f = _pulsedspgr(QMTMAMT; mtpulse, kw...)                 # B1e from mtpulse and mtflip, or given
+    # the shape played: the pulse given, or for B1e and tm a block (one segment, scaled to B1e:
+    # its flip angle here only sets the shape); held as an RFPulse, one for every image, as
+    # QMTSIR holds its inversion pulse
+    shape = mtpulse === nothing ? blockpulse(90, 1e-3) : mtpulse
     all(≈(shape.duration[1]), shape.duration) ||
         throw(ArgumentError("QMTMAMT: the MT pulse's segments must be of equal duration"))
     all(φ -> isapprox(mod(φ, 180), 0; atol = 1e-9), shape.phase) ||
         throw(ArgumentError("QMTMAMT: the MT pulse's phases must be 0 or 180° (a real amplitude)"))
-    any(!iszero, shape.flip) || throw(ArgumentError("QMTMAMT: the MT pulse's shape is zero"))
     return QMTMAMT(f[1:6]..., shape, f[7])
 end
-
-# Segment k's amplitude relative to the pulse's root mean square (so that ω1 = γ·B1·B1e·a_k
-# keeps the power equivalent B1e): its flip over its duration, signed by its phase (0 or 180°).
-# Equal durations, so the duration cancels.
-_mtamplitude(p::RFPulse, k) = p.flip[k] * cosd(p.phase[k]) / sqrt(sum(abs2, p.flip) / length(p.flip))
 
 # The parameters: QMTCW's, as the other pulsed models
 parameters(::Type{<:QMTMAMT}) = parameters(QMTCW)
@@ -334,13 +326,16 @@ _acquisitionviolation(m::Union{QMTYarnykh,QMTRamani,QMTMAMT}) =
     sum(j -> max(0.0, Float64(m.tm[j] + m.ts[j] - m.TR[j])), eachindex(m.TR); init = 0.0)
 
 function signal!(out, m::QMTMAMT, p)
-    (; offset, B1e, tm, ts, TR, FA, mtshape, lineshape) = m
+    (; offset, B1e, tm, ts, TR, FA, mtpulse, lineshape) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
     kfm = kmf * PSR                                         # exchange f→m
     A = SMatrix{2,2}(-(R1f + kfm), kfm, kmf, -(R1m + kmf))  # longitudinal relaxation and exchange, by column
     M0 = SVector(one(PSR), PSR)                             # equilibrium, in units of M0f
     R2f = 1 / T2f
-    K = length(mtshape.flip)
+    K = length(mtpulse.flip)
+    # each segment's amplitude relative to the pulse's root mean square, so that ω1 = γ·B1·B1e·aₖ
+    # keeps the power equivalent B1e: aₖ = flipₖ·cos(phaseₖ)/rms(flip) (equal durations cancel)
+    rms = sqrt(sum(abs2, mtpulse.flip) / K)
     @inbounds for j in eachindex(out, offset, B1e, tm, ts, TR, FA)
         α = B1 * deg2rad(FA[j])
         Δ = offset[j] - B0
@@ -350,7 +345,7 @@ function signal!(out, m::QMTMAMT, p)
         τ = tm[j] / K
         # One segment of the MT pulse: Eqs. 1a-1d as a 5×5 generator, (Mx, My, Mzf, Mzm, 1)
         segment(k) = begin
-            ω1 = ω1e * oftype(ω1e, _mtamplitude(mtshape, k))
+            ω1 = ω1e * oftype(ω1e, mtpulse.flip[k] * cosd(mtpulse.phase[k]) / rms)
             Wm = iszero(B1e[j]) ? zero(gm) * ω1 : π * ω1^2 * gm
             H = @SMatrix [-R2f -Δω    0              0                 0
                            Δω  -R2f  -ω1             0                 0

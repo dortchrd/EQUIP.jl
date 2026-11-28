@@ -341,7 +341,7 @@ start. It costs about 1 µs per voxel; giving T1 (or R1) a start, `T1 = Free(sta
 | | `QMTCW(offset = ..., B1cw = ...)` | two-pool qMT under continuous-wave off-resonance irradiation at its steady state (Henkelman et al., MRM 1993): S = M0f·Mzf, Henkelman's closed form (the free pool's Lorentzian in full); `B1cw` the irradiation's amplitude (µT), 0 for the reference image. The two-pool model under saturation, which the pulsed models below approximate: its parameters are theirs | PSR, kmf, T2f, T2m, M0f | R1m = 1, R1f tied to R1obs = 1.0, B1 = 1, B0 = 0 |
 | | `QMTYarnykh(offset = ..., B1e = ..., tm = ..., ts = ..., TR = ..., FA = ...)`, or the MT pulse as `mtpulse = RFPulse(...)`, `mtflip = ...` | pulsed MT with a spoiled gradient echo, Yarnykh's two-pool model (MRM 2002; Yarnykh & Yuan, NeuroImage 2004): each TR an excitation (FA, degrees; the free pool only), free recovery, then an off-resonance MT pulse (`offset`, Hz) of power-equivalent amplitude `B1e` (µT) over `tm`, saturating each pool at π·ω1²·g (the free pool's Lorentzian; the macromolecular pool's `lineshape`, `superlorentzian` by default), `ts` before the next excitation; the steady state in closed form; S = M0f·sin α·Mzf. Include an image without the MT pulse (`B1e = 0`): it is fitted with the others, not divided into them. R1f by default from an observed R1 map, `R1obs = r1map`, so the pools' slower recovery rate is R1obs (or `R1f = Free(start = 1.0)` with images at several flip angles); `B1` scales the excitation and the MT pulse, `B0` (Hz) moves every offset | as `QMTCW` | as `QMTCW` |
 | | `QMTRamani(...)`, the same keywords as `QMTYarnykh` | pulsed MT with SPGR, Ramani et al.'s approximation (MRI 2002): the MT pulse replaced by continuous-wave saturation of its power averaged over TR (ω1² = (tm/TR)·(γ·B1·B1e)²), the excitations neglected, so Henkelman's CW steady state, S = M0f·Mzf: a 2×2 solve an image, 3× faster than `QMTYarnykh`; `ts` and `FA` taken and unused, the images at one flip angle and TR (no VFA images in the same fit). Biased on data the pulsed model describes: PSR −29% at 10°, −8% at 5° (white matter; bench/qmt/ramani.jl) | as `QMTCW` | as `QMTCW` |
-| | `QMTMAMT(...)`, the keywords of `QMTYarnykh`, and the MT pulse's shape, `mtshape = RFPulse(...)` (a block by default) | pulsed MT with SPGR by the two-pool Bloch equations, Portnoy & Stanisz's minimal approximation (MAMT; MRM 2007): the free pool's Mx, My and Mz through the MT pulse, so its direct saturation is its own rotation and relaxation, not a rate; the macromolecular pool saturated at π·ω1²·g; the pulse segment by segment, each an exact 5×5 matrix exponential (`mtshape`'s segments, of equal duration and real amplitude, phases 0 or 180°, scaled to `B1e` and stretched to `tm`; or `mtpulse` and `mtflip`, as for Yarnykh's); ideal spoiling. The reference for the other two: Yarnykh's signal is above it near resonance (white matter, 12-ms block, TR 30 ms, 10°: at 4 and 8 µT, +20% and +79% at 1 kHz, +9% and +5% at 2 kHz, +2% and +4% at 5 kHz; under 0.1% from 50 kHz; bench/qmt/mamt_rk4.jl). Checked against an RK4 integration of its equations, Henkelman's steady state in the continuous-wave limit, and Yarnykh's model far from resonance | as `QMTCW` | as `QMTCW` |
+| | `QMTMAMT(...)`, the keywords of `QMTYarnykh`: the MT pulse as a block (`B1e`, `tm`) or as its shape and flip angle (`mtpulse = RFPulse(...)`, `mtflip`) | pulsed MT with SPGR by the two-pool Bloch equations, Portnoy & Stanisz's minimal approximation (MAMT; MRM 2007): the free pool's Mx, My and Mz through the MT pulse, so its direct saturation is its own rotation and relaxation, not a rate; the macromolecular pool saturated at π·ω1²·g; the pulse segment by segment, each an exact 5×5 matrix exponential (a shape's segments of equal duration and real amplitude, phases 0 or 180°); ideal spoiling. The reference for the other two: Yarnykh's signal is above it near resonance (white matter, 12-ms block, TR 30 ms, 10°: at 4 and 8 µT, +20% and +79% at 1 kHz, +9% and +5% at 2 kHz, +2% and +4% at 5 kHz; under 0.1% from 50 kHz; bench/qmt/mamt_rk4.jl). Checked against an RK4 integration of its equations, Henkelman's steady state in the continuous-wave limit, and Yarnykh's model far from resonance | as `QMTCW` | as `QMTCW` |
 
 ### SIR's Sf and Sm from the inversion pulse
 
@@ -395,9 +395,18 @@ its errors in `crlb` and `montecarlo`:
   BPF, or f. `derived(r).MPF` for a fit, `c.sd.MPF` from crlb, and `nominal(m; MPF = 0.12)` makes
   a truth from it.
 
-A fit or `nominal` given another convention's name (`F`, `f`, `BPF`, `kf`, `kr`, `R`, `T2r`, ...)
-says which of EQUIP's it is: kfm = kmf·PSR is the rate from f to m (often kf), and Henkelman's R
-(MRM 1993) is not directional, kmf = R·M0f and kfm = R·M0m, so with M0f = 1, R is `kmf`.
+Other papers' names, and EQUIP's for them (a fit or `nominal` given one refuses it, naming it):
+
+| other names | in EQUIP |
+|---|---|
+| F, M0B, M0b, M0r, M0m (the macromolecular pool's size, with M0f = 1) | `PSR` |
+| BPF, f, fm, PSF (the macromolecular fraction) | `MPF`, derived: fit `PSR` |
+| kb, kr, kba (the exchange rate from m to f) | `kmf` |
+| kf, kfm, kab, k (the exchange rate from f to m) | kfm = kmf·PSR, not a parameter: fit `kmf` |
+| R, RM0B (Henkelman et al., MRM 1993: not directional, kmf = R·M0f and kfm = R·M0m) | with M0f = 1, R is `kmf` |
+| T2r, T2B, T2b / T2A, T2a, T2F | `T2m` / `T2f` |
+| R1r, R1B, R1b / R1A, R1a, R1F | `R1m` / `R1f` |
+| M0A, M0a | `M0f` |
 
 ### Pulsed MT with SPGR
 

@@ -93,7 +93,8 @@ T2, with offsets), diffusion (ADC, kurtosis, DTI, DKI with MK, AK, RK and MKT as
 stick–zeppelin and ball–stick along each voxel's fiber, NODDI and Bingham–NODDI, IVIM, the spherical mean technique with
 free water and compartment T2s) and qMT (selective inversion
 recovery), each in the time-constant and the rate form where both exist: the
-[guide's table](docs/guide.md#built-in-models). Your own model: one equation with
+[guide's table](docs/guide.md#built-in-models). The qMT models use one set of names (`PSR`, `kmf`, `T2m`, derived `MPF`, ...); other papers'
+(F, BPF, kf, R, T2r, ...) are matched to them in the guide's [qMT's names](docs/guide.md#qmts-names). Your own model: one equation with
 `@mrimodel`, from diffusion compartments (`iso`, `stick`, `zeppelin`), or a struct and
 `signal!` ([Writing a model](docs/guide.md#writing-a-model)).
 

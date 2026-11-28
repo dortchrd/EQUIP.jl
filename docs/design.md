@@ -6775,6 +6775,15 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        name. No aliases (as for `optimize_protocol` → `design`): the command line and MATLAB do
        not expose these models. The entries above and the history keep the names they were
        written with.
+     - **MAMT's pulse in two forms; the name hints dropped** (the owner, 2026-11-28, answering
+       the audit: "just use 2 - maybe use stock pulses for now and we can give scanner specific
+       ones later"; "drop it - can just put this in the readme"). `QMTMAMT` takes the MT pulse as
+       a block (`B1e`, `tm`) or as its shape and nominal flip angle (`mtpulse`, `mtflip`), as
+       Yarnykh's does; `mtshape` (a shape scaled to `B1e` and stretched to `tm`, its own durations
+       ignored) removed, its field renamed `mtpulse`. Results unchanged (the RK4 test with the
+       shape given as `mtpulse` at the same B1e; the bench's numbers). Next: stock pulse shapes.
+       `_MT_NAMEHINTS` and the `_namehint` hook removed: the conventions are a table in the
+       guide's "qMT's names".
      - **The lineshapes once per distinct offset: measured, not adopted** (the owner, 2026-11-27:
        "would it be more efficient for lineshape to take all deltas at same time and calc once",
        then "benchmark the cache offset idea on a new branch", then, seeing the code, "worry about

@@ -21,7 +21,8 @@ gauss = RFPulse(exp.(-((1:64) .- 32.5) .^ 2 ./ (2 * 12.0^2)), zeros(64), 0.015) 
 offs = [1e3, 2e3, 5e3, 1e3, 2e3, 5e3, 0.0]
 b1e = [fill(4.0, 3); fill(8.0, 3); 0.0]
 for (name, mp) in (("block", QMTMAMT(offset = offs, B1e = b1e, tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)),
-                   ("Gaussian", QMTMAMT(offset = offs, B1e = b1e, tm = 0.015, ts = 0.002, TR = 0.040, FA = 10, mtshape = gauss)))
+                   ("Gaussian", QMTMAMT(offset = offs, mtpulse = gauss, mtflip = b1e ./ EQUIP._b1eperdegree(gauss, :QMTMAMT),
+                                       ts = 0.002, TR = 0.040, FA = 10)))
     s, r = signal(mp, θ), mamt_rk4(mp, θ)
     println(rpad(name, 9), "largest relative difference against RK4: ", maximum(abs.(s ./ r .- 1)))
 end

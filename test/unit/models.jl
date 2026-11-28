@@ -286,7 +286,7 @@ end
     @test occursin("TR = 0.01", msg(() -> QMTYarnykh(; base..., TR = 0.010, B1e = 4.0, tm = 0.012)))
 end
 
-@testset "QMTMAMT (MAMT): the Bloch equations by RK4, the CW and far-off-resonance limits, the pulse forms" begin
+@testset "QMTMAMT (MAMT): the Bloch equations by RK4, the CW and far-off-resonance limits, the pulse's two forms" begin
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 0.95, B0 = 30.0)
     off, b1e = [1e3, 2e3, 5e3, 1e3, 2e3, 5e3, 0.0], [fill(4.0, 3); fill(8.0, 3); 0.0]
     # Portnoy & Stanisz's Eqs. 1a-1d integrated by RK4 (test/setup.jl: no matrix exponential, the
@@ -299,7 +299,8 @@ end
     @test signal(mb, θ) ≈ mamt_rk4(mb, θ) rtol = 1e-9
     a = [range(0.2, 1.0; length = 12); 0.6; 0.4; 0.3; 0.2]
     shape = RFPulse(10 .* a, [fill(0, 12); fill(180, 4)], 0.010)
-    ma = QMTMAMT(offset = off, B1e = b1e, tm = 0.010, ts = 0.002, TR = 0.030, FA = 10, mtshape = shape)
+    ma = QMTMAMT(offset = off, mtpulse = shape, mtflip = b1e ./ EQUIP._b1eperdegree(shape, :QMTMAMT), ts = 0.002,
+                 TR = 0.030, FA = 10)                       # the shape at B1e = b1e
     @test signal(ma, θ) ≈ mamt_rk4(ma, θ) rtol = 1e-9
     # the continuous-wave limit: a block filling TR (ts = 0), long against T1, at a small flip
     # angle, is Henkelman's steady state (QMTCW, its closed form checked against the
@@ -321,13 +322,15 @@ end
     v = (offset = [2e3, 0, 0, 0], B1e = [6.0, 0, 0, 0], tm = 0.012, ts = 0.002, TR = [0.030, 0.030, 0.015, 0.015], FA = [10, 10, 3, 20])
     @test signal(QMTMAMT(; v...), θ)[2:4] ≈ signal(QMTYarnykh(; v...), θ)[2:4] rtol = 1e-13
     # the MT pulse as its shape and flip angle (`mtpulse`, `mtflip`): played as given, scaled by
-    # mtflip over its net flip angle (the negative lobe subtracted), so at twice its net flip, the
-    # shape above at twice its own root-mean-square amplitude, √(mean ω1ₖ²) with ω1ₖ = αₖ/τₖ
+    # mtflip over its net flip angle (the negative lobe subtracted), so at twice its net flip, its
+    # power-equivalent amplitude is twice its own root-mean-square amplitude, √(mean ω1ₖ²) with
+    # ω1ₖ = αₖ/τₖ (the shape played as it is: the RK4 test above)
     net = 10 * (sum(a[1:12]) - sum(a[13:16]))
     ω1rms = sqrt(sum(abs2, deg2rad.(10 .* a) ./ (0.010 / 16)) / 16)
     mp = QMTMAMT(offset = off[1:3], mtpulse = shape, mtflip = 2 * net, ts = 0.002, TR = 0.030, FA = 10)
-    @test signal(mp, θ) ≈ signal(QMTMAMT(offset = off[1:3], mtshape = shape, B1e = 2 * ω1rms / (2π * 42.577478518),
-                                          tm = 0.010, ts = 0.002, TR = 0.030, FA = 10), θ) rtol = 1e-13
+    @test mp.B1e ≈ fill(2 * ω1rms / (2π * 42.577478518), 3) rtol = 1e-13
+    @test mp.tm ≈ fill(0.010, 3) rtol = 1e-14            # its duration (the segments' sum)
+    @test mp.mtpulse === shape                           # the shape played, as given
     # the fit's derivatives (dual numbers through the 5×5 exponentials) against central
     # differences, B1 and B0 freed too (B0 through the rotation's Δω); steps of 1e-4 of each value,
     # since the exponentials' rounding (2.5e-13 at 100 kHz, against BigFloat) swamps smaller ones'
@@ -339,15 +342,12 @@ end
         up, dn = signal(m, merge(θ, NamedTuple{(name,)}((θ[name] + h,)))), signal(m, merge(θ, NamedTuple{(name,)}((θ[name] - h,))))
         @test J[:, k] ≈ (up .- dn) ./ 2h rtol = 1e-6
     end
-    # the shape's checks, and one pulse form: one per error path
+    # the shape's checks (the pulse forms' own are _pulsedspgr's, tested with QMTYarnykh): one
+    # per error path
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
-    base = (offset = [1e3, 0.0], B1e = [4.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
-    @test occursin("Vector{Int64}", msg(() -> QMTMAMT(; base..., mtshape = [1, 2, 3])))
-    @test occursin("equal duration", msg(() -> QMTMAMT(; base..., mtshape = RFPulse([10, 20], [0, 0], [1e-3, 2e-3]))))
-    @test occursin("phases", msg(() -> QMTMAMT(; base..., mtshape = RFPulse([10, 20], [0, 90], 2e-3))))
-    @test occursin("zero", msg(() -> QMTMAMT(; base..., mtshape = RFPulse([0, 0], [0, 0], 2e-3))))
-    @test occursin("`mtshape`", msg(() -> QMTMAMT(offset = [1e3, 0.0], mtpulse = shape, mtflip = [500, 0], mtshape = shape,
-                                                  ts = 0.002, TR = 0.030, FA = 10)))
+    base = (offset = [1e3, 0.0], mtflip = [500, 0], ts = 0.002, TR = 0.030, FA = 10)
+    @test occursin("equal duration", msg(() -> QMTMAMT(; base..., mtpulse = RFPulse([10, 20], [0, 0], [1e-3, 2e-3]))))
+    @test occursin("phases", msg(() -> QMTMAMT(; base..., mtpulse = RFPulse([10, 20], [0, 90], 2e-3))))
 end
 
 @testset "QMTCW and QMTRamani: Henkelman's closed form, the Bloch steady state, the CWPE" begin
