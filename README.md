@@ -9,14 +9,27 @@ every prototype is still here, exactly as it was. A commit's own content is only
 prototypes were not merged into each other (they change the solver at different points in its
 history, so merging them would mean resolving conflicts in code that nobody wants).
 
-## Archived 2026-11-27 (this branch's last commit; its parents)
+## Archived 2026-11-28 (this branch's last commit; its parents)
+
+The owner, 2026-11-28: "move stuff not archived and that may come back into experiments".
+
+| parent | was branch | last commit | made from `main` at | what it tried, and what came of it |
+|---|---|---|---|---|
+| 1 | (the archive of 2026-11-27, below) | 02e5f22 | | the eight earlier prototypes |
+| 2 | `mtr` | 500951f (2026-11-27), 5 commits | 18974d4 | MTR in its fuller version: the references found from a qMT acquisition's offsets and powers (`reference = :maxoffset`, indices, a Bool per image; the pairing and its fallback), `MTRResult` and its MTRmap writer (a 4-D file, a sidecar entry per volume), `propagate(m, θ, g)` and `montecarlo(m, θ, g)` with result types, the second-order bias and uncertain inputs for image quantities, and `ObjectiveDesign` (bounds per image, `shared`, rounding by field). Trimmed on branch `mtr-trim` (the owner: "what would trimming mtr code look like"): `mtr(S, Sref)`, `mtr(y; reference)`, `propagate(m, θ, g)` returning a named tuple, `design(f, lower, upper)`; about 800 lines of src/ to about 310, results unchanged bit for bit. May come back: MTR maps from an acquisition (the owner: "yes need this"), with `equip mtr`. design.md item 5, "Trimmed". |
+| 3 | `bestof-proto` | 0e2e123 (2026-11-20), 3 commits | f3c9cef | The dictionary start: `BestOf` over several parameters, the candidate signals made once per fit. About 25% off a fit on the owner's scan; on hold with roadmap item 6 (starts across all models). design.md item 4 and "Voxels a poor mask lets in". |
+
+Not archived, because every commit of theirs is in `mtr-trim`: `mamt-proto`, `qmt-names`,
+`claude/peaceful-lovelace-lybjbl`.
+
+## Archived 2026-11-27 (the commit 02e5f22, this branch's first parent; its parents)
 
 | parent | was branch | last commit | made from `main` at | what it tried, and what came of it |
 |---|---|---|---|---|
 | 1 | (the archive of 2026-11-23, below) | 4b47226 | | the seven earlier prototypes |
 | 2 | `lineshape-cache` | d822550 (2026-11-27), 2 commits | a7bb930 | QMTSPGRYarnykh's lineshapes made once per distinct MT offset: a cache on the stack in `signal!` (up to 16 offsets), the same offset at several MT powers taking the values made there. Bit for bit; a signal 15–20% faster and a whole brain about 10% where offsets repeat, 2–4% slower where they do not (bench/qmt/lineshape_cache.jl). Not adopted (the owner, 2026-11-27: "worry about very specialized code for marginal benefit"): about 25 lines of cache in place of one line of physics. design.md item 6: "The lineshapes once per distinct offset". |
 
-## Archived 2026-11-23 (the commit 4b47226, this branch's first parent; its parents)
+## Archived 2026-11-23 (the commit 4b47226, 02e5f22's first parent; its parents)
 
 | parent | was branch | last commit | made from `main` at | what it tried, and what came of it |
 |---|---|---|---|---|
@@ -25,7 +38,7 @@ history, so merging them would mean resolving conflicts in code that nobody want
 | 3 | `geodesic-proto` | 1fd6d99 (2026-11-21), 1 commit | d44a173 | Geodesic acceleration for Levenberg–Marquardt (`LM(geodesic = true)`). Slower in every model measured, not more robust; not adopted. design.md: "Geodesic acceleration, prototyped", Performance notes. |
 | 4 | `combined-proto` | 94eeaa2 (2026-11-22), 14 commits | 1d5857e | `stopping-proto` and `bestof-proto` merged, only to time them together on the owner's scan at full size (the stopping rules, QMTSIREqualR1, uncompressed maps and the dictionary starts: about 8 s against 20); and the 4-point SIR's two exact fits found there. design.md: "Voxels a poor mask lets in". `bestof-proto` itself is kept as a branch (on hold, with roadmap item 6). |
 
-## Archived 2026-11-08 (the commit bc996fe, this branch's first parent; its parents)
+## Archived 2026-11-08 (the commit bc996fe, 4b47226's first parent; its parents)
 
 | parent | was branch | last commit | made from `lean` at | what it tried, and what came of it |
 |---|---|---|---|---|
@@ -38,12 +51,12 @@ history, so merging them would mean resolving conflicts in code that nobody want
 
 ```
 git fetch origin experiments
-git log --oneline experiments^2                # lineshape-cache's commits
-git switch -c lineshape-cache experiments^2     # a local branch, exactly as it was
-git log --oneline experiments^1^2              # the 2026-11-23 ones: stopping-proto (^1^3 geodesic, ^1^4 combined)
-git switch -c stopping-proto experiments^1^2
-git log --oneline experiments^1^1^2            # the 2026-11-08 ones: step-proto (^1^1^1 varpro, ^1^1^3 sens, ^1^1^4 deadzone)
-git push -u origin stopping-proto               # and on GitHub again, if wanted
+git log --oneline experiments^2                # mtr's commits (^3: bestof-proto's)
+git switch -c mtr experiments^2                 # a local branch, exactly as it was
+git log --oneline experiments^1^2              # lineshape-cache (2026-11-27)
+git log --oneline experiments^1^1^2            # the 2026-11-23 ones: stopping-proto (^1^1^3 geodesic, ^1^1^4 combined)
+git log --oneline experiments^1^1^1^2          # the 2026-11-08 ones: step-proto (^1^1^1^1 varpro, ^1^1^1^3 sens, ^1^1^1^4 deadzone)
+git push -u origin mtr                          # and on GitHub again, if wanted
 ```
 
 The last commits' hashes (column 3) work in place of `experiments^N` too.
