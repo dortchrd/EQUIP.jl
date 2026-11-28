@@ -47,7 +47,7 @@ adopted** (tried, measured, and left out), **undone** (built, then removed).
 | 3 | uncertainty: crlb, its objective, design | built; IRWLS, sensitivity–efficiency plots, the worst case in a box planned |
 | 4 | starting values and outliers | the baseline built; the dictionary start on hold (`bestof-proto`); plausible ranges per model planned (priority 6) |
 | 5 | MTR, MTsat, B1 and B0 maps | MTR unmerged, trimmed (`mtr-trim`; the fuller version on `mtr`); MTsat, B1, B0 planned; `equip mtr` planned |
-| 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built (renamed `QMTYarnykh`, `QMTRamani`, `QMTCW` on `qmt-names`); MAMT unmerged (`QMTMAMT` on `mtr-trim`); next, in the owner's order (2026-11-28): MAMT merged, an ODE model (the whole sequence, the excitation's bound-pool saturation included), perhaps Sled & Pike's; single-point MPF, bSSFP planned |
+| 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built (renamed `QMTYarnykh`, `QMTRamani`, `QMTCW` on `qmt-names`); MAMT unmerged (`QMTMAMT` on `mtr-trim`); next, in the owner's order (2026-11-28): MAMT merged, an ODE model (the whole sequence, the excitation's bound-pool saturation included), perhaps Sled & Pike's; single-point MPF, bSSFP planned; spoiling as played (isochromats or EPG) later, not immediate |
 | 7 | NODDI and SMT | built (four NODDIs, three SMTs); Bingham–NODDI faster planned |
 | 8 | custom models, coming from other fitters | `@mrimodel`, `newmodel` built; the LsqFit bridge and a "coming from" page planned |
 | 9 | data I/O | built; protocol files, more formats, MRImages' own repository planned |
@@ -6784,6 +6784,29 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        shape given as `mtpulse` at the same B1e; the bench's numbers). Next: stock pulse shapes.
        `_MT_NAMEHINTS` and the `_namehint` hook removed: the conventions are a table in the
        guide's "qMT's names".
+     - **MAMT against SciML's ODE solvers** (2026-11-28, validation stage 2; the owner: "we need
+       to benchmark against ode solvers (this is where Julia shines ...)"; bench/qmt/mamt_ode.jl,
+       its environment bench/'s, so OrdinaryDiffEq is not EQUIP's dependency). The same equations
+       solved by Vern9 at 1e-13: MAMT within 3.8e-13 (a block) and 7.3e-14 (64 segments), exact to
+       rounding. A continuous Gaussian against MAMT with K segments: O(τ²), but spikes where an
+       offset is near a multiple of 1/τ (the held segments' spectral copies saturating the free
+       pool directly: 18% at 1 kHz with 16 segments, 1.2e-3 at 5 kHz with 32 and 64); with 1/τ
+       about twice the largest offset, under 1e-6 (512 segments for 12 ms and offsets to 50
+       kHz). Speed: MAMT 37-870× faster than Tsit5 at a comparable accuracy (a signal 6.2 µs
+       against 5.4 ms, a block; a fit's Jacobian 1.8 against 67 ms, 64 segments), so MAMT is the
+       engine and an ODE solver the reference. What it means: a smooth shape's segments set by
+       the offsets (stock pulses, below), and shaped pulses' cost in a fit (about K exponentials
+       an image: 512 segments, 13 images, about 30 ms a Jacobian) the next speed question (status
+       next step 2). Benchmark B (MRIgeneralizedBloch.jl): held, the owner.
+     - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
+       on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
+       magnetization is set to zero before each excitation and after the MT pulse. A real SPGR
+       sequence spoils by gradients and RF phase increments, which leave a residue the steady state
+       depends on (the flip angle's and TR's apparent dependence in VFA T1 is the known case). An
+       ODE through one TR cannot show it: it needs many isochromats across the voxel, or extended
+       phase graphs (EPG, the standard for RF spoiling), with the two pools' exchange. When: after
+       the ODE model and the generalized Bloch comparison (benchmark B), if they show the residue
+       matters for MT protocols.
      - **The lineshapes once per distinct offset: measured, not adopted** (the owner, 2026-11-27:
        "would it be more efficient for lineshape to take all deltas at same time and calc once",
        then "benchmark the cache offset idea on a new branch", then, seeing the code, "worry about

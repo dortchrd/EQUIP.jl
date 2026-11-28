@@ -168,7 +168,9 @@ neighbours; item 4); the B-matrix, `rotinv`, cylinders, spheres, N sticks (17); 
 the LsqFit bridge and a "coming from" page (8); protocol files, formats, MRImages in its own
 repository with Julia 1.10 (9); `--init`, a server, Python, an installer (10); preprocessing
 (22); a units switch (23); the names review (24); myelin water, DCE, the sinc gradient echo
-(12); `equip mtr` (with CI: it touches the command line).
+(12); `equip mtr` (with CI: it touches the command line); spoiling as played, in place of
+ideal spoiling (isochromats or extended phase graphs; the owner, 2026-11-28: "not immediate";
+design.md item 6).
 
 ## The owner's own
 

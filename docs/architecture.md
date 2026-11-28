@@ -179,7 +179,8 @@ regression value, not a check (CLAUDE.md, Tests).
 | QMTSIR closed form (Li et al. 2010) | 1e-14 (random values 1e-10) | the matrix form (Dortch 2018, Eq. 1), RK4 3e-13 |
 | QMTYarnykh | 7e-15; 1e-12 | the lab's MATLAB; the sequence played TR by TR |
 | QMTCW (closed form) | 1e-12 | the two-pool linear system |
-| QMTMAMT (5×5 exponentials) | 3.6e-10 (RK4's own error); CW limit 2e-13 | RK4 of Eqs. 1a–1d; Henkelman's form |
+| QMTMAMT (5×5 exponentials) | 3.8e-13 (a block), 7.3e-14 (64 segments); CW limit 2e-13 | SciML's Vern9 at 1e-13 (bench/qmt/mamt_ode.jl); Henkelman's form |
+| a smooth MT pulse in K segments | O(τ²); spikes where an offset is near a multiple of 1/τ; under 1e-6 with 1/τ ≥ 2× the largest offset | the continuous pulse by Vern9 |
 | StaticArrays' 5×5 `exp` at large \|Hτ\| | 5e-15 (1 kHz) to 2.5e-13 (100 kHz) | BigFloat |
 | Rician functions (Chebyshev Bessel fits, src/models/rician.jl) | 3e-14 | `besselix` (AMOS) |
 | `inner` against LinearAlgebra's `⋅` | the last bits | (the order of the sum) |
@@ -205,7 +206,7 @@ main paths' times (about 1–2 minutes), bench/qmt/speed.jl the qMT models'.
 | … BinghamNODDI, BinghamNODDIConvolved | 95 s, 177 s | same; bench/noddi/four_brain.jl |
 | … QMTSIR, QMTSIREqualR1 | 0.18 s, 0.13 s | bench/qmt/speed.jl (2026-11-27) |
 | … QMTYarnykh, QMTRamani, QMTCW (13 images) | 2.2 s, 0.9 s, 0.85 s | same |
-| QMTMAMT | not yet measured (status.md, next step 2); its 5×5 `exp` 0.4 µs plain, 6.6 µs with 10 partials | design.md item 6 |
+| QMTMAMT, one signal (7 images) | 6.2 µs a block, 231 µs 64 segments; a fit's Jacobian 121 µs and 1.8 ms (against Tsit5: 37–870× faster) | bench/qmt/mamt_ode.jl (2026-11-28); against Yarnykh's: status.md, next step 2 |
 | against other solvers (4-point SIR, 4 threads, µs a voxel) | EQUIP 0.94, NonlinearSolve TrustRegion 3.5, LsqFit 18, NonlinearSolve LM 155 | bench/solvers.jl |
 | solver size | P = 7: 2.4 µs, P = 22: 64 µs, P = 28: 74 µs a fit | Performance notes |
 | precompiling EQUIP / first calls after | 65 s / under 0.3 s | src/precompile.jl |
