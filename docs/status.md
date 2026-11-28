@@ -60,6 +60,10 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    SAR (B1e²·tm/TR as a constraint); `tm` searched too.
 5. Merge `mtr-trim` into `main` (after `qmt-names`): the full `Pkg.test`, then CI (the
    precompile workload runs `design`). Only when the owner says.
+   Validation (docs/validation.md; the owner, 2026-11-28): the issue
+   [dortchrd/EQUIP.jl#1](https://github.com/dortchrd/EQUIP.jl/issues/1), posted 2026-11-28, for
+   users: its link to docs/validation.md points to `mtr-trim` until the merge, then to be changed
+   to `main`; a comment there whenever a model moves up a stage (the owner pins it).
 6. Then the qMT models, in the owner's order (2026-11-28: "revisit after we add mamt and ode and
    maybe sled pike"): MAMT merged (`QMTMAMT`); an ODE model (Claude's reading, to confirm: the
    two-pool Bloch–McConnell equations through the whole sequence, with what MAMT still

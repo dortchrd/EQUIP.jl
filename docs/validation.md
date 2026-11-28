@@ -2,7 +2,9 @@
 
 Every model climbs four stages, in order. A stage is passed when its checks, set in advance (below),
 hold; the table says where each model stands and what the evidence is. This page is the record; the
-README shows a summary, and a pinned GitHub issue says when a model moves up a stage. Started
+README shows a summary, and a pinned GitHub issue,
+[dortchrd/EQUIP.jl#1](https://github.com/dortchrd/EQUIP.jl/issues/1), gets a comment when a
+model moves up a stage (its table kept as the README's). Started
 2026-11-28 (the owner: "a staged validation of each model on real data with a status update on
 GitHub to let users know").
 
