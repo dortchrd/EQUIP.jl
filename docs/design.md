@@ -7079,9 +7079,12 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           2×2 solve's common factor cancels only to the last bit.
        6. One Chebyshev tool (src/tables.jl: `_chebnodes`, `_chebcoefficients`, `_clenshaw`,
           `_chebeval`) for the Graham table (2-D) and Sled & Pike's Sf tables (3-D): their
-          hand-written coefficient sums and Clenshaw evaluations gone. Its evaluation gives the
-          old values exactly at 8% more time a call (with array views a level, 40%: not kept);
-          Sled & Pike's signals moved by up to 3e-14 (the coefficients' summation order).
+          hand-written coefficient sums and Clenshaw evaluations gone. Its evaluation is written
+          out for two and three variables, nested Clenshaw sums: first written as a recursion
+          over the variables, the 3-D sum allocated in every fit (the compiler stops specializing
+          a function that calls itself with growing arguments; found by `fit!`'s allocation test,
+          starts_solver.jl, in CI), and with array views a level it was 40% slower. Sled & Pike's
+          signals moved by up to 3e-14 (the coefficients' summation order), its speed unchanged.
        7. `_playedpulses`, the shared construction of QMTMAMT and QMTSledPike; Sled & Pike's
           protocol-search rule joined Yarnykh's and Ramani's method.
        9. The code's comments without quoted conversation or dated decisions (here instead);

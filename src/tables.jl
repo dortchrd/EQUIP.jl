@@ -118,9 +118,12 @@ end
     return x * b1 - b2 + f(0)
 end
 
-# The series at u (a tuple, each in [−1, 1]), the first variable outermost: the indices chosen so
-# far carried along as a tuple (its length known when compiling), the coefficients indexed directly
-# (views of the array, one a level, cost 40% more)
-_chebeval(c::AbstractArray{<:Real,N}, u::NTuple{N,Any}) where {N} = _chebsum(c, u, ())
-_chebsum(c, u::Tuple{Any}, idx) = _clenshaw(k -> c[idx..., k + 1], u[1], size(c, length(idx) + 1) - 1)
-_chebsum(c, u::Tuple, idx) = _clenshaw(i -> _chebsum(c, Base.tail(u), (idx..., i + 1)), u[1], size(c, length(idx) + 1) - 1)
+# The series at u = (x, y) or (x, y, z), each in [−1, 1], the first variable outermost: nested
+# Clenshaw sums, one method per number of variables (two, Graham's table; three, Sled & Pike's).
+# Written out, not by recursion over the variables: the compiler stops specializing a function
+# that calls itself with growing arguments, and the 3-D sum then allocated in every fit.
+_chebeval(c::AbstractMatrix, (x, y)) =
+    _clenshaw(i -> _clenshaw(j -> c[i + 1, j + 1], y, size(c, 2) - 1), x, size(c, 1) - 1)
+_chebeval(c::AbstractArray{<:Real,3}, (x, y, z)) =
+    _clenshaw(i -> _clenshaw(j -> _clenshaw(k -> c[i + 1, j + 1, k + 1], z, size(c, 3) - 1),
+                             y, size(c, 2) - 1), x, size(c, 1) - 1)
