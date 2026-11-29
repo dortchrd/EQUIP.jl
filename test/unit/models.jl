@@ -427,13 +427,29 @@ end
     # macromolecular pool (1.2 to 2.4% measured)
     rr = signal(QMTMAMT(; acq...), θ) ./ signal(QMTMAMT(; acq..., excitation = nothing), θ) .- 1
     @test all(-0.03 .< rr .< -0.01) && rr[4] == minimum(rr)
+    # the excitation instantaneous (`instant = true`): the free pool rotated, the macromolecular
+    # pool saturated by the excitation's integrated rate. No macromolecular pool: the free pool's
+    # instant excitation exactly. A block shortening at its flip angle: the played excitation
+    # converges to it, to first order in its duration (relaxation and exchange during it; −1.1e-4
+    # and −5.7e-5 measured at 10 and 5 µs). The default sinc: what is left is the free pool's
+    # relaxation during the pulse, nearly the same in every image (−1.19 to −1.22% measured), which
+    # M0f takes; against the free pool's instant excitation, −1.25 to −2.40%
+    @test signal(QMTMAMT(; acq..., instant = true), θ0) == signal(QMTMAMT(; acq..., excitation = nothing), θ0)
+    dshort(Te) = signal(QMTMAMT(; acq..., excitation = blockpulse(1, Te)), θ) ./ signal(QMTMAMT(; acq..., excitation = blockpulse(1, Te), instant = true), θ) .- 1
+    d10, d5 = dshort(10e-6), dshort(5e-6)
+    @test d10 ./ d5 ≈ fill(2, 4) rtol = 1e-2
+    @test all(abs.(d10) .< 2e-4)
+    yp = signal(QMTMAMT(; acq...), θ)
+    ri, rn = yp ./ signal(QMTMAMT(; acq..., instant = true), θ) .- 1, yp ./ signal(QMTMAMT(; acq..., excitation = nothing), θ) .- 1
+    @test maximum(ri) - minimum(ri) < 1e-3 && maximum(rn) - minimum(rn) > 5e-3
     # images at two flip angles: each its own excitation (images at one share it)
     mv = QMTMAMT(; acq..., FA = [10, 10, 15, 15], excitation = ex)
     @test signal(mv, θ)[3:4] == signal(QMTMAMT(; acq..., FA = 15, excitation = ex), θ)[3:4]
     # the fit's derivatives against central differences, steps of 1e-4 of each value: through the
-    # segments' exponentials and Graham's rate (B1 and B0 free: B0 in both), and through the ODE
-    # solver (dual numbers in its state)
-    for (m, names, tol) in ((mx, (:PSR, :kmf, :T2f, :T2m, :M0f, :B1, :B0), 1e-6), (mo, (:PSR, :kmf, :T2f, :T2m, :M0f), 1e-5))
+    # segments' exponentials and Graham's rate (B1 and B0 free: B0 in both), through the ODE
+    # solver (dual numbers in its state), and through the instantaneous excitation's saturation
+    for (m, names, tol) in ((mx, (:PSR, :kmf, :T2f, :T2m, :M0f, :B1, :B0), 1e-6), (mo, (:PSR, :kmf, :T2f, :T2m, :M0f), 1e-5),
+                            (QMTMAMT(; acq..., instant = true), (:PSR, :kmf, :T2f, :T2m, :M0f, :B1, :B0), 1e-6))
         J = :B1 in names ? jacobian(m, θ; B1 = Free(), B0 = Free()) : jacobian(m, θ)
         for (k, name) in enumerate(names)
             h = 1e-4 * θ[name]

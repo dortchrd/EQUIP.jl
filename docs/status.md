@@ -75,10 +75,9 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    independent check (they agree to 1e-7). The physics once, in twopool.jl (the generator, a
    pulse's map); the ODE model, first `QMTODE`, merged into it. What the excitation changes, at
    10°: MTR lower by up to 0.006, and the PSR fitted with the instant excitation 2.5% low
-   (bench/qmt/mamt_excitation.jl). Open with it, for the owner: does
-   `superlorentzianextrapolated` (qMRLab's formula) match the lab's MATLAB option (the name
-   provisional); the instant excitation with the bound pool's saturation by it (Sm from Graham's
-   rate). Next with it: a bench of where Yarnykh's, Ramani's and the instant model break down
+   (bench/qmt/mamt_excitation.jl). With it (the owner, 2026-11-29): the
+   instant excitation with the bound pool's saturation by it (`instant = true`, Sm from Graham's
+   rate); `superlorentzianextrapolated` as qMRLab's (the name final). Next with it: a bench of where Yarnykh's, Ramani's and the instant model break down
    against the played one (flip angle, TR, excitation duration, offset; ask first); the
    scanner's excitation as samples; benchmark B (MRIgeneralizedBloch.jl) for the bound pool
    during the excitation, held. Spoiling stays ideal (on the roadmap). Perhaps Sled & Pike's

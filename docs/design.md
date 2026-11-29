@@ -6830,7 +6830,8 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        model (benchmark B, held) and a Gaussian lineshape on resonance (SIR's Sm). Added with it:
        `superlorentzianextrapolated`, qMRLab's default (inside 1.5 kHz its value at
        0.00016·Δ² + 1140 Hz; qMRLab's test keeps the sign, so moves every negative offset: here
-       |Δ|; the lab's MATLAB has the option, to compare). Tested (test/unit/models.jl): Graham's
+       |Δ|; the owner, 2026-11-29: "use the qmrlab version": qMRLab's formula, the name final, |Δ| kept
+       as the one difference, since the sign test would move every negative offset). Tested (test/unit/models.jl): Graham's
        rate's CW limit (1.8e-4) and Parseval's (against saturationefficiency's exponent, 9.8e-5);
        against RK4 played the same way (test/setup.jl's `mamt_rk4`, extended to an excitation),
        1e-8; the Ernst equation as the excitation shortens, the difference the free pool's
