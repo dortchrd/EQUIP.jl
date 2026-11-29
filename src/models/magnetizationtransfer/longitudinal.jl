@@ -1,7 +1,7 @@
 # =================================================================================================
 # The two pools' longitudinal magnetizations between RF pulses: relaxation, exchange and constant
 # saturation on (Mzf, Mzm), in closed form; the operators the MT models' sequences share (the
-# owner, 2026-11-29: "I'd like to avoid duplicating the underlying physics across models"). The RF
+# physics written once: CLAUDE.md, Style). The RF
 # pulses themselves, with the free pool's transverse magnetization: blochmcconnell.jl.
 #
 #   - free recovery and constant saturation: the 2×2 matrix exponential in closed form, `_expm2`

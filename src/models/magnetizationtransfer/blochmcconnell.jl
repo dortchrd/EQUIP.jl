@@ -120,17 +120,17 @@ _odesolve(solver, f, V0, T, tstops, tol) =
 # One TR, ideal spoiling (the transverse magnetization gone before each excitation and after the
 # MT pulse), in Yarnykh's order: the excitation, free recovery tr, the MT pulse, free recovery ts.
 # Each pulse is an affine map from a spoiled state (`_pulsemap`, above): the MT pulse's on
-# (Mzf, Mzm), Gzz·Mz + g; the excitation's, C·Mz + c, with the transverse magnetization at its
-# end, the signal. The free recoveries the 2×2 closed form, Er = exp(A·tr), Es = exp(A·ts). The
-# TR is then an affine map on (Mzf, Mzm), and the steady state its fixed point, one 2×2 solve:
+# (Mzf, Mzm), G; the excitation's, C, with the transverse magnetization at its end, the signal.
+# The free recoveries in closed form, Er and Es. Each a 3×3 operator on (Mzf, Mzm, 1)
+# (longitudinal.jl), the TR is their product and the steady state its fixed point, one 2×2 solve:
 #
-#   Mz = (I − Es·Gzz·Er·C)⁻¹ · {Es·[Gzz·((I − Er)·M0 + Er·c) + g] + (I − Es)·M0}
+#   L = Es·G·Er·C,   Mz = (I − P)⁻¹·b   (L = [P b; 0 1])
 #
-# just before the excitation (instant: C = diag(cos α, 1), c = 0, Yarnykh's formula with Gzz = Em
-# and g = (I − Em)·Mss); played TR by TR it would take 30-300 TRs (bench/magnetizationtransfer/mamt_excitation.jl).
+# just before the excitation (instant, the free pool alone: C = diag(cos α, 1), Yarnykh's formula
+# with G his Em); played TR by TR it would take 30-300 TRs (bench/magnetizationtransfer/mamt_excitation.jl).
 #
-# The pulses, played (the owner, 2026-11-29: "MAMT and ODE are fundamentally the same physical
-# model, just different numerical solvers for RF propagation"), by `solver`:
+# The pulses, played by either of two numerical methods for the one physical model (design.md
+# item 6), `solver`:
 #   - MatrixExponential() (the default): each pulse as its constant-amplitude segments, each an exact 5×5
 #     exponential (the paper's method, its 50-µs segments; the stock pulses' 5 µs), exact for the
 #     pulse as its samples; allocation-free, either precision
@@ -142,7 +142,7 @@ _odesolve(solver, f, V0, T, tstops, tol) =
 # scaled to each image's flip angle, on resonance (Δω = −2π·B0), the macromolecular pool
 # saturated meanwhile at Graham's spectral rate (pulses.jl; the super-Lorentzian is infinite on
 # resonance); the signal M0f·|Mxy| at its end. `instant = true`: the same excitation taken as
-# instantaneous (the owner, 2026-11-29), the free pool rotated by α and the macromolecular pool
+# instantaneous, the free pool rotated by α and the macromolecular pool
 # saturated by its integrated rate, Sm = exp(−s²·W̄·Te), relaxation and exchange during it
 # neglected (SIR's Sf, Sm approximation): C = diag(cos α, Sm), c = 0, S = M0f·sin α·Mzf.
 # `excitation = nothing`: an instant hard pulse on the free pool alone, Sm = 1 (Yarnykh's SPGR). Either way, the excitation every TR is

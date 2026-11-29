@@ -7,15 +7,13 @@
 # reference acquired the same way without the MT effect (the MT pulse off, or far off resonance,
 # e.g. 100 kHz). A fraction, as every fraction in EQUIP (×100 for percent units).
 #
-# Not a model (the owner, 2026-11-27: "there are no parameters or physics. It's just a percent
-# diff ... more a derived quantity for the qMT experiment ... you get one for every offset and
-# power assuming you have a ref scan"): nothing is fitted. From two matched arrays, or from the
+# Not a model: no parameters stand behind it, one for every MT image; nothing is fitted (decided
+# 2026-11-27, design.md item 5). From two matched arrays, or from the
 # images of an acquisition with the reference named by its index (`mtr(y; reference)`): which
 # image is the reference is for the user to say, who made the protocol. The physics is in the qMT
 # models: what MTR a tissue shows under a protocol is their noise-free signals' MTR, and its
 # errors come from the images' noise, `propagate(m, θ, g)` (src/errors/images.jl; docs/design.md,
-# roadmap item 5). Trimmed on 2026-11-28 (the owner): the references found from a qMT
-# acquisition's offsets and powers, `MTRResult` and its map writer are on branch `mtr`.
+# roadmap item 5, which also says what was trimmed and where it is archived).
 #
 # Where there is no answer, NaN: a reference that is 0 (outside the field of view, a resampled
 # image's edge), negative or not finite, or an image that is not finite. No threshold on how

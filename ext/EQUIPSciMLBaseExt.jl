@@ -7,8 +7,7 @@
 # holds the physics); here only the solve, `_odesolve(solver, f, V0, T, tstops, tol)`: the state
 # after T seconds of dV/dt = f(V, nothing, t) from V0, out of place on a static vector, stepping
 # on `tstops`, only the end kept; dual numbers pass through (a fit's derivatives, crlb's). EQUIP
-# itself does not depend on SciML (the owner, 2026-11-28: "benchmark against ode solvers (this is
-# where Julia shines ...)"; docs/design.md item 6).
+# itself does not depend on SciML (docs/design.md item 6).
 module EQUIPSciMLBaseExt
 
 using EQUIP

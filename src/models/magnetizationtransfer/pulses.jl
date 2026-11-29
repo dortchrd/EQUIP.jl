@@ -67,7 +67,7 @@ _rfenergy(p::RFPulse) = sum(((α, τ),) -> deg2rad(α)^2 / τ, zip(p.flip, p.dur
 
 # --- Stock shapes ---------------------------------------------------------------------------------
 # As qMRLab defines them (src/Common/pulse/gaussian_pulse.m, gausshann_pulse.m, sinc_pulse.m,
-# sinchann_pulse.m, read 2026-11-28; the owner: "use qmrlab pulses"), from Bernstein, King and
+# sinchann_pulse.m), from Bernstein, King and
 # Zhou, Handbook of MRI Pulse Sequences (2004): the Gaussian, Eq. 4.10, truncated at 60 dB by
 # default (σ = T/7.434: exp(−(T/2)²/2σ²) = 1e-3 at the ends) or set by its bandwidth, the FWHM of
 # its spectrum (σ² = 2 ln 2/(π·bw)²); the sinc, Eqs. 2.2-2.4, sinc(TBW·(t − T/2)/T) with
@@ -76,9 +76,8 @@ _rfenergy(p::RFPulse) = sum(((α, τ),) -> deg2rad(α)^2 / τ, zip(p.flip, p.dur
 # Eq. 2.6. Sampled on a raster, the midpoint of each segment, scaled as qMRLab scales them, so that
 # the net flip angle (∫ω1 dt) is the one asked; a negative lobe as phase 180°. The raster is the
 # segments a model plays (one exponential each, nothing merged behind the user's back): by default
-# 25 µs for the Gaussian, an MT pulse, and 20 µs for the sinc, an excitation (the owner,
-# 2026-11-29, choosing these over the spectrometer's 5 µs, `raster = 5e-6`, once no model merged
-# samples; design.md item 6).
+# 25 µs for the Gaussian, an MT pulse, and 20 µs for the sinc, an excitation (the spectrometer's
+# own, about 5 µs, with `raster = 5e-6`; the choice and its accuracy: design.md item 6).
 
 """
     gaussianpulse(flip, duration; bw = nothing, hann = false, raster = 25e-6)

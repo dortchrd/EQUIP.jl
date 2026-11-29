@@ -48,7 +48,9 @@
 #
 #   M = (I − Es·Em·Er·C)⁻¹·{[Es·Em·(I − Er) + I − Es]·M0 + Es·(I − Em)·Mss}
 #
-# and the signal is the free pool's Mz excited: S = M0f·sin α·Mzf (M in units of M0f).
+# computed as the fixed point of the four steps' 3×3 operators' product (longitudinal.jl), the
+# same equation; and the signal is the free pool's Mz excited: S = M0f·sin α·Mzf (M in units of
+# M0f).
 
 """
     QMTYarnykh(; offset, B1e, tm, ts, TR, FA, lineshape = superlorentzian)
@@ -277,22 +279,22 @@ end
 #     magnetization", Mzf → Sf·Mzf, Sf "obtained by solving Eqs. [1a]-[1c] numerically, taking into
 #     account the time-varying pulse amplitude but neglecting T1 recovery and magnetization
 #     exchange": the pulse's samples with R1f, kfm and kmf zero, its rotation and T2f alone (the
-#     shared pulse map, `_pulsemap`); applied at the pulse's centre (the owner, 2026-11-29; the
-#     paper does not say where), recovery and exchange acting in the periods around it
+#     shared pulse map, `_pulsemap`); applied at the pulse's centre (a choice: the paper does not
+#     say where), recovery and exchange acting in the periods around it
 #   - the MT pulse on the macromolecular pool: "a rectangular pulse with equivalent average power",
 #     lasting "the full width at half maximum (FWHM) of the square of the original, shaped pulse",
 #     the same ∫ω1²dt: W = π·ω1r²·g(Δ) over τr = FWHM, ω1r² = ω1e²·tm/τr; centred in tm
 #   - the excitation instantaneous: the free pool rotated by α and the macromolecular pool
-#     saturated by its integrated rate, Sm = exp(−s²·W̄·Te) (as QMTMAMT's `instant = true`; the
-#     owner's choice), or the free pool alone (`excitation = nothing`)
-# One TR from just before the excitation, each step an affine map z ↦ M·z + v of z = (Mzf, Mzm):
-# the excitation, free recovery tr = TR − tm − ts, the MT pulse [free (tm − τr)/2, saturation τr/2,
-# Sf, saturation τr/2, free (tm − τr)/2], free recovery ts; the steady state the fixed point of
-# their product, one 2×2 solve; S = M0f·sin α·Mzf. Portnoy & Stanisz: the closest of the three
+#     saturated by its integrated rate, Sm = exp(−s²·W̄·Te) (as QMTMAMT's `instant = true`), or
+#     the free pool alone (`excitation = nothing`)
+# One TR from just before the excitation, each step a 3×3 operator on (Mzf, Mzm, 1)
+# (longitudinal.jl): the excitation, free recovery tr = TR − tm − ts, the MT pulse [free
+# (tm − τr)/2, saturation τr/2, Sf, saturation τr/2, free (tm − τr)/2], free recovery ts; the
+# steady state the fixed point of their product, one 2×2 solve; S = M0f·sin α·Mzf. Portnoy & Stanisz: the closest of the three
 # approximations to MAMT. Sf depends on the fitted parameters through T2f alone (B1 and B0 are
 # maps), so it is tabulated for a shaped MT pulse, and the pulse's samples are not played in a fit:
-# per image a Chebyshev series in (log T2f, B1, B0) over 1 ms-0.5 s, 0.5-1.5, ±500 Hz (the owner's
-# ranges, 2026-11-29), degrees 10 each, built when the model is made and checked then against Sf
+# per image a Chebyshev series in (log T2f, B1, B0) over 1 ms-0.5 s, 0.5-1.5, ±500 Hz (what a
+# fit's T2f, B1 and B0 maps span), degrees 10 each, built when the model is made and checked then against Sf
 # computed directly (within 1e-4, else that image's Sf is computed directly; a smooth shape's
 # tables 1e-6-2e-5 at 1-10 kHz, while a block's Sf oscillates with B0 and B1 past any degree, but a
 # block is one exponential: no table under 16 samples). A table holds the image's offset, B1e and

@@ -72,8 +72,9 @@ superlorentzian(12e-6, 2000.0)     # the bound pool 2 kHz from its resonance
 @doc (@doc lorentzian) superlorentzian
 
 # Near resonance, the super-Lorentzian extrapolated to a finite value, as qMRLab's
-# superlorentzianLineshape.m does by default (read 2026-11-28; the lab's MATLAB has the option
-# too; the owner, 2026-11-29: "use the qmrlab version"): inside 1.5 kHz it is evaluated at the offset 0.00016·Δ² + 1140 Hz instead, which
+# superlorentzianLineshape.m does by default (the lab's MATLAB has the option too; qMRLab's
+# version chosen, design.md item 6): inside 1.5 kHz it is evaluated at the offset
+# 0.00016·Δ² + 1140 Hz instead, which
 # meets Δ at 1.5 kHz (its slope there 0.48, not 1: the curve has a kink) and is 1140 Hz at
 # resonance. qMRLab's test is `delta <= 1500` with the sign kept, so every negative offset is
 # moved; here |Δ|, as the lineshape is symmetric.

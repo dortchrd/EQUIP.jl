@@ -1,9 +1,8 @@
 # =================================================================================================
 # The qMT models' names: one set for every model, and MPF derived
 #
-# The field writes the same few quantities under many names (the owner, 2026-11-26: "different
-# terminology ... henkelman R - directional exchange. And lots of names for PSR and MPF").
-# EQUIP's MT models all use one set, QMTSIR's: the free pool f and the macromolecular pool m,
+# The field writes the same few quantities under many names. EQUIP's MT models all use one set,
+# QMTSIR's: the free pool f and the macromolecular pool m,
 #
 #   PSR = M0m/M0f          the pool size ratio (per free-water proton: as a molality)
 #   kmf                    the exchange rate from m to f (1/s); k_xy is always from x to y
@@ -15,18 +14,12 @@
 #   MPF = M0m/(M0f + M0m) = PSR/(1 + PSR)  the macromolecular proton fraction, of all protons (as
 #                                          a mole fraction): linear in the macromolecular
 #                                          concentration with no offset, so what a gel series is
-#                                          plotted against (the owner, 2026-11-27: "it helps to look
-#                                          at things like variation with gel concentration where we
-#                                          assume linear with f with zero offset"); Yarnykh's MPF,
-#                                          the owner's f, others' BPF. Named MPF after f, fm and
-#                                          PSF (point spread function's) were weighed: the name the
-#                                          literature knows (the owner: "MPF is fine")
+#                                          plotted against; Yarnykh's MPF, others' f or BPF
 #
-# Not derived (the owner: "we really dont ever care [about] kfm or R"): kfm = kmf·PSR, the rate
-# from f to m, and Henkelman's R (Magn Reson Med 1993; not directional: kfm = R·M0m, kmf = R·M0f,
-# so with M0f = 1, R is kmf). Other conventions' names for these are listed in the guide ("qMT's
-# names"); until 2026-11-28 a fit given one also said so in its message (`_MT_NAMEHINTS`, dropped:
-# the owner, "drop it - can just put this in the readme").
+# Not derived: kfm = kmf·PSR, the rate from f to m, and Henkelman's R (Magn Reson Med 1993; not
+# directional: kfm = R·M0m, kmf = R·M0f, so with M0f = 1, R is kmf). Other conventions' names are
+# listed in the guide ("qMT's names"). The choices of names and of what is derived, with their
+# reasons: design.md item 6.
 # =================================================================================================
 
 const _MTMODELS = Union{QMTSIR,QMTSIREqualR1,QMTYarnykh,QMTRamani,QMTMAMT,QMTSledPike,QMTCW}
