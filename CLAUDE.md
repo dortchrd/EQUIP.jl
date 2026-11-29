@@ -154,6 +154,10 @@ place and point to it from the others.
   protocol search keeps (design.jl); central differences on a signal made
   by large matrix exponentials (QMTMAMT's) need steps of about 1e-4 of the value, not
   1e-6: the exponential's rounding (2.5e-13 at 100 kHz) swamps a smaller step's differences.
+  A change to a model's code: run `starts_solver` with `models` (`fit!`'s allocation and
+  inference checks over `CASES` are there, not in models.jl); a function that calls itself with
+  growing arguments (a recursion over a tuple) is not specialized by the compiler and allocates:
+  write the cases out.
 - Run the file or group being changed while developing (`julia -t auto --project=test
   test/runtests.jl <file or group>`); the full suite (Pkg.test) before committing to a branch to
   be merged; the validation group before merging into `main` when the change touches what it
