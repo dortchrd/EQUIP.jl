@@ -73,13 +73,16 @@ _rfenergy(p::RFPulse) = sum(((α, τ),) -> deg2rad(α)^2 / τ, zip(p.flip, p.dur
 # its spectrum (σ² = 2 ln 2/(π·bw)²); the sinc, Eqs. 2.2-2.4, sinc(TBW·(t − T/2)/T) with
 # sinc(x) = sin(πx)/(πx), TBW the time-bandwidth product (4 by default: for an even TBW, the
 # number of zero crossings, the ends included); either times a Hann window, 0.5·(1 − cos(2πt/T)),
-# Eq. 2.6. Sampled on a raster, 5 µs by default (the owner: "5 us for default since that's the
-# standard for the spectrometer"), the midpoint of each segment, scaled as qMRLab scales them, so
-# that the net flip angle (∫ω1 dt) is the one asked; a negative lobe as phase 180°.
+# Eq. 2.6. Sampled on a raster, the midpoint of each segment, scaled as qMRLab scales them, so that
+# the net flip angle (∫ω1 dt) is the one asked; a negative lobe as phase 180°. The raster is the
+# segments a model plays (one exponential each, nothing merged behind the user's back): by default
+# 25 µs for the Gaussian, an MT pulse, and 20 µs for the sinc, an excitation (the owner,
+# 2026-11-29, choosing these over the spectrometer's 5 µs, `raster = 5e-6`, once no model merged
+# samples; design.md item 6).
 
 """
-    gaussianpulse(flip, duration; bw = nothing, hann = false, raster = 5e-6)
-    sincpulse(flip, duration; tbw = 4, hann = false, raster = 5e-6)
+    gaussianpulse(flip, duration; bw = nothing, hann = false, raster = 25e-6)
+    sincpulse(flip, duration; tbw = 4, hann = false, raster = 20e-6)
 
 Stock RF pulse shapes, as [`RFPulse`](@ref)s, as qMRLab defines them (Bernstein et al., Handbook
 of MRI Pulse Sequences, 2004): `flip` the net flip angle (degrees, ∫ω1 dt), `duration` (s).
@@ -89,24 +92,28 @@ of MRI Pulse Sequences, 2004): `flip` the net flip angle (degrees, ∫ω1 dt), `
 - `sincpulse`: sinc(tbw·(t − T/2)/T), `tbw` its time-bandwidth product (for an even `tbw`, its
   zero crossings, the ends included). An excitation's usual shape.
 - `hann = true`: times a Hann window, 0.5·(1 − cos 2πt/T) (qMRLab's `gausshann`, `sinchann`).
-- `raster`: the segments' duration, 5 µs by default (a scanner's RF raster is close to it). A
-  model that plays the pulse segment by segment (`QMTMAMT`) takes one matrix exponential each:
-  2400 for a 12-ms pulse at 5 µs. A coarser raster is as exact where its rate 1/raster is well
-  above the MT offsets (twice the largest: within 1e-6, bench/magnetizationtransfer/mamt_ode.jl).
+- `raster`: the segments' duration, 25 µs for `gaussianpulse` and 20 µs for `sincpulse` by
+  default (a spectrometer's own is about 5 µs: `raster = 5e-6`). A model that plays the pulse
+  (`QMTMAMT`; `QMTSledPike` for its Sf) takes one matrix exponential a segment, so the raster sets
+  its cost (480 segments for a 12-ms pulse at 25 µs) and its accuracy: segments of constant
+  amplitude put copies of the pulse's spectrum at multiples of 1/raster, so for an MT pulse keep
+  1/raster at least twice the largest offset (within 1e-6; 25 µs: offsets to 20 kHz;
+  bench/magnetizationtransfer/mamt_ode.jl), or, for a narrow-band pulse, every offset more than its
+  bandwidth from a multiple of 1/raster. An excitation, on resonance, is not limited by it.
 
 ```julia
-p = gaussianpulse(500, 12e-3)                      # a 12-ms Gaussian MT pulse, 2400 segments
+p = gaussianpulse(500, 12e-3)                      # a 12-ms Gaussian MT pulse, 480 segments
 m = QMTMAMT(offset = [1e3, 2e3, 0.0], mtpulse = p, mtflip = [500, 500, 0], ts = 0.002, TR = 0.030, FA = 10)
 sincpulse(10, 1e-3; tbw = 4, hann = true)          # a Hann-windowed sinc excitation
 ```
 """
-function gaussianpulse(flip::Real, duration::Real; bw = nothing, hann::Bool = false, raster::Real = 5e-6)
+function gaussianpulse(flip::Real, duration::Real; bw = nothing, hann::Bool = false, raster::Real = 25e-6)
     T = Float64(duration)
     σ² = bw === nothing ? (T / 7.434)^2 : 2 * log(2) / (π * bw)^2
     envelope(t) = exp(-(t - T / 2)^2 / (2σ²)) * (hann ? 0.5 * (1 - cos(2π * t / T)) : 1.0)
     return _stockpulse(envelope, flip, T, raster, :gaussianpulse)
 end
-function sincpulse(flip::Real, duration::Real; tbw::Real = 4, hann::Bool = false, raster::Real = 5e-6)
+function sincpulse(flip::Real, duration::Real; tbw::Real = 4, hann::Bool = false, raster::Real = 20e-6)
     T = Float64(duration)
     envelope(t) = sinc(tbw * (t - T / 2) / T) * (hann ? 0.5 * (1 - cos(2π * t / T)) : 1.0)
     return _stockpulse(envelope, flip, T, raster, :sincpulse)

@@ -366,32 +366,28 @@ end
 
 # Sf, the free pool's Mz left by the MT pulse from Mz = 1 (its rotation and T2f alone): the pulse's
 # samples, amplitudes ω1e·aₖ/rms (ω1e = γ·B1·B1e), at Δ from the free pool, through the shared pulse
-# map with R1f and exchange zero; samples merged in groups of m (their mean; m = 1, the samples)
-function _sledpikesf(p::RFPulse, ω1e, tm, Δ, T2f; m = 1)
+# map with R1f and exchange zero; its samples as the segments (the raster the pulse was made on)
+function _sledpikesf(p::RFPulse, ω1e, tm, Δ, T2f)
     K = length(p.flip)
     rms = sqrt(sum(abs2, p.flip) / K)
     a(k) = p.flip[k] * cosd(p.phase[k]) / rms
     alone = (R2f = 1 / T2f, R1f = zero(T2f), kfm = zero(T2f), kmf = zero(T2f), R1m = zero(T2f), PSR = zero(T2f))
-    G = _pulsemap(MatrixExponential(), 0.0, k -> ω1e * oftype(ω1e, sum(a, (k-1)*m+1:k*m) / m), _ -> zero(T2f), K ÷ m,
-                  m * tm / K, 2 * oftype(Δ, π) * Δ, alone)
+    G = _pulsemap(MatrixExponential(), 0.0, k -> ω1e * oftype(ω1e, a(k)), _ -> zero(T2f), K, tm / K,
+                  2 * oftype(Δ, π) * Δ, alone)
     return G[3, 1]
 end
 
 # Sf's table for one image: none without a pulse or for one of fewer than 16 samples (computed
-# directly: cheap); else the Chebyshev coefficients from Sf at the nodes, the samples merged as far
-# as the merged segments' rate stays 8 times the offset and B0's 500 Hz (merging's error in Sf
-# about (τ·Δ)²: at 8×, 4e-5 at 1 kHz, 1e-5 at 2 kHz, 4e-7 at 5 kHz, a 12-ms Gaussian; at 2×,
-# bench/magnetizationtransfer/mamt_ode.jl's rule for a whole signal, 5e-4 at 1 kHz), checked at points between the
-# nodes against Sf from the samples themselves
+# directly: cheap); else the Chebyshev coefficients from Sf at the nodes (from the pulse's samples,
+# as a signal computes it without a table), checked at points between the nodes
 function _SfTable(p::RFPulse, offset, B1e, tm)
     K, n = length(p.flip), _SF_DEG
     none = _SfTable(offset, B1e, tm, false, zeros(0, 0, 0))
     (iszero(B1e) || K < 16) && return none
-    m = maximum(q for q in 1:K if K % q == 0 && q * tm / K <= 1 / (8 * (abs(offset) + 500)); init = 1)
     γB1e = _GAMMA_H * B1e
     at(i, u) = _fromunit(u, _SF_LO[i], _SF_HI[i])
     t = _chebnodes(n)
-    F = [_sledpikesf(p, γB1e * at(2, b), tm, offset - at(3, c), exp(at(1, a)); m) for a in t, b in t, c in t]
+    F = [_sledpikesf(p, γB1e * at(2, b), tm, offset - at(3, c), exp(at(1, a))) for a in t, b in t, c in t]
     c = _chebcoefficients(F)                                 # (src/tables.jl)
     # the check: Sf from all the samples at points between the nodes
     err = maximum(abs(_sfeval(c, exp(at(1, u1)), at(2, u2), at(3, u3)) - _sledpikesf(p, γB1e * at(2, u2), tm, offset - at(3, u3), exp(at(1, u1))))

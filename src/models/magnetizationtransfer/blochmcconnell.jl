@@ -233,10 +233,6 @@ parameters(::Type{<:QMTMAMT}) = parameters(QMTCW)
 _acquisitionviolation(m::QMTMAMT) = (Te = m.excitation isa RFPulse ? sum(m.excitation.duration) : 0.0;
     sum(j -> max(0.0, Float64(Te + m.tm[j] + m.ts[j] - m.TR[j])), eachindex(m.TR); init = 0.0))
 
-# The largest group of a pulse's K samples, of duration τ each, that divides K and lasts at most
-# 20 µs (QMTMAMT's played excitation, by its segments)
-_mergefactor(K, τ) = maximum(m for m in 1:K if K % m == 0 && m * τ <= 20e-6 * (1 + 1e-9); init = 1)
-
 # The excitation's map from a spoiled state (4×3: to Mx, My, Mzf, Mzm), at the flip angle fa, by
 # its kind, the type of the model's `excitation` (Julia picks the method from the type, so each
 # kind compiles alone):
@@ -261,15 +257,9 @@ function _excitationmap(e::RFPulse, m, fa, B1, B0, W̄, rates)
     τe = e.duration[1]
     s = B1 * fa / _netflip(e)
     W0 = s^2 * W̄
-    # the segments solver plays the samples merged in groups of me, their mean, each group at
-    # most 20 µs: the free pool's part within 1e-6 of the samples' own at 10° (the excitation
-    # on resonance: the merged segments' spectral copies, at multiples of 50 kHz, reach only
-    # the macromolecular pool, whose rate is the samples' own, Graham's), 4× fewer exponentials
-    # for the default; the ODE solver plays the samples themselves
-    Ke = length(e.flip)
-    me = m.solver isa MatrixExponential ? _mergefactor(Ke, τe) : 1
-    ω1(k) = s * deg2rad(sum(i -> e.flip[i] * cosd(e.phase[i]), (k-1)*me+1:k*me)) / (me * τe)
-    return _pulsemap(m.solver, m.tol, ω1, _ -> W0, Ke ÷ me, me * τe, -2 * oftype(s, π) * B0, rates)
+    # its samples as the segments (the raster the pulse was made on: pulses.jl)
+    ω1(k) = s * deg2rad(e.flip[k] * cosd(e.phase[k])) / τe
+    return _pulsemap(m.solver, m.tol, ω1, _ -> W0, length(e.flip), τe, -2 * oftype(s, π) * B0, rates)
 end
 # the signal, the transverse magnetization's magnitude at the excitation's end (an instant
 # excitation's lies along y alone: its magnitude without the square root, so its derivative holds

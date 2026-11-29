@@ -201,8 +201,10 @@ end
         h = S .>= maximum(S) / 2
         return f[findlast(h)] - f[findfirst(h)]
     end
-    pg = gaussianpulse(500, 12e-3)
-    @test length(pg.flip) == 2400
+    # the shapes on a 5-µs raster (fine enough to see their ends); the defaults, 25 µs for the
+    # Gaussian (an MT pulse) and 20 µs for the sinc (an excitation)
+    pg = gaussianpulse(500, 12e-3; raster = 5e-6)
+    @test length(pg.flip) == 2400 && length(gaussianpulse(500, 12e-3).flip) == 480 && length(sincpulse(1, 1e-3).flip) == 50
     @test sum(pg.flip .* cosd.(pg.phase)) ≈ 500 rtol = 1e-14
     @test pg.flip[1] / maximum(pg.flip) ≈ 1e-3 rtol = 0.01
     @test fwhm(gaussianpulse(500, 10e-3; bw = 500)) ≈ 500 atol = 5
@@ -211,7 +213,7 @@ end
     @test fwhm(sincpulse(90, 2e-3; hann = true)) ≈ 2000 rtol = 0.02
     @test count(==(180), ps.phase) == length(ps.phase) ÷ 2
     @test sum(ps.flip .* cosd.(ps.phase)) ≈ 90 rtol = 1e-12
-    @test gaussianpulse(500, 12e-3; hann = true).flip[1] / maximum(pg.flip) < 1e-9
+    @test gaussianpulse(500, 12e-3; hann = true, raster = 5e-6).flip[1] / maximum(pg.flip) < 1e-9
     @test length(gaussianpulse(500, 12e-3; raster = 50e-6).flip) == 240
     # a pulse's segments: one flip, phase and duration each; durations > 0; a number split evenly
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
@@ -400,9 +402,6 @@ end
     @test gt(60e-6, 0.0) == EQUIP._grahamrate(gt.sp, superlorentzian, 60e-6, 0.0)
     @test gt(12e-6, 700.0) == EQUIP._grahamrate(gt.sp, superlorentzian, 12e-6, 700.0)
     @test ForwardDiff.derivative(t -> gt(t, -30.0), 12e-6) ≈ ForwardDiff.derivative(t -> EQUIP._grahamrate(gt.sp, superlorentzian, t, -30.0), 12e-6) rtol = 1e-5
-    # the played excitation's samples merged for the segments, groups of at most 20 µs that divide
-    # their number (200 of 5 µs: 4; 7 of 5 µs: none; 100 of 2 µs: 10)
-    @test (EQUIP._mergefactor(200, 5e-6), EQUIP._mergefactor(7, 5e-6), EQUIP._mergefactor(100, 2e-6)) == (4, 1, 10)
     # a pulse's map from a spoiled state (blochmcconnell.jl) by its two numerical methods, the segments'
     # exponentials and the ODE solver: a 12-ms block MT pulse at 6 µT, 5 kHz (one segment, so the
     # solver interpolates nothing); the 4×3 maps agree to the solver's tolerance
@@ -485,9 +484,10 @@ end
 @testset "QMTSledPike: the free pool's rotation, the rectangular pulse, against QMTMAMT" begin
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 0.95, B0 = 30.0)
     # the rectangular pulse's duration, the FWHM of ω1²: the truncated Gaussian's, σ = T/7.434, is
-    # 2σ·√(ln 2) (2.3e-6 apart at 5-µs samples, measured); a block's, its duration
+    # 2σ·√(ln 2) (2.3e-6 apart at 5-µs samples, measured; 5.6e-5 at the default 25 µs); a block's,
+    # its duration
     gp = gaussianpulse(500, 12e-3)
-    @test EQUIP._fwhmfraction(gp) ≈ 2sqrt(log(2)) / 7.434 rtol = 1e-5
+    @test EQUIP._fwhmfraction(gaussianpulse(500, 12e-3; raster = 5e-6)) ≈ 2sqrt(log(2)) / 7.434 rtol = 1e-5
     @test EQUIP._fwhmfraction(blockpulse(90, 1e-3)) == 1
     # one pool (PSR = 0) and T2f → ∞: Sf is the free pool's rotation alone, inversionefficiency's (its
     # own code: Rodrigues' rotation a segment), at the pulse's centre, the steady state written by
