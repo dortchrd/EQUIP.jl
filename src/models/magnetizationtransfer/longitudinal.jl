@@ -75,9 +75,19 @@ end
 # its steady state is the fixed point of their product L = [P b; 0 1]: z = P·z + b, so
 # z = (I − P)⁻¹·b. Shared by the pulsed models' sequences (QMTYarnykh, QMTSledPike, QMTMAMT), each
 # then written as its operators' product, read right to left as the TR is played.
+#
+# Each matrix is held as its pair (E, c), without the constant last row, and `*` multiplies two
+# as their matrices do: [E c; 0 1]·[F d; 0 1] = [E·F E·d + c; 0 1]. The full 3×3 products, which
+# multiply that row's zeros too (dual numbers in a Jacobian, as costly as the rest), made
+# Yarnykh's signal 24% slower and Sled & Pike's Jacobian 15% (design.md item 6, the MT code audit).
+struct _Affine{T}
+    E::SMatrix{2,2,T,4}
+    c::SVector{2,T}
+end
+@inline Base.:*(L::_Affine, K::_Affine) = _affine(L.E * K.E, L.E * K.c + L.c)
 
 # z ↦ E·z + c
-@inline _affine(E::SMatrix{2,2}, c::SVector{2}) = SMatrix{3,3}(E[1, 1], E[2, 1], 0, E[1, 2], E[2, 2], 0, c[1], c[2], 1)
+@inline _affine(E::SMatrix{2,2}, c::SVector{2}) = _Affine{promote_type(eltype(E), eltype(c))}(E, c)
 
 # relaxation and exchange for a time t: free (toward M0), or under constant saturation W =
 # diag(Wf, Wm) (toward its steady state Mss = (W − A)⁻¹·R1·M0, `r` = R1·M0): z ↦ E·z + (I − E)·Mss
@@ -92,4 +102,4 @@ end
 @inline _spoiled(X) = _affine(SMatrix{2,2}(X[3, 1], X[4, 1], X[3, 2], X[4, 2]), SVector(X[3, 3], X[4, 3]))
 
 # the steady state of a TR's map L, just before its first operation: z = (I − P)⁻¹·b
-@inline _steadystate(L) = (I - SMatrix{2,2}(L[1, 1], L[2, 1], L[1, 2], L[2, 2])) \ SVector(L[1, 3], L[2, 3])
+@inline _steadystate(L::_Affine) = (I - L.E) \ L.c
