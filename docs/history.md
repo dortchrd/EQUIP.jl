@@ -15,11 +15,11 @@ branches and push into main so my old session can take back over"): `qmtode-prot
 (`mamt-proto`'s MAMT, the MTR trim, the stock pulses) and the excitation's work (QMTMAMT's played
 excitation and its two RF solvers, the shared two-pool operators, Graham's rate and its table,
 `QMTSledPike` with its Sf tables, the lab protocol's benches): docs/design.md item 5 ("Trimmed")
-and item 6, from "Tested" to "The lab's protocol, a whole brain". Deleted then (the owner chose
-these six; every commit of each in `main`): `qmtode-proto`, `mtr-trim`, `qmt-names`,
-`mamt-proto`, `mtr` (archived in `experiments`, f605956, 2026-11-28),
-`claude/peaceful-lovelace-lybjbl`. Kept: `main`, `experiments`, `bestof-proto`, `lean`,
-`claude-oneshot`.
+and item 6, from "Tested" to "The lab's protocol, a whole brain". To delete then (the owner chose
+these six; every commit of each in `main`; the session's delete refused by GitHub, 403, so the
+owner's to do): `qmtode-proto`, `mtr-trim`, `qmt-names`, `mamt-proto`, `mtr` (archived in
+`experiments`, f605956, 2026-11-28), `claude/peaceful-lovelace-lybjbl`. Kept: `main`,
+`experiments`, `bestof-proto`, `lean`, `claude-oneshot`.
 
 Four branches are kept (the owner, 2026-11-08: "we will be left with 4 manageable branches";
 again 2026-11-17, after deleting the finished ones: "kept rest"):

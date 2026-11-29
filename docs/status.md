@@ -16,9 +16,11 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
 | `claude-oneshot` | the first version (VoxelFit, 2026-10-14); in `experiments`; kept (the owner, 2026-11-29) |
 
-Deleted on 2026-11-29, after the merge, every commit of each in `main` (the owner chose these
-six): `qmtode-proto`, `mtr-trim`, `qmt-names`, `mamt-proto`, `mtr` (also archived in
-`experiments`), `claude/peaceful-lovelace-lybjbl` (history.md). The owner holds every merge
+To delete, by the owner (a session cannot: GitHub refused this session's delete, 403), every
+commit of each in `main` since the merge (the owner chose these six): `qmtode-proto`,
+`mtr-trim`, `qmt-names`, `mamt-proto`, `mtr` (also archived in `experiments`),
+`claude/peaceful-lovelace-lybjbl`: `git push origin --delete qmtode-proto mtr-trim qmt-names
+mamt-proto mtr claude/peaceful-lovelace-lybjbl` (history.md). The owner holds every merge
 (2026-11-27: "Hold all merges until I say so"). The remote moved from dortchrd/voxelfit.jl to
 dortchrd/EQUIP.jl: old clones need `git remote set-url origin
 https://github.com/dortchrd/EQUIP.jl.git`.
@@ -146,9 +148,9 @@ above), take these up with the owner:
    Carlo): not asked for.
 5. **Branches** (the owner: "yes move stuff not archived and that may come back into
    experiments"): done for the archive: `mtr` in `experiments` (f605956, 2026-11-28);
-   `bestof-proto` was already there, through `combined-proto` (archived 2026-11-23). Deleted on
-   2026-11-29, after the merge: the six merged branches (Branches, above); `bestof-proto`, `lean`
-   and `claude-oneshot` kept (the owner).
+   `bestof-proto` was already there, through `combined-proto` (archived 2026-11-23). After the
+   merge (2026-11-29), the six merged branches to delete, by the owner (Branches, above);
+   `bestof-proto`, `lean` and `claude-oneshot` kept (the owner).
 
 ## The priorities, and what is left in each
 
