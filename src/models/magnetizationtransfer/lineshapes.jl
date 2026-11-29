@@ -84,7 +84,11 @@ The super-Lorentzian lineshape (`superlorentzian`) extrapolated to a finite valu
 resonance, as qMRLab's `superlorentzianLineshape` does by default: within 1.5 kHz of resonance it
 takes its value at the offset 0.00016·Δ² + 1140 Hz (equal to Δ at 1.5 kHz; 1140 Hz on resonance).
 For a pulse that reaches the macromolecular pool on resonance (an excitation; MT offsets inside
-1.5 kHz); off resonance beyond 1.5 kHz it is `superlorentzian`.
+1.5 kHz); off resonance beyond 1.5 kHz it is `superlorentzian`. Mind: its value is continuous at
+1.5 kHz but its slope in Δ is not (the substituted offset's slope is 0.00032·Δ, 0.48 at 1.5 kHz,
+against 1 beyond), which a derivative in B0 sees; and the thresholds are fixed in Hz whatever T2
+(qMRLab's numbers, for T2 near 12 µs). A 1-kHz MT image falls inside: its saturation then uses
+the lineshape at 1.3 kHz.
 """
 @inline function superlorentzianextrapolated(T2, Δ)
     a = abs(Δ)

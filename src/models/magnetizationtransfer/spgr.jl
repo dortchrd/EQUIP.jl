@@ -141,6 +141,20 @@ function _pulsedspgr(M; offset, ts, TR, FA, B1e = nothing, tm = nothing, mtpulse
     return (Float64.(collect(offset)), b, t, tsv, TRv, per(FA, :FA), lineshape)
 end
 
+# The acquisition of a model that plays its pulses (QMTMAMT, QMTSledPike): `_pulsedspgr`'s fields;
+# the MT pulse's shape (the pulse given, or for B1e and tm a block: one segment, scaled to B1e, its
+# flip angle here only setting the shape; held as an RFPulse, one for every image, as QMTSIR holds
+# its inversion pulse); both pulses checked; and Graham's rate for the excitation's saturation of
+# the macromolecular pool, or nothing without an excitation shape
+function _playedpulses(M; mtpulse, excitation, kw...)
+    f = _pulsedspgr(M; mtpulse, kw...)
+    shape = mtpulse === nothing ? blockpulse(90, 1e-3) : mtpulse
+    _checkpulse(shape, "MT pulse", nameof(M))
+    excitation === nothing || _checkpulse(excitation, "excitation", nameof(M))
+    graham = excitation === nothing ? nothing : _GrahamTable(_PowerSpectrum(excitation), f[7])
+    return f, shape, graham
+end
+
 # An MT pulse's power-equivalent amplitude per degree of its nominal flip angle (µT/degree): its
 # shape, as given, has ∫ω1²dt = Σ αₖ²/τₖ over its duration tm (pulses.jl) and the net flip angle
 # |Σ αₖ·e^(iφₖ)| (its rotation on resonance); scaled to flip angle θ, ω1e = (θ/net)·√(∫ω1²dt/tm),
@@ -257,15 +271,6 @@ function signal!(out, m::QMTRamani, p)
     return out
 end
 
-# How far a pulsed-MT SPGR protocol is from one the sequence can play, for the protocol search
-# (design.jl, `_acquisitionviolation`): `_pulsedspgr`'s rule that relates fields, TR ≥ tm + ts,
-# as how much each image's TR falls short (s), summed; 0 when every image can be played. The
-# search builds its candidates without the keyword constructor, so this keeps the rule there
-# (without it a candidate with TR < tm + ts had a negative free recovery, finite signals and a
-# rank). The single-field rules (tm > 0, ts ≥ 0, B1e ≥ 0) are the search's bounds' to keep.
-_acquisitionviolation(m::Union{QMTYarnykh,QMTRamani}) =
-    sum(j -> max(0.0, Float64(m.tm[j] + m.ts[j] - m.TR[j])), eachindex(m.TR); init = 0.0)
-
 # --- Sled & Pike's approximation -----------------------------------------------------------------
 # Sled & Pike (J Magn Reson 2000;145:24; Magn Reson Med 2001;46:923), as Portnoy & Stanisz describe
 # it (Magn Reson Med 2007;58:144, Theory, "Sled and Pike's Approximation"): the longitudinal
@@ -328,6 +333,11 @@ pulse of the same energy lasting the FWHM of ω1(t)². The excitation instantane
 macromolecular pool by its integrated rate (`excitation`, its shape, by default a 1-ms Hann sinc),
 or the free pool alone (`excitation = nothing`). The acquisition as [`QMTMAMT`](@ref)'s (the MT
 pulse as `B1e` and `tm`, or `mtpulse` and `mtflip`), TR ≥ tm + ts; the parameters, `QMTCW`'s.
+
+For a shaped MT pulse, Sf is tabulated per image when the model is made (seconds; on Julia's
+threads), so a fit never plays the pulse; `tables = false` builds none (made at once, every signal
+computing Sf from the pulse's samples: for a script that makes many models, or a protocol search,
+whose candidates differ from the tables' images anyway).
 """
 struct QMTSledPike{A<:AbstractVector,L,E,G} <: MRIModel
     offset::A           # the MT pulse's offset from water (Hz)
@@ -344,14 +354,17 @@ struct QMTSledPike{A<:AbstractVector,L,E,G} <: MRIModel
     sf::_SfTables       # per image, Sf's table (or none: `ok` false), for the image it was built for
 end
 
-function QMTSledPike(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, hann = true), kw...)
-    f = _pulsedspgr(QMTSledPike; mtpulse, kw...)             # offset, B1e, tm, ts, TR, FA, lineshape
-    shape = mtpulse === nothing ? blockpulse(90, 1e-3) : mtpulse
-    _checkpulse(shape, "MT pulse", :QMTSledPike)
-    excitation === nothing || _checkpulse(excitation, "excitation", :QMTSledPike)
-    graham = excitation === nothing ? nothing : _GrahamTable(_PowerSpectrum(excitation), f[7])
-    # the images' tables built on every thread (independent; a 5000-sample pulse's ten in about 20 s on one)
-    sf = _SfTables(fetch.([Threads.@spawn _SfTable(shape, f[1][j], f[2][j], f[3][j]) for j in eachindex(f[1])]))
+function QMTSledPike(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, hann = true), tables::Bool = true, kw...)
+    f, shape, graham = _playedpulses(QMTSledPike; mtpulse, excitation, kw...)
+    J = eachindex(f[1])
+    # the images' tables built on every thread (independent; seconds for a shaped pulse), or none
+    sf = tables ? _SfTables(fetch.([Threads.@spawn _SfTable(shape, f[1][j], f[2][j], f[3][j]) for j in J])) :
+                  _SfTables([_SfTable(f[1][j], f[2][j], f[3][j], false, zeros(0, 0, 0)) for j in J])
+    # a table that failed its check leaves its image's Sf to the pulse's samples in every signal:
+    # said once, here, not found later as a slow fit
+    failed = [j for j in J if tables && !iszero(f[2][j]) && length(shape.flip) >= 16 && !sf[j].ok]
+    isempty(failed) || @warn "QMTSledPike: Sf's table for image(s) $(join(failed, ", ")) did not pass its check " *
+        "(within 1e-4 of Sf from the pulse's samples); their Sf is computed from the samples in every signal, about 100× slower"
     return QMTSledPike(f[1:6]..., shape, f[7], excitation, graham, _fwhmfraction(shape), sf)
 end
 
@@ -419,8 +432,13 @@ _sfinside(T2f, B1, B0) = _SF_LO[1] <= log(_plain(T2f)) <= _SF_HI[1] && _SF_LO[2]
 
 parameters(::Type{<:QMTSledPike}) = parameters(QMTCW)
 
-# The protocol search's rule between fields (as QMTYarnykh's: the excitation instantaneous), TR ≥ tm + ts
-_acquisitionviolation(m::QMTSledPike) =
+# How far a pulsed-MT SPGR protocol is from one the sequence can play, for the protocol search
+# (design.jl, `_acquisitionviolation`): `_pulsedspgr`'s rule that relates fields, TR ≥ tm + ts,
+# as how much each image's TR falls short (s), summed; 0 when every image can be played. The
+# search builds its candidates without the keyword constructor, so this keeps the rule there
+# (without it a candidate with TR < tm + ts had a negative free recovery, finite signals and a
+# rank). The single-field rules (tm > 0, ts ≥ 0, B1e ≥ 0) are the search's bounds' to keep.
+_acquisitionviolation(m::Union{QMTYarnykh,QMTRamani,QMTSledPike}) =
     sum(j -> max(0.0, Float64(m.tm[j] + m.ts[j] - m.TR[j])), eachindex(m.TR); init = 0.0)
 
 # The FWHM of a pulse's ω1(t)², over its duration: from where its samples' squares first reach half

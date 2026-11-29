@@ -510,14 +510,18 @@ end
     # at 1 kHz, 6e-8 from 5 kHz); an image changed after the model was made (as the protocol search
     # does, without the keyword constructor) takes Sf from the samples, exactly; a block pulse has none
     θs = merge(θ, (T2f = 0.05, B1 = 0.9, B0 = 120.0))
-    mt = QMTSledPike(; merge(acq, (offset = [1e3, 5e3, 0.0],))...)
+    acqt = merge(acq, (offset = [1e3, 5e3, 0.0],))
+    mt = QMTSledPike(; acqt...)
     @test mt.sf[1].ok && mt.sf[2].ok && !mt.sf[3].ok
-    direct(m, offset = m.offset) = QMTSledPike(offset, m.B1e, m.tm, m.ts, m.TR, m.FA, m.mtpulse, m.lineshape, m.excitation, m.graham, m.τfrac,
-                                               EQUIP._SfTables([EQUIP._SfTable(o, b, t, false, zeros(0, 0, 0)) for (o, b, t) in zip(m.offset, m.B1e, m.tm)]))
-    @test signal(mt, θs) ≈ signal(direct(mt), θs) rtol = 1e-4
+    @test signal(mt, θs) ≈ signal(QMTSledPike(; acqt..., tables = false), θs) rtol = 1e-4   # tables = false: from the samples
+    @test !any(t -> t.ok, QMTSledPike(; acqt..., tables = false).sf.t)
     moved = QMTSledPike([1.5e3, 5e3, 0.0], mt.B1e, mt.tm, mt.ts, mt.TR, mt.FA, mt.mtpulse, mt.lineshape, mt.excitation, mt.graham, mt.τfrac, mt.sf)
-    @test signal(moved, θs)[1] == signal(direct(mt, [1.5e3, 5e3, 0.0]), θs)[1]
+    @test signal(moved, θs)[1] == signal(QMTSledPike(; acqt..., offset = [1.5e3, 5e3, 0.0], tables = false), θs)[1]
     @test !QMTSledPike(; acqb...).sf[1].ok
+    # a table that fails its check (a block's Sf oscillates with B1 and B0 past any degree; as 16
+    # samples, it is tabulated) is said when the model is made, naming the image
+    @test_logs (:warn, r"image\(s\) 1 did not pass") QMTSledPike(offset = [2e3, 0.0], mtpulse = RFPulse(fill(30.0, 16), zeros(16), 4e-3),
+                                                                 mtflip = [500, 0], ts = 0.002, TR = 0.030, FA = 10)
     # the fit's derivatives against central differences (steps of 1e-4 of each value), B1 and B0
     # freed too (through Sf's tables, the rectangular pulse and the excitation's saturation)
     ms = QMTSledPike(; acq...)

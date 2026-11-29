@@ -211,24 +211,18 @@ struct QMTMAMT{A<:AbstractVector,L,E,S,V} <: MRIModel
 end
 function QMTMAMT(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, hann = true), instant::Bool = false,
                  solver = MatrixExponential(), tol::Real = 1e-10, kw...)
-    f = _pulsedspgr(QMTMAMT; mtpulse, kw...)                 # B1e from mtpulse and mtflip, or given
-    # the shape played: the pulse given, or for B1e and tm a block (one segment, scaled to B1e:
-    # its flip angle here only sets the shape); held as an RFPulse, one for every image, as
-    # QMTSIR holds its inversion pulse
-    shape = mtpulse === nothing ? blockpulse(90, 1e-3) : mtpulse
-    _checkpulse(shape, "MT pulse", :QMTMAMT)
-    excitation === nothing || _checkpulse(excitation, "excitation", :QMTMAMT)
-    excitation === nothing && return QMTMAMT(f[1:6]..., shape, f[7], nothing, nothing, solver, Float64(tol))
-    instant && return QMTMAMT(f[1:6]..., shape, f[7], _InstantPulse(excitation), _GrahamTable(_PowerSpectrum(excitation), f[7]),
-                              solver, Float64(tol))
-    Te = sum(excitation.duration)
-    t, tsv, TRv = f[3], f[4], f[5]
-    for j in eachindex(TRv)
-        TRv[j] >= Te + t[j] + tsv[j] ||
-            throw(ArgumentError("QMTMAMT: TR must hold the excitation, the MT pulse and ts; image $j: " *
-                                "TR = $(TRv[j]), Te + tm + ts = $(Te + t[j] + tsv[j])"))
+    f, shape, graham = _playedpulses(QMTMAMT; mtpulse, excitation, kw...)   # (spgr.jl)
+    exc = excitation === nothing ? nothing : instant ? _InstantPulse(excitation) : excitation
+    if exc isa RFPulse                                       # played: the TR holds it too
+        Te = sum(exc.duration)
+        t, tsv, TRv = f[3], f[4], f[5]
+        for j in eachindex(TRv)
+            TRv[j] >= Te + t[j] + tsv[j] ||
+                throw(ArgumentError("QMTMAMT: TR must hold the excitation, the MT pulse and ts; image $j: " *
+                                    "TR = $(TRv[j]), Te + tm + ts = $(Te + t[j] + tsv[j])"))
+        end
     end
-    return QMTMAMT(f[1:6]..., shape, f[7], excitation, _GrahamTable(_PowerSpectrum(excitation), f[7]), solver, Float64(tol))
+    return QMTMAMT(f[1:6]..., shape, f[7], exc, graham, solver, Float64(tol))
 end
 
 # The parameters: QMTCW's, as the other pulsed models
