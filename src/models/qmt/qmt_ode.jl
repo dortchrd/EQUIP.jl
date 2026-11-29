@@ -3,12 +3,13 @@
 #
 # The two-pool Bloch equations of Portnoy & Stanisz (Magn Reson Med 2007;58:144, Eqs. 1a-1d, in
 # EQUIP's notation as QMTMAMT's, qmt_spgr.jl), through a TR as played, the excitation included.
-# QMTMAMT takes the excitation as an instant rotation of the free pool alone; QMTODE plays its
-# shape: the free pool follows the Bloch equations through it (relaxation and exchange as it
-# goes) and the macromolecular pool is saturated by it. The MT pulse is as in QMTMAMT, so where
-# the two differ on one protocol is the excitation's part (the owner, 2026-11-28: "The point of the
-# ode model is that it models the excitation pulse completely. And we can see where the approx
-# models break down").
+# The excitation is played as a shape: the free pool follows the Bloch equations through it
+# (relaxation and exchange as it goes) and the macromolecular pool is saturated by it (the owner,
+# 2026-11-28: "The point of the ode model is that it models the excitation pulse completely. And
+# we can see where the approx models break down"). QMTMAMT plays the same equations as held
+# segments, each an exact matrix exponential (its `excitation`, by default the same sinc), so
+# QMTODE is its independent check, by another numerical method; with `excitation = nothing`
+# QMTMAMT takes the excitation as instant, on the free pool alone, as QMTYarnykh does.
 #
 #   dMx/dt  = −Δω·My − R2f·Mx                                    (1a)
 #   dMy/dt  =  Δω·Mx − ω1(t)·Mzf − R2f·My                         (1b)
@@ -27,8 +28,8 @@
 #     (for a long block, its CW rate π·ω1²·g(Δ): Parseval, ∫|Ω|² df = ∫ω1² dt). |Ω(f)|² is the
 #     acquisition's alone, so it is computed once, on a grid, when the model is made
 #     (`_PowerSpectrum`, pulses.jl, shared with QMTMAMT's played excitation); the lineshape's
-#     ln-singularity on resonance (the super-Lorentzian's) is integrable, and the grid's
-#     midpoints never land on it. `superlorentzianextrapolated` is the finite alternative.
+#     ln-singularity on resonance (the super-Lorentzian's) is integrable, and subtracted before
+#     the grid's sum (pulses.jl). `superlorentzianextrapolated` is the finite alternative.
 #
 # One TR, from just before the excitation (its duration Te): the excitation, whose end gives the
 # signal (the free pool's transverse magnetization |Mxy|, times M0f); spoiled (ideal: the
@@ -36,7 +37,10 @@
 # recovery for ts. The TR's map on (Mzf, Mzm) is affine, and its fixed point, from three passes,
 # the steady state; one more excitation from it gives the signal. Between a pulse's samples (a
 # 5-µs raster) its amplitude is interpolated linearly, so the solver chooses its own steps (the
-# owner: "there are smart step sizes for ode solvers so maybe interpolate beyond that").
+# owner: "there are smart step sizes for ode solvers so maybe interpolate beyond that"), told to
+# step on the samples, where the interpolation has kinks (`_odekinks`). Tolerance 1e-10 by
+# default: the signals within 2e-9 (bench/qmt/qmtode.jl; 1e-8 gave 3e-7, the steady state
+# amplifying the solver's error by 1/(1 − λ), about 20).
 #
 # The solver is SciML's, through EQUIP's extension for SciMLBase (ext/EQUIPSciMLBaseExt.jl), so
 # EQUIP does not depend on it: `using OrdinaryDiffEqTsit5` (or OrdinaryDiffEq, any of its
@@ -64,8 +68,8 @@ function (w::_Waveform)(t)
 end
 
 """
-    QMTODE(; offset, B1e, tm, ts, TR, FA, excitation, solver, tol = 1e-8, lineshape = superlorentzian)
-    QMTODE(; offset, mtpulse, mtflip, ts, TR, FA, excitation, solver, tol = 1e-8, lineshape = superlorentzian)
+    QMTODE(; offset, B1e, tm, ts, TR, FA, excitation, solver, tol = 1e-10, lineshape = superlorentzian)
+    QMTODE(; offset, mtpulse, mtflip, ts, TR, FA, excitation, solver, tol = 1e-10, lineshape = superlorentzian)
 
 Pulsed MT with a spoiled gradient echo, every pulse played: the two-pool Bloch equations
 (Portnoy & Stanisz, Magn Reson Med 2007) through each TR, the excitation's shape included, by an
@@ -73,19 +77,20 @@ ODE solver. As [`QMTMAMT`](@ref) (its acquisition, its MT pulse given as a block
 `tm`, or as `mtpulse` and `mtflip`; its parameters, `QMTCW`'s), but the excitation is a pulse,
 not an instant rotation of the free pool: the free pool follows the Bloch equations through it,
 and the macromolecular pool is saturated by it at Graham's spectral rate (its power spectrum
-against the lineshape; Graham & Henkelman, J Magn Reson Imaging 1997). The reference for where
-the models that take the excitation as instant (QMTMAMT, `QMTYarnykh`, `QMTRamani`) break down.
+against the lineshape; Graham & Henkelman, J Magn Reson Imaging 1997). The independent check of
+`QMTMAMT`, which plays the same excitation as held segments (exact matrix exponentials), and the
+reference for where the models that take the excitation as instant (`QMTYarnykh`, `QMTRamani`,
+`QMTMAMT` with `excitation = nothing`) break down.
 
 - `excitation`: its shape, an [`RFPulse`](@ref) of equal segments with real amplitudes, scaled
   to each image's flip angle `FA`; by default a 1-ms Hann-windowed sinc, time-bandwidth 4
   (`sincpulse(1, 1e-3; tbw = 4, hann = true)`). TR must hold it, the MT pulse and ts
 - `solver`: an ODE solver of SciML's: `using OrdinaryDiffEqTsit5`, then `solver = Tsit5()`;
-  `tol`, its relative and absolute tolerance
+  `tol`, its relative and absolute tolerance (1e-10: the signals within about 2e-9)
 - the signal: the free pool's transverse magnetization at the excitation's end, times M0f
   (for an instant excitation, QMTMAMT's M0f·sin α·Mzf). Ideal spoiling
 
-Milliseconds a signal: for simulation, protocol design and validation; whole-brain fits are
-`QMTMAMT`'s.
+Milliseconds an image: for validation; `QMTMAMT` is the same physics about 40× faster.
 
 ```julia
 using OrdinaryDiffEqTsit5
@@ -109,7 +114,7 @@ struct QMTODE{A<:AbstractVector,L,S} <: MRIModel
 end
 
 function QMTODE(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, hann = true), solver = nothing,
-                tol::Real = 1e-8, kw...)
+                tol::Real = 1e-10, kw...)
     f = _pulsedspgr(QMTODE; mtpulse, kw...)                 # offset, B1e, tm, ts, TR, FA, lineshape
     shape = mtpulse === nothing ? blockpulse(90, 1e-3) : mtpulse
     for (p, what) in ((shape, "MT pulse"), (excitation, "excitation"))
@@ -148,6 +153,12 @@ function _qmtode_rhs(x, q, t)
                    w * x[2] + R1f * (1 - x[3]) - kfm * x[3] + kmf * x[4],
                    R1m * (PSR - x[4]) - (W + kmf) * x[4] + kfm * x[3])
 end
+
+# Where a pulse's amplitude has kinks (its samples, between which it is interpolated linearly):
+# the solver is told to step there (`tstops`), so its error estimate sees a smooth function
+# between them (without, it stalls near tolerance 1e-10: 4e-6 at 1e-10, as at 1e-9)
+_odekinks(q) = q isa NamedTuple && haskey(q, :ω1) && q.ω1 isa _Waveform && length(q.ω1.a) > 1 ?
+    ((1:length(q.ω1.a)) .- 0.5) .* q.ω1.τ : Float64[]
 
 # The state after `T` seconds of the ODE from `x` (the extension's method, for SciML's solvers)
 function _odestep end

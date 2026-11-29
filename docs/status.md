@@ -74,11 +74,11 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    default excitation at 10°, the bound pool's saturation by it lowers MTR by up to 0.006 and the
    PSR QMTMAMT fits by 2.5%; about 1 ms an image, 1000× QMTMAMT's with a block MT pulse, faster
    than it with a 2400-sample shape. Then (the owner, 2026-11-29) the excitation played in
-   QMTMAMT itself, `excitation = RFPulse(...)` (design.md item 6, "QMTMAMT with the excitation
-   played"): it matches QMTODE (1e-7), 16× faster; fitted to QMTODE's signals, the truth. Open
-   for the owner: the played excitation as the default; QMTODE's default tolerance (1e-8 gives
-   2e-5, the steady state amplifying the solver's error); Graham's rate's grid (0.22% low: a
-   singularity subtraction would make it second order and faster). Open with it, for the owner: does `superlorentzianextrapolated` (qMRLab's
+   QMTMAMT itself (design.md item 6, "QMTMAMT with the excitation played"): it matches QMTODE
+   (1e-7), about 40× faster; fitted to QMTODE's signals, the truth. Now QMTMAMT's default (the
+   same 1-ms sinc; `excitation = nothing` the instant one); QMTODE at tolerance 1e-10, stepping on
+   the pulses' samples (2e-9); Graham's rate with its singularity subtracted (1e-6, from 2e-3).
+   Next: a bench of where the approximate models break down; the scanner's excitation. Open with it, for the owner: does `superlorentzianextrapolated` (qMRLab's
    formula) match the lab's MATLAB option; the names (`QMTODE`, `superlorentzianextrapolated`)
    provisional. Next with it: a bench of where Yarnykh's, Ramani's and MAMT's models break down
    against it (flip angle, TR, excitation duration, offset; ask first); benchmark B

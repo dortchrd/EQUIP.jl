@@ -177,31 +177,43 @@ end
 
 # --- A pulse's power spectrum, and Graham's saturation rate from it -------------------------------
 # For a pulse that reaches the macromolecular pool near resonance, where the super-Lorentzian is
-# infinite (an excitation, played by QMTMAMT with `excitation` and by QMTODE): Graham's spectral
-# rate (Graham & Henkelman, J Magn Reson Imaging 1997;7:903), the pulse's power spectrum against
-# the lineshape, a constant rate over the pulse,
+# infinite (an excitation, played by QMTMAMT and QMTODE): Graham's spectral rate (Graham &
+# Henkelman, J Magn Reson Imaging 1997;7:903), the pulse's power spectrum against the lineshape, a
+# constant rate over the pulse,
 #
 #   ⟨W⟩ = (π/T)·∫ |Ω(f)|²·g(Δ + f) df,   Ω(f) = ∫ ω1(t)·e^(−2πift) dt
 #
 # (for a long block, its CW rate π·ω1²·g(Δ): Parseval, ∫|Ω|² df = ∫ω1² dt).
 #
-# The spectrum of the segments as given (each held for its duration: its exact Fourier transform,
-# ω1ₖ·τ·sinc(fτ)·e^(−2πif·tₖ), tₖ its midpoint), on a uniform grid's midpoints f (Hz), step
-# h = 1/(32·T), out to ±(100 kHz + 16/T): past where the macromolecular pool's lineshape and the
-# pulse's spectrum have both fallen away; then only the points where the pulse has power, |Ω|²
-# above 1e-14 of its peak (a 1-ms Hann sinc: 2670 of 7424 points, ±48 kHz, its rate unchanged to
-# 2e-15). Held in a struct, not as vectors of a model (whose vector fields are one per image).
+# The spectrum S = |Ω|² of the segments as given (each held for its duration: its exact Fourier
+# transform, ω1ₖ·τ·sinc(fτ)·e^(−2πif·tₖ), tₖ its midpoint), on a uniform grid's midpoints f (Hz),
+# step h = 1/(16·T), out to ±(100 kHz + 16/T): past where the macromolecular pool's lineshape and
+# the pulse's spectrum have both fallen away; kept where the pulse has power (S above 1e-14 of its
+# peak) and within ±16/T, where the singularity's correction below lies. Held in a struct, not as
+# vectors of a model (whose vector fields are one value per image).
+#
+# The integral, the singularity subtracted: the super-Lorentzian is log-singular where Δ + f = 0,
+# so the grid's plain sum converges only as h (at 1/(32·T), 0.22% low; bench/qmt/qmtode.jl).
+# With φ(x) = exp(−x²/2w²), w = 1/T, a bump at the singularity,
+#
+#   ∫ S(f)·g(Δ + f) df = ∫ [S(f) − S(−Δ)·φ(Δ + f)]·g(Δ + f) df + S(−Δ)·∫ φ(x)·g(x) dx
+#
+# the first integrand vanishes at the singularity, so its sum converges about as h³ (1/(16·T):
+# 4e-7, against 4.4e-3 plain); the second is the lineshape's alone, by Gauss–Legendre (any
+# symmetric lineshape; 8e-11 for the super-Lorentzian, rounding for the others).
 struct _PowerSpectrum
     f::Vector{Float64}      # Hz
     S::Vector{Float64}      # |Ω(f)|², rad²
     h::Float64              # the grid's step (Hz)
     T::Float64              # the pulse's duration (s)
+    a::Vector{Float64}      # its segments' ω1 (rad/s), signed: S anywhere (at the singularity)
+    τ::Float64              # their duration (s)
 end
 function _PowerSpectrum(p::RFPulse)
     τ, K = p.duration[1], length(p.flip)
     T = K * τ
     a = deg2rad.(p.flip) .* cosd.(p.phase) ./ τ             # each segment's ω1 (rad/s), signed
-    h = 1 / (32T)
+    h = 1 / (16T)
     F = 100e3 + 16 / T
     f = collect(range(-F + h / 2, F - h / 2; step = h))
     # Σₖ ω1ₖ·e^(−2πif·tₖ) with tₖ = (k − ½)·τ: up to a phase, a polynomial in r = e^(−2πifτ), by
@@ -214,11 +226,27 @@ function _PowerSpectrum(p::RFPulse)
         end
         abs2(τ * sinc(fi * τ)) * abs2(acc)
     end
-    keep = S .> 1e-14 * maximum(S)
-    return _PowerSpectrum(f[keep], S[keep], h, T)
+    keep = (S .> 1e-14 * maximum(S)) .| (abs.(f) .<= 16 / T)
+    return _PowerSpectrum(f[keep], S[keep], h, T, a, τ)
 end
 
-# Graham's spectral rate ⟨W⟩ = (π/T)·Σ |Ω(f)|²·g(Δ + f)·h of the pulse as given, for a pool of
-# lineshape g and T2 at the offset Δ (Hz); a pulse scaled by s saturates at s²·⟨W⟩
-_grahamrate(sp::_PowerSpectrum, lineshape, T2, Δ) =
-    π / sp.T * sp.h * sum(i -> sp.S[i] * lineshape(T2, Δ + sp.f[i]), eachindex(sp.f))
+# The spectrum at one frequency f (Hz), from the segments (dual numbers pass: a B0 fitted)
+_spectrumat(sp::_PowerSpectrum, f) =
+    abs2(sp.τ * sinc(f * sp.τ)) * (sum(k -> sp.a[k] * cos(2π * f * (k - 0.5) * sp.τ), eachindex(sp.a))^2 +
+                                   sum(k -> sp.a[k] * sin(2π * f * (k - 0.5) * sp.τ), eachindex(sp.a))^2)
+
+const _GL64_Z, _GL64_W = _gausslegendre01(64)
+
+# Graham's spectral rate ⟨W⟩ of the pulse as given, for a pool of lineshape g and T2 at the offset
+# Δ (Hz), the singularity subtracted (above); a pulse scaled by s saturates at s²·⟨W⟩
+function _grahamrate(sp::_PowerSpectrum, lineshape, T2, Δ)
+    w = 1 / sp.T
+    φ(x) = exp(-x^2 / (2 * w^2))
+    S0 = _spectrumat(sp, -Δ)                                # where Δ + f = 0
+    grid = sp.h * sum(i -> (sp.S[i] - S0 * φ(Δ + sp.f[i])) * lineshape(T2, Δ + sp.f[i]), eachindex(sp.f))
+    # ∫φ·g = 2∫ from 0 to 8w (φ there e^−32), x = 8w·u³: g's log singularity at 0 becomes u²·ln u
+    X = 8w
+    Iφ = 2 * sum(i -> _GL64_W[i] * φ(X * _GL64_Z[i]^3) * lineshape(T2, X * _GL64_Z[i]^3) * 3X * _GL64_Z[i]^2,
+                 eachindex(_GL64_Z))
+    return π / sp.T * (grid + S0 * Iφ)
+end

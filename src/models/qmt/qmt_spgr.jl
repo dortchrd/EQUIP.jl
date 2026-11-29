@@ -278,9 +278,10 @@ end
 # TR, a 7.5-s train of 150 Gaussian MT pulses (15 ms, TR 50 ms) and then one 90° readout of Mzf
 # (Materials and Methods; its simulations the same, Figs. 3-5).
 #
-# Or the excitation played (`excitation`, an RFPulse; the owner, 2026-11-29: "why not do QMTMAMT
-# where you break up the excitation pulse into segments just like we do for the MT pulse"): its
-# segments as the MT pulse's, each an exact 5×5 exponential (on resonance, Δω = −2π·B0), scaled
+# By default the excitation played (`excitation`, an RFPulse, a 1-ms Hann sinc unless given; the
+# owner, 2026-11-29: "why not do QMTMAMT where you break up the excitation pulse into segments
+# just like we do for the MT pulse", then the default); `excitation = nothing`, the instant hard
+# pulse above (Yarnykh's, the free pool alone). Played: its segments as the MT pulse's, each an exact 5×5 exponential (on resonance, Δω = −2π·B0), scaled
 # to the image's flip angle; the macromolecular pool meanwhile saturated at Graham's spectral rate
 # (pulses.jl; the super-Lorentzian is infinite on resonance), as QMTODE (qmt_ode.jl), which plays
 # the same equations by an ODE solver and checks this. The excitation's map on (Mzf, Mzm), from no
@@ -292,8 +293,8 @@ end
 # excitation's end, M0f·|Mxy|. Images at one flip angle share the excitation's map (computed once).
 
 """
-    QMTMAMT(; offset, B1e, tm, ts, TR, FA, excitation = nothing, lineshape = superlorentzian)
-    QMTMAMT(; offset, mtpulse, mtflip, ts, TR, FA, excitation = nothing, lineshape = superlorentzian)
+    QMTMAMT(; offset, B1e, tm, ts, TR, FA, excitation, lineshape = superlorentzian)
+    QMTMAMT(; offset, mtpulse, mtflip, ts, TR, FA, excitation, lineshape = superlorentzian)
 
 Pulsed MT with a spoiled gradient echo, by the two-pool Bloch equations with no further
 approximation: Portnoy & Stanisz's minimal approximation (MAMT; Magn Reson Med 2007). The free
@@ -306,12 +307,13 @@ either way: a block, by its power-equivalent amplitude `B1e` and duration `tm`; 
 nominal flip angle per image, `mtflip`, as the scanner gives them. The parameters: `QMTCW`'s. A
 block costs one 5×5 exponential an image, a shape one a segment.
 
-The excitation is instant and on the free pool alone by default; `excitation = RFPulse(...)`
-plays it as its segments too (e.g. `sincpulse(1, 1e-3; tbw = 4, hann = true)`, scaled to each
-image's `FA`), the free pool following it and the macromolecular pool saturated by it at Graham's
-spectral rate, as [`QMTODE`](@ref); the signal its transverse magnetization at the excitation's
-end. TR must then hold it, the MT pulse and ts. One exponential a segment, once for images at
-one flip angle.
+The excitation is played too, as its segments: `excitation`, an [`RFPulse`](@ref) scaled to each
+image's `FA`, by default a 1-ms Hann-windowed sinc, time-bandwidth 4 (`sincpulse(1, 1e-3; tbw = 4,
+hann = true)`); the free pool follows it, the macromolecular pool is saturated by it at Graham's
+spectral rate, as [`QMTODE`](@ref), and the signal is the transverse magnetization at its end. TR
+must hold it, the MT pulse and ts. One exponential a segment, once for images at one flip angle,
+and Graham's rate once a signal (about 0.1 ms in all). `excitation = nothing`: the instant hard
+pulse on the free pool alone (Yarnykh's SPGR), S = M0f·sin α·Mzf, a microsecond an image.
 """
 struct QMTMAMT{A<:AbstractVector,L,E,S} <: MRIModel
     offset::A           # the MT pulse's offset from water (Hz)
@@ -322,10 +324,10 @@ struct QMTMAMT{A<:AbstractVector,L,E,S} <: MRIModel
     FA::A               # the excitation's flip angle (degrees)
     mtpulse::RFPulse    # its shape: equal segments, real amplitudes (one segment for a block)
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
-    excitation::E       # nothing (instant, the free pool alone), or its shape, an RFPulse, scaled to FA
+    excitation::E       # its shape, an RFPulse, scaled to FA; or nothing (instant, the free pool alone)
     spectrum::S         # nothing, or the excitation's power spectrum as given (Graham's rate)
 end
-function QMTMAMT(; mtpulse = nothing, excitation = nothing, kw...)
+function QMTMAMT(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, hann = true), kw...)
     f = _pulsedspgr(QMTMAMT; mtpulse, kw...)                 # B1e from mtpulse and mtflip, or given
     # the shape played: the pulse given, or for B1e and tm a block (one segment, scaled to B1e:
     # its flip angle here only sets the shape); held as an RFPulse, one for every image, as

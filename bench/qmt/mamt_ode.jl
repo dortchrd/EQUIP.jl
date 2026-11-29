@@ -106,12 +106,12 @@ rel(a, b) = maximum(abs.(a ./ b .- 1))
 
 # --- 1. accuracy: MAMT's own segments ------------------------------------------------------------
 println("1. MAMT against Vern9 (tolerance 1e-13), the pulse as MAMT's own segments")
-mb = QMTMAMT(offset = offs, B1e = b1e, tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+mb = QMTMAMT(offset = offs, B1e = b1e, tm = 0.012, ts = 0.002, TR = 0.030, FA = 10, excitation = nothing)
 @printf("   block, 12 ms:          largest relative difference %.1e\n", rel(signal(mb, θ), ode_signal(mb, θ, j -> segments(mb, j))))
 T = 0.012; σ = T / 7.434
 g(t) = exp(-(t - T / 2)^2 / (2σ^2))                          # the Gaussian envelope, peak 1
 gs = RFPulse([g((k - 0.5) * T / 64) for k in 1:64], zeros(64), T)
-mg = QMTMAMT(offset = offs, mtpulse = gs, mtflip = b1e ./ EQUIP._b1eperdegree(gs, :QMTMAMT), ts = 0.002, TR = 0.030, FA = 10)
+mg = QMTMAMT(offset = offs, mtpulse = gs, mtflip = b1e ./ EQUIP._b1eperdegree(gs, :QMTMAMT), ts = 0.002, TR = 0.030, FA = 10, excitation = nothing)
 @printf("   Gaussian, 64 segments: largest relative difference %.1e\n", rel(signal(mg, θ), ode_signal(mg, θ, j -> segments(mg, j))))
 
 # --- 2. segments: a continuous Gaussian ----------------------------------------------------------
@@ -121,14 +121,14 @@ mg = QMTMAMT(offset = offs, mtpulse = gs, mtflip = b1e ./ EQUIP._b1eperdegree(gs
 area = σ * sqrt(2π) * EQUIP.erf(T / (2 * sqrt(2) * σ))   # ∫ g dt over [0, T]
 offs2 = [1e3, 2e3, 5e3, 10e3, 20e3, 50e3, 0.0]
 flip2 = [fill(8.0 / EQUIP._b1eperdegree(gs, :QMTMAMT), 6); 0.0]           # degrees, per image
-m2 = QMTMAMT(offset = offs2, mtpulse = gs, mtflip = flip2, ts = 0.002, TR = 0.030, FA = 10)
+m2 = QMTMAMT(offset = offs2, mtpulse = gs, mtflip = flip2, ts = 0.002, TR = 0.030, FA = 10, excitation = nothing)
 cont2(j) = t -> deg2rad(flip2[j]) / area * g(t)
 ref2 = ode_signal(m2, θ, cont2)
 println("\n2. a continuous Gaussian (12 ms, 60 dB, B1e 8 µT) against MAMT with K segments: relative difference by offset")
 println("   K     1/τ (kHz) " * join((lpad("$(Int(o / 1e3)) kHz", 9) for o in offs2[1:6]), ""))
 for K in (16, 32, 64, 128, 256, 512, 1024)
     pk = RFPulse([g((k - 0.5) * T / K) for k in 1:K], zeros(K), T)
-    mk = QMTMAMT(offset = offs2, mtpulse = pk, mtflip = flip2, ts = 0.002, TR = 0.030, FA = 10)
+    mk = QMTMAMT(offset = offs2, mtpulse = pk, mtflip = flip2, ts = 0.002, TR = 0.030, FA = 10, excitation = nothing)
     d = abs.(signal(mk, θ) ./ ref2 .- 1)
     @printf("   %4d %9.1f  %s\n", K, K / T / 1e3, join((@sprintf("%9.1e", x) for x in d[1:6]), ""))
 end

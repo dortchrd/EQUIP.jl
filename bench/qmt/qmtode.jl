@@ -23,41 +23,44 @@
 #      solve each (the owner: "for ODE I have found it better to do all offsets at once (at least
 #      in MATLAB)")
 #
-# Measured 2026-11-29 (one thread; timings vary by about 30% between runs in the container):
-#   1. block MT pulse: QMTYarnykh 1 µs a signal, 28 µs a Jacobian; QMTMAMT 4-5 µs and 50-70 µs;
-#      QMTMAMT with the excitation played 0.23-0.35 ms and 0.78-0.80 ms; QMTODE 3.7 ms and
-#      7.4-9.2 ms (16× and 9-12× QMTMAMT's played excitation). The 2400-sample Gaussian: QMTMAMT
-#      3.8 ms and 25 ms, played excitation 4.1 ms and 25 ms; QMTODE 2.4 ms and 6.1 ms (the solver
-#      takes 600 steps through the smooth shape, MAMT 2400 exponentials)
-#   2. the spectrum 4.9 ms as the model is made (Horner's rule; 37 ms summed term by term),
-#      2670 points; Graham's rate 0.13 ms a signal, most of QMTMAMT's played-excitation signal;
-#      the solves: excitation 0.05 ms (107 steps), the block MT pulse at 5 kHz 0.52 ms (2021
-#      steps: the free pool's precession about the effective field), the Gaussian 0.18-0.22 ms
-#      (607), free recovery 0.02 ms; an image is three passes and an excitation, the MT pulse three
-#      times, most of the time. The three passes as one solve of 12 states: 0.57 against 0.76 ms;
-#      tolerance 1e-6: 2.5× faster, 5e-5 off. Graham's rate's grid: its sum converges only as the
-#      step (the super-Lorentzian's log singularity on resonance), so at 1/(32·T) the rate is
-#      0.22% low (against 1/(4096·T); 1/(16·T): −0.44% at B0 = 0, +1.3% at 30 Hz, where a grid
-#      point falls 1.25 Hz from the singularity)
-#   3. QMTODE below QMTMAMT by 1.1% to 2.5%: (a) the free pool's relaxation during the 1-ms
-#      pulse, 1.2% in every image (1.03-1.22%), which M0f takes (fitted: M0f −1.2%, PSR +0.1%,
-#      T2f +0.2%); (b) the excitation's saturation of the bound pool, at 5.15 /s over the 1 ms:
+# Measured 2026-11-29 (one thread; timings vary by about 30% between runs in the container), as
+# built now: QMTMAMT plays the excitation by default, QMTODE at tolerance 1e-10 steps on the
+# pulses' samples, Graham's rate with the singularity subtracted at 1/(16·T):
+#   1. block MT pulse: QMTYarnykh 1 µs a signal, 28 µs a Jacobian; QMTMAMT, instant excitation,
+#      4 µs and 50 µs; QMTMAMT, the excitation played, 0.20 ms and 1.1 ms; QMTODE 7.6 ms and 14 ms
+#      (39× and 13× QMTMAMT's). The 2400-sample Gaussian: QMTMAMT 4.0 ms and 25 ms (2400
+#      exponentials an image, the excitation's 200 besides); QMTODE 12.6 ms and 20 ms (stepping on
+#      2400 samples; without the steps on the samples it was 2.4 ms, but stalled near 1e-10)
+#   2. the spectrum 2.5 ms as the model is made (Horner's rule; 37 ms summed term by term), 1336
+#      points; Graham's rate 0.10 ms a signal, half of QMTMAMT's played-excitation signal; the
+#      solves: the excitation 0.08 ms, the block MT pulse at 5 kHz 0.52 ms (2021 steps: the free
+#      pool's precession about the effective field), the Gaussian 0.73 ms (stepping on its 2400
+#      samples), free recovery 0.02 ms; an image is three passes and an excitation, the MT pulse
+#      three times, most of the time. The three passes as one solve of 12 states: 0.57 against
+#      0.75 ms; tolerance 1e-6: 2.5× faster, 5e-5 off. Graham's rate against 1/(256·T): with the
+#      singularity subtracted, 1/(8·T) 3e-6, 1/(16·T) 4e-7 to 7e-7, 1/(32·T) 5e-8 to 7e-8 (about h³);
+#      the plain midpoint sum, as first built, −9e-3, −4e-3 (+1e-2 at B0 = 30 Hz, a grid point
+#      1.25 Hz from the singularity), −2e-3: only first order, from the super-Lorentzian's log
+#      singularity on resonance
+#   3. QMTODE below QMTMAMT (instant) by 1.1% to 2.5%: (a) the free pool's relaxation during the
+#      1-ms pulse, 1.2% in every image (1.03-1.21%), which M0f takes (fitted: M0f −1.2%, PSR +0.1%,
+#      T2f +0.2%); (b) the excitation's saturation of the bound pool, at 5.16 /s over the 1 ms:
 #      0.04% (1 kHz, 6 µT) to 1.3% (no MT pulse), largest where the MT pulse saturates the bound
 #      pool least: MTR lower by up to 0.006 (1-3% of each); QMTMAMT, instant, fitted to QMTODE's
-#      signals: PSR −2.5%, T2f +2.5%, M0f −2.4%, kmf −0.1%, T2m +0.1%; with the excitation
-#      played: the truth (all within 0.05%). QMTMAMT played against QMTODE: 9.9e-8 (QMTODE at
-#      1e-12; held samples against interpolated), 2.3e-5 (QMTODE at its default 1e-8: the
-#      solver's error, amplified by the steady state, 1/(1 − λ) ≈ 20)
+#      signals: PSR −2.5%, T2f +2.5%, M0f −2.4%, kmf −0.1%, T2m +0.1%; with the excitation played:
+#      the truth (all within 0.05%). QMTMAMT played against QMTODE: 8.5e-8, held samples against
+#      interpolated (QMTODE's own error at 1e-10 about 2e-9; at 1e-8, before it stepped on the
+#      samples, 2.3e-5: the solver's error, amplified by the steady state, 1/(1 − λ) ≈ 20)
 #   4. the excitation's segments against 1 µs: 2.5 µs 2.1e-7, 5 µs 9.7e-7, 10 µs 4.0e-6, 25 µs
 #      2.5e-5, 50 µs 1.0e-4; nearly all Graham's rate (−6.8e-5 at 5 µs, −7.0e-3 at 50 µs: the
 #      held segments' spectral copies at multiples of 1/τ, inside the super-Lorentzian's width
 #      at 50 µs), the free pool's part 8.2e-8 at 5 µs and 8.5e-6 at 50 µs. The MT pulse's: 5 µs
 #      3.0e-8, 10 µs 1.2e-7, 25 µs 7.7e-7 (at 1 kHz), 50 µs 1.6e-3 (at 20 kHz: its 1/τ, where the
-#      spectral copy saturates the free pool); time ∝ segments (11.2, 5.7, 2.5, 1.3 ms, 11 images)
+#      spectral copy saturates the free pool); time ∝ segments (11.1, 5.6, 2.4, 1.3 ms, 11 images)
 #   5. P's largest eigenvalue 0.80-0.95: played TR by TR from equilibrium, 31-143 TRs to 1e-3,
 #      61-286 to 1e-6 (the slowest without the MT pulse and far off resonance); the fixed point:
 #      QMTMAMT one 2×2 solve, QMTODE three passes
-#   6. one solve each (12): 1.61 ms; all in one (48 states): 1.56 ms. No gain here: the solver's
+#   6. one solve each (12): 1.57 ms; all in one (48 states): 1.55 ms. No gain here: the solver's
 #      steps are set by the fastest image for all of them, and a Julia solve's own overhead is small
 #      (in MATLAB, ode45's overhead per call is what batching saves)
 # =================================================================================================
@@ -76,8 +79,8 @@ acqb = (offset = [1e3, 2e3, 5e3, 0.0], B1e = [6.0, 6.0, 6.0, 0.0], tm = 0.012, t
 acqg = (offset = [1e3, 2e3, 5e3, 0.0], mtpulse = gp, mtflip = [500, 500, 500, 0], ts = 0.002, TR = 0.030, FA = 10)
 for (name, acq) in (("a block MT pulse", acqb), ("a Gaussian MT pulse, 2400 samples", acqg))
     println("== 1. 4 images, ", name)
-    for (lab, m) in (("QMTYarnykh", QMTYarnykh(; acq...)), ("QMTMAMT", QMTMAMT(; acq...)),
-                     ("QMTMAMT, the excitation played", QMTMAMT(; acq..., excitation = sincpulse(1, 1e-3; tbw = 4, hann = true))),
+    for (lab, m) in (("QMTYarnykh", QMTYarnykh(; acq...)), ("QMTMAMT, instant excitation", QMTMAMT(; acq..., excitation = nothing)),
+                     ("QMTMAMT, the excitation played", QMTMAMT(; acq...)),
                      ("QMTODE", QMTODE(; acq..., solver = Tsit5())))
         @printf("   %-31s signal %8.3f ms   jacobian %8.3f ms\n", lab, ms(() -> signal(m, θ)), ms(() -> jacobian(m, θ)))
     end
@@ -115,39 +118,39 @@ b8 = _odestep(Tsit5(), f12, x3, 0.012, mt, 1e-8)
 @printf("   the MT pulse's three passes: three solves %.3f ms, one of 12 states %.3f ms\n", ms(three), ms(() -> _odestep(Tsit5(), f12, x3, 0.012, mt, 1e-8)))
 @printf("   ... at tolerance 1e-6: %.3f ms, %.1e from 1e-8's\n", ms(() -> _odestep(Tsit5(), f12, x3, 0.012, mt, 1e-6)),
         maximum(abs.(_odestep(Tsit5(), f12, x3, 0.012, mt, 1e-6) .- b8)))
-keep = findall(>(1e-14 * maximum(sp.S)), sp.S)
-spk = _PowerSpectrum(sp.f[keep], sp.S[keep], sp.h, sp.T)
-W, Wk = _grahamrate(sp, superlorentzian, 12e-6, 0.0), _grahamrate(spk, superlorentzian, 12e-6, 0.0)
-# the grid's step: 1/(32·T) as built; coarser, the rate against it
+# Graham's rate's grid: the plain midpoint sum (as first built) against the singularity subtracted
+# (as built now, at 1/(16·T)), each against the subtracted sum at 1/(256·T)
 function spectrumat(p, h)
     τ, K = p.duration[1], length(p.flip)
     a = deg2rad.(p.flip) .* cosd.(p.phase) ./ τ
     f = collect(range(-50e3 + h / 2, 50e3 - h / 2; step = h))
     S = [abs2(τ * sinc(fi * τ)) * abs2(sum(k -> a[k] * cis(-2π * fi * (k - 0.5) * τ), 1:K)) for fi in f]
-    _PowerSpectrum(f, S, h, K * τ)
+    _PowerSpectrum(f, S, h, K * τ, a, τ)
 end
-for n in (4, 8, 16)
-    spn = spectrumat(m.excitation, 1 / (n * 1e-3))
-    @printf("   the grid's step 1/(%2d·T): %5d points, the rate %+.1e from 1/(32·T)'s, %.3f ms\n", n, length(spn.f),
-            _grahamrate(spn, superlorentzian, 12e-6, -30.0) / _grahamrate(sp, superlorentzian, 12e-6, -30.0) - 1,
-            ms(() -> _grahamrate(spn, superlorentzian, 12e-6, -30.0)))
+plainrate(sp, Δ) = π / sp.T * sp.h * sum(i -> sp.S[i] * superlorentzian(12e-6, Δ + sp.f[i]), eachindex(sp.f))
+for Δ in (0.0, -30.0)
+    ref = _grahamrate(spectrumat(m.excitation, 1 / (256e-3)), superlorentzian, 12e-6, Δ)
+    @printf("   Graham's rate at B0 = %2.0f Hz, against 1/(256·T):", -Δ)
+    for n in (8, 16, 32, 64)
+        spn = spectrumat(m.excitation, 1 / (n * 1e-3))
+        @printf("  1/(%d·T) %+.0e (plain %+.0e)", n, _grahamrate(spn, superlorentzian, 12e-6, Δ) / ref - 1, plainrate(spn, Δ) / ref - 1)
+    end
+    println()
 end
-@printf("   the grid trimmed to |Ω|² > 1e-14 of its peak: %d points (±%.0f Hz), the rate %.1e from the full grid's, %.3f ms\n",
-        length(keep), sp.f[keep[end]], Wk / W - 1, ms(() -> _grahamrate(spk, superlorentzian, 12e-6, 0.0)))
 
 # ---- 3. the excitation's effect ------------------------------------------------------------------
 θw = merge(θ, (B1 = 1.0, B0 = 0.0))
 off = [1e3, 2e3, 5e3, 10e3, 20e3]
 acq = (offset = [off; off; 0.0], B1e = [fill(3.0, 5); fill(6.0, 5); 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
-mm = QMTMAMT(; acq...)
+mm = QMTMAMT(; acq..., excitation = nothing)                    # the instant excitation
 mo = QMTODE(; acq..., solver = Tsit5())
 mx = QMTMAMT(; acq..., excitation = mo.excitation)              # the excitation played, as its segments
-nosat = _PowerSpectrum(mo.spectrum.f, zero(mo.spectrum.S), mo.spectrum.h, mo.spectrum.T)   # no saturation of the bound pool
+nosat = _PowerSpectrum(mo.spectrum.f, zero(mo.spectrum.S), mo.spectrum.h, mo.spectrum.T, zero(mo.spectrum.a), mo.spectrum.τ)   # no saturation of the bound pool
 m0 = QMTODE(mo.offset, mo.B1e, mo.tm, mo.ts, mo.TR, mo.FA, mo.mtpulse, mo.excitation, mo.lineshape, mo.solver, mo.tol, nosat)
 ym, yo, y0, yx = signal(mm, θw), signal(mo, θw), signal(m0, θw), signal(mx, θw)
 yo12 = signal(QMTODE(; acq..., solver = Tsit5(), tol = 1e-12), θw)
 @printf("== 3. QMTODE/QMTMAMT − 1 (%%); Graham's rate at 10°: %.2f /s\n", 100 * _grahamrate(mo.spectrum, superlorentzian, 12e-6, 0.0))
-@printf("   QMTMAMT with the excitation played, against QMTODE: %.1e (QMTODE at its tolerance, 1e-8), %.1e (at 1e-12: held segments against interpolated)\n",
+@printf("   QMTMAMT with the excitation played, against QMTODE: %.1e (QMTODE at its tolerance, 1e-10), %.1e (at 1e-12): held segments against interpolated\n",
         maximum(abs, yx ./ yo .- 1), maximum(abs, yx ./ yo12 .- 1))
 println("   image             all   (a) relaxation during the pulse   (b) the bound pool's saturation")
 for j in eachindex(ym)
@@ -187,7 +190,8 @@ for τ in (2.5e-6, 5e-6, 10e-6, 25e-6, 50e-6)
 end
 # the MT pulse: a 12-ms Gaussian (500°) sampled at τ, against 1 µs (Portnoy & Stanisz's 50 µs: changes under 0.1% above 800 Hz)
 println("   the MT pulse's segments (a 12-ms Gaussian, 500° and 1000°: B1e 3.9 and 7.9 µT), against 1 µs")
-gacq(τ) = (offset = acq.offset, mtpulse = gaussianpulse(500, 12e-3; raster = τ), mtflip = [fill(500, 5); fill(1000, 5); 0], ts = 0.002, TR = 0.030, FA = 10)
+gacq(τ) = (offset = acq.offset, mtpulse = gaussianpulse(500, 12e-3; raster = τ), mtflip = [fill(500, 5); fill(1000, 5); 0], ts = 0.002, TR = 0.030, FA = 10,
+           excitation = nothing)
 ygref = signal(QMTMAMT(; gacq(1e-6)...), θw)
 for τ in (5e-6, 10e-6, 25e-6, 50e-6)
     mg = QMTMAMT(; gacq(τ)...)

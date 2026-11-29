@@ -20,9 +20,9 @@ using Printf
 gauss = RFPulse(exp.(-((1:64) .- 32.5) .^ 2 ./ (2 * 12.0^2)), zeros(64), 0.015)    # a 15-ms Gaussian, 64 segments
 offs = [1e3, 2e3, 5e3, 1e3, 2e3, 5e3, 0.0]
 b1e = [fill(4.0, 3); fill(8.0, 3); 0.0]
-for (name, mp) in (("block", QMTMAMT(offset = offs, B1e = b1e, tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)),
+for (name, mp) in (("block", QMTMAMT(offset = offs, B1e = b1e, tm = 0.012, ts = 0.002, TR = 0.030, FA = 10, excitation = nothing)),
                    ("Gaussian", QMTMAMT(offset = offs, mtpulse = gauss, mtflip = b1e ./ EQUIP._b1eperdegree(gauss, :QMTMAMT),
-                                       ts = 0.002, TR = 0.040, FA = 10)))
+                                       ts = 0.002, TR = 0.040, FA = 10, excitation = nothing)))
     s, r = signal(mp, θ), mamt_rk4(mp, θ)
     println(rpad(name, 9), "largest relative difference against RK4: ", maximum(abs.(s ./ r .- 1)))
 end
@@ -30,6 +30,6 @@ end
 offy = [1e3, 2e3, 2.5e3, 5e3, 10e3, 20e3, 50e3, 100e3]
 for b in (4.0, 8.0)
     a = (offset = [offy; 0.0], B1e = [fill(b, length(offy)); 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
-    p, y = signal(QMTMAMT(; a...), θ), signal(QMTYarnykh(; a...), θ)
+    p, y = signal(QMTMAMT(; a..., excitation = nothing), θ), signal(QMTYarnykh(; a...), θ)
     println("B1e $b µT, Yarnykh/MAMT − 1 by offset: ", join((@sprintf("%g kHz %+.2e", o / 1e3, y[k] / p[k] - 1) for (k, o) in enumerate(offy)), ", "), "; MT off: ", @sprintf("%.1e", y[end] / p[end] - 1))
 end

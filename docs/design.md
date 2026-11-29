@@ -6872,14 +6872,16 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        (Δω = −2π·B0), scaled to the image's flip angle, the macromolecular pool at Graham's rate
        (the same spectrum and rate as QMTODE's, now in pulses.jl); the excitation's map on (Mzf,
        Mzm) affine, so the steady state stays one 2×2 solve, (I − Es·Gzz·Er·C)⁻¹·(q + Es·Gzz·Er·c);
-       the signal |Mxy| at its end; images at one flip angle share its map. Default `nothing`: the
-       instant excitation, results unchanged. Tested: against RK4 played the same way 2.2e-10, QMTODE
+       the signal |Mxy| at its end; images at one flip angle share its map. Then the default (the
+       owner, 2026-11-29, "yes"): the same 1-ms Hann sinc as QMTODE's; `excitation = nothing`, the
+       instant hard pulse on the free pool alone (Yarnykh's SPGR), for the tests and benches that
+       compare MT pulse treatments. Tested: against RK4 played the same way 2.2e-10, QMTODE
        1.7e-11 (a block excitation), 9.9e-8 (the default sinc: held samples against QMTODE's
        interpolation); the Jacobian with B1 and B0 free against central differences. Fitted to
        QMTODE's signals it recovers the truth (all within 0.05%), where the instant one gives PSR
-       −2.5%. Speed (bench/qmt/qmtode.jl, 4 images, a block MT pulse): 0.23-0.35 ms a signal,
-       0.8 ms a Jacobian: 16× and 9-12× QMTODE's, about 60× the instant QMTMAMT's (Graham's rate
-       0.13 ms of it, the excitation's 200 exponentials 0.08 ms). Measured with it:
+       −2.5%. Speed (bench/qmt/qmtode.jl, 4 images, a block MT pulse): 0.20 ms a signal, 1.1 ms a
+       Jacobian: 39× and 13× QMTODE's at its tolerance 1e-10, about 50× the instant QMTMAMT's
+       (Graham's rate 0.10 ms of it, the excitation's 200 exponentials about 0.08 ms). Measured with it:
        - the segments' length (the owner: "note they use 50us for MT pulse. may need to be shorter
          for excitation"): the excitation at 5 µs within 1e-6 of 1 µs, at 50 µs 1e-4, nearly all
          through Graham's rate (the held segments' spectral copies at multiples of 1/τ, inside
@@ -6892,21 +6894,32 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
          exact. Played TR by TR it would take 31-143 TRs to 1e-3 and 61-286 to 1e-6 (P's largest
          eigenvalue 0.80-0.95, slowest without the MT pulse); QMTYarnykh's fixed point is tested
          against 4000 TRs played (test/setup.jl). The fixed point amplifies an error in the TR's map
-         by 1/(1 − λ), about 20: QMTODE at its default tolerance, 1e-8, is 2.3e-5 from QMTMAMT's
-         played excitation, at 1e-12 9.9e-8 (its default to reconsider for a reference)
+         by 1/(1 − λ), about 20: QMTODE at tolerance 1e-8 was 2.3e-5 from QMTMAMT's played
+         excitation, at 1e-12 9.9e-8. Then (the owner: "yes") its default 1e-10, and the solver
+         told to step on the pulses' samples (`tstops`; `_odekinks`): between them the linear
+         interpolation is smooth, at them it has kinks, which stalled the error estimate (the sinc
+         at 1e-10: 4e-6, as at 1e-9). Stepping on them, the error falls tenfold a decade, as for a
+         block: 1e-8 3e-7, 1e-10 2e-9, 1e-12 1.4e-11, at about the same cost a step (QMTODE 7.6 ms a
+         4-image signal at 1e-10, from 3.7 at 1e-8). A shape of many samples now costs a step each
+         (the 2400-sample Gaussian MT pulse: 12.6 ms, from 2.4): the price of a reference
        - every image in one ODE solve (the owner: "for ODE I have found it better to do all offsets
          at once (at least in MATLAB)"): 48 states, 1.56 ms against 1.61 for 12 solves; no gain in
          Julia (the steps are the fastest image's for all; a solve's own overhead is small, where
          MATLAB's ode45 per call is what batching saves). Not adopted
-       - Graham's rate's grid: the sum converges only as the step (the super-Lorentzian's log
-         singularity on resonance): at 1/(32·T) the rate is 0.22% low against 1/(4096·T), about
-         3e-5 in the signals and 0.006% in PSR; coarser grids err irregularly (1/(16·T): +1.3% at
-         B0 = 30 Hz, a grid point 1.25 Hz from the singularity). To do, if wanted: subtract the
-         singularity (S(−Δ)·φ against the lineshape, in closed form over the orientations), the sum
-         then second order, and a coarser grid faster
-       Next: the owner to decide whether the played excitation becomes the default (the sinc, or
-       the scanner's pulse); where the approximate models break down, protocol by protocol (a
-       bench); benchmark B for the excitation's physics.
+       - Graham's rate's grid: the plain sum converges only as the step (the super-Lorentzian's
+         log singularity on resonance): at 1/(32·T) the rate was 0.22% low against 1/(4096·T),
+         about 3e-5 in the signals and 0.006% in PSR; coarser grids erred irregularly (1/(16·T):
+         +1.3% at B0 = 30 Hz, a grid point 1.25 Hz from the singularity). Then (the owner: "yes")
+         the singularity subtracted (pulses.jl): S(−Δ)·φ(Δ + f) taken from the spectrum before the
+         sum, φ a Gaussian of width 1/T, and added back as S(−Δ)·∫φ·g, the lineshape's integral
+         alone by 64-point Gauss–Legendre in x = 8w·u³ (8e-11 for the super-Lorentzian; any
+         symmetric lineshape); the subtracted integrand vanishes at the singularity, and its sum
+         converges about as h³: 1/(8·T) 3e-6, 1/(16·T) 4e-7 to 7e-7, 1/(32·T) 5e-8. Built at
+         1/(16·T): 1336 points, 0.10 ms a signal (0.13 before), the spectrum 2.5 ms to build; its
+         derivatives in T2m and B0 (dual numbers) as central differences
+       Next: where the approximate models break down, protocol by protocol (a bench); the
+       scanner's excitation as samples, when the owner has it; benchmark B for the excitation's
+       physics.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

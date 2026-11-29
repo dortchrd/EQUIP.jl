@@ -322,11 +322,11 @@ end
     # negative lobe (phase 180°), so the segments' order and sign count (played in reverse, the
     # signal changes by up to 13%; with the lobe made positive, up to 6 times, its sharp edge
     # broadening the pulse's spectrum). 3.6e-10 and 3.2e-10 measured, the largest of the images
-    mb = QMTMAMT(offset = off, B1e = b1e, tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+    mb = QMTMAMT(offset = off, B1e = b1e, tm = 0.012, ts = 0.002, TR = 0.030, FA = 10, excitation = nothing)
     @test signal(mb, θ) ≈ mamt_rk4(mb, θ) rtol = 1e-9
     a = [range(0.2, 1.0; length = 12); 0.6; 0.4; 0.3; 0.2]
     shape = RFPulse(10 .* a, [fill(0, 12); fill(180, 4)], 0.010)
-    ma = QMTMAMT(offset = off, mtpulse = shape, mtflip = b1e ./ EQUIP._b1eperdegree(shape, :QMTMAMT), ts = 0.002,
+    ma = QMTMAMT(offset = off, mtpulse = shape, mtflip = b1e ./ EQUIP._b1eperdegree(shape, :QMTMAMT), excitation = nothing, ts = 0.002,
                  TR = 0.030, FA = 10)                       # the shape at B1e = b1e
     @test signal(ma, θ) ≈ mamt_rk4(ma, θ) rtol = 1e-9
     # the continuous-wave limit: a block filling TR (ts = 0), long against T1, at a small flip
@@ -335,26 +335,26 @@ end
     # saturation exactly the Lorentzian rate, which the pulsed approximations take everywhere
     # (2e-13 measured)
     o, b = [200.0, 1e3, 2e3, 5e3, 0.0], [2.0, 2.0, 4.0, 4.0, 0.0]
-    mcw = QMTMAMT(offset = o, B1e = b, tm = 20.0, ts = 0.0, TR = 20.0, FA = 1)
+    mcw = QMTMAMT(offset = o, B1e = b, tm = 20.0, ts = 0.0, TR = 20.0, FA = 1, excitation = nothing)
     @test signal(mcw, θ) ./ sind(0.95) ≈ signal(QMTCW(offset = o, B1cw = b), θ) rtol = 1e-11
     # far from resonance, Yarnykh's model (the free pool's saturation as a rate, right where the
     # offset is large against ω1 and 1/T2f): above MAMT by a difference second order in ω1/Δω,
     # quadrupled when the offset halves (3.99 and 3.94 measured), under 3e-4 at 100 kHz
     d(o) = (acq = (offset = [o, o], B1e = [4.0, 8.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10);
-            signal(QMTYarnykh(; acq...), θ) ./ signal(QMTMAMT(; acq...), θ) .- 1)
+            signal(QMTYarnykh(; acq...), θ) ./ signal(QMTMAMT(; acq..., excitation = nothing), θ) .- 1)
     @test all(0 .< d(100e3) .< 3e-4)
     @test d(50e3) ./ d(100e3) ≈ [4, 4] rtol = 0.03
     # the images without the MT pulse: Yarnykh's (the two pools' SPGR steady state, which the
     # sequence played TR by TR checks), at several flip angles and TRs (VFA images in one acquisition)
     v = (offset = [2e3, 0, 0, 0], B1e = [6.0, 0, 0, 0], tm = 0.012, ts = 0.002, TR = [0.030, 0.030, 0.015, 0.015], FA = [10, 10, 3, 20])
-    @test signal(QMTMAMT(; v...), θ)[2:4] ≈ signal(QMTYarnykh(; v...), θ)[2:4] rtol = 1e-13
+    @test signal(QMTMAMT(; v..., excitation = nothing), θ)[2:4] ≈ signal(QMTYarnykh(; v...), θ)[2:4] rtol = 1e-13
     # the MT pulse as its shape and flip angle (`mtpulse`, `mtflip`): played as given, scaled by
     # mtflip over its net flip angle (the negative lobe subtracted), so at twice its net flip, its
     # power-equivalent amplitude is twice its own root-mean-square amplitude, √(mean ω1ₖ²) with
     # ω1ₖ = αₖ/τₖ (the shape played as it is: the RK4 test above)
     net = 10 * (sum(a[1:12]) - sum(a[13:16]))
     ω1rms = sqrt(sum(abs2, deg2rad.(10 .* a) ./ (0.010 / 16)) / 16)
-    mp = QMTMAMT(offset = off[1:3], mtpulse = shape, mtflip = 2 * net, ts = 0.002, TR = 0.030, FA = 10)
+    mp = QMTMAMT(offset = off[1:3], mtpulse = shape, mtflip = 2 * net, ts = 0.002, TR = 0.030, FA = 10, excitation = nothing)
     @test mp.B1e ≈ fill(2 * ω1rms / (2π * 42.577478518), 3) rtol = 1e-13
     @test mp.tm ≈ fill(0.010, 3) rtol = 1e-14            # its duration (the segments' sum)
     @test mp.mtpulse === shape                           # the shape played, as given
@@ -362,7 +362,7 @@ end
     # differences, B1 and B0 freed too (B0 through the rotation's Δω); steps of 1e-4 of each value,
     # since the exponentials' rounding (2.5e-13 at 100 kHz, against BigFloat) swamps smaller ones'
     # differences (1e-6 gave up to 1e-5); 2e-7 measured
-    m = QMTMAMT(; SPGR_ACQ...)
+    m = QMTMAMT(; SPGR_ACQ..., excitation = nothing)
     J = jacobian(m, θ; B1 = Free(), B0 = Free())
     for (k, name) in enumerate((:PSR, :kmf, :T2f, :T2m, :M0f, :B1, :B0))
         h = 1e-4 * θ[name]
@@ -412,7 +412,7 @@ end
     # (which take the excitation as instant, the free pool's alone), most where there is no MT
     # pulse: the excitation's own saturation of the macromolecular pool (1.2 to 2.4% measured)
     md = QMTODE(; acq..., solver = Tsit5())
-    r = signal(md, θ) ./ signal(QMTMAMT(; acq...), θ) .- 1
+    r = signal(md, θ) ./ signal(QMTMAMT(; acq..., excitation = nothing), θ) .- 1
     @test all(-0.03 .< r .< -0.01) && r[4] == minimum(r)
     # the fit's derivatives (dual numbers through the solver) against central differences
     J = jacobian(mo, θ)
@@ -434,8 +434,7 @@ end
     @test signal(mx, θ) ≈ mamt_rk4(mx, θ; excitation = ex, Wexc = W) rtol = 1e-8
     @test signal(mx, θ) ≈ signal(mo, θ) rtol = 1e-9
     # the default sinc: QMTMAMT holds each 5-µs sample, QMTODE interpolates between them (9.9e-8
-    # apart measured, QMTODE at 1e-12; at its own 1e-8, 2.3e-5: the solver's error, which the
-    # steady state amplifies)
+    # apart measured; QMTODE's own error at its default tolerance, 1e-10, about 2e-9)
     sp = sincpulse(1, 1e-3; tbw = 4, hann = true)
     @test signal(QMTMAMT(; acq..., excitation = sp), θ) ≈ signal(QMTODE(; acq..., excitation = sp, solver = Tsit5(), tol = 1e-12), θ) rtol = 1e-6
     # images at two flip angles: each its own excitation (images at one share it)

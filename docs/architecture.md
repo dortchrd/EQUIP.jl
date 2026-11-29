@@ -110,7 +110,7 @@ dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directio
 | qMT | `QMTSIR`, `QMTSIREqualR1` (selective inversion recovery) | qmt/qmt_sir.jl | main |
 | | `QMTCW` (CW saturation; holds the family's parameters and R1f tie) | qmt/qmt_cw.jl | main |
 | | `QMTYarnykh`, `QMTRamani` (pulsed MT with SPGR) | qmt/qmt_spgr.jl | main |
-| | `QMTMAMT` (MAMT: the two-pool Bloch equations through the MT pulse; the excitation instant, or played as its segments with `excitation`, on `qmtode-proto`) | qmt/qmt_spgr.jl | `mamt-proto` (as `QMTSPGRPortnoy`), `mtr-trim` |
+| | `QMTMAMT` (MAMT: the two-pool Bloch equations through the MT pulse; the excitation played as its segments by default, or instant with `excitation = nothing`, on `qmtode-proto`) | qmt/qmt_spgr.jl | `mamt-proto` (as `QMTSPGRPortnoy`), `mtr-trim` |
 | | `QMTODE` (every pulse played, the excitation too; SciML's solver through ext/EQUIPSciMLBaseExt.jl); the excitation's power spectrum and Graham's rate, shared with QMTMAMT's played excitation, in qmt/pulses.jl | qmt/qmt_ode.jl | `qmtode-proto` |
 | noise | `RicianMean(m)` (any model's Rician mean) | rician.jl | main |
 
@@ -210,7 +210,7 @@ main paths' times (about 1–2 minutes), bench/qmt/speed.jl the qMT models'.
 | … BinghamNODDI, BinghamNODDIConvolved | 95 s, 177 s | same; bench/noddi/four_brain.jl |
 | … QMTSIR, QMTSIREqualR1 | 0.18 s, 0.13 s | bench/qmt/speed.jl (2026-11-27) |
 | … QMTYarnykh, QMTRamani, QMTCW (13 images) | 2.2 s, 0.9 s, 0.85 s | same |
-| QMTMAMT, one signal (7 images) | 6.2 µs a block, 231 µs 64 segments; a fit's Jacobian 121 µs and 1.8 ms (against Tsit5: 37–870× faster) | bench/qmt/mamt_ode.jl (2026-11-28); against Yarnykh's: status.md, next step 2 |
+| QMTMAMT, one signal (7 images) | the excitation instant: 6.2 µs a block, 231 µs 64 segments; a fit's Jacobian 121 µs and 1.8 ms (against Tsit5: 37–870× faster). Played (the default, on `qmtode-proto`): 0.20 ms a 4-image signal, 1.1 ms a Jacobian (bench/qmt/qmtode.jl) | bench/qmt/mamt_ode.jl (2026-11-28); against Yarnykh's: status.md, next step 2 |
 | against other solvers (4-point SIR, 4 threads, µs a voxel) | EQUIP 0.94, NonlinearSolve TrustRegion 3.5, LsqFit 18, NonlinearSolve LM 155 | bench/solvers.jl |
 | solver size | P = 7: 2.4 µs, P = 22: 64 µs, P = 28: 74 µs a fit | Performance notes |
 | precompiling EQUIP / first calls after | 65 s / under 0.3 s | src/precompile.jl |
