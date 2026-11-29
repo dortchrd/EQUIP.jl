@@ -138,11 +138,12 @@ off = [1e3, 2e3, 5e3, 10e3, 20e3]
 acq = (offset = [off; off; 0.0], B1e = [fill(3.0, 5); fill(6.0, 5); 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
 mi = QMTMAMT(; acq..., excitation = nothing)                     # the excitation instant
 mp = QMTMAMT(; acq...)                                           # played (the default), the segments
-nosat = _PowerSpectrum(mp.spectrum.f, zero(mp.spectrum.S), mp.spectrum.h, mp.spectrum.T, zero(mp.spectrum.a), mp.spectrum.τ)
+sp0 = mp.graham.sp
+nosat = EQUIP._GrahamTable(_PowerSpectrum(sp0.f, zero(sp0.S), sp0.h, sp0.T, zero(sp0.a), sp0.τ), superlorentzian)
 m0 = QMTMAMT(mp.offset, mp.B1e, mp.tm, mp.ts, mp.TR, mp.FA, mp.mtpulse, mp.lineshape, mp.excitation, nosat, nothing, 1e-10)
 yi, yp, y0 = signal(mi, θw), signal(mp, θw), signal(m0, θw)
 yo, yo12 = signal(QMTMAMT(; acq..., solver = Tsit5()), θw), signal(QMTMAMT(; acq..., solver = Tsit5(), tol = 1e-12), θw)
-@printf("== 3. played/instant − 1 (%%); Graham's rate at 10°: %.2f /s\n", 100 * _grahamrate(mp.spectrum, superlorentzian, 12e-6, 0.0))
+@printf("== 3. played/instant − 1 (%%); Graham's rate at 10°: %.2f /s\n", 100 * mp.graham(12e-6, 0.0))
 @printf("   the RF solvers: the ODE against the segments, %.1e at its tolerance 1e-10, %.1e at 1e-12 (held samples against interpolated)\n",
         maximum(abs, yo ./ yp .- 1), maximum(abs, yo12 ./ yp .- 1))
 println("   image             all   (a) relaxation during the pulse   (b) the bound pool's saturation")
@@ -171,12 +172,12 @@ println("== 4. the excitation's segments (a 1-ms Hann sinc; the 11 images of 3),
 sincat(τ) = sincpulse(1, 1e-3; tbw = 4, hann = true, raster = τ)
 mref = QMTMAMT(; acq..., excitation = sincat(1e-6))
 yref = signal(mref, θw)
-Wref = _grahamrate(mref.spectrum, superlorentzian, 12e-6, 0.0)
+Wref = _grahamrate(mref.graham.sp, superlorentzian, 12e-6, 0.0)
 for τ in (2.5e-6, 5e-6, 10e-6, 25e-6, 50e-6)
     mτ = QMTMAMT(; acq..., excitation = sincat(τ))
-    Wτ = _grahamrate(mτ.spectrum, superlorentzian, 12e-6, 0.0)
+    Wτ = _grahamrate(mτ.graham.sp, superlorentzian, 12e-6, 0.0)
     # the free pool's part: the τ segments with 1 µs's spectrum (both shapes' net flip 1°, so one scale)
-    mfree = QMTMAMT(mτ.offset, mτ.B1e, mτ.tm, mτ.ts, mτ.TR, mτ.FA, mτ.mtpulse, mτ.lineshape, mτ.excitation, mref.spectrum, nothing, 1e-10)
+    mfree = QMTMAMT(mτ.offset, mτ.B1e, mτ.tm, mτ.ts, mτ.TR, mτ.FA, mτ.mtpulse, mτ.lineshape, mτ.excitation, mref.graham, nothing, 1e-10)
     @printf("   τ = %4.1f µs (%4d segments): signal %.1e   Graham's rate %+.1e   the free pool's part %.1e   %.3f ms a signal\n",
             1e6τ, length(mτ.excitation.flip), maximum(abs, signal(mτ, θw) ./ yref .- 1), Wτ / Wref - 1,
             maximum(abs, signal(mfree, θw) ./ yref .- 1), ms(() -> signal(mτ, θw)))

@@ -6986,6 +6986,16 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
          Sled & Pike's approach), operator splitting (the rotation in closed form, relaxation over
          longer steps), or tables of each image's map in its few tissue parameters; better starts
          (fewer than 30 iterations); a GPU, later
+       - then built (the owner: "1 and 2 yes, start with Sled & Pike"): Graham's rate from a
+         table, `_GrahamTable` (pulses.jl; Chebyshev in log T2m over 1-50 µs and in the offset
+         over ±500 Hz, degrees 16 and 8, 153 rates when the model is made; within 1.6e-6 of the
+         sum, the sum outside); the sum itself improved first, the spectrum's slope at the
+         singularity subtracted too (its integral zero for a symmetric lineshape): 2e-5 to 1e-6 at
+         B0 = ±500 Hz, where the table's error had plateaued at 1.5e-5 whatever its degree. The
+         excitation's samples merged for the segments, groups of at most 20 µs (their mean;
+         `_mergefactor`): 1.75e-6 from the samples' own at 10°, 7.6e-6 at 30°; the ODE plays the
+         samples. A fit a voxel (bench/qmt/pulsed_fits.jl): instant + Sm 7.5 to 2.4 ms, played
+         25 to 7.2 ms; 4 million voxels on 32 threads, 5 and 15 min
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

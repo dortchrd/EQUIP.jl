@@ -79,11 +79,12 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    instant excitation with the bound pool's saturation by it (`instant = true`, Sm from Graham's
    rate); `superlorentzianextrapolated` as qMRLab's (the name final). Measured (bench/qmt/pulsed_fits.jl; design.md item 6, "The excitation instantaneous
    with its saturation ..."): instant + Sm within 0.4% of the played PSR to 10° (1.3% at 30°);
-   a fit a voxel, played 25 ms, instant + Sm 7.5 ms, a brain on 32 threads 51 and 16 min;
-   shaped MT pulses as segments 0.6 s a voxel, the ODE 4 s (not for whole brains). Next with
-   it, for the owner to choose: the speed-ups (Graham's rate from a table; the excitation at
-   20 µs; for shaped MT pulses, Sled & Pike's precomputation, operator splitting or tables);
-   the RF solver's name (`solver = nothing` now); the scanner's excitation as samples; benchmark B (MRIgeneralizedBloch.jl) for the bound pool
+   with Graham's rate from a table and the excitation merged to 20 µs (built), a fit a voxel,
+   played 7.2 ms, instant + Sm 2.4 ms, a brain on 32 threads 15 and 5 min; shaped MT pulses as
+   segments 0.6 s a voxel, the ODE 4 s (not for whole brains). Next (the owner, 2026-11-29):
+   Sled & Pike's model for shaped MT pulses (its design first); the RF solver's name
+   (`solver = nothing` now; `Exponential()` clashes with Distributions.jl's); the scanner's
+   excitation as samples; benchmark B (MRIgeneralizedBloch.jl) for the bound pool
    during the excitation, held. Spoiling stays ideal (on the roadmap). Perhaps Sled & Pike's
    (their rectangular-pulse and CW approximations, as qMRLab's `qmt_spgr` has them). After those,
    the list below, "To revisit after the qMT models".

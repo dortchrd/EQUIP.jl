@@ -41,6 +41,9 @@
 #      393 µs, 50 (20 µs) 102 µs; a block MT pulse's map 6.3 µs. A table for Graham's rate
 #      (Chebyshev, degree 16, T2m 5-25 µs): within 4e-10, 84 ns. The excitation propagated at
 #      20 µs with Graham's rate from the 5-µs samples: within 1e-6 of 5 µs throughout
+# Then built (the owner: "1 and 2 yes"): Graham's rate from its table, the excitation merged to
+# 20 µs for the segments. A again, 2026-11-29: instant + Sm 2.4 ms a voxel (from 7.5; the free
+# pool's instant 2.3), played 7.2 ms (from 25); 4 million voxels on 32 threads, 5 and 15 min
 # =================================================================================================
 
 using EQUIP, BenchmarkTools, Printf, Random, Statistics, StaticArrays
@@ -154,7 +157,7 @@ function partsC()
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 1.0, B0 = 0.0)
     m5 = QMTMAMT(; base..., block...)
     m20 = QMTMAMT(; base..., block..., excitation = ex20)
-    m20s = QMTMAMT(m20.offset, m20.B1e, m20.tm, m20.ts, m20.TR, m20.FA, m20.mtpulse, m20.lineshape, m20.excitation, m5.spectrum, nothing, 1e-10)
+    m20s = QMTMAMT(m20.offset, m20.B1e, m20.tm, m20.ts, m20.TR, m20.FA, m20.mtpulse, m20.lineshape, m20.excitation, m5.graham, nothing, 1e-10)
     @printf("   the excitation propagated at 20 µs, Graham's rate from the 5-µs samples: %.0e from 5 µs throughout\n",
             maximum(abs, signal(m20s, θ) ./ signal(m5, θ) .- 1))
 end

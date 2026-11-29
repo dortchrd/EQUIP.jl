@@ -354,7 +354,7 @@ struct QMTMAMT{A<:AbstractVector,L,E,S,V} <: MRIModel
     mtpulse::RFPulse    # its shape: equal segments, real amplitudes (one segment for a block)
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
     excitation::E       # its shape, an RFPulse, scaled to FA (played); _InstantPulse (instant, Sm); nothing (instant, the free pool alone)
-    spectrum::S         # nothing, or the excitation's power spectrum as given (Graham's rate)
+    graham::S           # nothing, or Graham's rate for the excitation as given, a table in (T2m, −B0) (pulses.jl)
     solver::V           # how the pulses are played: nothing (segments), or an ODE solver (SciML's)
     tol::Float64        # the ODE solver's relative and absolute tolerance
 end
@@ -374,7 +374,8 @@ function QMTMAMT(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, h
             throw(ArgumentError("QMTMAMT: the $what's phases must be 0 or 180° (a real amplitude)"))
     end
     excitation === nothing && return QMTMAMT(f[1:6]..., shape, f[7], nothing, nothing, solver, Float64(tol))
-    instant && return QMTMAMT(f[1:6]..., shape, f[7], _InstantPulse(excitation), _PowerSpectrum(excitation), solver, Float64(tol))
+    instant && return QMTMAMT(f[1:6]..., shape, f[7], _InstantPulse(excitation), _GrahamTable(_PowerSpectrum(excitation), f[7]),
+                              solver, Float64(tol))
     Te = sum(excitation.duration)
     t, tsv, TRv = f[3], f[4], f[5]
     for j in eachindex(TRv)
@@ -382,7 +383,7 @@ function QMTMAMT(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, h
             throw(ArgumentError("QMTMAMT: TR must hold the excitation, the MT pulse and ts; image $j: " *
                                 "TR = $(TRv[j]), Te + tm + ts = $(Te + t[j] + tsv[j])"))
     end
-    return QMTMAMT(f[1:6]..., shape, f[7], excitation, _PowerSpectrum(excitation), solver, Float64(tol))
+    return QMTMAMT(f[1:6]..., shape, f[7], excitation, _GrahamTable(_PowerSpectrum(excitation), f[7]), solver, Float64(tol))
 end
 
 # The parameters: QMTCW's, as the other pulsed models
@@ -400,8 +401,12 @@ _acquisitionviolation(m::Union{QMTYarnykh,QMTRamani}) =
 _acquisitionviolation(m::QMTMAMT) = (Te = m.excitation isa RFPulse ? sum(m.excitation.duration) : 0.0;
     sum(j -> max(0.0, Float64(Te + m.tm[j] + m.ts[j] - m.TR[j])), eachindex(m.TR); init = 0.0))
 
+# The largest group of a pulse's K samples, of duration τ each, that divides K and lasts at most
+# 20 µs (QMTMAMT's played excitation, by its segments)
+_mergefactor(K, τ) = maximum(m for m in 1:K if K % m == 0 && m * τ <= 20e-6 * (1 + 1e-9); init = 1)
+
 function signal!(out, m::QMTMAMT, p)
-    (; offset, B1e, tm, ts, TR, FA, mtpulse, lineshape, excitation, spectrum, solver, tol) = m
+    (; offset, B1e, tm, ts, TR, FA, mtpulse, lineshape, excitation, graham, solver, tol) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
     isempty(out) && return out
     kfm = kmf * PSR                                         # exchange f→m
@@ -417,15 +422,22 @@ function signal!(out, m::QMTMAMT, p)
     # image's flip angle (B1·FA over the shape's own net flip); the macromolecular pool saturated
     # meanwhile at Graham's rate, s²·W̄ (W̄ the shape's as given), on resonance (−B0 from the free
     # pool). Its map from a spoiled state, for one flip angle
-    W̄ = excitation === nothing ? zero(T2m) : _grahamrate(spectrum, lineshape, T2m, -B0)
+    W̄ = excitation === nothing ? zero(T2m) : graham(T2m, -B0)
     shape = excitation isa _InstantPulse ? excitation.pulse : excitation            # nothing, or the RFPulse
     nete = shape === nothing ? 1.0 : sum(k -> shape.flip[k] * cosd(shape.phase[k]), eachindex(shape.flip))
     function excitationmap(fa)
         τe = excitation.duration[1]
         s = B1 * fa / nete
         W0 = s^2 * W̄
-        return _pulsemap(solver, tol, k -> s * deg2rad(excitation.flip[k]) * cosd(excitation.phase[k]) / τe,
-                         _ -> W0, length(excitation.flip), τe, -2 * oftype(s, π) * B0, rates)
+        # the segments solver plays the samples merged in groups of me, their mean, each group at
+        # most 20 µs: the free pool's part within 1e-6 of the samples' own at 10° (the excitation
+        # on resonance: the merged segments' spectral copies, at multiples of 50 kHz, reach only
+        # the macromolecular pool, whose rate is the samples' own, Graham's), 4× fewer exponentials
+        # for the default; the ODE solver plays the samples themselves
+        Ke = length(excitation.flip)
+        me = solver === nothing ? _mergefactor(Ke, τe) : 1
+        ω1(k) = s * deg2rad(sum(i -> excitation.flip[i] * cosd(excitation.phase[i]), (k-1)*me+1:k*me)) / (me * τe)
+        return _pulsemap(solver, tol, ω1, _ -> W0, Ke ÷ me, me * τe, -2 * oftype(s, π) * B0, rates)
     end
     played = excitation isa RFPulse                         # known when compiling, from the type
     Te = played ? eltype(TR)(sum(excitation.duration)) : zero(eltype(TR))   # its time in the TR (the acquisition's precision)

@@ -196,11 +196,14 @@ end
 # so the grid's plain sum converges only as h (at 1/(32·T), 0.22% low; bench/qmt/mamt_excitation.jl).
 # With φ(x) = exp(−x²/2w²), w = 1/T, a bump at the singularity,
 #
-#   ∫ S(f)·g(Δ + f) df = ∫ [S(f) − S(−Δ)·φ(Δ + f)]·g(Δ + f) df + S(−Δ)·∫ φ(x)·g(x) dx
+#   ∫ S(f)·g(Δ + f) df = ∫ [S(f) − (S(−Δ) + S′(−Δ)·x)·φ(x)]·g(x) df + S(−Δ)·∫ φ(x)·g(x) dx,
+#   x = Δ + f
 #
-# the first integrand vanishes at the singularity, so its sum converges about as h³ (1/(16·T):
-# 4e-7, against 4.4e-3 plain); the second is the lineshape's alone, by Gauss–Legendre (any
-# symmetric lineshape; 8e-11 for the super-Lorentzian, rounding for the others).
+# (the slope's term integrates to zero: x·φ·g is odd, for a symmetric lineshape). The first
+# integrand vanishes at the singularity as x²·ln|x|, so its sum converges fast (1/(16·T): 4e-7
+# at B0 = 0; without the slope's term, only the value's, 2e-5 at B0 = 500 Hz, where S′ ≠ 0); the
+# second is the lineshape's alone, by Gauss–Legendre (any symmetric lineshape; 8e-11 for the
+# super-Lorentzian, rounding for the others).
 struct _PowerSpectrum
     f::Vector{Float64}      # Hz
     S::Vector{Float64}      # |Ω(f)|², rad²
@@ -230,10 +233,23 @@ function _PowerSpectrum(p::RFPulse)
     return _PowerSpectrum(f[keep], S[keep], h, T, a, τ)
 end
 
-# The spectrum at one frequency f (Hz), from the segments (dual numbers pass: a B0 fitted)
-_spectrumat(sp::_PowerSpectrum, f) =
-    abs2(sp.τ * sinc(f * sp.τ)) * (sum(k -> sp.a[k] * cos(2π * f * (k - 0.5) * sp.τ), eachindex(sp.a))^2 +
-                                   sum(k -> sp.a[k] * sin(2π * f * (k - 0.5) * sp.τ), eachindex(sp.a))^2)
+# The spectrum and its slope at one frequency f (Hz), from the segments: S = (τ·sinc(fτ))²·(C² + D²),
+# C, D = Σₖ ω1ₖ·(cos, sin)(2πf·tₖ) (dual numbers pass: a B0 fitted)
+function _spectrumandslope(sp::_PowerSpectrum, f)
+    τ = sp.τ
+    C = D = Cp = Dp = zero(float(f))
+    for k in eachindex(sp.a)
+        t = (k - 0.5) * τ
+        sn, cs = sincos(2π * f * t)
+        C += sp.a[k] * cs
+        D += sp.a[k] * sn
+        Cp -= sp.a[k] * 2π * t * sn
+        Dp += sp.a[k] * 2π * t * cs
+    end
+    A = (τ * sinc(f * τ))^2
+    Ap = 2τ^2 * sinc(f * τ) * cosc(f * τ) * τ               # cosc: sinc's derivative
+    return A * (C^2 + D^2), Ap * (C^2 + D^2) + 2A * (C * Cp + D * Dp)
+end
 
 const _GL64_Z, _GL64_W = _gausslegendre01(64)
 
@@ -242,11 +258,59 @@ const _GL64_Z, _GL64_W = _gausslegendre01(64)
 function _grahamrate(sp::_PowerSpectrum, lineshape, T2, Δ)
     w = 1 / sp.T
     φ(x) = exp(-x^2 / (2 * w^2))
-    S0 = _spectrumat(sp, -Δ)                                # where Δ + f = 0
-    grid = sp.h * sum(i -> (sp.S[i] - S0 * φ(Δ + sp.f[i])) * lineshape(T2, Δ + sp.f[i]), eachindex(sp.f))
+    S0, S1 = _spectrumandslope(sp, -Δ)                      # where Δ + f = 0
+    grid = sp.h * sum(i -> (x = Δ + sp.f[i]; (sp.S[i] - (S0 + S1 * x) * φ(x)) * lineshape(T2, x)), eachindex(sp.f))
     # ∫φ·g = 2∫ from 0 to 8w (φ there e^−32), x = 8w·u³: g's log singularity at 0 becomes u²·ln u
     X = 8w
     Iφ = 2 * sum(i -> _GL64_W[i] * φ(X * _GL64_Z[i]^3) * lineshape(T2, X * _GL64_Z[i]^3) * 3X * _GL64_Z[i]^2,
                  eachindex(_GL64_Z))
     return π / sp.T * (grid + S0 * Iφ)
+end
+
+# Graham's rate as a table, for one pulse and lineshape (a model's excitation): a Chebyshev series
+# in log T2 over 1-50 µs (T2m's bounds) and in Δ over ±500 Hz (a B0 map's usual range), degrees
+# 16 and 8, from 153 rates computed when the model is made (about 15 ms); within 1e-6 of the sum
+# above (itself within 1e-6), a microsecond a call against the sum's 0.1 ms (bench/qmt/
+# pulsed_fits.jl: Graham's rate was half of a played excitation's signal). Outside its range, the
+# sum. Called as `g(T2, Δ)`; dual numbers pass through the polynomial.
+struct _GrahamTable{L}
+    sp::_PowerSpectrum      # the pulse's spectrum (for the sum, outside the range)
+    lineshape::L
+    c::Matrix{Float64}      # the coefficients, (17, 9): log T2 by row, Δ by column
+end
+const _GT_LOGT2 = (log(1e-6), log(50e-6))
+const _GT_DELTA = (-500.0, 500.0)
+const _GT_DEG = (16, 8)
+function _GrahamTable(sp::_PowerSpectrum, lineshape)
+    (nx, ny), (xlo, xhi), (ylo, yhi) = _GT_DEG, _GT_LOGT2, _GT_DELTA
+    tx = [cos(π * (k + 0.5) / (nx + 1)) for k in 0:nx]        # Chebyshev nodes
+    ty = [cos(π * (l + 0.5) / (ny + 1)) for l in 0:ny]
+    F = [_grahamrate(sp, lineshape, exp((xlo + xhi) / 2 + (xhi - xlo) / 2 * a), (ylo + yhi) / 2 + (yhi - ylo) / 2 * b)
+         for a in tx, b in ty]
+    c = [(2 / (nx + 1)) * (2 / (ny + 1)) *
+         sum(F[k+1, l+1] * cos(i * π * (k + 0.5) / (nx + 1)) * cos(j * π * (l + 0.5) / (ny + 1)) for k in 0:nx, l in 0:ny)
+         for i in 0:nx, j in 0:ny]
+    c[1, :] ./= 2
+    c[:, 1] ./= 2
+    return _GrahamTable(sp, lineshape, c)
+end
+function (g::_GrahamTable)(T2, Δ)
+    (xlo, xhi), (ylo, yhi) = _GT_LOGT2, _GT_DELTA
+    x = (2 * log(T2) - xlo - xhi) / (xhi - xlo)
+    y = (2 * Δ - ylo - yhi) / (yhi - ylo)
+    (abs(_plain(x)) <= 1 && abs(_plain(y)) <= 1) || return _grahamrate(g.sp, g.lineshape, T2, Δ)
+    # Clenshaw's recurrence in y over the columns, each column's value by Clenshaw's in x
+    nx, ny = size(g.c) .- 1
+    column(j) = begin
+        b1 = b2 = zero(x)
+        for i in nx:-1:1
+            b1, b2 = 2x * b1 - b2 + g.c[i+1, j+1], b1
+        end
+        x * b1 - b2 + g.c[1, j+1]
+    end
+    d1 = d2 = zero(x * y)
+    for j in ny:-1:1
+        d1, d2 = 2y * d1 - d2 + column(j), d1
+    end
+    return y * d1 - d2 + column(0)
 end

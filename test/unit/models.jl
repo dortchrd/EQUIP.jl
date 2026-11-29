@@ -390,6 +390,19 @@ end
     @test EQUIP._grahamrate(EQUIP._PowerSpectrum(sp), gaussian, 1e-7, 0.0) * 1e-3 ≈
           -log(saturationefficiency(sp, 1e-7; lineshape = gaussian)) rtol = 1e-3   # 9.8e-5 measured: the held
     # segments' power past the grid's ±101 kHz (their spectral copies); the CW limit's, 1.8e-4
+    # its table (a Chebyshev series in log T2m and the offset, pulses.jl): within the sum's own
+    # accuracy inside its range (1.6e-6 measured; the sum within 1e-6 of a grid 8× finer), the sum
+    # itself outside; its derivative in T2m (dual numbers through the polynomial) as the sum's
+    gt = EQUIP._GrahamTable(EQUIP._PowerSpectrum(sincpulse(1, 1e-3; tbw = 4, hann = true)), superlorentzian)
+    for t2 in (1.5e-6, 12e-6, 49e-6), Δ in (-470.0, 0.0, 260.0)
+        @test gt(t2, Δ) ≈ EQUIP._grahamrate(gt.sp, superlorentzian, t2, Δ) rtol = 3e-6
+    end
+    @test gt(60e-6, 0.0) == EQUIP._grahamrate(gt.sp, superlorentzian, 60e-6, 0.0)
+    @test gt(12e-6, 700.0) == EQUIP._grahamrate(gt.sp, superlorentzian, 12e-6, 700.0)
+    @test ForwardDiff.derivative(t -> gt(t, -30.0), 12e-6) ≈ ForwardDiff.derivative(t -> EQUIP._grahamrate(gt.sp, superlorentzian, t, -30.0), 12e-6) rtol = 1e-5
+    # the played excitation's samples merged for the segments, groups of at most 20 µs that divide
+    # their number (200 of 5 µs: 4; 7 of 5 µs: none; 100 of 2 µs: 10)
+    @test (EQUIP._mergefactor(200, 5e-6), EQUIP._mergefactor(7, 5e-6), EQUIP._mergefactor(100, 2e-6)) == (4, 1, 10)
     # a pulse's map from a spoiled state (twopool.jl) by its two numerical methods, the segments'
     # exponentials and the ODE solver: a 12-ms block MT pulse at 6 µT, 5 kHz (one segment, so the
     # solver interpolates nothing); the 4×3 maps agree to the solver's tolerance
@@ -406,12 +419,13 @@ end
     ex = blockpulse(1, 200e-6)
     mx = QMTMAMT(; acq..., excitation = ex)                                 # the segments
     mo = QMTMAMT(; acq..., excitation = ex, solver = Tsit5(), tol = 1e-12)   # the ODE
-    W = EQUIP._grahamrate(mx.spectrum, superlorentzian, θ.T2m, -θ.B0)
+    W = mx.graham(θ.T2m, -θ.B0)                                            # the model's rate (its table)
     @test signal(mx, θ) ≈ mamt_rk4(mx, θ; excitation = ex, Wexc = W) rtol = 1e-8
     @test signal(mo, θ) ≈ signal(mx, θ) rtol = 1e-9
-    # the default sinc: the segments hold each 5-µs sample, the ODE interpolates between them
-    # (9.9e-8 apart measured; the ODE's own error at its default tolerance, 1e-10, about 2e-9)
-    @test signal(QMTMAMT(; acq...), θ) ≈ signal(QMTMAMT(; acq..., solver = Tsit5(), tol = 1e-12), θ) rtol = 1e-6
+    # the default sinc: the segments merge its 5-µs samples to 20 µs (their mean), the ODE
+    # interpolates between the samples (1.75e-6 apart measured at 10°, 7.6e-6 at 30°; unmerged,
+    # 9.9e-8; the ODE's own error at its default tolerance, 1e-10, about 2e-9)
+    @test signal(QMTMAMT(; acq...), θ) ≈ signal(QMTMAMT(; acq..., solver = Tsit5(), tol = 1e-12), θ) rtol = 1e-5
     # the limit of a short excitation, no macromolecular pool: the Ernst equation, the difference
     # the free pool's relaxation during the pulse, so proportional to its duration (about
     # −R2f·Te/2 to first order: −2.05e-5 measured for 2 µs, against −2.5e-5)
@@ -463,7 +477,7 @@ end
     @test occursin("`solver`", msg(() -> signal(QMTMAMT(; acq..., solver = :ode), θ)))
     @test occursin("Te + tm + ts", msg(() -> QMTMAMT(; acq..., excitation = blockpulse(10, 16.2e-3))))
     @test EQUIP._acquisitionviolation(QMTMAMT(acq.offset, acq.B1e, fill(0.012, 4), fill(0.002, 4), fill(0.0135, 4), fill(10.0, 4),
-                                              mx.mtpulse, mx.lineshape, ex, mx.spectrum, nothing, 1e-10)) ≈ 4 * 0.0007
+                                              mx.mtpulse, mx.lineshape, ex, mx.graham, nothing, 1e-10)) ≈ 4 * 0.0007
 end
 
 @testset "QMTCW and QMTRamani: Henkelman's closed form, the Bloch steady state, the CWPE" begin
