@@ -7074,7 +7074,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           model's own approximation stays in its signal! (the owner: helpers "not if they are
           shared across multiple models and make code more readable"; CLAUDE.md, Style). Results to
           rounding: Float64 signals within 5e-15, Float32 within 3 ulp, Jacobians within 1.3e-12
-          elementwise; speed within the container's noise (two repeats). One test's exact equality
+          elementwise (speed: below, "Speed against main"). One test's exact equality
           (the instant excitation with PSR = 0 against the free pool alone) now holds to 1e-14: the
           2×2 solve's common factor cancels only to the last bit.
        6. One Chebyshev tool (src/tables.jl: `_chebnodes`, `_chebcoefficients`, `_clenshaw`,
@@ -7084,7 +7084,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           over the variables, the 3-D sum allocated in every fit (the compiler stops specializing
           a function that calls itself with growing arguments; found by `fit!`'s allocation test,
           starts_solver.jl, in CI), and with array views a level it was 40% slower. Sled & Pike's
-          signals moved by up to 3e-14 (the coefficients' summation order), its speed unchanged.
+          signals moved by up to 3e-14 (the coefficients' summation order).
        7. `_playedpulses`, the shared construction of QMTMAMT and QMTSledPike; Sled & Pike's
           protocol-search rule joined Yarnykh's and Ramani's method.
        9. The code's comments without quoted conversation or dated decisions (here instead);
@@ -7092,6 +7092,24 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        The audit's other findings, not changed: `propagate(m, θ, g)` differentiates every
        parameter (to restrict only if a design search measures slow), and the precompile workload
        leaves out QMTMAMT and QMTSledPike (their first fit compiles).
+       Speed against main (62306ef against 5e1dde7, run in turn, twice each, one thread, the
+       fastest of about 0.3 s of calls; the rasters fixed, so the same models; earlier timings
+       during the audit, one call each and with tests running, had called these within noise):
+       | model | signal, main → audit | Jacobian, main → audit |
+       |---|---|---|
+       | QMTYarnykh, 13 images | 1.7 → 2.1-2.2 µs | 23 → 23 µs |
+       | QMTRamani | 0.9-1.0 → 0.9 µs | 21 → 19-21 µs |
+       | QMTMAMT, block, played | 26 → 22-24 µs | 161-164 → 159-165 µs |
+       | QMTMAMT, block, instant | 8.2-8.7 → 8.8-9.1 µs | 79-84 → 85-88 µs |
+       | QMTMAMT, the lab's protocol, 25 µs | 4.0-4.1 → 4.1 ms | 24.8-25.7 → 25.2-25.8 ms |
+       | QMTSledPike, the lab's protocol | 16 → 16 µs | 36-37 → 43 µs (+17%) |
+       | QMTMAMT, the stock Gaussian's default raster | 4.8-4.9 → 1.05 ms | 27.1-27.7 → 6.4-6.5 ms |
+       | QMTSledPike, the same | 9.5-11.2 → 8.9 µs | 26-29 → 29-32 µs |
+       Sled & Pike's Jacobian 17% slower (its fits likewise: a fit is mostly Jacobians), Yarnykh's
+       signal 0.4 µs slower (its Jacobian, and so its fits, unchanged); which item caused them
+       (5, the 3×3 products on dual numbers, or 6, the Chebyshev sum) not yet found. QMTMAMT with
+       the stock pulses' defaults 4.6× faster (480 segments for a 12-ms Gaussian, from 2400), the
+       raster change's intended effect; Sled & Pike's construction 5.8-6.0 → 6.1-6.2 s.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR
