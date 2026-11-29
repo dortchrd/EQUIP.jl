@@ -299,6 +299,12 @@ end
 # Gaussian MT pulses (15 ms, TR 50 ms) and then one 90° readout of Mzf (Materials and Methods;
 # its simulations the same, Figs. 3-5).
 
+# The excitation taken as instantaneous (`instant = true`): its shape, for its saturation of the
+# macromolecular pool; a type of its own, so the branch is known when compiling
+struct _InstantPulse
+    pulse::RFPulse
+end
+
 """
     QMTMAMT(; offset, B1e, tm, ts, TR, FA, excitation, instant = false, solver = MatrixExponential(), lineshape = superlorentzian)
     QMTMAMT(; offset, mtpulse, mtflip, ts, TR, FA, excitation, instant = false, solver = MatrixExponential(), lineshape = superlorentzian)
@@ -338,12 +344,6 @@ mo = QMTMAMT(offset = [1e3, 2e3, 0.0], mtpulse = gaussianpulse(500, 12e-3), mtfl
              ts = 0.002, TR = 0.030, FA = 10, solver = Tsit5())
 ```
 """
-# The excitation taken as instantaneous (`instant = true`): its shape, for its saturation of the
-# macromolecular pool; a type of its own, so the branch is known when compiling
-struct _InstantPulse
-    pulse::RFPulse
-end
-
 struct QMTMAMT{A<:AbstractVector,L,E,S,V} <: MRIModel
     offset::A           # the MT pulse's offset from water (Hz)
     B1e::A              # its power-equivalent amplitude (µT): √(∫B1²dt/tm); 0, no MT pulse
