@@ -118,7 +118,10 @@ design.md item 6, "The MT code audit". In short:
   CI on the branch (62306ef: EQUIP, the command line and MRImages, Julia 1 and 1.11). One bug
   found by them and fixed: the 3-D Chebyshev sum, first a recursion over the variables,
   allocated in every QMTSledPike fit (`fit!`'s allocation test; design.md item 6, the audit's
-  item 6). Ready to merge when the owner says.
+  item 6). Speed against main: Sled & Pike's Jacobian, and so its fits, 17% slower, Yarnykh's
+  signal 0.4 µs slower, the rest unchanged; QMTMAMT with the stock pulses' defaults 4.6× faster
+  (design.md item 6, "Speed against main"). The cause of the 17% not yet found: to find before
+  a merge, or to accept (the owner's to decide).
 - **Found, not changed** (the owner's to decide): `propagate(m, θ, g)` differentiates every
   parameter; the precompile workload leaves out QMTMAMT and QMTSledPike.
 
