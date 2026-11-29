@@ -521,8 +521,32 @@ end
 # Sf, saturation τr/2, free (tm − τr)/2], free recovery ts; the steady state the fixed point of
 # their product, one 2×2 solve; S = M0f·sin α·Mzf. Portnoy & Stanisz: the closest of the three
 # approximations to MAMT. Sf depends on the fitted parameters through T2f alone (B1 and B0 are
-# maps), so it can be tabulated and a shaped pulse's samples need not be played in a fit (to come:
-# its table; here computed directly).
+# maps), so it is tabulated for a shaped MT pulse, and the pulse's samples are not played in a fit:
+# per image a Chebyshev series in (log T2f, B1, B0) over 1 ms-0.5 s, 0.5-1.5, ±500 Hz (the owner's
+# ranges, 2026-11-29), degrees 10 each, built when the model is made and checked then against Sf
+# computed directly (within 1e-4, else that image's Sf is computed directly; a smooth shape's
+# tables 1e-6-2e-5 at 1-10 kHz, while a block's Sf oscillates with B0 and B1 past any degree, but a
+# block is one exponential: no table under 16 samples). A table holds the image's offset, B1e and
+# tm it was built for: an image that differs (a protocol search rebuilds models without the
+# keyword constructor), or values outside its ranges, take Sf computed directly.
+
+# Sf's table for one image (above): built for its offset, B1e and tm; `ok` when built and checked
+struct _SfTable
+    offset::Float64
+    B1e::Float64
+    tm::Float64
+    ok::Bool
+    c::Array{Float64,3}     # Chebyshev coefficients in (log T2f, B1, B0)
+end
+const _SF_LO = (log(1e-3), 0.5, -500.0)
+const _SF_HI = (log(0.5), 1.5, 500.0)
+const _SF_DEG = 10
+# the tables of a model's images, held in a struct, not as a vector field of the model (whose vector
+# fields are one number per image: the protocol search and the length checks read them)
+struct _SfTables
+    t::Vector{_SfTable}
+end
+Base.getindex(s::_SfTables, j) = s.t[j]
 
 """
     QMTSledPike(; offset, B1e, tm, ts, TR, FA, excitation, lineshape = superlorentzian)
@@ -549,15 +573,77 @@ struct QMTSledPike{A<:AbstractVector,L,E,G} <: MRIModel
     excitation::E       # its shape (its saturation of the macromolecular pool), or nothing (the free pool alone)
     graham::G           # nothing, or Graham's rate for the excitation as given (a table, pulses.jl)
     τfrac::Float64      # the rectangular pulse's duration over tm: the FWHM of the MT pulse's ω1², over its duration
+    sf::_SfTables       # per image, Sf's table (or none: `ok` false), for the image it was built for
 end
+
 function QMTSledPike(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, hann = true), kw...)
     f = _pulsedspgr(QMTSledPike; mtpulse, kw...)             # offset, B1e, tm, ts, TR, FA, lineshape
     shape = mtpulse === nothing ? blockpulse(90, 1e-3) : mtpulse
     _checkpulse(shape, "MT pulse", :QMTSledPike)
     excitation === nothing || _checkpulse(excitation, "excitation", :QMTSledPike)
     graham = excitation === nothing ? nothing : _GrahamTable(_PowerSpectrum(excitation), f[7])
-    return QMTSledPike(f[1:6]..., shape, f[7], excitation, graham, _fwhmfraction(shape))
+    sf = _SfTables([_SfTable(shape, f[1][j], f[2][j], f[3][j]) for j in eachindex(f[1])])
+    return QMTSledPike(f[1:6]..., shape, f[7], excitation, graham, _fwhmfraction(shape), sf)
 end
+
+# Sf, the free pool's Mz left by the MT pulse from Mz = 1 (its rotation and T2f alone): the pulse's
+# samples, amplitudes ω1e·aₖ/rms (ω1e = γ·B1·B1e), at Δ from the free pool, through the shared pulse
+# map with R1f and exchange zero; samples merged in groups of m (their mean; m = 1, the samples)
+function _sledpikesf(p::RFPulse, ω1e, tm, Δ, T2f; m = 1)
+    K = length(p.flip)
+    rms = sqrt(sum(abs2, p.flip) / K)
+    a(k) = p.flip[k] * cosd(p.phase[k]) / rms
+    alone = (R2f = 1 / T2f, R1f = zero(T2f), kfm = zero(T2f), kmf = zero(T2f), R1m = zero(T2f), PSR = zero(T2f))
+    G = _pulsemap(MatrixExponential(), 0.0, k -> ω1e * oftype(ω1e, sum(a, (k-1)*m+1:k*m) / m), _ -> zero(T2f), K ÷ m,
+                  m * tm / K, 2 * oftype(Δ, π) * Δ, alone)
+    return G[3, 1]
+end
+
+# Sf's table for one image: none without a pulse or for one of fewer than 16 samples (computed
+# directly: cheap); else the Chebyshev coefficients from Sf at the nodes, the samples merged as far
+# as the merged segments' rate stays 8 times the offset and B0's 500 Hz (merging's error in Sf
+# about (τ·Δ)²: at 8×, 4e-5 at 1 kHz, 1e-5 at 2 kHz, 4e-7 at 5 kHz, a 12-ms Gaussian; at 2×,
+# bench/qmt/mamt_ode.jl's rule for a whole signal, 5e-4 at 1 kHz), checked at points between the
+# nodes against Sf from the samples themselves
+function _SfTable(p::RFPulse, offset, B1e, tm)
+    K, n = length(p.flip), _SF_DEG
+    none = _SfTable(offset, B1e, tm, false, zeros(0, 0, 0))
+    (iszero(B1e) || K < 16) && return none
+    m = maximum(q for q in 1:K if K % q == 0 && q * tm / K <= 1 / (8 * (abs(offset) + 500)); init = 1)
+    γB1e = _GAMMA_H * B1e
+    at(i, u) = (_SF_LO[i] + _SF_HI[i]) / 2 + (_SF_HI[i] - _SF_LO[i]) / 2 * u
+    t = [cos(π * (k + 0.5) / (n + 1)) for k in 0:n]
+    F = [_sledpikesf(p, γB1e * at(2, b), tm, offset - at(3, c), exp(at(1, a)); m) for a in t, b in t, c in t]
+    w(i, k) = cos(i * π * (k + 0.5) / (n + 1))
+    c = [(2 / (n + 1))^3 * sum(F[a+1, b+1, d+1] * w(i, a) * w(j, b) * w(l, d) for a in 0:n, b in 0:n, d in 0:n)
+         for i in 0:n, j in 0:n, l in 0:n]
+    c[1, :, :] ./= 2
+    c[:, 1, :] ./= 2
+    c[:, :, 1] ./= 2
+    # the check: Sf from all the samples at points between the nodes
+    err = maximum(abs(_sfeval(c, exp(at(1, u1)), at(2, u2), at(3, u3)) - _sledpikesf(p, γB1e * at(2, u2), tm, offset - at(3, u3), exp(at(1, u1))))
+                  for (u1, u2, u3) in ((0.31, -0.52, 0.77), (-0.83, 0.11, -0.29), (0.67, 0.89, -0.91), (-0.17, -0.71, 0.43),
+                                       (0.92, 0.37, 0.06), (-0.58, -0.95, -0.66)))
+    return err <= 1e-4 ? _SfTable(offset, B1e, tm, true, c) : none
+end
+
+# The table's Sf at (T2f, B1, B0): Clenshaw's recurrence in each variable in turn (B0 outermost)
+function _sfeval(c, T2f, B1, B0)
+    u = ((2 * log(T2f) - _SF_LO[1] - _SF_HI[1]) / (_SF_HI[1] - _SF_LO[1]),
+         (2 * B1 - _SF_LO[2] - _SF_HI[2]) / (_SF_HI[2] - _SF_LO[2]),
+         (2 * B0 - _SF_LO[3] - _SF_HI[3]) / (_SF_HI[3] - _SF_LO[3]))
+    n = size(c, 1) - 1
+    function clen(f, x)                                     # Σₖ fₖ·Tₖ(x), k = 0..n
+        b1 = b2 = zero(f(0) * x)
+        for k in n:-1:1
+            b1, b2 = 2x * b1 - b2 + f(k), b1
+        end
+        return x * b1 - b2 + f(0)
+    end
+    return clen(l -> clen(j -> clen(i -> c[i+1, j+1, l+1], u[1]), u[2]), u[3])
+end
+_sfinside(T2f, B1, B0) = _SF_LO[1] <= log(_plain(T2f)) <= _SF_HI[1] && _SF_LO[2] <= _plain(B1) <= _SF_HI[2] &&
+                         _SF_LO[3] <= _plain(B0) <= _SF_HI[3]
 
 parameters(::Type{<:QMTSledPike}) = parameters(QMTCW)
 
@@ -580,7 +666,7 @@ function _fwhmfraction(p::RFPulse)
 end
 
 function signal!(out, m::QMTSledPike, p)
-    (; offset, B1e, tm, ts, TR, FA, mtpulse, lineshape, excitation, graham, τfrac) = m
+    (; offset, B1e, tm, ts, TR, FA, mtpulse, lineshape, excitation, graham, τfrac, sf) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
     isempty(out) && return out
     T = typeof(PSR * kmf * T2f * T2m * M0f * R1f * R1m * B1 * B0 * one(eltype(offset)))
@@ -588,10 +674,6 @@ function signal!(out, m::QMTSledPike, p)
     A = SMatrix{2,2}(-(R1f + kfm), kfm, kmf, -(R1m + kmf))  # longitudinal relaxation and exchange, by column
     M0 = SVector(one(PSR), PSR)                             # equilibrium, in units of M0f
     r = SVector(R1f, R1m * PSR)                             # R1·M0
-    K = length(mtpulse.flip)
-    rms = sqrt(sum(abs2, mtpulse.flip) / K)                 # the MT pulse's amplitudes, ω1e·aₖ/rms, as QMTMAMT's
-    # Sf's rates: the free pool's rotation and T2f alone, no recovery, no exchange, no bound pool
-    alone = (R2f = 1 / T2f, R1f = zero(R1f), kfm = zero(kfm), kmf = zero(kmf), R1m = zero(R1m), PSR = zero(PSR))
     # the excitation's saturation of the macromolecular pool (as QMTMAMT's instant one)
     W̄ = excitation === nothing ? zero(T2m) : graham(T2m, -B0)
     nete = excitation === nothing ? 1.0 : sum(k -> excitation.flip[k] * cosd(excitation.phase[k]), eachindex(excitation.flip))
@@ -613,10 +695,12 @@ function signal!(out, m::QMTSledPike, p)
         C = SMatrix{2,2}(cos(α), 0, 0, Sm)                  # the excitation, instantaneous
         Δ = offset[j] - B0
         ω1e = oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]        # the MT pulse's power-equivalent amplitude (rad/s)
-        # the free pool's saturation by the MT pulse (none without it)
+        # the free pool's saturation by the MT pulse (none without it): its table, where it holds
+        # for this image and these values, else from the pulse's samples
+        tab = sf[j]
         Sf = iszero(B1e[j]) ? one(T) :
-             convert(T, _pulsemap(MatrixExponential(), 0.0, k -> ω1e * oftype(ω1e, mtpulse.flip[k] * cosd(mtpulse.phase[k]) / rms),
-                                  _ -> zero(T2f), K, tm[j] / K, 2 * oftype(B1e[j], π) * Δ, alone)[3, 1])
+             tab.ok && tab.offset == offset[j] && tab.B1e == B1e[j] && tab.tm == tm[j] && _sfinside(T2f, B1, B0) ?
+             convert(T, _sfeval(tab.c, T2f, B1, B0)) : convert(T, _sledpikesf(mtpulse, ω1e, tm[j], Δ, T2f))
         # the macromolecular pool's: the rectangular pulse, τr = τfrac·tm, ω1r² = ω1e²/τfrac
         Wm = iszero(B1e[j]) ? zero(T) : convert(T, π * ω1e^2 / τfrac * lineshape(T2m, Δ))
         W = SMatrix{2,2}(zero(Wm), zero(Wm), zero(Wm), Wm)

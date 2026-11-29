@@ -505,8 +505,21 @@ end
     acqb = (offset = [1e3, 2e3, 5e3, 10e3, 20e3, 0.0], B1e = [6, 6, 6, 6, 6, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
     r = signal(QMTSledPike(; acqb...), θ) ./ signal(QMTMAMT(; acqb..., instant = true), θ) .- 1
     @test -0.01 < r[1] < -0.005 && all(abs.(r[3:5]) .< 5e-4) && abs(r[6]) < 1e-12
+    # Sf's tables (a shaped MT pulse: per image, in log T2f, B1 and B0): against Sf from the pulse's
+    # samples (the same model, its tables marked unusable), within the tables' check (2e-5 measured
+    # at 1 kHz, 6e-8 from 5 kHz); an image changed after the model was made (as the protocol search
+    # does, without the keyword constructor) takes Sf from the samples, exactly; a block pulse has none
+    θs = merge(θ, (T2f = 0.05, B1 = 0.9, B0 = 120.0))
+    mt = QMTSledPike(; merge(acq, (offset = [1e3, 5e3, 0.0],))...)
+    @test mt.sf[1].ok && mt.sf[2].ok && !mt.sf[3].ok
+    direct(m, offset = m.offset) = QMTSledPike(offset, m.B1e, m.tm, m.ts, m.TR, m.FA, m.mtpulse, m.lineshape, m.excitation, m.graham, m.τfrac,
+                                               EQUIP._SfTables([EQUIP._SfTable(o, b, t, false, zeros(0, 0, 0)) for (o, b, t) in zip(m.offset, m.B1e, m.tm)]))
+    @test signal(mt, θs) ≈ signal(direct(mt), θs) rtol = 1e-4
+    moved = QMTSledPike([1.5e3, 5e3, 0.0], mt.B1e, mt.tm, mt.ts, mt.TR, mt.FA, mt.mtpulse, mt.lineshape, mt.excitation, mt.graham, mt.τfrac, mt.sf)
+    @test signal(moved, θs)[1] == signal(direct(mt, [1.5e3, 5e3, 0.0]), θs)[1]
+    @test !QMTSledPike(; acqb...).sf[1].ok
     # the fit's derivatives against central differences (steps of 1e-4 of each value), B1 and B0
-    # freed too (through Sf, the rectangular pulse and the excitation's saturation)
+    # freed too (through Sf's tables, the rectangular pulse and the excitation's saturation)
     ms = QMTSledPike(; acq...)
     J = jacobian(ms, θ; B1 = Free(), B0 = Free())
     for (k, name) in enumerate((:PSR, :kmf, :T2f, :T2m, :M0f, :B1, :B0))
