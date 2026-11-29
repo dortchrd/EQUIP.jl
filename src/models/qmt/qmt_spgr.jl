@@ -398,11 +398,13 @@ function signal!(out, m::QMTMAMT, p)
                            0    0     0              0                 0]
             exp(H * τe)
         end
-        X = segment(1)
+        # (a name of its own: assigning `X` here would assign signal!'s X, which the closure would
+        # then capture and box, allocating; the fit's allocation test caught it)
+        Xe = segment(1)
         for k in 2:length(excitation.flip)
-            X = segment(k) * X
+            Xe = segment(k) * Xe
         end
-        return X
+        return Xe
     end
     Te = excitation === nothing ? zero(eltype(TR)) : eltype(TR)(sum(excitation.duration))   # the acquisition's precision
     FAX = first(FA)                                         # the flip angle X was made for
