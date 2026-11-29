@@ -274,10 +274,26 @@ end
 #
 # (with Gzz = Em and g = (I − Em)·Mss, Yarnykh's own formula). The excitation a hard pulse on the
 # free pool alone (the macromolecular pool's saturation by it neglected, as in Yarnykh's model).
+# The excitation every TR is Yarnykh's SPGR, not the paper's: its sequence had none inside the
+# TR, a 7.5-s train of 150 Gaussian MT pulses (15 ms, TR 50 ms) and then one 90° readout of Mzf
+# (Materials and Methods; its simulations the same, Figs. 3-5).
+#
+# Or the excitation played (`excitation`, an RFPulse; the owner, 2026-11-29: "why not do QMTMAMT
+# where you break up the excitation pulse into segments just like we do for the MT pulse"): its
+# segments as the MT pulse's, each an exact 5×5 exponential (on resonance, Δω = −2π·B0), scaled
+# to the image's flip angle; the macromolecular pool meanwhile saturated at Graham's spectral rate
+# (pulses.jl; the super-Lorentzian is infinite on resonance), as QMTODE (qmt_ode.jl), which plays
+# the same equations by an ODE solver and checks this. The excitation's map on (Mzf, Mzm), from no
+# transverse magnetization, is then affine, C·Mz + c, and
+#
+#   Mz = (I − Es·Gzz·Er·C)⁻¹ · (q + Es·Gzz·Er·c),   q as above,
+#
+# with the free recovery tr = TR − Te − tm − ts; the signal the transverse magnetization at the
+# excitation's end, M0f·|Mxy|. Images at one flip angle share the excitation's map (computed once).
 
 """
-    QMTMAMT(; offset, B1e, tm, ts, TR, FA, lineshape = superlorentzian)
-    QMTMAMT(; offset, mtpulse, mtflip, ts, TR, FA, lineshape = superlorentzian)
+    QMTMAMT(; offset, B1e, tm, ts, TR, FA, excitation = nothing, lineshape = superlorentzian)
+    QMTMAMT(; offset, mtpulse, mtflip, ts, TR, FA, excitation = nothing, lineshape = superlorentzian)
 
 Pulsed MT with a spoiled gradient echo, by the two-pool Bloch equations with no further
 approximation: Portnoy & Stanisz's minimal approximation (MAMT; Magn Reson Med 2007). The free
@@ -289,8 +305,15 @@ either way: a block, by its power-equivalent amplitude `B1e` and duration `tm`; 
 `mtpulse`, an [`RFPulse`](@ref) of equal segments with real amplitudes (phases 0 or 180°), and its
 nominal flip angle per image, `mtflip`, as the scanner gives them. The parameters: `QMTCW`'s. A
 block costs one 5×5 exponential an image, a shape one a segment.
+
+The excitation is instant and on the free pool alone by default; `excitation = RFPulse(...)`
+plays it as its segments too (e.g. `sincpulse(1, 1e-3; tbw = 4, hann = true)`, scaled to each
+image's `FA`), the free pool following it and the macromolecular pool saturated by it at Graham's
+spectral rate, as [`QMTODE`](@ref); the signal its transverse magnetization at the excitation's
+end. TR must then hold it, the MT pulse and ts. One exponential a segment, once for images at
+one flip angle.
 """
-struct QMTMAMT{A<:AbstractVector,L} <: MRIModel
+struct QMTMAMT{A<:AbstractVector,L,E,S} <: MRIModel
     offset::A           # the MT pulse's offset from water (Hz)
     B1e::A              # its power-equivalent amplitude (µT): √(∫B1²dt/tm); 0, no MT pulse
     tm::A               # its duration (s)
@@ -299,18 +322,32 @@ struct QMTMAMT{A<:AbstractVector,L} <: MRIModel
     FA::A               # the excitation's flip angle (degrees)
     mtpulse::RFPulse    # its shape: equal segments, real amplitudes (one segment for a block)
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
+    excitation::E       # nothing (instant, the free pool alone), or its shape, an RFPulse, scaled to FA
+    spectrum::S         # nothing, or the excitation's power spectrum as given (Graham's rate)
 end
-function QMTMAMT(; mtpulse = nothing, kw...)
+function QMTMAMT(; mtpulse = nothing, excitation = nothing, kw...)
     f = _pulsedspgr(QMTMAMT; mtpulse, kw...)                 # B1e from mtpulse and mtflip, or given
     # the shape played: the pulse given, or for B1e and tm a block (one segment, scaled to B1e:
     # its flip angle here only sets the shape); held as an RFPulse, one for every image, as
     # QMTSIR holds its inversion pulse
     shape = mtpulse === nothing ? blockpulse(90, 1e-3) : mtpulse
-    all(≈(shape.duration[1]), shape.duration) ||
-        throw(ArgumentError("QMTMAMT: the MT pulse's segments must be of equal duration"))
-    all(φ -> isapprox(mod(φ, 180), 0; atol = 1e-9), shape.phase) ||
-        throw(ArgumentError("QMTMAMT: the MT pulse's phases must be 0 or 180° (a real amplitude)"))
-    return QMTMAMT(f[1:6]..., shape, f[7])
+    pulses = excitation === nothing ? ((shape, "MT pulse"),) : ((shape, "MT pulse"), (excitation, "excitation"))
+    for (p, what) in pulses
+        p isa RFPulse || throw(ArgumentError("QMTMAMT: the $what is an RFPulse, got $(typeof(p))"))
+        all(≈(p.duration[1]), p.duration) ||
+            throw(ArgumentError("QMTMAMT: the $what's segments must be of equal duration"))
+        all(φ -> isapprox(mod(φ, 180), 0; atol = 1e-9), p.phase) ||
+            throw(ArgumentError("QMTMAMT: the $what's phases must be 0 or 180° (a real amplitude)"))
+    end
+    excitation === nothing && return QMTMAMT(f[1:6]..., shape, f[7], nothing, nothing)
+    Te = sum(excitation.duration)
+    t, tsv, TRv = f[3], f[4], f[5]
+    for j in eachindex(TRv)
+        TRv[j] >= Te + t[j] + tsv[j] ||
+            throw(ArgumentError("QMTMAMT: TR must hold the excitation, the MT pulse and ts; image $j: " *
+                                "TR = $(TRv[j]), Te + tm + ts = $(Te + t[j] + tsv[j])"))
+    end
+    return QMTMAMT(f[1:6]..., shape, f[7], excitation, _PowerSpectrum(excitation))
 end
 
 # The parameters: QMTCW's, as the other pulsed models
@@ -322,11 +359,14 @@ parameters(::Type{<:QMTMAMT}) = parameters(QMTCW)
 # search builds its candidates without the keyword constructor, so this keeps the rule there
 # (without it a candidate with TR < tm + ts had a negative free recovery, finite signals and a
 # rank). The single-field rules (tm > 0, ts ≥ 0, B1e ≥ 0) are the search's bounds' to keep.
-_acquisitionviolation(m::Union{QMTYarnykh,QMTRamani,QMTMAMT}) =
+_acquisitionviolation(m::Union{QMTYarnykh,QMTRamani}) =
     sum(j -> max(0.0, Float64(m.tm[j] + m.ts[j] - m.TR[j])), eachindex(m.TR); init = 0.0)
+# QMTMAMT's TR holds its excitation too, when it is played
+_acquisitionviolation(m::QMTMAMT) = (Te = m.excitation === nothing ? 0.0 : sum(m.excitation.duration);
+    sum(j -> max(0.0, Float64(Te + m.tm[j] + m.ts[j] - m.TR[j])), eachindex(m.TR); init = 0.0))
 
 function signal!(out, m::QMTMAMT, p)
-    (; offset, B1e, tm, ts, TR, FA, mtpulse, lineshape) = m
+    (; offset, B1e, tm, ts, TR, FA, mtpulse, lineshape, excitation, spectrum) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
     kfm = kmf * PSR                                         # exchange f→m
     A = SMatrix{2,2}(-(R1f + kfm), kfm, kmf, -(R1m + kmf))  # longitudinal relaxation and exchange, by column
@@ -336,6 +376,35 @@ function signal!(out, m::QMTMAMT, p)
     # each segment's amplitude relative to the pulse's root mean square, so that ω1 = γ·B1·B1e·aₖ
     # keeps the power equivalent B1e: aₖ = flipₖ·cos(phaseₖ)/rms(flip) (equal durations cancel)
     rms = sqrt(sum(abs2, mtpulse.flip) / K)
+    # The excitation played (`excitation` given; `nothing` is known from the type, so the instant
+    # case compiles without this): its segments' amplitudes as given (rad/s), scaled by s to the
+    # image's flip angle (B1·FA over the shape's own net flip); the macromolecular pool saturated
+    # meanwhile at Graham's rate, s²·W̄, the excitation on resonance (−B0 from the free pool). Its
+    # map, (Mx, My, Mzf, Mzm, 1) as the MT pulse's, the segments in the order played
+    function excitationmap(fa)
+        τe = excitation.duration[1]
+        nete = sum(k -> excitation.flip[k] * cosd(excitation.phase[k]), eachindex(excitation.flip))
+        s = B1 * fa / nete
+        W0 = s^2 * _grahamrate(spectrum, lineshape, T2m, -B0)
+        Δωe = -2 * oftype(s, π) * B0
+        segment(k) = begin
+            ω1 = s * deg2rad(excitation.flip[k]) * cosd(excitation.phase[k]) / τe
+            H = @SMatrix [-R2f -Δωe   0              0                 0
+                           Δωe -R2f  -ω1             0                 0
+                           0    ω1   -(R1f + kfm)    kmf               R1f
+                           0    0     kfm           -(R1m + kmf + W0)  R1m * PSR
+                           0    0     0              0                 0]
+            exp(H * τe)
+        end
+        X = segment(1)
+        for k in 2:length(excitation.flip)
+            X = segment(k) * X
+        end
+        return X
+    end
+    Te = excitation === nothing ? zero(eltype(TR)) : eltype(TR)(sum(excitation.duration))   # the acquisition's precision
+    FAX = first(FA)                                         # the flip angle X was made for
+    X = excitation === nothing ? nothing : excitationmap(FAX)
     @inbounds for j in eachindex(out, offset, B1e, tm, ts, TR, FA)
         α = B1 * deg2rad(FA[j])
         Δ = offset[j] - B0
@@ -360,12 +429,21 @@ function signal!(out, m::QMTMAMT, p)
         end
         Gzz = SMatrix{2,2}(G[3, 3], G[4, 3], G[3, 4], G[4, 4])   # the pulse's map on (Mzf, Mzm) ...
         g = SVector(G[3, 5], G[4, 5])                            # ... from no transverse magnetization
-        Er = _expm2(A * (TR[j] - tm[j] - ts[j]))
+        Er = _expm2(A * (TR[j] - Te - tm[j] - ts[j]))
         Es = _expm2(A * ts[j])
-        C = SMatrix{2,2}(cos(α), 0, 0, 1)                    # the excitation: the free pool only
         q = Es * (Gzz * ((I - Er) * M0) + g) + (I - Es) * M0
-        Mz = (I - Es * Gzz * Er * C) \ q                     # just before the excitation
-        out[j] = M0f * sin(α) * Mz[1]
+        if excitation === nothing
+            C = SMatrix{2,2}(cos(α), 0, 0, 1)                # the excitation: the free pool only
+            Mz = (I - Es * Gzz * Er * C) \ q                 # just before the excitation
+            out[j] = M0f * sin(α) * Mz[1]
+        else
+            FA[j] == FAX || (FAX = FA[j]; X = excitationmap(FAX))
+            C = SMatrix{2,2}(X[3, 3], X[4, 3], X[3, 4], X[4, 4])   # its map on (Mzf, Mzm) ...
+            c = SVector(X[3, 5], X[4, 5])                          # ... from no transverse magnetization
+            Mz = (I - Es * Gzz * Er * C) \ (q + Es * Gzz * (Er * c))
+            x = X * SVector(zero(Mz[1]), zero(Mz[1]), Mz[1], Mz[2], one(Mz[1]))
+            out[j] = M0f * sqrt(x[1]^2 + x[2]^2)             # at the excitation's end
+        end
     end
     return out
 end

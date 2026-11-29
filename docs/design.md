@@ -47,7 +47,7 @@ adopted** (tried, measured, and left out), **undone** (built, then removed).
 | 3 | uncertainty: crlb, its objective, design | built; IRWLS, sensitivity–efficiency plots, the worst case in a box planned |
 | 4 | starting values and outliers | the baseline built; the dictionary start on hold (`bestof-proto`); plausible ranges per model planned (priority 6) |
 | 5 | MTR, MTsat, B1 and B0 maps | MTR unmerged, trimmed (`mtr-trim`; the fuller version on `mtr`); MTsat, B1, B0 planned; `equip mtr` planned |
-| 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built (renamed `QMTYarnykh`, `QMTRamani`, `QMTCW` on `qmt-names`); MAMT unmerged (`QMTMAMT` on `mtr-trim`); next, in the owner's order (2026-11-28): MAMT merged, an ODE model (the whole sequence, the excitation's bound-pool saturation included), perhaps Sled & Pike's; single-point MPF, bSSFP planned; spoiling as played (isochromats or EPG) later, not immediate |
+| 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built (renamed `QMTYarnykh`, `QMTRamani`, `QMTCW` on `qmt-names`); MAMT unmerged (`QMTMAMT` on `mtr-trim`); the ODE model unmerged (`QMTODE` on `qmtode-proto`); next, in the owner's order (2026-11-28): MAMT merged, an ODE model (the whole sequence, the excitation's bound-pool saturation included), perhaps Sled & Pike's; single-point MPF, bSSFP planned; spoiling as played (isochromats or EPG) later, not immediate |
 | 7 | NODDI and SMT | built (four NODDIs, three SMTs); Bingham–NODDI faster planned |
 | 8 | custom models, coming from other fitters | `@mrimodel`, `newmodel` built; the LsqFit bridge and a "coming from" page planned |
 | 9 | data I/O | built; protocol files, more formats, MRImages' own repository planned |
@@ -6812,6 +6812,101 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        5 µs in MAMT, measured: a 12-ms pulse in 2400 segments, one image's signal 1.0 ms and a
        fit's Jacobian 7.1 ms (25 µs, 480 segments: 0.22 and 1.8 ms); 13 images and ten iterations,
        about a second a voxel (status next step 2, speed).
+     - **`QMTODE`: the excitation played** (2026-11-28, branch `qmtode-proto`; the owner: "The
+       point of the ode model is that it models the excitation pulse completely. And we can see
+       where the approx models break down"; then, the choices: "a, default ok, QMTODE, can also
+       extrapolate superlorentizian to zero"). QMTMAMT's equations and MT pulse, and the
+       excitation as a pulse: the free pool by the Bloch equations through it, the macromolecular
+       pool saturated at Graham's spectral rate (Graham & Henkelman 1997: the pulse's |Ω(f)|²
+       against the lineshape, (π/Te)·∫|Ω|²·g df; computed once from the acquisition on a grid
+       of 1/(32·Te) out to ±(100 kHz + 16/Te), the lineshape summed against it each signal; the
+       super-Lorentzian's ln-singularity on resonance integrable); the signal |Mxy| at its end.
+       The pulses' samples interpolated linearly, so the solver chooses its steps (the owner).
+       Solved by SciML's solvers through an extension on SciMLBase (ext/EQUIPSciMLBaseExt.jl;
+       `_odestep`), the model holding the solver (`solver = Tsit5()`): EQUIP does not depend on
+       SciML (Project.toml's weak dependency; the test environment has OrdinaryDiffEqTsit5).
+       Considered and not chosen for the bound pool during the excitation: the generalized Bloch
+       model (benchmark B, held) and a Gaussian lineshape on resonance (SIR's Sm). Added with it:
+       `superlorentzianextrapolated`, qMRLab's default (inside 1.5 kHz its value at
+       0.00016·Δ² + 1140 Hz; qMRLab's test keeps the sign, so moves every negative offset: here
+       |Δ|; the lab's MATLAB has the option, to compare). Tested (test/unit/models.jl): Graham's
+       rate's CW limit (1.8e-4) and Parseval's (against saturationefficiency's exponent, 9.8e-5);
+       against RK4 played the same way (test/setup.jl's `mamt_rk4`, extended to an excitation),
+       1e-8; the Ernst equation as the excitation shortens, the difference the free pool's
+       relaxation during it, proportional to its duration (−2.05e-5 for 2 µs, about −R2f·Te/2);
+       the Jacobian against central differences; not in `CASES` (the solver allocates, and
+       Float32 is not for its tolerances). Measured (bench/qmt/qmtode.jl, 2026-11-29; white matter,
+       1-20 kHz at 3 and 6 µT and an image without the MT pulse, 12-ms block, TR 30 ms, the default
+       excitation at 10°): its signals 1.1-2.5% below QMTMAMT's, in two parts. The free pool's
+       relaxation during the pulse, 1.2% in every image: its transverse magnetization decays from
+       the pulse's centre to its end, as to TE, so M0f takes it (QMTMAMT fitted to those signals:
+       M0f −1.2%, the rest within 0.2%). The excitation's saturation of the bound pool (5.2 s⁻¹
+       over the 1 ms, 0.5% of Mzm a TR, accumulated by the steady state): 0.04% (1 kHz, 6 µT) to
+       1.3% (no MT pulse), largest where the MT pulse saturates the bound pool least, so it changes
+       the images' ratios: MTR lower by up to 0.006 (1-3% of each), and QMTMAMT fitted to QMTODE's
+       signals PSR −2.5%, T2f +2.5%, M0f −2.4% (kmf and T2m within 0.1%). The size scales with the
+       excitation's power (∝ FA²/Te) over TR. Portnoy & Stanisz do not address it: their
+       sequence had no excitation inside the TR (a 7.5-s train of 150 15-ms Gaussian MT pulses,
+       TR 50 ms, then one 90° readout of Mzf; their simulations the same, Figs. 3-5), so the
+       excitation every TR, instant and on the free pool alone, is QMTMAMT's addition, from
+       Yarnykh's SPGR, and this is what that addition leaves out. (Their segments were 50 µs,
+       finer changing the result by under 1.5%, under 0.1% above 800 Hz; the stock pulses' 5 µs
+       raster is ten times finer, so ten times the exponentials.) Speed (4 images; one
+       thread): 4.0 ms a signal and 7.6 ms a Jacobian with a block MT pulse (QMTMAMT's 4 µs and
+       49 µs); with a 2400-sample Gaussian, 2.6 and 6.3 ms, faster than QMTMAMT's 3.8 and 24 ms
+       (the solver takes 600 steps through the smooth shape, MAMT 2400 exponentials). Where it goes:
+       the MT pulse, three times an image (the steady state's three passes; a block at 5 kHz 2021
+       steps, 0.52 ms: the free pool's precession about the effective field); Graham's rate 0.37 ms
+       a signal; the spectrum 37 ms as the model is made (a protocol search pays it per
+       candidate). Tried: the three passes as one solve of 12 states, 22-26% off (the steps the
+       same: not worth it); tolerance 1e-6, 2.5× faster but 5e-5 off (too far for a reference). Done
+       since: the spectrum's grid trimmed to where the pulse has power (2670 of 7424 points, the
+       rate unchanged to 2e-15, 0.13 ms), and computed by Horner's rule (4.9 ms, from 37). The
+       SciMLBase compat first said 2 alone: the benchmark found it (bench/'s environment, on
+       SciMLBase 3, left the extension unloaded; the test environment had held OrdinaryDiffEqTsit5
+       at 1.12); now "2, 3", the tests run on SciMLBase 3.58.
+     - **QMTMAMT with the excitation played** (2026-11-29, `qmtode-proto`; the owner: "why not do
+       QMTMAMT where you break up the excitation pulse into segments just like we do for the MT
+       pulse. Try that", and "use the same on resonance condition as the ODE for comparison").
+       `excitation = RFPulse(...)`: its segments as the MT pulse's, each an exact 5×5 exponential
+       (Δω = −2π·B0), scaled to the image's flip angle, the macromolecular pool at Graham's rate
+       (the same spectrum and rate as QMTODE's, now in pulses.jl); the excitation's map on (Mzf,
+       Mzm) affine, so the steady state stays one 2×2 solve, (I − Es·Gzz·Er·C)⁻¹·(q + Es·Gzz·Er·c);
+       the signal |Mxy| at its end; images at one flip angle share its map. Default `nothing`: the
+       instant excitation, results unchanged. Tested: against RK4 played the same way 2.2e-10, QMTODE
+       1.7e-11 (a block excitation), 9.9e-8 (the default sinc: held samples against QMTODE's
+       interpolation); the Jacobian with B1 and B0 free against central differences. Fitted to
+       QMTODE's signals it recovers the truth (all within 0.05%), where the instant one gives PSR
+       −2.5%. Speed (bench/qmt/qmtode.jl, 4 images, a block MT pulse): 0.23-0.35 ms a signal,
+       0.8 ms a Jacobian: 16× and 9-12× QMTODE's, about 60× the instant QMTMAMT's (Graham's rate
+       0.13 ms of it, the excitation's 200 exponentials 0.08 ms). Measured with it:
+       - the segments' length (the owner: "note they use 50us for MT pulse. may need to be shorter
+         for excitation"): the excitation at 5 µs within 1e-6 of 1 µs, at 50 µs 1e-4, nearly all
+         through Graham's rate (the held segments' spectral copies at multiples of 1/τ, inside
+         the super-Lorentzian's width at 50 µs: the rate 0.7% low); the free pool's part 8.5e-6 at
+         50 µs. The MT pulse: 25 µs within 7.7e-7, 50 µs (Portnoy & Stanisz's) 1.6e-3 at 20 kHz,
+         its 1/τ, where the spectral copy saturates the free pool (bench/qmt/mamt_ode.jl's rule:
+         1/τ about twice the largest offset)
+       - the steady state (the owner: "you have to iterate over TR until SS - how many do you need"):
+         none are iterated; the TR's map on (Mzf, Mzm) is affine, the steady state its fixed point,
+         exact. Played TR by TR it would take 31-143 TRs to 1e-3 and 61-286 to 1e-6 (P's largest
+         eigenvalue 0.80-0.95, slowest without the MT pulse); QMTYarnykh's fixed point is tested
+         against 4000 TRs played (test/setup.jl). The fixed point amplifies an error in the TR's map
+         by 1/(1 − λ), about 20: QMTODE at its default tolerance, 1e-8, is 2.3e-5 from QMTMAMT's
+         played excitation, at 1e-12 9.9e-8 (its default to reconsider for a reference)
+       - every image in one ODE solve (the owner: "for ODE I have found it better to do all offsets
+         at once (at least in MATLAB)"): 48 states, 1.56 ms against 1.61 for 12 solves; no gain in
+         Julia (the steps are the fastest image's for all; a solve's own overhead is small, where
+         MATLAB's ode45 per call is what batching saves). Not adopted
+       - Graham's rate's grid: the sum converges only as the step (the super-Lorentzian's log
+         singularity on resonance): at 1/(32·T) the rate is 0.22% low against 1/(4096·T), about
+         3e-5 in the signals and 0.006% in PSR; coarser grids err irregularly (1/(16·T): +1.3% at
+         B0 = 30 Hz, a grid point 1.25 Hz from the singularity). To do, if wanted: subtract the
+         singularity (S(−Δ)·φ against the lineshape, in closed form over the orientations), the sum
+         then second order, and a coarser grid faster
+       Next: the owner to decide whether the played excitation becomes the default (the sinc, or
+       the scanner's pulse); where the approximate models break down, protocol by protocol (a
+       bench); benchmark B for the excitation's physics.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

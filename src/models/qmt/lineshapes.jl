@@ -71,6 +71,26 @@ superlorentzian(12e-6, 2000.0)     # the bound pool 2 kHz from its resonance
 @doc (@doc lorentzian) gaussian
 @doc (@doc lorentzian) superlorentzian
 
+# Near resonance, the super-Lorentzian extrapolated to a finite value, as qMRLab's
+# superlorentzianLineshape.m does by default (read 2026-11-28; the lab's MATLAB has the option
+# too, the owner): inside 1.5 kHz it is evaluated at the offset 0.00016·Δ² + 1140 Hz instead, which
+# meets Δ at 1.5 kHz (its slope there 0.48, not 1: the curve has a kink) and is 1140 Hz at
+# resonance. qMRLab's test is `delta <= 1500` with the sign kept, so every negative offset is
+# moved; here |Δ|, as the lineshape is symmetric.
+"""
+    superlorentzianextrapolated(T2, Δ)
+
+The super-Lorentzian lineshape (`superlorentzian`) extrapolated to a finite value near
+resonance, as qMRLab's `superlorentzianLineshape` does by default: within 1.5 kHz of resonance it
+takes its value at the offset 0.00016·Δ² + 1140 Hz (equal to Δ at 1.5 kHz; 1140 Hz on resonance).
+For a pulse that reaches the macromolecular pool on resonance (an excitation; MT offsets inside
+1.5 kHz); off resonance beyond 1.5 kHz it is `superlorentzian`.
+"""
+@inline function superlorentzianextrapolated(T2, Δ)
+    a = abs(Δ)
+    return superlorentzian(T2, a <= 1500 ? 0.00016 * a^2 + 1140 : a)
+end
+
 # --- G(x) by quadrature -------------------------------------------------------------------------
 const _MAGIC_U = 1 / sqrt(3)                                    # cos of the magic angle, u₀
 const _SL_Z, _SL_W = _gausslegendre01(128)

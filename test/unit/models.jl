@@ -377,6 +377,84 @@ end
     @test occursin("phases", msg(() -> QMTMAMT(; base..., mtpulse = RFPulse([10, 20], [0, 90], 2e-3))))
 end
 
+@testset "The excitation played: QMTODE (an ODE solver) and QMTMAMT (its segments), against RK4, each other, the limits" begin
+    θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 0.95, B0 = 30.0)
+    # Graham's spectral rate (qmt_ode.jl): a long block's is its CW rate, π·ω1²·g(Δ), the spectrum
+    # narrow against the lineshape (a 50-ms block, the Gaussian at T2 = 12 µs, 5 kHz off); a
+    # lineshape broad against the spectrum gives π·g(0)·∫ω1²dt/T (Parseval), which is
+    # saturationefficiency's exponent (its own code: SIR's Sm)
+    blk = blockpulse(90, 50e-3)
+    ω1 = deg2rad(90) / 50e-3
+    @test EQUIP._grahamrate(EQUIP._PowerSpectrum(blk), gaussian, 12e-6, 5e3) ≈ π * ω1^2 * gaussian(12e-6, 5e3) rtol = 1e-3
+    sp = sincpulse(10, 1e-3; tbw = 4, hann = true)
+    @test EQUIP._grahamrate(EQUIP._PowerSpectrum(sp), gaussian, 1e-7, 0.0) * 1e-3 ≈
+          -log(saturationefficiency(sp, 1e-7; lineshape = gaussian)) rtol = 1e-3   # 9.8e-5 measured: the held
+    # segments' power past the grid's ±101 kHz (their spectral copies); the CW limit's, 1.8e-4
+    # against RK4 (test/setup.jl: its own integrator, the excitation held segment by segment, at
+    # the rate QMTODE uses), a block excitation (200 µs: no interpolation between samples) and a
+    # block MT pulse, near resonance, B1 and B0 away from nominal, the MT pulse off in image 4
+    acq = (offset = [1e3, 2e3, 5e3, 0.0], B1e = [6.0, 6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+    ex = blockpulse(1, 200e-6)
+    mo = QMTODE(; acq..., excitation = ex, solver = Tsit5(), tol = 1e-12)
+    W = EQUIP._grahamrate(mo.spectrum, superlorentzian, θ.T2m, -θ.B0)
+    @test signal(mo, θ) ≈ mamt_rk4(mo, θ; excitation = ex, Wexc = W) rtol = 1e-8
+    # the limit of a short excitation, no macromolecular pool: the Ernst equation, the difference
+    # the free pool's relaxation during the pulse, so proportional to its duration (about
+    # −R2f·Te/2 to first order: −2.05e-5 measured for 2 µs, against −2.5e-5)
+    θ0 = merge(θ, (PSR = 0.0,))
+    E1, α = exp(-1.2 * 0.030), deg2rad(0.95 * 10)
+    ernst = sin(α) * (1 - E1) / (1 - cos(α) * E1)
+    d(Te) = signal(QMTODE(; acq..., excitation = blockpulse(1, Te), solver = Tsit5(), tol = 1e-12), θ0)[4] / ernst - 1
+    d2, d1 = d(2e-6), d(1e-6)
+    @test d2 / d1 ≈ 2 rtol = 1e-3
+    @test -2.5e-5 < d2 < -1.5e-5
+    # the default excitation (a 1-ms Hann-windowed sinc) and its effect: below QMTMAMT's signals
+    # (which take the excitation as instant, the free pool's alone), most where there is no MT
+    # pulse: the excitation's own saturation of the macromolecular pool (1.2 to 2.4% measured)
+    md = QMTODE(; acq..., solver = Tsit5())
+    r = signal(md, θ) ./ signal(QMTMAMT(; acq...), θ) .- 1
+    @test all(-0.03 .< r .< -0.01) && r[4] == minimum(r)
+    # the fit's derivatives (dual numbers through the solver) against central differences
+    J = jacobian(mo, θ)
+    for (k, name) in enumerate((:PSR, :kmf, :T2f, :T2m, :M0f))
+        h = 1e-4 * θ[name]
+        up, dn = signal(mo, merge(θ, NamedTuple{(name,)}((θ[name] + h,)))), signal(mo, merge(θ, NamedTuple{(name,)}((θ[name] - h,))))
+        @test J[:, k] ≈ (up .- dn) ./ 2h rtol = 1e-5
+    end
+    # the error paths: no solver (the message says how); TR holding the excitation too
+    msg(f) = try f(); "" catch e; sprint(showerror, e) end
+    @test occursin("solver = Tsit5()", msg(() -> signal(QMTODE(; acq...), θ)))
+    @test occursin("Te + tm + ts", msg(() -> QMTODE(; acq..., excitation = blockpulse(10, 16.2e-3))))
+    @test EQUIP._acquisitionviolation(QMTODE(acq.offset, acq.B1e, fill(0.012, 4), fill(0.002, 4), fill(0.0135, 4), fill(10.0, 4),
+                                             mo.mtpulse, mo.excitation, mo.lineshape, nothing, 1e-8, mo.spectrum)) ≈ 4 * 0.0007
+    # QMTMAMT with the excitation played as its segments (one exact exponential each, Graham's rate
+    # as QMTODE's): against RK4 played the same way, and against QMTODE (2.2e-10 and 1.7e-11
+    # measured: a block excitation, so QMTODE interpolates nothing)
+    mx = QMTMAMT(; acq..., excitation = ex)
+    @test signal(mx, θ) ≈ mamt_rk4(mx, θ; excitation = ex, Wexc = W) rtol = 1e-8
+    @test signal(mx, θ) ≈ signal(mo, θ) rtol = 1e-9
+    # the default sinc: QMTMAMT holds each 5-µs sample, QMTODE interpolates between them (9.9e-8
+    # apart measured, QMTODE at 1e-12; at its own 1e-8, 2.3e-5: the solver's error, which the
+    # steady state amplifies)
+    sp = sincpulse(1, 1e-3; tbw = 4, hann = true)
+    @test signal(QMTMAMT(; acq..., excitation = sp), θ) ≈ signal(QMTODE(; acq..., excitation = sp, solver = Tsit5(), tol = 1e-12), θ) rtol = 1e-6
+    # images at two flip angles: each its own excitation (images at one share it)
+    mv = QMTMAMT(; acq..., FA = [10, 10, 15, 15], excitation = ex)
+    @test signal(mv, θ)[3:4] == signal(QMTMAMT(; acq..., FA = 15, excitation = ex), θ)[3:4]
+    # the fit's derivatives through the excitation's exponentials and Graham's rate (B0 in both),
+    # against central differences, steps of 1e-4 of each value (as QMTMAMT's)
+    J = jacobian(mx, θ; B1 = Free(), B0 = Free())
+    for (k, name) in enumerate((:PSR, :kmf, :T2f, :T2m, :M0f, :B1, :B0))
+        h = 1e-4 * θ[name]
+        up, dn = signal(mx, merge(θ, NamedTuple{(name,)}((θ[name] + h,)))), signal(mx, merge(θ, NamedTuple{(name,)}((θ[name] - h,))))
+        @test J[:, k] ≈ (up .- dn) ./ 2h rtol = 1e-6
+    end
+    # TR holds the excitation too: the keyword constructor's check, and the protocol search's rule
+    @test occursin("Te + tm + ts", msg(() -> QMTMAMT(; acq..., excitation = blockpulse(10, 16.2e-3))))
+    @test EQUIP._acquisitionviolation(QMTMAMT(acq.offset, acq.B1e, fill(0.012, 4), fill(0.002, 4), fill(0.0135, 4), fill(10.0, 4),
+                                              mx.mtpulse, mx.lineshape, ex, mx.spectrum)) ≈ 4 * 0.0007
+end
+
 @testset "QMTCW and QMTRamani: Henkelman's closed form, the Bloch steady state, the CWPE" begin
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.0, B1 = 0.95, B0 = 30.0)
     off, b1 = [0.5e3, 1e3, 2e3, 4e3, 8e3, 16e3, 0.0], [fill(2.0, 6); 0.0]

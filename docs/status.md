@@ -12,7 +12,8 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 |---|---|---|
 | `main` | 18974d4 | the released work (EQUIP 0.3.0 and since): every built-in model but MAMT, under their old names; CI passed |
 | `qmt-names` | 7ea8d90 | `main` plus two commits, waiting for the owner to merge (a fast-forward): the design fix, 106ac33 (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible; below), and the shorter names, 7ea8d90 (`QMTCW`, `QMTYarnykh`, `QMTRamani` for `QMTCWHenkelman`, `QMTSPGRYarnykh`, `QMTSPGRRamani`; design.md item 6, "Shorter names"). Each passed the full `Pkg.test` (3552) and the precompile workload; CI runs on the branch (it changes the workload, so CI before merging) |
-| `mtr-trim` | (newest) | **Start a session here.** The MT work as it now stands, for the owner's review: `mamt-proto`'s work (MAMT, tested), `qmt-names` merged in (`QMTSPGRPortnoy` renamed `QMTMAMT`, the owner, 2026-11-28), and the MTR code trimmed (design.md item 5, "Trimmed") |
+| `mtr-trim` | f323fbb | **Start a session here** (or on `qmtode-proto`, which adds the ODE model). The MT work as it now stands, for the owner's review: `mamt-proto`'s work (MAMT, tested), `qmt-names` merged in (`QMTSPGRPortnoy` renamed `QMTMAMT`, the owner, 2026-11-28), and the MTR code trimmed (design.md item 5, "Trimmed") |
+| `qmtode-proto` | (newest) | `mtr-trim` plus `QMTODE` (every pulse played by an ODE solver, the excitation too; design.md item 6, "`QMTODE`") and `superlorentzianextrapolated`, the prototype for the owner's review. It adds a weak dependency (SciMLBase, an extension), so CI before merging |
 | `claude/peaceful-lovelace-lybjbl` | 678cb6b | the session branch before the trim: `mamt-proto`, MAMT's tests, the documentation review; `mtr-trim` holds all of it |
 | `mtr` | 500951f | MTR in its fuller version, unmerged: the references found from an acquisition, `MTRResult` and its map writer, image quantities' second order, uncertain inputs and Monte Carlo, `ObjectiveDesign`; archived in `experiments` (2026-11-28), so the branch can go |
 | `mamt-proto` | 05815e3 | `mtr` plus MAMT (as `QMTSPGRPortnoy`), unmerged; `mtr-trim` holds it |
@@ -65,14 +66,28 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    users: its link to docs/validation.md points to `mtr-trim` until the merge, then to be changed
    to `main`; a comment there whenever a model moves up a stage (the owner pins it).
 6. Then the qMT models, in the owner's order (2026-11-28: "revisit after we add mamt and ode and
-   maybe sled pike"): MAMT merged (`QMTMAMT`); an ODE model (Claude's reading, to confirm: the
-   two-pool Bloch–McConnell equations through the whole sequence, with what MAMT still
-   approximates, the excitation's saturation of the bound pool and real spoiling); perhaps Sled
-   & Pike's (their rectangular-pulse and CW approximations, as qMRLab's `qmt_spgr` has them).
-   After those, the list below, "To revisit after the qMT models".
+   maybe sled pike"): MAMT merged (`QMTMAMT`); the ODE model, **built on `qmtode-proto`**
+   (`QMTODE`; the owner: "The point of the ode model is that it models the excitation pulse
+   completely. And we can see where the approx models break down"): the excitation played as a
+   pulse (by default a 1-ms Hann sinc, tbw 4), the bound pool saturated by it at Graham's spectral
+   rate; tested and benchmarked (design.md item 6, "`QMTODE`"; bench/qmt/qmtode.jl): with the
+   default excitation at 10°, the bound pool's saturation by it lowers MTR by up to 0.006 and the
+   PSR QMTMAMT fits by 2.5%; about 1 ms an image, 1000× QMTMAMT's with a block MT pulse, faster
+   than it with a 2400-sample shape. Then (the owner, 2026-11-29) the excitation played in
+   QMTMAMT itself, `excitation = RFPulse(...)` (design.md item 6, "QMTMAMT with the excitation
+   played"): it matches QMTODE (1e-7), 16× faster; fitted to QMTODE's signals, the truth. Open
+   for the owner: the played excitation as the default; QMTODE's default tolerance (1e-8 gives
+   2e-5, the steady state amplifying the solver's error); Graham's rate's grid (0.22% low: a
+   singularity subtraction would make it second order and faster). Open with it, for the owner: does `superlorentzianextrapolated` (qMRLab's
+   formula) match the lab's MATLAB option; the names (`QMTODE`, `superlorentzianextrapolated`)
+   provisional. Next with it: a bench of where Yarnykh's, Ramani's and MAMT's models break down
+   against it (flip angle, TR, excitation duration, offset; ask first); benchmark B
+   (MRIgeneralizedBloch.jl) for the bound pool during the excitation, held. Spoiling stays ideal
+   (on the roadmap). Perhaps Sled & Pike's (their rectangular-pulse and CW approximations, as
+   qMRLab's `qmt_spgr` has them). After those, the list below, "To revisit after the qMT models".
 
-**Open, the owner's to decide:** the excitation's saturation of the bound pool (neglected now;
-matters at high flip angles and short TR); the sequence's structure (an MT pulse every TR, as
+**Open, the owner's to decide:** the excitation's saturation of the bound pool (neglected by
+every model but `QMTODE`; how much it matters, to measure with it); the sequence's structure (an MT pulse every TR, as
 now, or every N excitations, or MT-prepared TSE); the lab's MT pulse shapes (as samples);
 MTsat, a model or not; which B1 and B0 methods the
 lab acquires. Testing on the owner's computer is still blocked (no Remote Control folder).

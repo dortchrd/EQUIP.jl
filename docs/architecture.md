@@ -110,7 +110,8 @@ dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directio
 | qMT | `QMTSIR`, `QMTSIREqualR1` (selective inversion recovery) | qmt/qmt_sir.jl | main |
 | | `QMTCW` (CW saturation; holds the family's parameters and R1f tie) | qmt/qmt_cw.jl | main |
 | | `QMTYarnykh`, `QMTRamani` (pulsed MT with SPGR) | qmt/qmt_spgr.jl | main |
-| | `QMTMAMT` (MAMT: the two-pool Bloch equations through the MT pulse) | qmt/qmt_spgr.jl | `mamt-proto` (as `QMTSPGRPortnoy`), `mtr-trim` |
+| | `QMTMAMT` (MAMT: the two-pool Bloch equations through the MT pulse; the excitation instant, or played as its segments with `excitation`, on `qmtode-proto`) | qmt/qmt_spgr.jl | `mamt-proto` (as `QMTSPGRPortnoy`), `mtr-trim` |
+| | `QMTODE` (every pulse played, the excitation too; SciML's solver through ext/EQUIPSciMLBaseExt.jl); the excitation's power spectrum and Graham's rate, shared with QMTMAMT's played excitation, in qmt/pulses.jl | qmt/qmt_ode.jl | `qmtode-proto` |
 | noise | `RicianMean(m)` (any model's Rician mean) | rician.jl | main |
 
 Time and rate forms are separate types (`T2Decay` calls `R2Decay`'s signal). The pulsed-MT models
@@ -129,6 +130,8 @@ not the CW or pulsed-MT ones, nor MTR (cli/src/models.jl).
   EQUIP reads data through it (src/io/). DICOM is converted with dcm2niix, not read.
 - **ext/EQUIPMATExt.jl**: only a precompile workload for .mat files (StaticArrays invalidates
   MRImages' own; design.md, "MRImages").
+- **ext/EQUIPSciMLBaseExt.jl** (on `qmtode-proto`): QMTODE's ODE step, `_odestep`, for SciML's
+  solvers; loaded with any of them (`using OrdinaryDiffEqTsit5`), so EQUIP does not depend on SciML.
 - **cli/**: the `equip` command (package EQUIPCLI, cli/bin/equip): `fit`, `crlb`, `montecarlo`,
   `design`, `info`; MAT loaded only when a command names a .mat file.
 - **matlab/**: MATLAB functions over the command line for users without Julia (`equip_fit`,

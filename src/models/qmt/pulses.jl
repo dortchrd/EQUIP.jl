@@ -174,3 +174,51 @@ function inversionefficiency(p::RFPulse; B1 = 1, Δ = 0)
     end
     return M[3]
 end
+
+# --- A pulse's power spectrum, and Graham's saturation rate from it -------------------------------
+# For a pulse that reaches the macromolecular pool near resonance, where the super-Lorentzian is
+# infinite (an excitation, played by QMTMAMT with `excitation` and by QMTODE): Graham's spectral
+# rate (Graham & Henkelman, J Magn Reson Imaging 1997;7:903), the pulse's power spectrum against
+# the lineshape, a constant rate over the pulse,
+#
+#   ⟨W⟩ = (π/T)·∫ |Ω(f)|²·g(Δ + f) df,   Ω(f) = ∫ ω1(t)·e^(−2πift) dt
+#
+# (for a long block, its CW rate π·ω1²·g(Δ): Parseval, ∫|Ω|² df = ∫ω1² dt).
+#
+# The spectrum of the segments as given (each held for its duration: its exact Fourier transform,
+# ω1ₖ·τ·sinc(fτ)·e^(−2πif·tₖ), tₖ its midpoint), on a uniform grid's midpoints f (Hz), step
+# h = 1/(32·T), out to ±(100 kHz + 16/T): past where the macromolecular pool's lineshape and the
+# pulse's spectrum have both fallen away; then only the points where the pulse has power, |Ω|²
+# above 1e-14 of its peak (a 1-ms Hann sinc: 2670 of 7424 points, ±48 kHz, its rate unchanged to
+# 2e-15). Held in a struct, not as vectors of a model (whose vector fields are one per image).
+struct _PowerSpectrum
+    f::Vector{Float64}      # Hz
+    S::Vector{Float64}      # |Ω(f)|², rad²
+    h::Float64              # the grid's step (Hz)
+    T::Float64              # the pulse's duration (s)
+end
+function _PowerSpectrum(p::RFPulse)
+    τ, K = p.duration[1], length(p.flip)
+    T = K * τ
+    a = deg2rad.(p.flip) .* cosd.(p.phase) ./ τ             # each segment's ω1 (rad/s), signed
+    h = 1 / (32T)
+    F = 100e3 + 16 / T
+    f = collect(range(-F + h / 2, F - h / 2; step = h))
+    # Σₖ ω1ₖ·e^(−2πif·tₖ) with tₖ = (k − ½)·τ: up to a phase, a polynomial in r = e^(−2πifτ), by
+    # Horner's rule (one complex exponential a frequency, not one a segment)
+    S = map(f) do fi
+        r = cis(-2π * fi * τ)
+        acc = complex(a[K])
+        for k in K-1:-1:1
+            acc = acc * r + a[k]
+        end
+        abs2(τ * sinc(fi * τ)) * abs2(acc)
+    end
+    keep = S .> 1e-14 * maximum(S)
+    return _PowerSpectrum(f[keep], S[keep], h, T)
+end
+
+# Graham's spectral rate ⟨W⟩ = (π/T)·Σ |Ω(f)|²·g(Δ + f)·h of the pulse as given, for a pool of
+# lineshape g and T2 at the offset Δ (Hz); a pulse scaled by s saturates at s²·⟨W⟩
+_grahamrate(sp::_PowerSpectrum, lineshape, T2, Δ) =
+    π / sp.T * sp.h * sum(i -> sp.S[i] * lineshape(T2, Δ + sp.f[i]), eachindex(sp.f))
