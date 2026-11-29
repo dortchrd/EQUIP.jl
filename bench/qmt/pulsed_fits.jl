@@ -48,6 +48,12 @@
 # Then built (the owner: "1 and 2 yes"): Graham's rate from its table, the excitation merged to
 # 20 µs for the segments. A again, 2026-11-29: instant + Sm 2.4 ms a voxel (from 7.5; the free
 # pool's instant 2.3), played 7.2 ms (from 25); 4 million voxels on 32 threads, 5 and 15 min
+# Then QMTSledPike (2026-11-29): A, a block 3.6 ms a voxel (Sf directly, one exponential an image),
+# the Gaussian at 25 µs and at 5 µs 2.3 ms (its tables; built in 4-8 s with the model), against
+# QMTMAMT played with the Gaussian's 0.59 s: 4 million voxels on 32 threads in 5 min, not 20 h.
+# B, its PSR −0.18 to +0.92% (1-20 kHz) and +0.13 to +0.52% (2.5-40 kHz), kmf −0.2 to −1.7%, beside
+# instant + Sm's +0.02 to +1.26%. D, the Gaussian (1-20 kHz): Sled & Pike −0.06 to −0.28% (kmf
+# +0.6 to +1.6%), instant + Sm +0.04 to +0.21%, Yarnykh −17 to +3%
 # =================================================================================================
 
 using EQUIP, BenchmarkTools, Printf, Random, Statistics, StaticArrays

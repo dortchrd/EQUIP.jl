@@ -6996,6 +6996,35 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
          `_mergefactor`): 1.75e-6 from the samples' own at 10°, 7.6e-6 at 30°; the ODE plays the
          samples. A fit a voxel (bench/qmt/pulsed_fits.jl): instant + Sm 7.5 to 2.4 ms, played
          25 to 7.2 ms; 4 million voxels on 32 threads, 5 and 15 min
+     - **Sled & Pike's model, `QMTSledPike`, and the RF solver's name** (2026-11-29,
+       `qmtode-proto`; the owner: "start with Sled & Pike", then "1 center ok, 2 instant + Sm, 3 ok,
+       4 MatrixExponential"). As Portnoy & Stanisz describe it (Theory; qMRLab's SledPikeRP not
+       reachable from the container): the longitudinal magnetizations alone; the MT pulse saturates
+       the free pool instantaneously at its centre by Sf (Eqs. 1a-1c through the pulse's samples
+       with R1f and exchange zero: the shared `_pulsemap`), and the macromolecular pool as a
+       rectangular pulse of the same energy lasting the FWHM of ω1² (`_fwhmfraction`), centred in
+       tm; the excitation instantaneous with Sm (QMTMAMT's `instant = true`), or the free pool alone.
+       Sf depends on the fitted parameters through T2f alone, so for a shaped MT pulse (16 samples
+       or more) it comes from per-image tables (`_SfTable`): Chebyshev in (log T2f, B1, B0) over
+       1 ms-0.5 s, 0.5-1.5, ±500 Hz, degrees 10, built with the model from the samples merged as far
+       as their rate stays 8× the offset + 500 Hz (merging's error about (τ·Δ)²: at 2×, 5e-4 at
+       1 kHz, which failed the check; at 8×, 4e-5), checked against Sf from all the samples at
+       points between the nodes (within 1e-4, else that image computes Sf directly). Studied first
+       (a smooth Gaussian: degrees 10 give 2e-5 at 1 kHz, 9e-9 at 10 kHz; a block's Sf oscillates
+       with B0 and B1 past degree 24, the nutation an abrupt start excites, but a block costs one
+       exponential: no table). A table holds the offset, B1e and tm it was built for: the protocol
+       search, which rebuilds models without the keyword constructor, gets Sf computed directly
+       for an image it changed. The tables held apart from the model's vector fields
+       (`_SfTables`), which must be numbers (the protocol search and the length checks read them).
+       Tested: one pool with T2f → ∞ against a steady state written by hand with
+       `inversionefficiency`'s Sf (1.6e-9); the FWHM against the Gaussian's analytic one (2.3e-6);
+       against QMTMAMT (−0.75% at 1 kHz, under 5e-4 from 5 kHz, block); tables against Sf directly
+       (2e-5 at 1 kHz); a moved image exactly direct; the Jacobian; CASES; fits through tables
+       allocation-free and inferred in both precisions. Measured (bench/qmt/pulsed_fits.jl): PSR
+       within 0.3% of QMTMAMT played for the Gaussian (kmf 1.6%), −0.18 to +0.92% for a block; a
+       fit 2.3 ms a voxel for the Gaussian, 250× QMTMAMT's: a brain on 32 threads in 5 min. With
+       it: the RF solver `solver = MatrixExponential()` (an exported singleton, the default;
+       `Exponential` would clash with Distributions.jl's), `_checkpulse` shared by the two models
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR
