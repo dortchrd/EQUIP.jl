@@ -448,7 +448,9 @@ end
     # and −5.7e-5 measured at 10 and 5 µs). The default sinc: what is left is the free pool's
     # relaxation during the pulse, nearly the same in every image (−1.19 to −1.22% measured), which
     # M0f takes; against the free pool's instant excitation, −1.25 to −2.40%
-    @test signal(QMTMAMT(; acq..., instant = true), θ0) == signal(QMTMAMT(; acq..., excitation = nothing), θ0)
+    # (to rounding: Sm multiplies a macromolecular pool that is exactly zero, but the 2×2 solve's
+    # common factor, 1 − P₂₂, which Sm enters, cancels only to the last bit)
+    @test signal(QMTMAMT(; acq..., instant = true), θ0) ≈ signal(QMTMAMT(; acq..., excitation = nothing), θ0) rtol = 1e-14
     dshort(Te) = signal(QMTMAMT(; acq..., excitation = blockpulse(1, Te)), θ) ./ signal(QMTMAMT(; acq..., excitation = blockpulse(1, Te), instant = true), θ) .- 1
     d10, d5 = dshort(10e-6), dshort(5e-6)
     @test d10 ./ d5 ≈ fill(2, 4) rtol = 1e-2

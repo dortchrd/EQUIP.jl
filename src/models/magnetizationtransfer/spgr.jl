@@ -181,38 +181,34 @@ function signal!(out, m::QMTYarnykh, p)
     M0 = SVector(one(PSR), PSR)                             # equilibrium, in units of M0f
     r = SVector(R1f, R1m * PSR)                             # R1·M0
     isempty(out) && return out
-    # The free recoveries, Er = exp(A·tr) and Es = exp(A·ts), depend on the parameters and the
-    # timings alone, not on the MT pulse's offset or power: made for the first image, and again
-    # only where an image's tr or ts differs from the one before (once per signal for a protocol
-    # with one TR, tm and ts, as usual; per change for several). Each image then makes only its
-    # MT pulse's exponential, Em. The same numbers as made per image, to rounding (1e-15:
-    # StaticArrays' 2×2 products are muladds, which the compiler fuses or not as the code around
-    # them allows).
+    # The free recoveries, Er (tr) and Es (ts), depend on the parameters and the timings alone,
+    # not on the MT pulse's offset or power: made for the first image, and again only where an
+    # image's tr or ts differs from the one before (once per signal for a protocol with one TR,
+    # tm and ts, as usual). Each image then makes only its MT pulse's operator, Em.
     j1 = firstindex(out)
     trp, tsp = TR[j1] - tm[j1] - ts[j1], ts[j1]
-    Er, Es = _expm2(A * trp), _expm2(A * tsp)
+    Er, Es = _relax(A, M0, trp), _relax(A, M0, tsp)
     @inbounds for j in eachindex(out, offset, B1e, tm, ts, TR, FA)
         trj = TR[j] - tm[j] - ts[j]
         if trj != trp
-            Er, trp = _expm2(A * trj), trj
+            Er, trp = _relax(A, M0, trj), trj
         end
         if ts[j] != tsp
-            Es, tsp = _expm2(A * ts[j]), ts[j]
+            Es, tsp = _relax(A, M0, ts[j]), ts[j]
         end
         α = B1 * deg2rad(FA[j])
         ω1² = (oftype(B1e[j], _GAMMA_H) * B1 * B1e[j])^2   # the MT pulse's, rad²/s² (γ in the acquisition's precision)
         Δ = offset[j] - B0
         gf, gm = lorentzian(T2f, Δ), lineshape(T2m, Δ)
-        # no MT pulse (B1e = 0): no saturation, whatever the lineshape gives at its offset
+        # Yarnykh's approximation: each pool saturated at a constant rate over the pulse, the free
+        # pool's direct saturation as a Lorentzian rate; no MT pulse (B1e = 0): none, whatever the
+        # lineshape gives at its offset
         Wf = iszero(B1e[j]) ? zero(gf) * ω1² : π * ω1² * gf
         Wm = iszero(B1e[j]) ? zero(gm) * ω1² : π * ω1² * gm
-        Em = _expm2((A - SMatrix{2,2}(Wf, 0, 0, Wm)) * tm[j])
-        Mss = (SMatrix{2,2}(Wf, 0, 0, Wm) - A) \ r           # the steady state under the MT pulse, (W − A)·Mss = R1·M0
-        C = SMatrix{2,2}(cos(α), 0, 0, 1)                   # the excitation: the free pool only
-        EsEm = Es * Em
-        rhs = (EsEm * (I - Er) + I - Es) * M0 + Es * ((I - Em) * Mss)
-        Mz = (I - EsEm * Er * C) \ rhs                      # just before the excitation
-        out[j] = M0f * sin(α) * Mz[1]
+        Em = _saturate(A, SMatrix{2,2}(Wf, 0, 0, Wm), r, tm[j])   # the MT pulse
+        C = _scale(cos(α), one(α))                          # the excitation: the free pool only
+        z = _steadystate(Es * Em * Er * C)                  # one TR, played right to left; z just before the excitation
+        out[j] = M0f * sin(α) * z[1]
     end
     return out
 end
@@ -468,21 +464,19 @@ function signal!(out, m::QMTSledPike, p)
     W̄ = excitation === nothing ? zero(T2m) : graham(T2m, -B0)
     nete = excitation === nothing ? 1.0 : sum(k -> excitation.flip[k] * cosd(excitation.phase[k]), eachindex(excitation.flip))
     Tp = excitation === nothing ? 0.0 : sum(excitation.duration)
-    # each step an affine map z ↦ M·z + v, appended to those before it
-    step(M, v, (Mp, vp)) = (M * Mp, M * vp + v)
     # the free recoveries depend on the parameters and the timings alone: made for the first image,
     # again where an image's differ from the one before (as QMTYarnykh's)
     j1 = firstindex(out)
     trp, tsp, tfp = TR[j1] - tm[j1] - ts[j1], ts[j1], tm[j1] * (1 - τfrac) / 2
-    Er, Es, Ef = _expm2(A * trp), _expm2(A * tsp), _expm2(A * tfp)
+    Er, Es, Ef = _relax(A, M0, trp), _relax(A, M0, tsp), _relax(A, M0, tfp)
     @inbounds for j in eachindex(out, offset, B1e, tm, ts, TR, FA)
         trj, tfj = TR[j] - tm[j] - ts[j], tm[j] * (1 - τfrac) / 2
-        trj != trp && ((Er, trp) = (_expm2(A * trj), trj))
-        ts[j] != tsp && ((Es, tsp) = (_expm2(A * ts[j]), ts[j]))
-        tfj != tfp && ((Ef, tfp) = (_expm2(A * tfj), tfj))
+        trj != trp && ((Er, trp) = (_relax(A, M0, trj), trj))
+        ts[j] != tsp && ((Es, tsp) = (_relax(A, M0, ts[j]), ts[j]))
+        tfj != tfp && ((Ef, tfp) = (_relax(A, M0, tfj), tfj))
         α = B1 * deg2rad(FA[j])
         Sm = excitation === nothing ? one(T) : exp(-(B1 * FA[j] / nete)^2 * W̄ * Tp)
-        C = SMatrix{2,2}(cos(α), 0, 0, Sm)                  # the excitation, instantaneous
+        C = _scale(cos(α), Sm)                              # the excitation, instantaneous
         Δ = offset[j] - B0
         ω1e = oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]        # the MT pulse's power-equivalent amplitude (rad/s)
         # the free pool's saturation by the MT pulse (none without it): its table, where it holds
@@ -491,21 +485,15 @@ function signal!(out, m::QMTSledPike, p)
         Sf = iszero(B1e[j]) ? one(T) :
              tab.ok && tab.offset == offset[j] && tab.B1e == B1e[j] && tab.tm == tm[j] && _sfinside(T2f, B1, B0) ?
              convert(T, _sfeval(tab.c, T2f, B1, B0)) : convert(T, _sledpikesf(mtpulse, ω1e, tm[j], Δ, T2f))
-        # the macromolecular pool's: the rectangular pulse, τr = τfrac·tm, ω1r² = ω1e²/τfrac
+        # the macromolecular pool's: the rectangular pulse, τr = τfrac·tm, ω1r² = ω1e²/τfrac,
+        # each half of it a constant saturation
         Wm = iszero(B1e[j]) ? zero(T) : convert(T, π * ω1e^2 / τfrac * lineshape(T2m, Δ))
-        W = SMatrix{2,2}(zero(Wm), zero(Wm), zero(Wm), Wm)
-        Mss = (W - A) \ r                                   # the steady state under it, (W − A)·Mss = R1·M0
-        Eh = _expm2((A - W) * (τfrac * tm[j] / 2))
-        P, b = C, zero(M0)                                  # the excitation
-        P, b = step(Er, (I - Er) * M0, (P, b))              # free recovery, tr
-        P, b = step(Ef, (I - Ef) * M0, (P, b))              # the MT pulse: free until its rectangular part,
-        P, b = step(Eh, (I - Eh) * Mss, (P, b))             # ... its first half,
-        P, b = step(SMatrix{2,2}(Sf, 0, 0, 1), zero(M0), (P, b))   # ... the free pool's saturation at its centre,
-        P, b = step(Eh, (I - Eh) * Mss, (P, b))             # ... its second half,
-        P, b = step(Ef, (I - Ef) * M0, (P, b))              # ... free again to its end
-        P, b = step(Es, (I - Es) * M0, (P, b))              # free recovery, ts
-        Mz = (I - P) \ b                                    # just before the excitation
-        out[j] = M0f * sin(α) * Mz[1]
+        Eh = _saturate(A, SMatrix{2,2}(zero(Wm), zero(Wm), zero(Wm), Wm), r, τfrac * tm[j] / 2)
+        # one TR, played right to left: the excitation, free recovery tr, the MT pulse (free until
+        # its rectangular part, its first half, the free pool's saturation at its centre, its second
+        # half, free to its end), free recovery ts
+        z = _steadystate(Es * Ef * Eh * _scale(Sf, one(Sf)) * Eh * Ef * Er * C)
+        out[j] = M0f * sin(α) * z[1]
     end
     return out
 end

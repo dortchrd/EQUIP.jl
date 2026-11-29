@@ -237,6 +237,45 @@ _acquisitionviolation(m::QMTMAMT) = (Te = m.excitation isa RFPulse ? sum(m.excit
 # 20 µs (QMTMAMT's played excitation, by its segments)
 _mergefactor(K, τ) = maximum(m for m in 1:K if K % m == 0 && m * τ <= 20e-6 * (1 + 1e-9); init = 1)
 
+# The excitation's map from a spoiled state (4×3: to Mx, My, Mzf, Mzm), at the flip angle fa, by
+# its kind, the type of the model's `excitation` (Julia picks the method from the type, so each
+# kind compiles alone):
+#   nothing         an instant hard pulse on the free pool: rotated by α = B1·fa (Mzf → My = sin α·Mzf,
+#                   Mzf → cos α·Mzf), the macromolecular pool untouched (Yarnykh's SPGR)
+#   _InstantPulse   the same, the macromolecular pool saturated by the pulse's integrated rate,
+#                   Sm = exp(−s²·W̄·Tp) (relaxation and exchange during it neglected: SIR's Sf, Sm)
+#   RFPulse         the pulse played, its samples' amplitudes scaled by s, through `_pulsemap` (by the
+#                   model's solver), on resonance (−B0 from the free pool), the macromolecular pool
+#                   saturated meanwhile at s²·W̄
+# with W̄ the excitation's Graham rate as given (pulses.jl) and s = B1·fa over its own net flip
+_netflip(p::RFPulse) = sum(k -> p.flip[k] * cosd(p.phase[k]), eachindex(p.flip))
+function _instantexcitation(α, Sm)
+    z = zero(α * Sm)
+    sα, cα = sincos(α)
+    return SMatrix{4,3}(z, sα, cα, z,  z, z, z, Sm,  z, z, z, z)   # by column: from Mzf, from Mzm, the offset
+end
+_excitationmap(::Nothing, m, fa, B1, B0, W̄, rates) = _instantexcitation(B1 * deg2rad(fa), one(W̄))
+_excitationmap(e::_InstantPulse, m, fa, B1, B0, W̄, rates) =
+    _instantexcitation(B1 * deg2rad(fa), exp(-(B1 * fa / _netflip(e.pulse))^2 * W̄ * sum(e.pulse.duration)))
+function _excitationmap(e::RFPulse, m, fa, B1, B0, W̄, rates)
+    τe = e.duration[1]
+    s = B1 * fa / _netflip(e)
+    W0 = s^2 * W̄
+    # the segments solver plays the samples merged in groups of me, their mean, each group at
+    # most 20 µs: the free pool's part within 1e-6 of the samples' own at 10° (the excitation
+    # on resonance: the merged segments' spectral copies, at multiples of 50 kHz, reach only
+    # the macromolecular pool, whose rate is the samples' own, Graham's), 4× fewer exponentials
+    # for the default; the ODE solver plays the samples themselves
+    Ke = length(e.flip)
+    me = m.solver isa MatrixExponential ? _mergefactor(Ke, τe) : 1
+    ω1(k) = s * deg2rad(sum(i -> e.flip[i] * cosd(e.phase[i]), (k-1)*me+1:k*me)) / (me * τe)
+    return _pulsemap(m.solver, m.tol, ω1, _ -> W0, Ke ÷ me, me * τe, -2 * oftype(s, π) * B0, rates)
+end
+# the signal, the transverse magnetization's magnitude at the excitation's end (an instant
+# excitation's lies along y alone: its magnitude without the square root, so its derivative holds
+# at α = 0 as sin α·Mzf's does)
+_transverse(x) = iszero(x[1]) ? abs(x[2]) : sqrt(x[1]^2 + x[2]^2)
+
 function signal!(out, m::QMTMAMT, p)
     (; offset, B1e, tm, ts, TR, FA, mtpulse, lineshape, excitation, graham, solver, tol) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
@@ -249,78 +288,37 @@ function signal!(out, m::QMTMAMT, p)
     # each segment's amplitude relative to the pulse's root mean square, so that ω1 = γ·B1·B1e·aₖ
     # keeps the power equivalent B1e: aₖ = flipₖ·cos(phaseₖ)/rms(flip) (equal durations cancel)
     rms = sqrt(sum(abs2, mtpulse.flip) / K)
-    # The excitation played (`excitation` given; `nothing` is known from the type, so the instant
-    # case compiles without this): its samples' amplitudes as given (rad/s), scaled by s to the
-    # image's flip angle (B1·FA over the shape's own net flip); the macromolecular pool saturated
-    # meanwhile at Graham's rate, s²·W̄ (W̄ the shape's as given), on resonance (−B0 from the free
-    # pool). Its map from a spoiled state, for one flip angle
-    W̄ = excitation === nothing ? zero(T2m) : graham(T2m, -B0)
-    shape = excitation isa _InstantPulse ? excitation.pulse : excitation            # nothing, or the RFPulse
-    nete = shape === nothing ? 1.0 : sum(k -> shape.flip[k] * cosd(shape.phase[k]), eachindex(shape.flip))
-    function excitationmap(fa)
-        τe = excitation.duration[1]
-        s = B1 * fa / nete
-        W0 = s^2 * W̄
-        # the segments solver plays the samples merged in groups of me, their mean, each group at
-        # most 20 µs: the free pool's part within 1e-6 of the samples' own at 10° (the excitation
-        # on resonance: the merged segments' spectral copies, at multiples of 50 kHz, reach only
-        # the macromolecular pool, whose rate is the samples' own, Graham's), 4× fewer exponentials
-        # for the default; the ODE solver plays the samples themselves
-        Ke = length(excitation.flip)
-        me = solver isa MatrixExponential ? _mergefactor(Ke, τe) : 1
-        ω1(k) = s * deg2rad(sum(i -> excitation.flip[i] * cosd(excitation.phase[i]), (k-1)*me+1:k*me)) / (me * τe)
-        return _pulsemap(solver, tol, ω1, _ -> W0, Ke ÷ me, me * τe, -2 * oftype(s, π) * B0, rates)
-    end
-    played = excitation isa RFPulse                         # known when compiling, from the type
-    Te = played ? eltype(TR)(sum(excitation.duration)) : zero(eltype(TR))   # its time in the TR (the acquisition's precision)
-    Tp = shape === nothing ? 0.0 : sum(shape.duration)      # its duration, for its saturation when instant
-    FAX = first(FA)                                         # the flip angle X was made for
-    X = played ? excitationmap(FAX) : nothing
-    # The free recoveries depend on the parameters and the timings alone: made for the first
+    W̄ = excitation === nothing ? zero(T2m) : graham(T2m, -B0)                 # the excitation's Graham rate
+    Te = excitation isa RFPulse ? eltype(TR)(sum(excitation.duration)) : zero(eltype(TR))   # its time in the TR, when played
+    # the excitation's map: made for the first image's flip angle, again where an image's differs
+    FAX = first(FA)
+    X = _excitationmap(excitation, m, FAX, B1, B0, W̄, rates)
+    # the free recoveries depend on the parameters and the timings alone: made for the first
     # image, again only where an image's tr or ts differs from the one before (QMTYarnykh's way)
     j1 = firstindex(out)
     trp, tsp = TR[j1] - Te - tm[j1] - ts[j1], ts[j1]
-    Er, Es = _expm2(A * trp), _expm2(A * tsp)
+    Er, Es = _relax(A, M0, trp), _relax(A, M0, tsp)
     @inbounds for j in eachindex(out, offset, B1e, tm, ts, TR, FA)
         trj = TR[j] - Te - tm[j] - ts[j]
         if trj != trp
-            Er, trp = _expm2(A * trj), trj
+            Er, trp = _relax(A, M0, trj), trj
         end
         if ts[j] != tsp
-            Es, tsp = _expm2(A * ts[j]), ts[j]
+            Es, tsp = _relax(A, M0, ts[j]), ts[j]
         end
+        FA[j] == FAX || (FAX = FA[j]; X = _excitationmap(excitation, m, FAX, B1, B0, W̄, rates))
         Δ = offset[j] - B0
         ω1e = oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]        # the MT pulse's power-equivalent amplitude (rad/s)
         gm = lineshape(T2m, Δ)
-        # the MT pulse's map from a spoiled state, its segments' amplitudes ω1e·aₖ, the
-        # macromolecular pool saturated at π·ω1²·gm (none without the MT pulse, whatever gm)
-        G = _pulsemap(solver, tol, k -> ω1e * oftype(ω1e, mtpulse.flip[k] * cosd(mtpulse.phase[k]) / rms),
-                      ω1 -> iszero(B1e[j]) ? zero(gm) * ω1 : π * ω1^2 * gm, K, tm[j] / K,
-                      2 * oftype(B1e[j], π) * Δ, rates)
-        Gzz = SMatrix{2,2}(G[3, 1], G[4, 1], G[3, 2], G[4, 2])   # its map on (Mzf, Mzm) ...
-        g = SVector(G[3, 3], G[4, 3])                            # ... and its offset
-        q = Es * (Gzz * ((I - Er) * M0) + g) + (I - Es) * M0
-        if excitation === nothing
-            α = B1 * deg2rad(FA[j])
-            C = SMatrix{2,2}(cos(α), 0, 0, 1)                # the excitation: the free pool only
-            Mz = (I - Es * Gzz * Er * C) \ q                 # just before the excitation
-            out[j] = M0f * sin(α) * Mz[1]
-        elseif !played
-            # instantaneous: the free pool rotated by α, the macromolecular pool saturated by the
-            # excitation's integrated rate, s²·W̄ over its duration (s = B1·FA over its net flip)
-            α = B1 * deg2rad(FA[j])
-            Sm = exp(-(B1 * FA[j] / nete)^2 * W̄ * Tp)
-            C = SMatrix{2,2}(cos(α), 0, 0, Sm)
-            Mz = (I - Es * Gzz * Er * C) \ q
-            out[j] = M0f * sin(α) * Mz[1]
-        else
-            FA[j] == FAX || (FAX = FA[j]; X = excitationmap(FAX))
-            C = SMatrix{2,2}(X[3, 1], X[4, 1], X[3, 2], X[4, 2])   # its map on (Mzf, Mzm) ...
-            c = SVector(X[3, 3], X[4, 3])                          # ... and its offset
-            Mz = (I - Es * Gzz * Er * C) \ (q + Es * Gzz * (Er * c))
-            x = X * SVector(Mz[1], Mz[2], one(Mz[1]))         # at the excitation's end
-            out[j] = M0f * sqrt(x[1]^2 + x[2]^2)
-        end
+        # the MT pulse, its segments' amplitudes ω1e·aₖ, the macromolecular pool saturated at
+        # π·ω1²·gm (none without the MT pulse, whatever gm), then spoiled
+        G = _spoiled(_pulsemap(solver, tol, k -> ω1e * oftype(ω1e, mtpulse.flip[k] * cosd(mtpulse.phase[k]) / rms),
+                               ω1 -> iszero(B1e[j]) ? zero(gm) * ω1 : π * ω1^2 * gm, K, tm[j] / K,
+                               2 * oftype(B1e[j], π) * Δ, rates))
+        # one TR, played right to left: the excitation (spoiled), free recovery tr, the MT pulse,
+        # free recovery ts; z just before the excitation, the signal at its end
+        z = _steadystate(Es * G * Er * _spoiled(X))
+        out[j] = M0f * _transverse(X * SVector(z[1], z[2], one(z[1])))
     end
     return out
 end
