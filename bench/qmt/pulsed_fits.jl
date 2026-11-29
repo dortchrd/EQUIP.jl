@@ -18,6 +18,29 @@
 #      (a Hann sinc, tbw 4, 0.5-2 ms)
 #   C. where the played model's time goes, and what a speed-up would buy: Graham's rate, the
 #      excitation's segments, a table for Graham's rate (a prototype), a coarser excitation
+#
+# Measured 2026-11-29 (4 threads, a cloud container; QMTMAMT's segments; about 30 iterations a
+# fit at SNR 100 from the default start):
+#   A. one thread a voxel, and 4 million voxels at 1 / 4 / 32 threads: QMTYarnykh 0.12 ms (8 /
+#      2 / 0.2 min); QMTRamani 0.015 ms (1 min); QMTMAMT instant, free pool alone, 2.3 ms (2.6 h /
+#      39 / 5 min); instant + Sm 7.5 ms (8.4 h / 2.1 h / 16 min); played 25 ms (27 h / 6.8 h /
+#      51 min); played by the ODE solver 4.2 s (195 / 49 / 6 days); a shaped MT pulse, the 12-ms
+#      Gaussian at 25 µs (480 segments), 0.54-0.59 s (25-27 / 6.3-6.8 days / 19-20 h); at 5 µs
+#      2.6 s (119 / 30 / 3.7 days). All threads against one: 3.2-3.4× on 4 (the ODE 1.1×: its
+#      solver allocates). A whole brain is practical for the block MT pulse with the played or
+#      instant + Sm excitation on a few dozen cores; not for shaped MT pulses as segments, nor the
+#      ODE solver (a reference)
+#   B. PSR's bias fitting each to the played signals, offsets 1-20 kHz: Yarnykh −16 to −49%
+#      (kmf +26 to +660%), Ramani −27 to −92%, instant −0.07 to −27% (−0.1 to −1.7 at 5°, −0.8
+#      to −5.6 at 10°, −2.9 to −15 at 20°, −5.6 to −27 at 30°; worse at short TR and short
+#      excitations, the power higher), instant + Sm +0.05 to +1.26% (within 0.4% to 10°; kmf
+#      within 2.2%). Offsets 2.5-40 kHz: Yarnykh −4 to −31% (its MT pulse's rates about −4%, the
+#      rest the excitation's, as the instant model's −0.2 to −28%), Ramani −8 to −88% (it leaves
+#      the excitation out), instant + Sm +0.02 to +0.45%
+#   C. with dual numbers (5 partials): Graham's rate 127 µs; the excitation's map, 200 segments
+#      393 µs, 50 (20 µs) 102 µs; a block MT pulse's map 6.3 µs. A table for Graham's rate
+#      (Chebyshev, degree 16, T2m 5-25 µs): within 4e-10, 84 ns. The excitation propagated at
+#      20 µs with Graham's rate from the 5-µs samples: within 1e-6 of 5 µs throughout
 # =================================================================================================
 
 using EQUIP, BenchmarkTools, Printf, Random, Statistics, StaticArrays
@@ -68,19 +91,27 @@ for (lab, m, n) in cases
 end
 
 # ---- B. where the approximations break down ----------------------------------------------------
-println("== B. PSR's bias (%) fitting each model to QMTMAMT's played signals (white matter, PSR 0.15; R1f fixed)")
-θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 1.0, B0 = 0.0)
-println("   FA   TR (ms)  Te (ms)   Yarnykh   Ramani   instant   instant+Sm      (kmf's bias: Yarnykh, instant, instant+Sm)")
-for fa in (5, 10, 20, 30), tr in (0.020, 0.030, 0.050), te in (0.5e-3, 1e-3, 2e-3)
-    acq = (base..., block..., FA = fa, TR = tr)
-    ex = sincpulse(1, te; tbw = 4, hann = true)
-    y = signal(QMTMAMT(; acq..., excitation = ex), θ)
-    pb(m) = (p = fit(m, y; R1f = 1.2).params; (100 * (p.PSR / 0.15 - 1), 100 * (p.kmf / 20 - 1)))
-    (py, ky), (pr, _), (pi, ki), (ps, ks) = pb(QMTYarnykh(; acq...)), pb(QMTRamani(; acq...)),
-                                            pb(QMTMAMT(; acq..., excitation = nothing)), pb(QMTMAMT(; acq..., excitation = ex, instant = true))
-    @printf("   %2d   %5.0f   %5.1f      %+6.2f   %+6.2f    %+6.2f      %+6.3f         (%+5.1f, %+5.2f, %+6.3f)\n",
-            fa, 1e3tr, 1e3te, py, pr, pi, ps, ky, ki, ks)
+# on the protocol of A (1-20 kHz), and on one far from resonance (2.5-40 kHz, beyond Portnoy &
+# Stanisz's 2.5-kHz cutoff for Yarnykh's model), so that the MT pulse's approximation (Yarnykh's,
+# Ramani's) and the excitation's (instant) come apart
+function partB(offs)
+    θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 1.0, B0 = 0.0)
+    println("   FA   TR (ms)  Te (ms)   Yarnykh   Ramani   instant   instant+Sm      (kmf's bias: Yarnykh, instant, instant+Sm)")
+    for fa in (5, 10, 20, 30), tr in (0.020, 0.030, 0.050), te in (0.5e-3, 1e-3, 2e-3)
+        acq = (offset = [offs; offs; 0.0], ts = 0.002, block..., FA = fa, TR = tr)
+        ex = sincpulse(1, te; tbw = 4, hann = true)
+        y = signal(QMTMAMT(; acq..., excitation = ex), θ)
+        pb(m) = (p = fit(m, y; R1f = 1.2).params; (100 * (p.PSR / 0.15 - 1), 100 * (p.kmf / 20 - 1)))
+        (py, ky), (pr, _), (pi, ki), (ps, ks) = pb(QMTYarnykh(; acq...)), pb(QMTRamani(; acq...)),
+                                                pb(QMTMAMT(; acq..., excitation = nothing)), pb(QMTMAMT(; acq..., excitation = ex, instant = true))
+        @printf("   %2d   %5.0f   %5.1f      %+6.2f   %+6.2f    %+6.2f      %+6.3f         (%+5.1f, %+5.2f, %+6.3f)\n",
+                fa, 1e3tr, 1e3te, py, pr, pi, ps, ky, ki, ks)
+    end
 end
+println("== B. PSR's bias (%) fitting each model to QMTMAMT's played signals (white matter, PSR 0.15; R1f fixed); offsets 1-20 kHz")
+partB(off)
+println("== B. the same, offsets 2.5-40 kHz")
+partB([2.5e3, 5e3, 10e3, 20e3, 40e3])
 
 # ---- C. where the played model's time goes, and what would make it faster ----------------------
 println("== C. the played model's parts, with dual numbers (5 partials, a fit's Jacobian)")

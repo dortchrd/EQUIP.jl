@@ -6955,6 +6955,37 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        propagator hoisted for the pulsed models (free recovery is 0.2-4.5% of their time). Open:
        the instant excitation with the bound pool's saturation by it, Sm = exp(−W̄·Te) (the
        owner to decide)
+     - **The excitation instantaneous with its saturation of the macromolecular pool; fits' time
+       a voxel** (2026-11-29, `qmtode-proto`; the owner: "yes" to the instant excitation with Sm;
+       "use the qmrlab version" for `superlorentzianextrapolated`; "i want to know how long per
+       voxel ... extrap to 4 million over a brain. is it practical? what can we do to speed up").
+       `instant = true`: the free pool rotated by α, Mzm × Sm, Sm = exp(−s²·W̄·Te) (Graham's rate
+       for the excitation as scaled, over its duration; relaxation and exchange during it
+       neglected: SIR's Sf, Sm approximation); the timing as the instant one's. Three levels, known
+       from the excitation field's type (a wrapper, `_InstantPulse`, for the instant one with its
+       shape): played, instant + Sm, the free pool alone. Tested: no macromolecular pool, the free
+       pool's instant excitation exactly; a shortening block converges to it at first order; the
+       default sinc leaves a nearly uniform −1.2% (M0f's). Measured (bench/qmt/pulsed_fits.jl):
+       - PSR's bias fitting each model to the played signals (noise-free, R1f fixed; FA 5-30°,
+         TR 20-50 ms, excitation 0.5-2 ms): instant + Sm +0.05 to +1.26% (within 0.4% to 10°),
+         the free pool's instant −0.07 to −27%, Yarnykh −16 to −49% with offsets from 1 kHz and
+         −4 to −31% from 2.5 kHz (its MT pulse's rates about −4% there, the rest the
+         excitation's), Ramani −8 to −92%
+       - a fit a voxel (11 images, 5 free parameters, about 30 iterations, one thread) and 4
+         million voxels on 32 threads: QMTYarnykh 0.12 ms, 0.2 min; QMTMAMT, the free pool's
+         instant excitation, 2.3 ms, 5 min; instant + Sm 7.5 ms, 16 min; played 25 ms, 51 min;
+         the ODE solver 4.2 s, 6 days; a shaped MT pulse as segments (the 12-ms Gaussian at
+         25 µs, 480) 0.6 s, 20 h. Threads scale 3.2-3.4× on 4
+       - where the played model's time goes (dual numbers, 5 partials): Graham's rate 127 µs a
+         signal, the excitation's 200 exponentials 393 µs, a block MT pulse's 6.3 µs an image
+       - speed-ups measured, not built: Graham's rate from a table in T2m (Chebyshev, degree 16:
+         4e-10, 84 ns against 127 µs: instant + Sm then about the free pool's instant cost); the
+         excitation propagated at 20 µs, its rate from the 5-µs samples (1e-6; 4× fewer
+         exponentials). Proposed, for the owner: those two; for shaped MT pulses, a method that
+         uses what is tissue-independent (the free pool's rotation, fixed per voxel by B1 and B0:
+         Sled & Pike's approach), operator splitting (the rotation in closed form, relaxation over
+         longer steps), or tables of each image's map in its few tissue parameters; better starts
+         (fewer than 30 iterations); a GPU, later
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR
