@@ -84,15 +84,20 @@ function of one observation); as a file to edit: `newmodel` (src/models/template
 
 Shared pieces a model may use: `inner(a, b)` (src/inner.jl, every dot product); `_QuinticTable`
 (src/tables.jl, a function of one variable tabulated with its first two derivatives, with its
-own dual-number rule: the super-Lorentzian's G, the Watson stick's kₗ); the diffusion
+own dual-number rule: the super-Lorentzian's G, the Watson stick's kₗ) and Chebyshev series in a
+few variables (src/tables.jl, `_chebcoefficients`, `_chebeval`: the Graham rate's and Sled &
+Pike's Sf tables); the diffusion
 compartments `iso`, `stick`, `zeppelin`, `powder` (src/models/diffusion/compartments.jl), their
 dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directionset`,
 `DiffusionDirections`, `checkencoding` (directions.jl); for qMT the lineshapes `lorentzian`,
 `gaussian`, `superlorentzian` (lineshapes.jl), `RFPulse`, `blockpulse`, the stock shapes
-`gaussianpulse` and `sincpulse` (qMRLab's, on a 5-µs raster), `inversionefficiency`,
-`saturationefficiency` (pulses.jl), `_expm2`, the 2×2 matrix exponential in closed form, for
-the recoveries between pulses (longitudinal.jl), and the Bloch–McConnell generator and a pulse's
-map, `_twopoolgenerator` and `_pulsemap` (blochmcconnell.jl).
+`gaussianpulse` and `sincpulse` (qMRLab's; on 25-µs and 20-µs rasters by default, the segments
+a model plays), `inversionefficiency`, `saturationefficiency` (pulses.jl); between pulses,
+`_expm2`, the 2×2 matrix exponential in closed form, and the TR's operations as 3×3 matrices on
+(Mzf, Mzm, 1), `_relax`, `_saturate`, `_scale`, `_spoiled`, with their product's `_steadystate`
+(longitudinal.jl), so each pulsed model's TR is one product; through pulses, the
+Bloch–McConnell generator and a pulse's map, `_twopoolgenerator` and `_pulsemap`
+(blochmcconnell.jl).
 
 ## Built-in models
 
@@ -187,6 +192,7 @@ regression value, not a check (CLAUDE.md, Tests).
 | QMTCW (closed form) | 1e-12 | the two-pool linear system |
 | QMTMAMT (5×5 exponentials) | 3.8e-13 (a block), 7.3e-14 (64 segments); CW limit 2e-13 | SciML's Vern9 at 1e-13 (bench/magnetizationtransfer/mamt_ode.jl); Henkelman's form |
 | a smooth MT pulse in K segments | O(τ²); spikes where an offset is near a multiple of 1/τ; under 1e-6 with 1/τ ≥ 2× the largest offset | the continuous pulse by Vern9 |
+| the stock pulses' defaults (MT pulse 25 µs, excitation 20 µs) | QMTMAMT 1.1e-5 (the excitation's sampling; 10 µs: 2.2e-6), QMTSledPike 1.0e-5 | every 5-µs sample played (2026-11-29) |
 | StaticArrays' 5×5 `exp` at large \|Hτ\| | 5e-15 (1 kHz) to 2.5e-13 (100 kHz) | BigFloat |
 | Rician functions (Chebyshev Bessel fits, src/models/rician.jl) | 3e-14 | `besselix` (AMOS) |
 | `inner` against LinearAlgebra's `⋅` | the last bits | (the order of the sum) |

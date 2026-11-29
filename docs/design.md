@@ -7042,6 +7042,53 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        tables built on every thread (20 to 4 s). QMTMAMT with a shaped MT pulse stays costly (a
        fit plays 1000-5000 samples an image, with dual numbers): the speed-ups proposed for it
        (operator splitting; tables of each image's map) are open
+     - **The MT code audit** (2026-11-29, branch `mt-audit`; the owner: "lets do a code audit of
+       the new qMT stuff", then "do 1-10"). The files first (the owner's layout): src/models/qmt/
+       → src/models/magnetizationtransfer/, without the qmt_ prefix; bench/qmt/ →
+       bench/magnetizationtransfer/; spgr.jl the SPGR approximations (Yarnykh, Ramani, Sled &
+       Pike) under one header; longitudinal.jl (was twopool.jl) what happens between pulses;
+       blochmcconnell.jl the RF pulses (the generator, both solvers) and QMTMAMT. Pure moves: every
+       MT model's signals and Jacobians bit for bit (a saved baseline of 47 arrays, both precisions,
+       every excitation mode, both RF solvers). Then the items:
+       1. QMTSledPike's tables on request, `tables = true`: with `false` none are built (made at
+          once) for scripts that make many models and protocol searches; a table that fails its
+          check is said by a warning when the model is made, not found later as a slow fit.
+          (A lazily built table was not chosen: a cache inside the model, written by threads.)
+       2. superlorentzianextrapolated's docstring: its slope in Δ jumps at 1.5 kHz (0.48 against
+          1), its thresholds are fixed in Hz whatever T2, a 1-kHz image falls inside.
+       3, 10. One raster rule: the pulse's samples are the segments everywhere; the played
+          excitation's merge to 20 µs and Sled & Pike's merge for Sf deleted; the rule stated once
+          (gaussianpulse's docstring). Defaults (the owner: "Coarser defaults", over the
+          spectrometer's 5 µs): gaussianpulse 25 µs, sincpulse 20 µs. Against every 5-µs sample
+          played, QMTMAMT's defaults moved from 1.2e-6 to 1.1e-5 (the excitation's 20-µs midpoint
+          samples in place of 5-µs samples averaged in fours; at 10 µs, 2.2e-6, a block-pulse
+          protocol's signal 20 → 35 µs, the lab's protocol's 1.55 → 1.58 ms; kept at 20 µs, far
+          below the noise and the models' approximations), QMTSledPike's from 1.8e-5 to 1.0e-5. An
+          earlier estimate of "about 1e-7" counted the MT pulse alone and was wrong.
+       4. QMTMAMT's excitation by one path: its 4×3 map chosen by the excitation's type
+          (`_excitationmap`: nothing, `_InstantPulse`, RFPulse), in place of three branches with
+          their own solves.
+       5. The TR as a product of 3×3 operators on (Mzf, Mzm, 1) (longitudinal.jl: `_affine`,
+          `_relax`, `_saturate`, `_scale`, `_spoiled`, `_steadystate`): Yarnykh's Es·Em·Er·C,
+          Sled & Pike's Es·Ef·Eh·Sf·Eh·Ef·Er·C (its `step` helper gone), MAMT's Es·G·Er·C; each
+          model's own approximation stays in its signal! (the owner: helpers "not if they are
+          shared across multiple models and make code more readable"; CLAUDE.md, Style). Results to
+          rounding: Float64 signals within 5e-15, Float32 within 3 ulp, Jacobians within 1.3e-12
+          elementwise; speed within the container's noise (two repeats). One test's exact equality
+          (the instant excitation with PSR = 0 against the free pool alone) now holds to 1e-14: the
+          2×2 solve's common factor cancels only to the last bit.
+       6. One Chebyshev tool (src/tables.jl: `_chebnodes`, `_chebcoefficients`, `_clenshaw`,
+          `_chebeval`) for the Graham table (2-D) and Sled & Pike's Sf tables (3-D): their
+          hand-written coefficient sums and Clenshaw evaluations gone. Its evaluation gives the
+          old values exactly at 8% more time a call (with array views a level, 40%: not kept);
+          Sled & Pike's signals moved by up to 3e-14 (the coefficients' summation order).
+       7. `_playedpulses`, the shared construction of QMTMAMT and QMTSledPike; Sled & Pike's
+          protocol-search rule joined Yarnykh's and Ramani's method.
+       9. The code's comments without quoted conversation or dated decisions (here instead);
+          measurement dates kept.
+       The audit's other findings, not changed: `propagate(m, θ, g)` differentiates every
+       parameter (to restrict only if a design search measures slow), and the precompile workload
+       leaves out QMTMAMT and QMTSledPike (their first fit compiles).
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

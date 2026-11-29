@@ -11,6 +11,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 | branch | what it is |
 |---|---|
 | `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since), and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
+| `mt-audit` | **The MT code audit (2026-11-29), not merged** (the owner holds merges): the files reorganized (src/models/magnetizationtransfer/, bench/magnetizationtransfer/), Sled & Pike's tables on request, one raster rule with coarser stock-pulse defaults (25 and 20 µs), the TR as 3×3 operators, one Chebyshev tool; "The MT code audit" below. Built on `main` (a4bb7e0); to merge when the owner says, after CI on the branch (it touches the precompile workload's models) |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -93,6 +94,31 @@ it; Yarnykh's and Ramani's models neglect it: how much it matters, to measure); 
 now, or every N excitations, or MT-prepared TSE); the lab's MT pulse shapes (as samples);
 MTsat, a model or not; which B1 and B0 methods the
 lab acquires. Testing on the owner's computer is still blocked (no Remote Control folder).
+
+## The MT code audit of 2026-11-29 (branch `mt-audit`, for the owner)
+
+The owner: "lets do a code audit of the new qMT stuff", then "i agree do 1-10", with the files
+laid out first (src/models/qmt/ → src/models/magnetizationtransfer/: spgr.jl Yarnykh, Ramani
+and Sled & Pike under one header; longitudinal.jl, was twopool.jl, between pulses;
+blochmcconnell.jl the RF pulses, both solvers and QMTMAMT; bench/qmt/ →
+bench/magnetizationtransfer/). Each item, its measurements and what was not changed:
+design.md item 6, "The MT code audit". In short:
+
+- **What users see.** `QMTSledPike(...; tables = false)` builds no Sf tables (for many models
+  in a script or a search), and a table failing its check warns when the model is made. The
+  stock pulses' default raster coarser (gaussianpulse 25 µs, sincpulse 20 µs; the owner:
+  "Coarser defaults"), the rule for choosing one stated once (gaussianpulse's docstring):
+  QMTMAMT's defaults within 1.1e-5 of every 5-µs sample played (1.2e-6 before; 10 µs for
+  2.2e-6), QMTSledPike's within 1.0e-5 (1.8e-5 before).
+- **What does not change results.** The file moves (bit for bit, 47 saved arrays); the TR as a
+  product of 3×3 operators in Yarnykh's, Sled & Pike's and MAMT's `signal!` (rounding only:
+  5e-15 in Float64, 3 ulp in Float32); QMTMAMT's excitation by one path; one Chebyshev tool for
+  the Graham and Sf tables (3e-14); the comments without quoted conversation.
+- **Checks run**: the unit group's models file (1641 passing) after each item; still to run
+  before a merge: integration and the full Pkg.test, the validation group (it checks MT), CI on
+  the branch (the precompile workload builds MT models).
+- **Found, not changed** (the owner's to decide): `propagate(m, θ, g)` differentiates every
+  parameter; the precompile workload leaves out QMTMAMT and QMTSledPike.
 
 ## The audit of 2026-11-28 (for the owner)
 
