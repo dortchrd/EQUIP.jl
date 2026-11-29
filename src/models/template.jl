@@ -33,7 +33,7 @@ and a first check, commented out. Returns the file's path; an existing file is k
 
 ```julia
 newmodel(:StretchedDecay; acquisition = [:TE], parameters = [:S0, :T2, :beta])
-newmodel(MySIR; file = "src/models/qmt/my_sir.jl")
+newmodel(MySIR; file = "src/models/magnetizationtransfer/my_sir.jl")
 ```
 """
 function newmodel(name::Union{Symbol,AbstractString}; acquisition, parameters,

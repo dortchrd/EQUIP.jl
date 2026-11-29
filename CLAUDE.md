@@ -63,7 +63,7 @@ place and point to it from the others.
   `julia -t auto --project=. bench/speed.jl` (about 1–2 minutes); against LsqFit, NonlinearSolve
   and FastLevenbergMarquardt, `julia -t auto --project=bench bench/solvers.jl` (its own
   environment: `julia --project=bench -e 'using Pkg; Pkg.instantiate()'` once); by area,
-  bench/qmt/, bench/noddi/, ... (each file's header says how to run it and what it measured)
+  bench/magnetizationtransfer/, bench/noddi/, ... (each file's header says how to run it and what it measured)
 
 ## Style
 
@@ -76,9 +76,9 @@ place and point to it from the others.
   (DTI's and DKI's tensor weights and `_tensorvector`), a mathematical tool (`inner`, the 2×2
   exponential `_expm2`), a tie's function, or the acquisition's construction (`_pulsedspgr`).
   For qMT, the physics operators are shared, once (the owner, 2026-11-29: "I'd like to avoid
-  duplicating the underlying physics across models"): the 2×2 recovery `_expm2`, the
-  Bloch–McConnell generator `_twopoolgenerator` and a pulse's map `_pulsemap` (twopool.jl; by
-  the pulse's segments or an ODE solver), Graham's rate (pulses.jl). Each model's sequence (the
+  duplicating the underlying physics across models"): the 2×2 recovery `_expm2` (longitudinal.jl),
+  the Bloch–McConnell generator `_twopoolgenerator` and a pulse's map `_pulsemap`
+  (blochmcconnell.jl; by the pulse's segments or an ODE solver), Graham's rate (pulses.jl). Each model's sequence (the
   order of the operators, its approximations, its steady state) stays in its own `signal!`,
   readable as the sequence; a model's own approximation (Yarnykh's rates, QMTSIR's closed form)
   stays written out in it.

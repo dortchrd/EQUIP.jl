@@ -1,8 +1,8 @@
 # =================================================================================================
-# bench/qmt/mamt_ode.jl: QMTMAMT (MAMT) against SciML's ODE solvers: accuracy, the segments a
+# bench/magnetizationtransfer/mamt_ode.jl: QMTMAMT (MAMT) against SciML's ODE solvers: accuracy, the segments a
 # shaped pulse needs, and speed (validation stage 2, docs/validation.md)
 #
-#     julia -t 1 --project=bench bench/qmt/mamt_ode.jl          (a few minutes)
+#     julia -t 1 --project=bench bench/magnetizationtransfer/mamt_ode.jl          (a few minutes)
 #
 # The same physics, another numerical method: Portnoy & Stanisz's Eqs. 1a-1d (Magn Reson Med
 # 2007) as an ODE in (Mx, My, Mzf, Mzm) with the MT pulse's ω1(t), solved by OrdinaryDiffEq's

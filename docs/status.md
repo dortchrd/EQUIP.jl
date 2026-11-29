@@ -10,7 +10,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 
 | branch | what it is |
 |---|---|
-| `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since), and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (twopool.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
+| `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since), and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -49,7 +49,7 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
 0. ~~The owner's review of `mtr-trim`, and the merge of `qmt-names` into `main`~~ (merged, 2026-11-29).
 1. ~~Tests for `QMTMAMT`~~ (done).
 2. Its speed against Yarnykh's (a block: one 5×5 exponential an image; a shape: one a segment),
-   by adding it to bench/qmt/speed.jl.
+   by adding it to bench/magnetizationtransfer/speed.jl.
 3. examples/mtr_design.jl again with `QMTMAMT`: do the 1-2 kHz optima found with Yarnykh's
    model hold? (They are where Yarnykh's is biased.)
 4. The owner's objectives as recipes on what exists (no new API): MTR's SNR, ∂MTR/∂PSR, per
@@ -67,12 +67,12 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    saturated by it at Graham's spectral rate (its singularity subtracted); two RF solvers, one
    model: `solver = MatrixExponential()` the pulses' segments (exact 5×5 exponentials), `solver = Tsit5()` an
    ODE solver (SciML's, the extension; tolerance 1e-10, stepping on the samples), the
-   independent check (they agree to 1e-7). The physics once, in twopool.jl (the generator, a
+   independent check (they agree to 1e-7). The physics once, in blochmcconnell.jl (the generator, a
    pulse's map); the ODE model, first `QMTODE`, merged into it. What the excitation changes, at
    10°: MTR lower by up to 0.006, and the PSR fitted with the instant excitation 2.5% low
-   (bench/qmt/mamt_excitation.jl). With it (the owner, 2026-11-29): the
+   (bench/magnetizationtransfer/mamt_excitation.jl). With it (the owner, 2026-11-29): the
    instant excitation with the bound pool's saturation by it (`instant = true`, Sm from Graham's
-   rate); `superlorentzianextrapolated` as qMRLab's (the name final). Measured (bench/qmt/pulsed_fits.jl; design.md item 6, "The excitation instantaneous
+   rate); `superlorentzianextrapolated` as qMRLab's (the name final). Measured (bench/magnetizationtransfer/pulsed_fits.jl; design.md item 6, "The excitation instantaneous
    with its saturation ..."): instant + Sm within 0.4% of the played PSR to 10° (1.3% at 30°);
    with Graham's rate from a table and the excitation merged to 20 µs (built), a fit a voxel,
    played 7.2 ms, instant + Sm 2.4 ms, a brain on 32 threads 15 and 5 min; shaped MT pulses as
@@ -80,7 +80,7 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    Sled & Pike's model for shaped MT pulses, **built** (`QMTSledPike`; design.md item 6, "Sled &
    Pike's model ..."): PSR within 0.3% of QMTMAMT played for a Gaussian MT pulse; the RF solver
    `MatrixExponential()`. The lab's protocol (design.md item 6, "The lab's protocol, a whole
-   brain"; bench/qmt/brain_pulsed.jl): a brain of 262,000 voxels in 24 s with QMTSledPike on 4
+   brain"; bench/magnetizationtransfer/brain_pulsed.jl): a brain of 262,000 voxels in 24 s with QMTSledPike on 4
    threads, QMTMAMT 7.5-9.3 h. Next: the lab's protocol's crlb with the maps' errors; the
    protocol optimisation; QMTMAMT's shaped-pulse speed (open); the scanner's pulses as samples;
    Sled & Pike against qMRLab or the lab's MATLAB; benchmark B (MRIgeneralizedBloch.jl) for the bound pool

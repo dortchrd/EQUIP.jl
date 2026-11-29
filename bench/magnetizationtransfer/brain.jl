@@ -10,7 +10,7 @@
 #              powers, and one without); SNR 100 in the image without the MT pulse (snr = 800
 #              relative to M0f); R1obs a map
 #   QMTSIR, QMTSIREqualR1: Dortch 2018's 5-point scheme, SNR 200 (relative to M0f)
-#   julia -t 4 --project=test bench/qmt/brain.jl
+#   julia -t 4 --project=test bench/magnetizationtransfer/brain.jl
 using EQUIP, Random, Statistics, Printf, LinearAlgebra, StaticArrays
 N = round(Int, 128 * 128 * 60 * 0.3)
 u(rng, a, b) = a .+ (b - a) .* rand(rng, N)

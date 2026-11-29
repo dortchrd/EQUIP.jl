@@ -90,8 +90,9 @@ dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directio
 `DiffusionDirections`, `checkencoding` (directions.jl); for qMT the lineshapes `lorentzian`,
 `gaussian`, `superlorentzian` (lineshapes.jl), `RFPulse`, `blockpulse`, the stock shapes
 `gaussianpulse` and `sincpulse` (qMRLab's, on a 5-µs raster), `inversionefficiency`,
-`saturationefficiency` (pulses.jl), and `_expm2`, the 2×2 matrix exponential in closed form
-(twopool.jl).
+`saturationefficiency` (pulses.jl), `_expm2`, the 2×2 matrix exponential in closed form, for
+the recoveries between pulses (longitudinal.jl), and the Bloch–McConnell generator and a pulse's
+map, `_twopoolgenerator` and `_pulsemap` (blochmcconnell.jl).
 
 ## Built-in models
 
@@ -107,17 +108,17 @@ dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directio
 | | `StickZeppelin`, `StickZeppelinBall`, `BallStick` | diffusion/multicompartment.jl | main |
 | | `NODDI`, `NODDIConvolved`, `BinghamNODDI`, `BinghamNODDIConvolved` | diffusion/noddi.jl | main |
 | | `IVIM` | diffusion/ivim.jl | main |
-| qMT | `QMTSIR`, `QMTSIREqualR1` (selective inversion recovery) | qmt/qmt_sir.jl | main |
-| | `QMTCW` (CW saturation; holds the family's parameters and R1f tie) | qmt/qmt_cw.jl | main |
-| | `QMTYarnykh`, `QMTRamani` (pulsed MT with SPGR) | qmt/qmt_spgr.jl | main |
-| | `QMTSledPike` (Sled & Pike: the free pool's instantaneous saturation Sf, from per-image tables for a shaped pulse; the macromolecular pool's rectangular pulse) | qmt/qmt_spgr.jl | main |
-| | `QMTMAMT` (MAMT: the two-pool Bloch equations through the MT pulse; the excitation played by default, or instant with `excitation = nothing`; two RF solvers, `solver = MatrixExponential()` the pulses' segments, or SciML's ODE solvers; Its operators in qmt/twopool.jl (the generator, `_pulsemap`) and qmt/pulses.jl (the excitation's spectrum, Graham's rate)) | qmt/qmt_spgr.jl | main |
+| qMT | `QMTSIR`, `QMTSIREqualR1` (selective inversion recovery) | magnetizationtransfer/sir.jl | main |
+| | `QMTCW` (CW saturation; holds the family's parameters and R1f tie) | magnetizationtransfer/cw.jl | main |
+| | `QMTYarnykh`, `QMTRamani` (pulsed MT with SPGR) | magnetizationtransfer/spgr.jl | main |
+| | `QMTSledPike` (Sled & Pike: the free pool's instantaneous saturation Sf, from per-image tables for a shaped pulse; the macromolecular pool's rectangular pulse) | magnetizationtransfer/spgr.jl | main |
+| | `QMTMAMT` (MAMT: the two-pool Bloch equations through the MT pulse; the excitation played by default, or instant with `excitation = nothing`; two RF solvers, `solver = MatrixExponential()` the pulses' segments, or SciML's ODE solvers; its RF operators beside it (the generator, `_pulsemap`), the recoveries in magnetizationtransfer/longitudinal.jl, the excitation's spectrum and Graham's rate in magnetizationtransfer/pulses.jl) | magnetizationtransfer/blochmcconnell.jl | main |
 | noise | `RicianMean(m)` (any model's Rician mean) | rician.jl | main |
 
 Time and rate forms are separate types (`T2Decay` calls `R2Decay`'s signal). The pulsed-MT models
 share one acquisition constructor (`_pulsedspgr`) and take Henkelman's parameters by delegation
 (`parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`). MTR is a calculation, not a
-model: `mtr(S, Sref)` and `mtr(y; reference)` in qmt/mtr.jl (the fuller version archived in
+model: `mtr(S, Sref)` and `mtr(y; reference)` in magnetizationtransfer/mtr.jl (the fuller version archived in
 `experiments`). Tissue presets (`TISSUES`, e.g.
 `SIR_WM_I`, `DKI_WM`) and protocols (`SIR_5POINT`, `SMT_PROTOCOLS`) are in src/sim/tissues.jl and
 the model files. The command line (`equip fit`) covers the relaxometry, diffusion (not SMT) and SIR models,
@@ -131,7 +132,7 @@ not the CW or pulsed-MT ones, nor MTR (cli/src/models.jl).
 - **ext/EQUIPMATExt.jl**: only a precompile workload for .mat files (StaticArrays invalidates
   MRImages' own; design.md, "MRImages").
 - **ext/EQUIPSciMLBaseExt.jl**: the ODE solve, `_odesolve`, for QMTMAMT's
-  `solver = Tsit5()` (the physics in qmt/twopool.jl); loaded with any of SciML's solvers
+  `solver = Tsit5()` (the physics in magnetizationtransfer/blochmcconnell.jl); loaded with any of SciML's solvers
   (`using OrdinaryDiffEqTsit5`), so EQUIP does not depend on SciML.
 - **cli/**: the `equip` command (package EQUIPCLI, cli/bin/equip): `fit`, `crlb`, `montecarlo`,
   `design`, `info`; MAT loaded only when a command names a .mat file.
@@ -142,7 +143,7 @@ not the CW or pulsed-MT ones, nor MTR (cli/src/models.jl).
   played TR by TR, MAMT by RK4, Gauss–Legendre nodes) and the groups unit/, integration/,
   validation/ (runtests.jl's `GROUPS`; CLAUDE.md has the commands and the rules).
 - **bench/**: speed.jl (the main paths), solvers.jl (against other packages, its own
-  environment), and studies by area (bench/qmt/, bench/noddi/, bench/simd/, ...), each with its
+  environment), and studies by area (bench/magnetizationtransfer/, bench/noddi/, bench/simd/, ...), each with its
   measurements in its header and in design.md. **examples/**: one script per part, runnable.
 
 ## Rules the code keeps
@@ -184,7 +185,7 @@ regression value, not a check (CLAUDE.md, Tests).
 | QMTSIR closed form (Li et al. 2010) | 1e-14 (random values 1e-10) | the matrix form (Dortch 2018, Eq. 1), RK4 3e-13 |
 | QMTYarnykh | 7e-15; 1e-12 | the lab's MATLAB; the sequence played TR by TR |
 | QMTCW (closed form) | 1e-12 | the two-pool linear system |
-| QMTMAMT (5×5 exponentials) | 3.8e-13 (a block), 7.3e-14 (64 segments); CW limit 2e-13 | SciML's Vern9 at 1e-13 (bench/qmt/mamt_ode.jl); Henkelman's form |
+| QMTMAMT (5×5 exponentials) | 3.8e-13 (a block), 7.3e-14 (64 segments); CW limit 2e-13 | SciML's Vern9 at 1e-13 (bench/magnetizationtransfer/mamt_ode.jl); Henkelman's form |
 | a smooth MT pulse in K segments | O(τ²); spikes where an offset is near a multiple of 1/τ; under 1e-6 with 1/τ ≥ 2× the largest offset | the continuous pulse by Vern9 |
 | StaticArrays' 5×5 `exp` at large \|Hτ\| | 5e-15 (1 kHz) to 2.5e-13 (100 kHz) | BigFloat |
 | Rician functions (Chebyshev Bessel fits, src/models/rician.jl) | 3e-14 | `besselix` (AMOS) |
@@ -199,20 +200,20 @@ of the bound pool is neglected in all pulsed models; ideal spoiling.
 
 Measured in cloud containers, which vary 10–25% run to run: compare rows within one run, not
 across sessions. No baseline file is stored yet (roadmap item 21); `bench/speed.jl` prints the
-main paths' times (about 1–2 minutes), bench/qmt/speed.jl the qMT models'.
+main paths' times (about 1–2 minutes), bench/magnetizationtransfer/speed.jl the qMT models'.
 
 | what | time | source |
 |---|---|---|
 | one voxel: QMTSIR 4-point | 0.41 µs a voxel on 4 threads | design.md, "Batching" |
 | one voxel: T1IR, T1MFA | 1.7, 0.7 µs (1 thread) | Performance notes |
 | 368k voxels, T2Decay 32 echoes / SIR 5-point | 0.16–0.19 s / 0.24 s on 4 threads | Performance notes |
-| whole brain, 294,912 voxels, 4 threads: DTI, DKI | 1.4 s, 10.0 s | bench/qmt/brain.jl (2026-11-26) |
+| whole brain, 294,912 voxels, 4 threads: DTI, DKI | 1.4 s, 10.0 s | bench/magnetizationtransfer/brain.jl (2026-11-26) |
 | … StickZeppelinBall, NODDI, NODDIConvolved | 3.2 s, 15.4 s, 30.6 s | same |
 | … BinghamNODDI, BinghamNODDIConvolved | 95 s, 177 s | same; bench/noddi/four_brain.jl |
-| … QMTSIR, QMTSIREqualR1 | 0.18 s, 0.13 s | bench/qmt/speed.jl (2026-11-27) |
+| … QMTSIR, QMTSIREqualR1 | 0.18 s, 0.13 s | bench/magnetizationtransfer/speed.jl (2026-11-27) |
 | … QMTYarnykh, QMTRamani, QMTCW (13 images) | 2.2 s, 0.9 s, 0.85 s | same |
-| the lab's pulsed-MT protocol, 262,104 voxels, 4 threads (11 images, 25-ms Gaussian) | QMTYarnykh 4.0 s, QMTRamani 1.5 s, QMTSledPike 24 s, QMTMAMT 7.5–9.3 h (pulse at 25 µs) | bench/qmt/brain_pulsed.jl (2026-11-29) |
-| QMTMAMT, one signal (7 images) | the excitation instant: 6.2 µs a block, 231 µs 64 segments; a fit's Jacobian 121 µs and 1.8 ms (against Tsit5: 37–870× faster). Played (the default): 0.20 ms a 4-image signal, 1.1 ms a Jacobian (bench/qmt/mamt_excitation.jl) | bench/qmt/mamt_ode.jl (2026-11-28); against Yarnykh's: status.md, next step 2 |
+| the lab's pulsed-MT protocol, 262,104 voxels, 4 threads (11 images, 25-ms Gaussian) | QMTYarnykh 4.0 s, QMTRamani 1.5 s, QMTSledPike 24 s, QMTMAMT 7.5–9.3 h (pulse at 25 µs) | bench/magnetizationtransfer/brain_pulsed.jl (2026-11-29) |
+| QMTMAMT, one signal (7 images) | the excitation instant: 6.2 µs a block, 231 µs 64 segments; a fit's Jacobian 121 µs and 1.8 ms (against Tsit5: 37–870× faster). Played (the default): 0.20 ms a 4-image signal, 1.1 ms a Jacobian (bench/magnetizationtransfer/mamt_excitation.jl) | bench/magnetizationtransfer/mamt_ode.jl (2026-11-28); against Yarnykh's: status.md, next step 2 |
 | against other solvers (4-point SIR, 4 threads, µs a voxel) | EQUIP 0.94, NonlinearSolve TrustRegion 3.5, LsqFit 18, NonlinearSolve LM 155 | bench/solvers.jl |
 | solver size | P = 7: 2.4 µs, P = 22: 64 µs, P = 28: 74 µs a fit | Performance notes |
 | precompiling EQUIP / first calls after | 65 s / under 0.3 s | src/precompile.jl |

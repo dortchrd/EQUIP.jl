@@ -1,7 +1,7 @@
 # The qMT models' speed: one signal (plain numbers, and a fit's dual numbers, 5 partials), one
 # voxel's fit (one thread), a whole brain (294,912 voxels, threads as started); for comparing
 # versions of the code (docs/design.md, item 6). Each fits data it made, tissue varied.
-#   julia -t 4 --project=test bench/qmt/speed.jl
+#   julia -t 4 --project=test bench/magnetizationtransfer/speed.jl
 using EQUIP, ForwardDiff, Random, Printf
 const D = ForwardDiff.Dual{Nothing}
 off = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]

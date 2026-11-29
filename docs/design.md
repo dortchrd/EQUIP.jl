@@ -269,7 +269,7 @@ Decisions behind this:
   `R2Decay`, `ADCDecay`, `QMTSIR` (as qMRLab does with `vfa_t1`, `mono_t2`, `qmt_sirfse`). Tab
   completion then groups models by quantity, rate versions read the same way (`R1IR`, `R2Decay`), and new methods fit in (`QMTSPGR`).
   Acronyms stay upper case, as in Base (`QRCompactWY`). Files are grouped by area:
-  `src/models/relaxometry/`, `diffusion/`, `qmt/`.
+  `src/models/relaxometry/`, `diffusion/`, `magnetizationtransfer/` (`qmt/` until 2026-11-29).
 - **Standard function names are shared, not redefined.** `fit`, `fit!` and `nobs` are StatsAPI's
   functions (the interface behind StatsBase, GLM, Distributions) and `init` is CommonSolve's
   (SciML). We add methods for our types, so loading those packages alongside causes no clash.
@@ -759,7 +759,7 @@ src/
                        builtin.jl (includes), then one folder per area:
     relaxometry/       T1IR, T1SR, T1MFA, T2Decay (+ R1/R2 and offset versions), T2BiexpDecay
     diffusion/         ADCDecay, ADCKurtosis
-    qmt/               QMTSIR
+    magnetizationtransfer/ QMTSIR
   fit/                 levmar.jl (solver), setup.jl (roles -> FitSpec), result.jl
                        (FitResult), starts.jl (starting values: :data, BestOf, :scale),
                        cache.jl (init: the cache), voxel.jl (one voxel: fit!, and fit for a
@@ -6396,7 +6396,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        b = PSR·(Sf − Sm)/(1 + PSR) (the factored form and a, b: the owner's): inversion
        recovery whose inversion efficiency a + b·E_k relaxes from Sf toward a at rate k. Three
        exponentials an observation, no square root. The derivation is in the code's comments
-       (src/models/qmt/qmt_sir.jl).
+       (src/models/magnetizationtransfer/sir.jl).
      - **Decisions.** Both models kept: `QMTSIR` for R1m ≠ R1f and Mz left by the readout. The
        name (the owner, 2026-11-21: "rename it QMTSIREqualR1", after `QMTSIRSimple`: "not sure
        i love"): quantity, method, then the variant, as `T1IRTD`, `T2DecayOffset`, naming the
@@ -6480,7 +6480,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
      it via Gaussian but SL prob better. We do Gaussian for now because Sm requires other
      assumptions"). Reviewed first, the lab's MATLAB (the owner: "dont take as gospel - could be
      better ways"): `absorptionLineShape.m` and `yarnykh_pulseMT.m` (A. Smith, 2013).
-     - **Lineshapes**, src/models/qmt/lineshapes.jl, exported: `lorentzian(T2, Δ)`,
+     - **Lineshapes**, src/models/magnetizationtransfer/lineshapes.jl, exported: `lorentzian(T2, Δ)`,
        `gaussian(T2, Δ)`, `superlorentzian(T2, Δ)`, g in s for Δ in Hz, ∫ g d(2πΔ) = 1, so a
        pool's saturation rate is W = π·ω1²·g(Δ) (as the MATLAB's). Functions, so a model holds its
        lineshape as a value (`lineshape = superlorentzian`), lowercase as the compartments.
@@ -6504,7 +6504,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        but 2001 exponentials a value. Its on-resonance variant (computed beyond 1.5 kHz, splined
        inside; Gloor et al., MRM 2008) is to come, with bSSFP or the excitation's saturation; SIR
        uses the Gaussian, finite on resonance (the owner, above).
-     - **Pulses**, src/models/qmt/pulses.jl, exported: `RFPulse(flip, phase, duration)`, segments
+     - **Pulses**, src/models/magnetizationtransfer/pulses.jl, exported: `RFPulse(flip, phase, duration)`, segments
        of constant amplitude (flip and phase in degrees, as EQUIP's flip angles; durations per
        segment or the whole, split evenly: a shaped pulse's samples), `blockpulse(flip, duration)`;
        `inversionefficiency(pulse; B1, Δ)`, the free pool's Mz/M0 after it (Sf), rotations about
@@ -6535,7 +6535,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        observed R1 as a tie (R1f = R1obs − kfm·(R1m − R1obs)/(R1m + kmf − R1obs), the slow
        eigenvalue's, Sled & Pike's); then the names (next bullet).
    - **Built: `QMTSPGRYarnykh`, pulsed MT with SPGR** (branch `pulsedmt-proto`, 2026-11-26, step 2
-     of 3; src/models/qmt/twopool.jl and qmt_spgr.jl). The owner's choices: the MT pulse in
+     of 3; src/models/magnetizationtransfer/longitudinal.jl and spgr.jl). The owner's choices: the MT pulse in
      "Both" forms (its power-equivalent amplitude `B1e` (µT) and `tm`, as the MATLAB; or its shape,
      an `RFPulse`, and a nominal flip angle per image, `mtflip`, from which B1e = (mtflip/net
      flip)·√(∫ω1²dt/tm)/γ), the name `QMTSPGRYarnykh` (the approximation named from the start, so
@@ -6578,7 +6578,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        the images are M0f·sin α·Mzf (an eighth of M0f at 10°), so snr = 800 gives the MT-off
        image an SNR of 100 (snr = 100 had given 12, and PSR's SD 55%).
      - **A whole brain against the diffusion models** (the owner, 2026-11-26: "Compare speed to whole
-       brain for diffusion above on 4 threads"; bench/qmt/brain.jl: 294,912 voxels, 4 threads, one
+       brain for diffusion above on 4 threads"; bench/magnetizationtransfer/brain.jl: 294,912 voxels, 4 threads, one
        session, tissue varied, Rician noise, default starts, the best of two timings):
 
        | model | images | free | whole brain | µs a voxel, one thread | iterations | converged |
@@ -6612,7 +6612,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        Ramani et al. 2002's continuous-wave power equivalent (Henkelman's CW steady state at the
        pulse's mean power) is the same idea. In EQUIP's terms, generally (R1m ≠ R1f, the free
        pool saturated too): 0 = (A − s·W + diag(ln cos α, 0)/TR)·M + R1·M0, one 2×2 solve an image,
-       no exponential. Measured (bench/qmt/averaged.jl): under Yarnykh's assumptions it gives his
+       no exponential. Measured (bench/magnetizationtransfer/averaged.jl): under Yarnykh's assumptions it gives his
        P/Q ratio within 1e-2 (the published form simplifies further, R1 against k/f, as their
        Eq. 6); against the exact model on the 13-image protocol, white matter, the MT images over
        the MT-off one differ by 0.55%, 1.57% and 3.45% at kmf 10, 20 and 40 (kmf·TR is not small),
@@ -6636,8 +6636,8 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        the plain signal: the exponentials are dearer on dual numbers).
      - **Built: Henkelman's continuous-wave model and Ramani's approximation** (the owner,
        2026-11-27: "Ramani's continuous-wave approx model, and henkelman model for cw - which are
-       more or less the same"; branch `cwmt-proto`, src/models/qmt/qmt_cw.jl). One formula, the
-       steady state under constant saturation (twopool.jl's `_saturatedsteadystate`):
+       more or less the same"; branch `cwmt-proto`, src/models/magnetizationtransfer/cw.jl). One formula, the
+       steady state under constant saturation (longitudinal.jl's `_saturatedsteadystate`):
        `QMTCWHenkelman(; offset, B1cw)` for CW irradiation (Henkelman et al., MRM 1993),
        `QMTSPGRRamani` for pulsed SPGR with the MT pulse's power averaged over TR (the CWPE,
        ω1² = (tm/TR)·ω1e²) and the excitations left out (Ramani et al., MRI 2002;20:721), its
@@ -6647,7 +6647,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        resonance, and for the free pool alone the Lorentzian rate gives the Bloch equations' own
        steady state exactly (exchange acts on Mz alone, so with two pools too). Checked: against
        Henkelman's closed form written out (1e-12), the Bloch steady state at PSR = 0 (1e-12), and
-       Ramani's as Henkelman's at the CWPE amplitude. Measured (bench/qmt/ramani.jl), Ramani's
+       Ramani's as Henkelman's at the CWPE amplitude. Measured (bench/magnetizationtransfer/ramani.jl), Ramani's
        fitted to Yarnykh's noise-free signals, white matter, the 13-image protocol:
 
        | excitation | kmf | PSR bias | kmf bias | T2m bias | T2f bias |
@@ -6661,7 +6661,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
 
        The excitation left out is the error: it acts on the free pool as a loss of about
        −ln(cos α)/TR (0.51 s⁻¹ at 10°, TR 30 ms, against R1f ≈ 1.1; 0.13 at 5°). With it in, as a
-       rate (Yarnykh's simplified form, bench/qmt/averaged.jl, above), the bias was +1.5 to +1.8% in
+       rate (Yarnykh's simplified form, bench/magnetizationtransfer/averaged.jl, above), the bias was +1.5 to +1.8% in
        PSR. Precision, the same image noise (MT-off SNR 100; Ramani's images lack the sin α
        factor, so its snr is 100 where Yarnykh's is 800): PSR SD 6.8% against 6.9%, kmf 13.6%
        against 14.3%. Speed: one signal 0.59 against 1.17 µs, one voxel's fit 9.5 against 29.1 µs,
@@ -6675,7 +6675,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        once: Mzf/M0f = [kfm·R1m + R1f·(R1m + kmf + Wm)] / [kfm·(R1m + Wm) + (R1f + Wf)·(R1m + kmf +
        Wm)]. Equal to the solve to rounding (signals 4.5e-16, Jacobians 4.2e-15 a column), and
        exact on the image without the MT pulse (1, derivatives 0, where the solve left 1e-13).
-       Measured (bench/qmt/cw_form.jl, 13 images, the best of three alternating runs; ±10–20% run
+       Measured (bench/magnetizationtransfer/cw_form.jl, 13 images, the best of three alternating runs; ±10–20% run
        to run): as written by Henkelman, three divisions, a fit's signal (dual numbers, 5
        partials) 1.5× the solve's (1203 against 817 ns), a whole brain 1.08 against 0.77 s (each
        division of duals is the quotient rule for every partial); with one, plain signals the same
@@ -6698,7 +6698,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        a function); `_pulsedspgr`, the acquisition two models share; `_b1eperdegree`, the pulse's
        scale, in the constructor. Every qMT model's signal and Jacobian bit for bit, both
        precisions, with and without the SIR pulse; the speed unchanged (the helpers were inlined by
-       the compiler before). Measured (the owner: "and benchmark these changes"; bench/qmt/speed.jl,
+       the compiler before). Measured (the owner: "and benchmark these changes"; bench/magnetizationtransfer/speed.jl,
        against 008ed13, the best of two alternating runs; helpers → inlined): one signal, a fit's
        dual-number signal, one voxel's fit and a whole brain within the noise for every qMT model
        (QMTSIR 0.18 → 0.18 s a brain, with its pulse 0.17 → 0.17, QMTSIREqualR1 0.14 → 0.13,
@@ -6718,8 +6718,8 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        cw file? ... i would say the cw henkelman is the mother model if you will and the two spgr
        approx and other should inherit from it rather than using yarnykh"). The two-pool model
        under saturation is the physics the pulsed models approximate, so it holds what they
-       share: qmt_cw.jl has `QMTCWHenkelman` with the parameter table (free, fixed, bounds,
-       starts), the R1f tie `_r1ffromobserved` and γ; qmt_spgr.jl has both pulsed models,
+       share: cw.jl has `QMTCWHenkelman` with the parameter table (free, fixed, bounds,
+       starts), the R1f tie `_r1ffromobserved` and γ; spgr.jl has both pulsed models,
        `QMTSPGRYarnykh` and `QMTSPGRRamani` (one acquisition, `_pulsedspgr`), each with
        `parameters(::Type{<:...}) = parameters(QMTCWHenkelman)`. Julia has no subclasses of a
        concrete type (a struct cannot extend another), so "inherits" is this delegation: one
@@ -6741,7 +6741,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        complex eigenvalues has none as simple. Not used: MRIgeneralizedBloch.jl (Assländer et
        al., MIT; its fast linear approximation takes rectangular pulses only, its derivatives are
        its own, not ForwardDiff, and it depends on DifferentialEquations, DelayDiffEq, ApproxFun
-       and more). Verified (bench/qmt/mamt_rk4.jl) against an RK4 integration of Eqs. 1a-1d (no
+       and more). Verified (bench/magnetizationtransfer/mamt_rk4.jl) against an RK4 integration of Eqs. 1a-1d (no
        exponential): 3.6e-10 (block), 6.3e-13 (a 64-segment Gaussian). Yarnykh's signal against
        it (white matter, 12-ms block, TR 30 ms, 10°): +20% and +79% at 1 kHz (4 and 8 µT), +9%
        and +5% at 2 kHz, +2% and +4% at 5 kHz, +0.6% and +1.6% at 10 kHz, under 0.1% from 50 kHz;
@@ -6785,7 +6785,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        `_MT_NAMEHINTS` and the `_namehint` hook removed: the conventions are a table in the
        guide's "qMT's names".
      - **MAMT against SciML's ODE solvers** (2026-11-28, validation stage 2; the owner: "we need
-       to benchmark against ode solvers (this is where Julia shines ...)"; bench/qmt/mamt_ode.jl,
+       to benchmark against ode solvers (this is where Julia shines ...)"; bench/magnetizationtransfer/mamt_ode.jl,
        its environment bench/'s, so OrdinaryDiffEq is not EQUIP's dependency). The same equations
        solved by Vern9 at 1e-13: MAMT within 3.8e-13 (a block) and 7.3e-14 (64 segments), exact to
        rounding. A continuous Gaussian against MAMT with K segments: O(τ²), but spikes where an
@@ -6837,7 +6837,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        1e-8; the Ernst equation as the excitation shortens, the difference the free pool's
        relaxation during it, proportional to its duration (−2.05e-5 for 2 µs, about −R2f·Te/2);
        the Jacobian against central differences; not in `CASES` (the solver allocates, and
-       Float32 is not for its tolerances). Measured (bench/qmt/mamt_excitation.jl, 2026-11-29; white matter,
+       Float32 is not for its tolerances). Measured (bench/magnetizationtransfer/mamt_excitation.jl, 2026-11-29; white matter,
        1-20 kHz at 3 and 6 µT and an image without the MT pulse, 12-ms block, TR 30 ms, the default
        excitation at 10°): its signals 1.1-2.5% below QMTMAMT's, in two parts. The free pool's
        relaxation during the pulse, 1.2% in every image: its transverse magnetization decays from
@@ -6881,7 +6881,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        1.7e-11 (a block excitation), 9.9e-8 (the default sinc: held samples against QMTODE's
        interpolation); the Jacobian with B1 and B0 free against central differences. Fitted to
        QMTODE's signals it recovers the truth (all within 0.05%), where the instant one gives PSR
-       −2.5%. Speed (bench/qmt/mamt_excitation.jl, 4 images, a block MT pulse): 0.20 ms a signal, 1.1 ms a
+       −2.5%. Speed (bench/magnetizationtransfer/mamt_excitation.jl, 4 images, a block MT pulse): 0.20 ms a signal, 1.1 ms a
        Jacobian: 39× and 13× QMTODE's at its tolerance 1e-10, about 50× the instant QMTMAMT's
        (Graham's rate 0.10 ms of it, the excitation's 200 exponentials about 0.08 ms). Measured with it:
        - the segments' length (the owner: "note they use 50us for MT pulse. may need to be shorter
@@ -6889,7 +6889,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
          through Graham's rate (the held segments' spectral copies at multiples of 1/τ, inside
          the super-Lorentzian's width at 50 µs: the rate 0.7% low); the free pool's part 8.5e-6 at
          50 µs. The MT pulse: 25 µs within 7.7e-7, 50 µs (Portnoy & Stanisz's) 1.6e-3 at 20 kHz,
-         its 1/τ, where the spectral copy saturates the free pool (bench/qmt/mamt_ode.jl's rule:
+         its 1/τ, where the spectral copy saturates the free pool (bench/magnetizationtransfer/mamt_ode.jl's rule:
          1/τ about twice the largest offset)
        - the steady state (the owner: "you have to iterate over TR until SS - how many do you need"):
          none are iterated; the TR's map on (Mzf, Mzm) is affine, the steady state its fixed point,
@@ -6929,7 +6929,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        QMTODE should actually be one model with a selectable RF solver"; then "yes"). QMTODE
        merged into QMTMAMT: `solver = nothing` (the default), each pulse as its constant-amplitude
        segments' exact 5×5 exponentials; `solver = Tsit5()` (any of SciML's, the extension), the
-       pulse as a continuous function, at `tol` (1e-10). The physics written once, in twopool.jl:
+       pulse as a continuous function, at `tol` (1e-10). The physics written once, in longitudinal.jl:
        the Bloch–McConnell generator, `_twopoolgenerator` (Eqs. 1a-1d, the RF's phase general),
        and a pulse's map from a spoiled state, `_pulsemap` (the state after it from Mzf = 1, from
        Mzm = 1 and from zero: a 4×3 matrix), by either method: the segments' product, or one ODE
@@ -6942,7 +6942,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        signals identical or within 3e-16 (one Float32 value, 2.7e-16: the cache's fused
        multiply-adds), their Jacobians within 2.6e-15 of each column's largest; the ODE's signals
        within 7.5e-10 of QMTODE's (both at 1e-10), Jacobians within 2e-9. Speed
-       (bench/qmt/mamt_excitation.jl, renamed from qmtode.jl): the segments unchanged; the ODE's
+       (bench/magnetizationtransfer/mamt_excitation.jl, renamed from qmtode.jl): the segments unchanged; the ODE's
        signal 1.7-1.9× faster (4 images, a block MT pulse 4.1 ms from 7.6, a 2400-sample Gaussian
        7.5 from 12.6), its Jacobian unchanged (14 and 22 ms: one solve of 12 states with dual
        numbers costs about three of 4). Tests: one testset, the two solvers against RK4 and each
@@ -6965,7 +6965,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        from the excitation field's type (a wrapper, `_InstantPulse`, for the instant one with its
        shape): played, instant + Sm, the free pool alone. Tested: no macromolecular pool, the free
        pool's instant excitation exactly; a shortening block converges to it at first order; the
-       default sinc leaves a nearly uniform −1.2% (M0f's). Measured (bench/qmt/pulsed_fits.jl):
+       default sinc leaves a nearly uniform −1.2% (M0f's). Measured (bench/magnetizationtransfer/pulsed_fits.jl):
        - PSR's bias fitting each model to the played signals (noise-free, R1f fixed; FA 5-30°,
          TR 20-50 ms, excitation 0.5-2 ms): instant + Sm +0.05 to +1.26% (within 0.4% to 10°),
          the free pool's instant −0.07 to −27%, Yarnykh −16 to −49% with offsets from 1 kHz and
@@ -6994,7 +6994,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
          B0 = ±500 Hz, where the table's error had plateaued at 1.5e-5 whatever its degree. The
          excitation's samples merged for the segments, groups of at most 20 µs (their mean;
          `_mergefactor`): 1.75e-6 from the samples' own at 10°, 7.6e-6 at 30°; the ODE plays the
-         samples. A fit a voxel (bench/qmt/pulsed_fits.jl): instant + Sm 7.5 to 2.4 ms, played
+         samples. A fit a voxel (bench/magnetizationtransfer/pulsed_fits.jl): instant + Sm 7.5 to 2.4 ms, played
          25 to 7.2 ms; 4 million voxels on 32 threads, 5 and 15 min
      - **Sled & Pike's model, `QMTSledPike`, and the RF solver's name** (2026-11-29,
        `qmtode-proto`; the owner: "start with Sled & Pike", then "1 center ok, 2 instant + Sm, 3 ok,
@@ -7020,7 +7020,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        `inversionefficiency`'s Sf (1.6e-9); the FWHM against the Gaussian's analytic one (2.3e-6);
        against QMTMAMT (−0.75% at 1 kHz, under 5e-4 from 5 kHz, block); tables against Sf directly
        (2e-5 at 1 kHz); a moved image exactly direct; the Jacobian; CASES; fits through tables
-       allocation-free and inferred in both precisions. Measured (bench/qmt/pulsed_fits.jl): PSR
+       allocation-free and inferred in both precisions. Measured (bench/magnetizationtransfer/pulsed_fits.jl): PSR
        within 0.3% of QMTMAMT played for the Gaussian (kmf 1.6%), −0.18 to +0.92% for a block; a
        fit 2.3 ms a voxel for the Gaussian, 250× QMTMAMT's: a brain on 32 threads in 5 min. With
        it: the RF solver `solver = MatrixExponential()` (an exported singleton, the default;
@@ -7029,13 +7029,13 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        500° and 1000° and a reference, 11 images, the stock Gaussian MT pulse of 25 ms, 3 ms for a
        crusher, a 1-ms sinc excitation at 10°, TR 50 ms; R1 from VFA, B1 and B0 measured; "say we
        have whole brain - 128x128x40 with 40% inside mask ... your benchmarks above seemed slower
-       than our previous session"). bench/qmt/brain_pulsed.jl, 262,104 voxels, SNR 800 (about 100
+       than our previous session"). bench/magnetizationtransfer/brain_pulsed.jl, 262,104 voxels, SNR 800 (about 100
        in the images), 4 threads: QMTYarnykh 4.0 s, QMTRamani 1.5 s, QMTSledPike 24 s (3 s on 32
        threads; its model built in 4 s), QMTMAMT with the MT pulse at 25 µs 7.5-9.3 h (57-70 min
        on 32), at 5 µs 6 days (18 h on 32), the ODE solver 6 days. Why the earlier numbers looked
-       slow: bench/qmt/pulsed_fits.jl's A had SNR 100 against M0f, about 12 in the images, and
+       slow: bench/magnetizationtransfer/pulsed_fits.jl's A had SNR 100 against M0f, about 12 in the images, and
        27-35 iterations a fit, three times a realistic SNR's 7-11; and this container ran the
-       earlier session's bench/qmt/speed.jl 30% slower than its record, with main's code as fast as
+       earlier session's bench/magnetizationtransfer/speed.jl 30% slower than its record, with main's code as fast as
        this branch's (the machine, not the code). Built with it: Sf's and Graham's tables summed
        with the map dimensions (B1, B0: plain numbers in a fit) innermost, so only the fitted
        dimension's 11 or 17 terms run in dual numbers (QMTSledPike 849 to 370 µs a voxel), and Sf's
@@ -7060,7 +7060,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        50% of a signal in plain numbers (54 ns an image), 39% with a fit's dual numbers (127 ns).
        Built: a cache on the stack in `signal!` (up to 16 distinct offsets, then per image),
        signals and Jacobians bit for bit (four protocols, one past 16), nothing allocated.
-       Against main (bench/qmt/lineshape_cache.jl, in the archive; the best of two alternating
+       Against main (bench/magnetizationtransfer/lineshape_cache.jl, in the archive; the best of two alternating
        runs; this machine ±10–20% run to run):
 
        | protocol | one signal | one signal, dual | one voxel's fit | whole brain, 4 threads |
@@ -7082,7 +7082,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        "clean, readable forward models over marginal performance gains".
      - **How errors in the B1, B0 and R1obs maps propagate** (the owner, 2026-11-26: "things to
        consider before I forget is how errors in b1, bo, and r1obs propagate through these
-       models"; bench/qmt/maperrors.jl, crlb with the fit's value wrong: the noise-free fit's
+       models"; bench/magnetizationtransfer/maperrors.jl, crlb with the fit's value wrong: the noise-free fit's
        bias through the whole nonlinear fit; `uncertain` for the maps' SDs). QMTSPGRYarnykh, the
        13-image protocol, white matter (PSR 0.15, kmf 20, T2m 12 µs, R1obs 1.1), relative bias, %:
 
@@ -7155,7 +7155,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
          values correlate as V says (0.956 against 0.957); its SDs against crlb's: M0f within 3
          standard errors, PSR 5% above (as with independent inputs: crlb's first order against
          PSR's curvature in B1).
-       - **The joint fit, T1 and qMT together** (bench/qmt/joint_r1.jl: white matter, MT-off SNR
+       - **The joint fit, T1 and qMT together** (bench/magnetizationtransfer/joint_r1.jl: white matter, MT-off SNR
          100, the 13 MT images, VFA 3, 10, 20° at TR 15 ms; the same σ in every image). The R1
          map (R1MFA at R1 = 1.1): SD 4.2%, slope on B1 2.02% per 1% (R1 as B1²), and on two-pool
          data the single-pool fit reports 1.258 s⁻¹ for the slower rate 1.100 (+14.3%, the bias
@@ -7205,7 +7205,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
      paper's names to EQUIP's (Henkelman 1993, Sled & Pike 2001, Yarnykh 2002 and 2012, Gochberg
      & Gore, Li 2010, Dortch 2011 and 2018, qMRLab); a hint when a fit is given another
      convention's name (`F`: "EQUIP's pool size is PSR; MPF is derived").
-     - **Built (step 3, branch `pulsedmt-proto`, 2026-11-26)**, src/models/qmt/mtnames.jl: as
+     - **Built (step 3, branch `pulsedmt-proto`, 2026-11-26)**, src/models/magnetizationtransfer/mtnames.jl: as
        proposed, `derived` MPF = PSR/(1 + PSR) and kfm = kmf·PSR for QMTSIR, QMTSIREqualR1 and
        QMTSPGRYarnykh (maps beside the parameters', in crlb's and montecarlo's tables by the delta
        method); `fromderived` (`nominal(m; MPF = 0.13, kfm = 2.0)`: PSR = MPF/(1 − MPF),
@@ -9695,7 +9695,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
    An ordinary `MRIModel`, so `fit`, `crlb`, `montecarlo`, `leakage`, `uncertain` and protocol
    design take it unchanged; design then also divides the scan time between the sequences.
    - **Why**: measured for pulsed MT, where the VFA images already fit inside one model (item 6,
-     "The joint fit", bench/qmt/joint_r1.jl): PSR's RMSE 6.4% against 14.6% with an R1 map (no
+     "The joint fit", bench/magnetizationtransfer/joint_r1.jl): PSR's RMSE 6.4% against 14.6% with an R1 map (no
      map noise to propagate; no single-pool R1, 14% off on two-pool tissue; B1's error largely
      cancelling in PSR when the same B1 enters every part, Yarnykh's single-point argument).
      Joint models give the same to scans whose signal equations differ: SIR with VFA, MT-SPGR with

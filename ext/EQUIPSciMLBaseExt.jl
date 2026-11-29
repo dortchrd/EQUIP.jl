@@ -3,7 +3,7 @@
 # SciMLBase comes with OrdinaryDiffEq and its sub-packages, `using OrdinaryDiffEqTsit5`)
 #
 # QMTMAMT with `solver = Tsit5()` (or any of SciML's ODE algorithms) plays each RF pulse by
-# solving its Bloch–McConnell equations as an ODE (src/models/qmt/twopool.jl, `_pulsemap`, which
+# solving its Bloch–McConnell equations as an ODE (src/models/magnetizationtransfer/blochmcconnell.jl, `_pulsemap`, which
 # holds the physics); here only the solve, `_odesolve(solver, f, V0, T, tstops, tol)`: the state
 # after T seconds of dV/dt = f(V, nothing, t) from V0, out of place on a static vector, stepping
 # on `tstops`, only the end kept; dual numbers pass through (a fit's derivatives, crlb's). EQUIP

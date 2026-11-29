@@ -1,7 +1,7 @@
 # =================================================================================================
-# bench/qmt/brain_pulsed.jl: the lab's pulsed-MT protocol, a whole brain fitted by each model
+# bench/magnetizationtransfer/brain_pulsed.jl: the lab's pulsed-MT protocol, a whole brain fitted by each model
 #
-#     julia -t 4 --project=bench bench/qmt/brain_pulsed.jl          (about five minutes)
+#     julia -t 4 --project=bench bench/magnetizationtransfer/brain_pulsed.jl          (about five minutes)
 #
 # The protocol (the owner, 2026-11-29): MT offsets 1, 2, 4, 8, 16 kHz at nominal MT flip angles
 # 500° and 1000°, and a reference at 0° (11 images); EQUIP's stock Gaussian MT pulse, 25 ms (5 µs
@@ -12,8 +12,8 @@
 # The brain: 128 × 128 × 40 = 655,360 voxels, an ellipsoidal mask of 40% (262,144 voxels); the
 # tissue varied voxel to voxel (PSR 0.05-0.25, kmf 10-40 /s, T2f 20-80 ms, T2m 8-16 µs, R1obs
 # 0.6-1.4 /s, B1 0.8-1.2, B0 ±100 Hz); SNR 800 against M0f (about 100 in the reference image),
-# Rician noise, as bench/qmt/speed.jl. Each model fits data it made (its speed, not its bias:
-# bench/qmt/pulsed_fits.jl has that), 5 free parameters (PSR, kmf, T2f, T2m, M0f), from the
+# Rician noise, as bench/magnetizationtransfer/speed.jl. Each model fits data it made (its speed, not its bias:
+# bench/magnetizationtransfer/pulsed_fits.jl has that), 5 free parameters (PSR, kmf, T2f, T2m, M0f), from the
 # default start. The fast models fit the whole brain; the slow ones a subset, their time per voxel
 # scaled to 262,144 voxels (the voxels are independent: time ∝ voxels / threads).
 #
@@ -27,7 +27,7 @@
 #     0.51 s, 9.3 h, 70 min
 #   QMTMAMT, the MT pulse at 5 µs (5000 samples): instant + Sm and played 8.0 s, 6.1 days, 18 h;
 #     the ODE solver 7.6 s, 5.8 days, 17 h (stepping on the 5000 samples)
-# The same container ran bench/qmt/speed.jl (the earlier session's) 30% slower than its record,
+# The same container ran bench/magnetizationtransfer/speed.jl (the earlier session's) 30% slower than its record,
 # main's code as fast as this branch's: the machine, not the code
 # =================================================================================================
 

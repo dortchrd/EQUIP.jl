@@ -4,11 +4,11 @@
 #   QMTCW   CW off-resonance irradiation until the steady state (Henkelman et al., Magn
 #                    Reson Med 1993): the free pool's Mz in closed form
 #
-# The two-pool model under saturation, which the pulsed-MT models approximate (qmt_spgr.jl:
+# The two-pool model under saturation, which the pulsed-MT models approximate (spgr.jl:
 # Yarnykh's, Ramani's): its parameters, their roles and the R1f tie are defined here, and those
 # models take them as theirs.
 #
-# The steady state under constant saturation W = diag(Wf, Wm), (W − A)·Mss = R1·M0 (A twopool.jl's
+# The steady state under constant saturation W = diag(Wf, Wm), (W − A)·Mss = R1·M0 (A longitudinal.jl's
 # relaxation and exchange; Mss in units of M0f), with each pool's saturation rate W = π·ω1²·g(Δ),
 # g the free pool's Lorentzian (T2f) or the macromolecular pool's lineshape (T2m). Only the free
 # pool's Mz is needed, so the code writes it as Henkelman's closed form, with his R = kmf
@@ -35,7 +35,7 @@ Two-pool qMT under continuous-wave (CW) off-resonance saturation, at the steady 
 saturated by the irradiation at the rates π·ω1²·g(Δ) (the free pool's Lorentzian, the
 macromolecular pool's `lineshape`), the signal the free pool's Mz:
 
-    S = M0f·Mzf,   (W − A)·Mss = R1·M0   (twopool.jl: the steady state under constant saturation)
+    S = M0f·Mzf,   (W − A)·Mss = R1·M0   (longitudinal.jl: the steady state under constant saturation)
 
 equal to Henkelman's closed form (the free pool's Lorentzian in full, not only far from
 resonance). The two-pool model under saturation: the pulsed-MT models, [`QMTYarnykh`](@ref)
@@ -74,7 +74,7 @@ function QMTCW(; offset, B1cw, lineshape = superlorentzian)
 end
 
 # The parameters of the two-pool model under saturation, which the pulsed models take as theirs
-# (qmt_spgr.jl: `parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`, and Ramani's).
+# (spgr.jl: `parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`, and Ramani's).
 # Julia has no subclasses of a concrete type: a model "inherits" by delegating to this method.
 parameters(::Type{<:QMTCW}) = (
     PSR = Free(start = 0.15, lower = 0, upper = 1),
@@ -107,7 +107,7 @@ _r1ffromobserved(p) = p.R1obs - p.kmf * p.PSR * (p.R1m - p.R1obs) / (p.R1m + p.k
 #   Mzf/M0f = [kfm·R1m + R1f·(R1m + kmf + Wm)] / [kfm·(R1m + Wm) + (R1f + Wf)·(R1m + kmf + Wm)]
 #
 # (each division of dual numbers is the quotient rule for every partial: with three, as Henkelman
-# wrote it, a fit's signal was 1.5× the 2×2 solve's, bench/qmt/cw_form.jl). No saturation where
+# wrote it, a fit's signal was 1.5× the 2×2 solve's, bench/magnetizationtransfer/cw_form.jl). No saturation where
 # the amplitude is 0, whatever the lineshape gives at that offset: Mzf/M0f = 1.
 function signal!(out, m::QMTCW, p)
     (; offset, B1cw, lineshape) = m

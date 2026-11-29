@@ -403,7 +403,7 @@ end
     # the played excitation's samples merged for the segments, groups of at most 20 µs that divide
     # their number (200 of 5 µs: 4; 7 of 5 µs: none; 100 of 2 µs: 10)
     @test (EQUIP._mergefactor(200, 5e-6), EQUIP._mergefactor(7, 5e-6), EQUIP._mergefactor(100, 2e-6)) == (4, 1, 10)
-    # a pulse's map from a spoiled state (twopool.jl) by its two numerical methods, the segments'
+    # a pulse's map from a spoiled state (blochmcconnell.jl) by its two numerical methods, the segments'
     # exponentials and the ODE solver: a 12-ms block MT pulse at 6 µT, 5 kHz (one segment, so the
     # solver interpolates nothing); the 4×3 maps agree to the solver's tolerance
     r = (R2f = 25.0, R1f = 1.2, kfm = 3.0, kmf = 20.0, R1m = 1.0, PSR = 0.15)

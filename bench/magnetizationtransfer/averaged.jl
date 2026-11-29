@@ -1,6 +1,6 @@
 # The time-averaged (first order in TR) pulsed-MT SPGR form against the exact QMTYarnykh (docs/design.md,
 # item 6): excitation and MT pulse as continuous rates over TR, 0 = (A − s·W + ln(C)/TR)·M + R1·M0, s = tm/TR.
-#   julia --project=test bench/qmt/averaged.jl
+#   julia --project=test bench/magnetizationtransfer/averaged.jl
 using EQUIP, StaticArrays, LinearAlgebra, Printf, Random
 import EQUIP: MRIModel, parameters, signal!
 struct AvgSPGR{M} <: MRIModel

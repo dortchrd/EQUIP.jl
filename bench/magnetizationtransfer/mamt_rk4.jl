@@ -1,8 +1,8 @@
 # =================================================================================================
-# bench/qmt/mamt_rk4.jl: QMTMAMT (MAMT) against an independent RK4 integration of the
+# bench/magnetizationtransfer/mamt_rk4.jl: QMTMAMT (MAMT) against an independent RK4 integration of the
 # two-pool Bloch equations, and Yarnykh's model against it, offset by offset
 #
-#     julia --project=test bench/qmt/mamt_rk4.jl        (about a minute)
+#     julia --project=test bench/magnetizationtransfer/mamt_rk4.jl        (about a minute)
 #
 # The reference: Eqs. 1a-1d of Portnoy & Stanisz (MRM 2007) integrated by RK4 (2.5e-7 s steps
 # during the MT pulse), no matrix exponential; the TR's map on (Mzf, Mzm) from three starting

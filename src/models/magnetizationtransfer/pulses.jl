@@ -92,7 +92,7 @@ of MRI Pulse Sequences, 2004): `flip` the net flip angle (degrees, ∫ω1 dt), `
 - `raster`: the segments' duration, 5 µs by default (a scanner's RF raster is close to it). A
   model that plays the pulse segment by segment (`QMTMAMT`) takes one matrix exponential each:
   2400 for a 12-ms pulse at 5 µs. A coarser raster is as exact where its rate 1/raster is well
-  above the MT offsets (twice the largest: within 1e-6, bench/qmt/mamt_ode.jl).
+  above the MT offsets (twice the largest: within 1e-6, bench/magnetizationtransfer/mamt_ode.jl).
 
 ```julia
 p = gaussianpulse(500, 12e-3)                      # a 12-ms Gaussian MT pulse, 2400 segments
@@ -193,7 +193,7 @@ end
 # vectors of a model (whose vector fields are one value per image).
 #
 # The integral, the singularity subtracted: the super-Lorentzian is log-singular where Δ + f = 0,
-# so the grid's plain sum converges only as h (at 1/(32·T), 0.22% low; bench/qmt/mamt_excitation.jl).
+# so the grid's plain sum converges only as h (at 1/(32·T), 0.22% low; bench/magnetizationtransfer/mamt_excitation.jl).
 # With φ(x) = exp(−x²/2w²), w = 1/T, a bump at the singularity,
 #
 #   ∫ S(f)·g(Δ + f) df = ∫ [S(f) − (S(−Δ) + S′(−Δ)·x)·φ(x)]·g(x) df + S(−Δ)·∫ φ(x)·g(x) dx,
@@ -270,7 +270,7 @@ end
 # Graham's rate as a table, for one pulse and lineshape (a model's excitation): a Chebyshev series
 # in log T2 over 1-50 µs (T2m's bounds) and in Δ over ±500 Hz (a B0 map's usual range), degrees
 # 16 and 8, from 153 rates computed when the model is made (about 15 ms); within 1e-6 of the sum
-# above (itself within 1e-6), a microsecond a call against the sum's 0.1 ms (bench/qmt/
+# above (itself within 1e-6), a microsecond a call against the sum's 0.1 ms (bench/magnetizationtransfer/
 # pulsed_fits.jl: Graham's rate was half of a played excitation's signal). Outside its range, the
 # sum. Called as `g(T2, Δ)`; dual numbers pass through the polynomial.
 struct _GrahamTable{L}
@@ -315,4 +315,15 @@ function (g::_GrahamTable)(T2, Δ)
         d1, d2 = 2x * d1 - d2 + row(i), d1
     end
     return x * d1 - d2 + row(0)
+end
+
+# A pulse played as its samples (QMTMAMT's pulses, QMTSledPike's MT pulse and excitation): an
+# RFPulse of equal segments with real amplitudes (phases 0 or 180°)
+function _checkpulse(p, what, name)
+    p isa RFPulse || throw(ArgumentError("$name: the $what is an RFPulse, got $(typeof(p))"))
+    all(≈(p.duration[1]), p.duration) ||
+        throw(ArgumentError("$name: the $what's segments must be of equal duration"))
+    all(φ -> isapprox(mod(φ, 180), 0; atol = 1e-9), p.phase) ||
+        throw(ArgumentError("$name: the $what's phases must be 0 or 180° (a real amplitude)"))
+    return nothing
 end

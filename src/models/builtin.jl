@@ -108,11 +108,12 @@ include("diffusion/multicompartment.jl") # StickZeppelin, StickZeppelinBall, Bal
 include("diffusion/noddi.jl")           # NODDI, NODDIConvolved, BinghamNODDI, BinghamNODDIConvolved:
                                         #   sticks and a zeppelin dispersed (Watson, Bingham), a ball
 include("diffusion/ivim.jl")            # IVIM: perfusion and diffusion, the segmented start
-include("qmt/lineshapes.jl")             # absorption lineshapes: lorentzian, gaussian, superlorentzian
-include("qmt/pulses.jl")                 # RFPulse, blockpulse; inversionefficiency (Sf), saturationefficiency (Sm)
-include("qmt/qmt_sir.jl")               # QMTSIR: selective inversion recovery
-include("qmt/twopool.jl")                # the two-pool operators: the 2×2 exponential (recovery), the Bloch–McConnell generator, a pulse's map (segments or ODE)
-include("qmt/qmt_cw.jl")                 # QMTCW: two pools under CW saturation; the family's parameters
-include("qmt/qmt_spgr.jl")               # QMTYarnykh, QMTRamani, QMTMAMT: pulsed MT with SPGR, Henkelman's parameters
-include("qmt/mtnames.jl")                # the MT models' names: MPF derived; other conventions' names as hints
-include("qmt/mtr.jl")                    # MTR, calculated from images (not a model)
+include("magnetizationtransfer/lineshapes.jl")      # absorption lineshapes: lorentzian, gaussian, superlorentzian
+include("magnetizationtransfer/pulses.jl")          # RFPulse and stock shapes; inversionefficiency (Sf), saturationefficiency (Sm); Graham's rate
+include("magnetizationtransfer/longitudinal.jl")    # between pulses: the 2×2 recovery and saturation in closed form
+include("magnetizationtransfer/sir.jl")             # QMTSIR, QMTSIREqualR1: selective inversion recovery
+include("magnetizationtransfer/cw.jl")              # QMTCW: two pools under CW saturation; the family's parameters
+include("magnetizationtransfer/spgr.jl")            # QMTYarnykh, QMTRamani, QMTSledPike: pulsed MT with SPGR, approximations
+include("magnetizationtransfer/blochmcconnell.jl")  # the RF pulses (generator, segments or ODE) and QMTMAMT, the exact model
+include("magnetizationtransfer/mtnames.jl")         # the MT models' names: MPF derived
+include("magnetizationtransfer/mtr.jl")             # MTR, calculated from images (not a model)

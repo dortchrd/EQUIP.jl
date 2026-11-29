@@ -1,10 +1,10 @@
 # =================================================================================================
-# bench/qmt/mamt_excitation.jl: QMTMAMT's excitation played and its two RF solvers, the pulses'
+# bench/magnetizationtransfer/mamt_excitation.jl: QMTMAMT's excitation played and its two RF solvers, the pulses'
 # constant-amplitude segments (exact 5×5 exponentials, the default) and an ODE solver (SciML's
 # Tsit5): speed against the instant excitation and QMTYarnykh, where the time goes, what the
 # excitation changes, how fine its segments must be, and the steady state
 #
-#     julia -t 1 --project=bench bench/qmt/mamt_excitation.jl          (about two minutes)
+#     julia -t 1 --project=bench bench/magnetizationtransfer/mamt_excitation.jl          (about two minutes)
 #
 #   1. speed: one signal and one fit's Jacobian (5 free parameters), 4 images (1, 2, 5 kHz at
 #      6 µT and one without the MT pulse; a 12-ms MT pulse, a block and a 2400-sample Gaussian;
@@ -110,7 +110,7 @@ for Δ in (0.0, -30.0)
     end
     println()
 end
-# one pulse's map from a spoiled state (twopool.jl), by each solver (in a function: closures over
+# one pulse's map from a spoiled state (blochmcconnell.jl), by each solver (in a function: closures over
 # globals would not be type-stable, and would time dispatch, not the maps)
 function partstimes(ex, gp)
     rates = (R2f = 25.0, R1f = 1.2, kfm = 3.0, kmf = 20.0, R1m = 1.0, PSR = 0.15)

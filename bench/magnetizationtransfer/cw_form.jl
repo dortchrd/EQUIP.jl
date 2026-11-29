@@ -1,7 +1,7 @@
 # Henkelman's closed form against the 2×2 solve for the CW models' free pool (docs/design.md,
 # item 6): one signal (plain numbers; the dual numbers of a fit's Jacobian, 5 partials), one
 # voxel's fit (one thread), a whole brain (294,912 voxels, threads as started).
-#   julia -t 4 --project=test bench/qmt/cw_form.jl
+#   julia -t 4 --project=test bench/magnetizationtransfer/cw_form.jl
 using EQUIP, ForwardDiff, Random, Printf
 const D = ForwardDiff.Dual{Nothing}
 dual(x, i) = D(x, ntuple(k -> Float64(k == i), 5))

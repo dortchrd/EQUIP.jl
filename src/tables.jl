@@ -9,7 +9,7 @@
 # order h⁶·f⁽⁶⁾. For functions EQUIP needs often and cannot write in closed form, made once (when
 # EQUIP is precompiled) from their exact values and two derivatives, and only read after: the
 # Watson stick's kₗ(β) (models/diffusion/dispersion.jl) and the super-Lorentzian lineshape's
-# G(x) (models/qmt/lineshapes.jl). Each user checks its argument is inside the table and computes
+# G(x) (models/magnetizationtransfer/lineshapes.jl). Each user checks its argument is inside the table and computes
 # the function exactly outside it.
 #
 # Dual numbers (a fit's derivatives; crlb's nested ones) take the table's own chain rule: the

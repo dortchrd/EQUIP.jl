@@ -1,8 +1,8 @@
 # =================================================================================================
-# bench/qmt/pulsed_fits.jl: pulsed qMT fits, how long a voxel takes and how far the approximate
+# bench/magnetizationtransfer/pulsed_fits.jl: pulsed qMT fits, how long a voxel takes and how far the approximate
 # models are from the played one: is a whole brain practical, and what would make it faster
 #
-#     julia -t 4 --project=bench bench/qmt/pulsed_fits.jl          (about ten minutes)
+#     julia -t 4 --project=bench bench/magnetizationtransfer/pulsed_fits.jl          (about ten minutes)
 #
 #   A. a fit's time per voxel, by model and RF method: one thread (a voxel at a time, `fit!` on a
 #      cache) and every thread (`fit` on a dataset, EQUIP's threaded chunks), and 4 million voxels
@@ -11,7 +11,7 @@
 #      pulse, a block or a Gaussian (5 µs, 2400 samples; and at 25 µs, 480); white-matter voxels
 #      (PSR 0.08-0.2, kmf 15-25 /s, T2f 30-60 ms, T2m 10-14 µs, R1f 1.0-1.3 /s as a map), SNR 100
 #      against M0f (too low: about 12 in the images, 27-35 iterations a fit, three times a
-#      realistic SNR's; bench/qmt/brain_pulsed.jl, at SNR 800, has the realistic times);
+#      realistic SNR's; bench/magnetizationtransfer/brain_pulsed.jl, at SNR 800, has the realistic times);
 #      5 free parameters (PSR, kmf, T2f, T2m, M0f)
 #   B. where the approximations break down: QMTYarnykh, QMTRamani, QMTMAMT with the excitation
 #      instant (free pool alone) and instant with its saturation of the macromolecular pool

@@ -6,7 +6,7 @@
 #             and the single-pool fit's bias on two-pool data (R1MFA on QMTYarnykh's MT-off
 #             images: R1obs is not the two pools' slower rate)
 #   joint:    the same flip-angle images in the MT model (MT pulse off), R1f fitted, no R1obs
-#   julia --project=test bench/qmt/joint_r1.jl
+#   julia --project=test bench/magnetizationtransfer/joint_r1.jl
 using EQUIP, Printf
 off = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
 mt = (offset = [off; off; 0.0], B1e = [fill(4.0, 6); fill(8.0, 6); 0.0], TR = fill(0.030, 13), FA = fill(10.0, 13))

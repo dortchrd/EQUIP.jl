@@ -1,7 +1,7 @@
 # How errors in the B1, B0 and R1obs maps reach the fitted parameters (docs/design.md, item 6):
 # crlb with the fit's fixed value wrong gives its bias, the noise-free fit's error through the whole
 # nonlinear fit; `uncertain` adds the maps' SDs to the error budget.
-#   julia --project=test bench/qmt/maperrors.jl
+#   julia --project=test bench/magnetizationtransfer/maperrors.jl
 using EQUIP, Printf
 off = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
 m = QMTYarnykh(offset = [off; off; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
