@@ -57,7 +57,7 @@ place and point to it from the others.
 - Examples, one per part, each under a minute: examples/fit_maps.jl (files to maps), crlb.jl,
   montecarlo.jl, protocol_design.jl (Dortch 2018 Table 2), sir_4point_range.jl and
   sir_wm_4point.jl (4-point SIR, CSV output), one_free_parameter.jl, compartments.jl,
-  directional_models.jl, dki.jl, mtr_design.jl (on `mtr-trim`): `julia -t auto --project=.
+  directional_models.jl, dki.jl, mtr_design.jl: `julia -t auto --project=.
   examples/NAME.jl`
 - Benchmarks (ask first: Working agreements, below): the main paths' speed,
   `julia -t auto --project=. bench/speed.jl` (about 1–2 minutes); against LsqFit, NonlinearSolve

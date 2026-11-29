@@ -1,4 +1,4 @@
-# Where the work stands (2026-11-28)
+# Where the work stands (2026-11-29)
 
 The page to read first when coming back: the branches, the work in progress, what is next, and
 what waits on the owner. The code as it is: [architecture.md](architecture.md). The reasons and
@@ -8,24 +8,18 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 
 ## Branches
 
-| branch | at | what it is |
-|---|---|---|
-| `main` | 18974d4 | the released work (EQUIP 0.3.0 and since): every built-in model but MAMT, under their old names; CI passed |
-| `qmt-names` | 7ea8d90 | `main` plus two commits, waiting for the owner to merge (a fast-forward): the design fix, 106ac33 (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible; below), and the shorter names, 7ea8d90 (`QMTCW`, `QMTYarnykh`, `QMTRamani` for `QMTCWHenkelman`, `QMTSPGRYarnykh`, `QMTSPGRRamani`; design.md item 6, "Shorter names"). Each passed the full `Pkg.test` (3552) and the precompile workload; CI runs on the branch (it changes the workload, so CI before merging) |
-| `mtr-trim` | f323fbb | The MT work before the played excitation (`qmtode-proto` holds all of it). The MT work as it now stands, for the owner's review: `mamt-proto`'s work (MAMT, tested), `qmt-names` merged in (`QMTSPGRPortnoy` renamed `QMTMAMT`, the owner, 2026-11-28), and the MTR code trimmed (design.md item 5, "Trimmed") |
-| `qmtode-proto` | (newest) | **Start a session here.** `mtr-trim` plus QMTMAMT's excitation played and its two RF solvers (segments, or SciML's ODE solvers through an extension; the ODE model, first `QMTODE`, merged in), the shared two-pool operators (twopool.jl), Graham's rate, `superlorentzianextrapolated`; for the owner's review. It adds a weak dependency (SciMLBase, an extension), so CI before merging |
-| `claude/peaceful-lovelace-lybjbl` | 678cb6b | the session branch before the trim: `mamt-proto`, MAMT's tests, the documentation review; `mtr-trim` holds all of it |
-| `mtr` | 500951f | MTR in its fuller version, unmerged: the references found from an acquisition, `MTRResult` and its map writer, image quantities' second order, uncertain inputs and Monte Carlo, `ObjectiveDesign`; archived in `experiments` (2026-11-28), so the branch can go |
-| `mamt-proto` | 05815e3 | `mtr` plus MAMT (as `QMTSPGRPortnoy`), unmerged; `mtr-trim` holds it |
-| `bestof-proto` | 0e2e123 | the dictionary start, on hold (roadmap item 4); every commit in `experiments` (through `combined-proto`), so the branch can go |
-| `experiments` | 84aaf62 | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted") |
-| `lean` | fae57ba | where `main` started on 2026-11-08; holds nothing `main` lacks. Whether to delete it: the owner |
-| `claude-oneshot` | bd6f278 | the first version (VoxelFit, 2026-10-14) |
+| branch | what it is |
+|---|---|
+| `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since), and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (twopool.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
+| `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
+| `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
+| `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
+| `claude-oneshot` | the first version (VoxelFit, 2026-10-14); in `experiments`; kept (the owner, 2026-11-29) |
 
-The owner holds every merge (2026-11-27: "Hold all merges until I say so"). Sessions cannot
-delete branches on GitHub: the owner does (`git push origin --delete NAME`); once `mtr-trim` is
-accepted, `mtr`, `mamt-proto` and the session branch could go, `mtr` first archived in
-`experiments` as the earlier prototypes were. The remote moved from dortchrd/voxelfit.jl to
+Deleted on 2026-11-29, after the merge, every commit of each in `main` (the owner chose these
+six): `qmtode-proto`, `mtr-trim`, `qmt-names`, `mamt-proto`, `mtr` (also archived in
+`experiments`), `claude/peaceful-lovelace-lybjbl` (history.md). The owner holds every merge
+(2026-11-27: "Hold all merges until I say so"). The remote moved from dortchrd/voxelfit.jl to
 dortchrd/EQUIP.jl: old clones need `git remote set-url origin
 https://github.com/dortchrd/EQUIP.jl.git`.
 
@@ -39,7 +33,7 @@ R1, with scan time and SAR. **Keep it simple** (the owner, 2026-11-27: "i fear y
 into overengineering territory. remember goals and keep it simple"): no MTR-specific framework;
 the objectives as recipes on what exists.
 
-**Done, on `mtr-trim`.** The pieces the recipes use: `mtr(S, Sref)` and `mtr(y; reference)`
+**Done (in `main` since 2026-11-29).** The pieces the recipes use: `mtr(S, Sref)` and `mtr(y; reference)`
 (every image against the reference named by index), `propagate(m, θ, g)` on images (truth, SD,
 covariance, sensitivity), `design(f, lower, upper)` (the search over a plain vector, f building
 its protocol with the model's constructor, constraints checked first); examples/mtr_design.jl the
@@ -50,7 +44,7 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
 
 **Next, in order** (each small; the owner reviews each before the next):
 
-0. The owner's review of `mtr-trim`, and the merge of `qmt-names` into `main`.
+0. ~~The owner's review of `mtr-trim`, and the merge of `qmt-names` into `main`~~ (merged, 2026-11-29).
 1. ~~Tests for `QMTMAMT`~~ (done).
 2. Its speed against Yarnykh's (a block: one 5×5 exponential an image; a shape: one a segment),
    by adding it to bench/qmt/speed.jl.
@@ -59,14 +53,13 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
 4. The owner's objectives as recipes on what exists (no new API): MTR's SNR, ∂MTR/∂PSR, per
    noise, CNR, B1 and R1 robustness (`sensitivity.B1` times B1's SD, in quadrature), scan time,
    SAR (B1e²·tm/TR as a constraint); `tm` searched too.
-5. Merge `mtr-trim` into `main` (after `qmt-names`): the full `Pkg.test`, then CI (the
-   precompile workload runs `design`). Only when the owner says.
+5. ~~Merge `mtr-trim` into `main`~~ (merged with `qmtode-proto`, 2026-11-29; CI passed).
    Validation (docs/validation.md; the owner, 2026-11-28): the issue
    [dortchrd/EQUIP.jl#1](https://github.com/dortchrd/EQUIP.jl/issues/1), posted 2026-11-28, for
-   users: its link to docs/validation.md points to `mtr-trim` until the merge, then to be changed
-   to `main`; a comment there whenever a model moves up a stage (the owner pins it).
+   users: its link to docs/validation.md points to `main` (since the merge, 2026-11-29); a comment
+   there whenever a model moves up a stage (the owner pins it).
 6. Then the qMT models, in the owner's order (2026-11-28: "revisit after we add mamt and ode and
-   maybe sled pike"). **Built on `qmtode-proto`** (pushed 2026-11-29; design.md item 6, from
+   maybe sled pike"). **Built** (in `main` since 2026-11-29; design.md item 6, from
    "`QMTODE`: the excitation played" to "One model, two RF solvers"): QMTMAMT plays the excitation
    by default (a 1-ms Hann sinc, tbw 4; `excitation = nothing` the instant one), the bound pool
    saturated by it at Graham's spectral rate (its singularity subtracted); two RF solvers, one
@@ -121,14 +114,14 @@ models" (below).
 model's positional constructor, which skips the keyword constructor's checks: a pulsed-MT
 candidate with TR shorter than tm + ts gave finite signals, and `ProtocolDesign` returned TR =
 5 ms for a 12-ms MT pulse as its optimum (Ramani's model, TR searched from 5 ms). In
-`ProtocolDesign` (106ac33, on `qmt-names`; the push to `main` was blocked in the session): a
-model's rule between fields, `_acquisitionviolation(m)` (TR ≥ tm + ts for the pulsed models,
-`QMTMAMT` included on `mtr-trim`), joins the constraints' violation, and the search stops at 14
+`ProtocolDesign` (106ac33; in `main` since 2026-11-29): a model's rule between fields,
+`_acquisitionviolation(m)` (TR ≥ tm + ts for the pulsed models, Te too where QMTMAMT plays its
+excitation), joins the constraints' violation, and the search stops at 14
 ms. In the search for an objective of your own: gone with the trim, since f builds its protocol
 with the model's constructor and the constraints are checked before f is called.
 
-**Overengineering in the MT work: trimmed on `mtr-trim`**, for the owner's review (design.md
-item 5, "Trimmed"): about 800 lines of src/ to about 310, results unchanged bit for bit. What
+**Overengineering in the MT work: trimmed** (in `main` since 2026-11-29; design.md item 5,
+"Trimmed"): about 800 lines of src/ to about 310, results unchanged bit for bit. What
 the audit left as it was is on the list below.
 
 ## To revisit after the qMT models (the owner, 2026-11-28)
@@ -146,17 +139,16 @@ above), take these up with the owner:
    pointing to it.
 3. ~~Two stale bits of code~~: done (the export comment says b and g; `_mtamplitude` written
    into `signal!`, its arithmetic unchanged).
-4. **What the trim removed** (design.md item 5, "Trimmed"; branch `mtr`): MTR maps, the owner:
+4. **What the trim removed** (design.md item 5, "Trimmed"; `mtr`, archived in `experiments`): MTR maps, the owner:
    "yes need this". Maps are calculated now (`mtr(data; reference = k, mask)`, then `writeimage`);
    what is missing is writing them with a provenance sidecar and the command line (`equip mtr`,
    and with it MATLAB): to propose to the owner. Image quantities at low SNR (second order, Monte
    Carlo): not asked for.
 5. **Branches** (the owner: "yes move stuff not archived and that may come back into
    experiments"): done for the archive: `mtr` in `experiments` (f605956, 2026-11-28);
-   `bestof-proto` was already there, through `combined-proto` (archived 2026-11-23). Left for the
-   owner, deleting on GitHub: `mtr` and `bestof-proto` now; `mamt-proto` and
-   `claude/peaceful-lovelace-lybjbl` (all their commits are in `mtr-trim`); `qmt-names` once
-   merged (`git push origin --delete NAME`).
+   `bestof-proto` was already there, through `combined-proto` (archived 2026-11-23). Deleted on
+   2026-11-29, after the merge: the six merged branches (Branches, above); `bestof-proto`, `lean`
+   and `claude-oneshot` kept (the owner).
 
 ## The priorities, and what is left in each
 
