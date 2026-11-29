@@ -18,6 +18,10 @@
 #      (a Hann sinc, tbw 4, 0.5-2 ms)
 #   C. where the played model's time goes, and what a speed-up would buy: Graham's rate, the
 #      excitation's segments, a table for Graham's rate (a prototype), a coarser excitation
+#   D. Sled & Pike's model (QMTSledPike) where it is meant for, a shaped MT pulse (the 12-ms
+#      Gaussian at 25 µs): its PSR bias against QMTMAMT played, beside Yarnykh's and QMTMAMT's
+#      instant + Sm, over the flip angle and TR (its tables built once: they depend on the offsets,
+#      B1e and tm alone); its fit time is in A, its tables' build time here
 #
 # Measured 2026-11-29 (4 threads, a cloud container; QMTMAMT's segments; about 30 iterations a
 # fit at SNR 100 from the default start):
@@ -86,7 +90,10 @@ cases = (("QMTYarnykh", QMTYarnykh(; base..., block...), 400),
          ("QMTMAMT, played (ODE, 1e-10)", QMTMAMT(; base..., block..., solver = Tsit5()), 8),
          ("QMTMAMT, instant + Sm, Gaussian 25 µs", QMTMAMT(; base..., gauss(25e-6)..., instant = true), 40),
          ("QMTMAMT, played, Gaussian 25 µs", QMTMAMT(; base..., gauss(25e-6)...), 40),
-         ("QMTMAMT, played, Gaussian 5 µs", QMTMAMT(; base..., gauss(5e-6)...), 12))
+         ("QMTMAMT, played, Gaussian 5 µs", QMTMAMT(; base..., gauss(5e-6)...), 12),
+         ("QMTSledPike, block", QMTSledPike(; base..., block...), 400),
+         ("QMTSledPike, Gaussian 25 µs", QMTSledPike(; base..., gauss(25e-6)...), 400),
+         ("QMTSledPike, Gaussian 5 µs", QMTSledPike(; base..., gauss(5e-6)...), 400))
 for (lab, m, n) in cases
     t1, tn, it = timefits(m, n)
     @printf("   %-38s %8.3f ms   %6.1f      %8.3f ms     %s       %s   %s\n", lab, t1, it, tn, hours(t1 * NBRAIN / 1e3),
@@ -99,16 +106,16 @@ end
 # Ramani's) and the excitation's (instant) come apart
 function partB(offs)
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 1.0, B0 = 0.0)
-    println("   FA   TR (ms)  Te (ms)   Yarnykh   Ramani   instant   instant+Sm      (kmf's bias: Yarnykh, instant, instant+Sm)")
+    println("   FA   TR (ms)  Te (ms)   Yarnykh   Ramani   instant   instant+Sm   Sled&Pike     (kmf's bias: Yarnykh, instant, instant+Sm, Sled&Pike)")
     for fa in (5, 10, 20, 30), tr in (0.020, 0.030, 0.050), te in (0.5e-3, 1e-3, 2e-3)
         acq = (offset = [offs; offs; 0.0], ts = 0.002, block..., FA = fa, TR = tr)
         ex = sincpulse(1, te; tbw = 4, hann = true)
         y = signal(QMTMAMT(; acq..., excitation = ex), θ)
         pb(m) = (p = fit(m, y; R1f = 1.2).params; (100 * (p.PSR / 0.15 - 1), 100 * (p.kmf / 20 - 1)))
-        (py, ky), (pr, _), (pi, ki), (ps, ks) = pb(QMTYarnykh(; acq...)), pb(QMTRamani(; acq...)),
-                                                pb(QMTMAMT(; acq..., excitation = nothing)), pb(QMTMAMT(; acq..., excitation = ex, instant = true))
-        @printf("   %2d   %5.0f   %5.1f      %+6.2f   %+6.2f    %+6.2f      %+6.3f         (%+5.1f, %+5.2f, %+6.3f)\n",
-                fa, 1e3tr, 1e3te, py, pr, pi, ps, ky, ki, ks)
+        (py, ky), (pr, _), (pi, ki), (ps, ks), (pp, kp) = pb(QMTYarnykh(; acq...)), pb(QMTRamani(; acq...)),
+            pb(QMTMAMT(; acq..., excitation = nothing)), pb(QMTMAMT(; acq..., excitation = ex, instant = true)), pb(QMTSledPike(; acq..., excitation = ex))
+        @printf("   %2d   %5.0f   %5.1f      %+6.2f   %+6.2f    %+6.2f      %+6.3f      %+6.3f       (%+5.1f, %+5.2f, %+6.3f, %+6.3f)\n",
+                fa, 1e3tr, 1e3te, py, pr, pi, ps, pp, ky, ki, ks, kp)
     end
 end
 println("== B. PSR's bias (%) fitting each model to QMTMAMT's played signals (white matter, PSR 0.15; R1f fixed); offsets 1-20 kHz")
@@ -162,3 +169,24 @@ function partsC()
             maximum(abs, signal(m20s, θ) ./ signal(m5, θ) .- 1))
 end
 partsC()
+
+# ---- D. Sled & Pike's model with a shaped MT pulse ---------------------------------------------
+function partD()
+    θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 1.0, B0 = 0.0)
+    g = gauss(25e-6)
+    tb = @elapsed (sp0 = QMTSledPike(; base..., g...))
+    @printf("== D. a shaped MT pulse (the Gaussian, 480 samples): Sled & Pike's tables built in %.1f s (10 images)\n", tb)
+    println("   PSR's bias (%) fitting each to QMTMAMT's played signals (R1f fixed)")
+    println("   FA   TR (ms)   Yarnykh   instant+Sm   Sled&Pike     (kmf's bias: Yarnykh, instant+Sm, Sled&Pike)")
+    for fa in (5, 10, 20, 30), tr in (0.020, 0.030, 0.050)
+        acq = (base..., g..., FA = fa, TR = tr)
+        y = signal(QMTMAMT(; acq...), θ)
+        pb(m) = (p = fit(m, y; R1f = 1.2).params; (100 * (p.PSR / 0.15 - 1), 100 * (p.kmf / 20 - 1)))
+        n = length(sp0.offset)
+        sp = QMTSledPike(sp0.offset, sp0.B1e, sp0.tm, sp0.ts, fill(tr, n), fill(Float64(fa), n), sp0.mtpulse, sp0.lineshape,
+                         sp0.excitation, sp0.graham, sp0.τfrac, sp0.sf)               # the same tables
+        (py, ky), (ps, ks), (pp, kp) = pb(QMTYarnykh(; acq...)), pb(QMTMAMT(; acq..., instant = true)), pb(sp)
+        @printf("   %2d   %5.0f      %+6.2f      %+6.3f      %+6.3f       (%+5.1f, %+6.3f, %+6.3f)\n", fa, 1e3tr, py, ps, pp, ky, ks, kp)
+    end
+end
+partD()
