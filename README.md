@@ -140,7 +140,7 @@ data, anyone can rerun). Where each stands, and the evidence: [docs/validation.m
 | Diffusion: ADC, DTI, DKI | ✓ | partly | – | – |
 | Diffusion microstructure: SMT, multi-compartment, NODDI | ✓ (IVIM: partly) | partly | – | – |
 | qMT: SIR | ✓ | partly | – | – |
-| qMT: CW and pulsed (Yarnykh, Ramani, MAMT, ODE) | ✓ | partly | – | – |
+| qMT: CW and pulsed (Yarnykh, Ramani, MAMT) | ✓ | partly | – | – |
 
 "Partly" for benchmarked: the fits are checked against the truth and crlb; the comparisons with
 other software are next.
@@ -162,8 +162,9 @@ left):
    quantities, an angular error for the principal direction, derived quantities for the
    other models.
 5. **Models**: stick–zeppelin, ball–stick, IVIM, NODDI and pulsed qMT (Yarnykh, Ramani,
-   Henkelman's CW) built; MTR, the exact pulsed model (Portnoy & Stanisz's MAMT) and the ODE
-   model (every pulse played, the excitation too) on branches; then MTsat, B1 and B0 maps, free-water DTI, DKI with its constraints imposed.
+   Henkelman's CW) built; MTR and the exact pulsed model (Portnoy & Stanisz's MAMT, every pulse
+   played, by matrix exponentials or an ODE solver) on branches; then MTsat, B1 and B0 maps,
+   free-water DTI, DKI with its constraints imposed.
 6. **Starts, tested across all models**: plausible ranges per model, every start tested over
    them, a dictionary start (`BestOf` over several parameters, the signals made once per fit),
    and an example `datastart`.

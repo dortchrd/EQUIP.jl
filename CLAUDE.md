@@ -75,8 +75,13 @@ place and point to it from the others.
   only for what is genuinely shared: pieces several models use and their derived quantities too
   (DTI's and DKI's tensor weights and `_tensorvector`), a mathematical tool (`inner`, the 2×2
   exponential `_expm2`), a tie's function, or the acquisition's construction (`_pulsedspgr`).
-  For qMT especially: minimize helpers; a short formula written out in each of two models beats
-  one shared through a helper.
+  For qMT, the physics operators are shared, once (the owner, 2026-11-29: "I'd like to avoid
+  duplicating the underlying physics across models"): the 2×2 recovery `_expm2`, the
+  Bloch–McConnell generator `_twopoolgenerator` and a pulse's map `_pulsemap` (twopool.jl; by
+  the pulse's segments or an ODE solver), Graham's rate (pulses.jl). Each model's sequence (the
+  order of the operators, its approximations, its steady state) stays in its own `signal!`,
+  readable as the sequence; a model's own approximation (Yarnykh's rates, QMTSIR's closed form)
+  stays written out in it.
 - Units: times in seconds, rates in 1/s, b-values in s/mm², diffusivities in mm²/s, flip angles
   in degrees, MT offsets and B0 in Hz, RF amplitudes (B1e, B1cw) in µT; B1 relative (1 nominal).
 - Fractions as fractions, 0 to 1, never percent (the owner, 2026-11-27: "fraction for all MTR,

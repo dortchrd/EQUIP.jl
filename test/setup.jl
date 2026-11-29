@@ -17,7 +17,7 @@ using Statistics: mean, std, var, cov, median
 using Test
 import NIfTI, JSON                  # io tests: NIfTI files with a chosen geometry; sidecars
 import SpecialFunctions, ForwardDiff   # SMT: erf, and derivatives of the stick's spherical mean
-using OrdinaryDiffEqTsit5: Tsit5       # QMTODE's solver (EQUIP's extension for SciMLBase)
+using OrdinaryDiffEqTsit5: Tsit5       # QMTMAMT's ODE solver for its pulses (EQUIP's extension for SciMLBase)
 using MAT                           # io tests: MATLAB files (MRImages' extension)
 using EQUIP.MRImages: samegeometry, readmat, writemat
 
@@ -288,7 +288,7 @@ function spgr_bruteforce(; offset, B1e, tm, ts, TR, FA, lineshape, PSR, kmf, T2f
     return M[1]
 end
 
-# Pulsed-MT SPGR by the two-pool Bloch equations (QMTMAMT's and QMTODE's independent reference):
+# Pulsed-MT SPGR by the two-pool Bloch equations (QMTMAMT's independent reference, either RF solver):
 # Portnoy & Stanisz's Eqs. 1a-1d (Magn Reson Med 2007;58:144) integrated by fourth-order
 # Runge–Kutta, with no matrix exponential and no ODE package, from the model's acquisition (its
 # offsets, B1e, timings and MT pulse shape) and θ, every parameter by name:
@@ -299,7 +299,7 @@ end
 # free recovery for ts. The excitation instant by default (the free pool's Mz times cos α:
 # QMTMAMT's), or with `excitation`, a pulse played as its segments, held (on resonance, −B0
 # from the free pool), scaled to the image's flip angle, the macromolecular pool saturated at
-# s²·Wexc meanwhile (`Wexc` its rate as given, s the scale: QMTODE's Graham rate), the signal its
+# s²·Wexc meanwhile (`Wexc` its rate as given, s the scale: QMTMAMT's Graham rate), the signal its
 # transverse magnetization at its end. The TR is an affine map of (Mzf, Mzm), found from three
 # starting states, and the steady state is its fixed point (not the model's 2×2 formula). Returns
 # the signals. About 0.1 s for seven images. Against QMTMAMT (a block pulse at 1 to 5 kHz;

@@ -111,9 +111,8 @@ include("diffusion/ivim.jl")            # IVIM: perfusion and diffusion, the seg
 include("qmt/lineshapes.jl")             # absorption lineshapes: lorentzian, gaussian, superlorentzian
 include("qmt/pulses.jl")                 # RFPulse, blockpulse; inversionefficiency (Sf), saturationefficiency (Sm)
 include("qmt/qmt_sir.jl")               # QMTSIR: selective inversion recovery
-include("qmt/twopool.jl")                # two pools on 2×2 static matrices: the equations (in each model), the 2×2 exponential
+include("qmt/twopool.jl")                # the two-pool operators: the 2×2 exponential (recovery), the Bloch–McConnell generator, a pulse's map (segments or ODE)
 include("qmt/qmt_cw.jl")                 # QMTCW: two pools under CW saturation; the family's parameters
-include("qmt/qmt_spgr.jl")               # QMTYarnykh, QMTRamani: pulsed MT with SPGR, Henkelman's parameters
-include("qmt/qmt_ode.jl")                # QMTODE: pulsed MT with SPGR, every pulse played (an ODE solver, the extension)
+include("qmt/qmt_spgr.jl")               # QMTYarnykh, QMTRamani, QMTMAMT: pulsed MT with SPGR, Henkelman's parameters
 include("qmt/mtnames.jl")                # the MT models' names: MPF derived; other conventions' names as hints
 include("qmt/mtr.jl")                    # MTR, calculated from images (not a model)

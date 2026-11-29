@@ -177,7 +177,7 @@ end
 
 # --- A pulse's power spectrum, and Graham's saturation rate from it -------------------------------
 # For a pulse that reaches the macromolecular pool near resonance, where the super-Lorentzian is
-# infinite (an excitation, played by QMTMAMT and QMTODE): Graham's spectral rate (Graham &
+# infinite (an excitation, played by QMTMAMT): Graham's spectral rate (Graham &
 # Henkelman, J Magn Reson Imaging 1997;7:903), the pulse's power spectrum against the lineshape, a
 # constant rate over the pulse,
 #
@@ -193,7 +193,7 @@ end
 # vectors of a model (whose vector fields are one value per image).
 #
 # The integral, the singularity subtracted: the super-Lorentzian is log-singular where Δ + f = 0,
-# so the grid's plain sum converges only as h (at 1/(32·T), 0.22% low; bench/qmt/qmtode.jl).
+# so the grid's plain sum converges only as h (at 1/(32·T), 0.22% low; bench/qmt/mamt_excitation.jl).
 # With φ(x) = exp(−x²/2w²), w = 1/T, a bump at the singularity,
 #
 #   ∫ S(f)·g(Δ + f) df = ∫ [S(f) − S(−Δ)·φ(Δ + f)]·g(Δ + f) df + S(−Δ)·∫ φ(x)·g(x) dx

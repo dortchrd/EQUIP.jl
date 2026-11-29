@@ -47,7 +47,7 @@ adopted** (tried, measured, and left out), **undone** (built, then removed).
 | 3 | uncertainty: crlb, its objective, design | built; IRWLS, sensitivity–efficiency plots, the worst case in a box planned |
 | 4 | starting values and outliers | the baseline built; the dictionary start on hold (`bestof-proto`); plausible ranges per model planned (priority 6) |
 | 5 | MTR, MTsat, B1 and B0 maps | MTR unmerged, trimmed (`mtr-trim`; the fuller version on `mtr`); MTsat, B1, B0 planned; `equip mtr` planned |
-| 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built (renamed `QMTYarnykh`, `QMTRamani`, `QMTCW` on `qmt-names`); MAMT unmerged (`QMTMAMT` on `mtr-trim`); the ODE model unmerged (`QMTODE` on `qmtode-proto`); next, in the owner's order (2026-11-28): MAMT merged, an ODE model (the whole sequence, the excitation's bound-pool saturation included), perhaps Sled & Pike's; single-point MPF, bSSFP planned; spoiling as played (isochromats or EPG) later, not immediate |
+| 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built (renamed `QMTYarnykh`, `QMTRamani`, `QMTCW` on `qmt-names`); MAMT unmerged (`QMTMAMT` on `mtr-trim`); on `qmtode-proto`, QMTMAMT with the excitation played and two RF solvers, its pulses' segments or an ODE solver (the ODE model, first `QMTODE`, merged into it); next, in the owner's order (2026-11-28): MAMT merged, an ODE model (the whole sequence, the excitation's bound-pool saturation included), perhaps Sled & Pike's; single-point MPF, bSSFP planned; spoiling as played (isochromats or EPG) later, not immediate |
 | 7 | NODDI and SMT | built (four NODDIs, three SMTs); Bingham–NODDI faster planned |
 | 8 | custom models, coming from other fitters | `@mrimodel`, `newmodel` built; the LsqFit bridge and a "coming from" page planned |
 | 9 | data I/O | built; protocol files, more formats, MRImages' own repository planned |
@@ -6812,7 +6812,8 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        5 µs in MAMT, measured: a 12-ms pulse in 2400 segments, one image's signal 1.0 ms and a
        fit's Jacobian 7.1 ms (25 µs, 480 segments: 0.22 and 1.8 ms); 13 images and ten iterations,
        about a second a voxel (status next step 2, speed).
-     - **`QMTODE`: the excitation played** (2026-11-28, branch `qmtode-proto`; the owner: "The
+     - **`QMTODE`: the excitation played** (2026-11-28, branch `qmtode-proto`; since merged into
+       QMTMAMT as its ODE solver, "One model, two RF solvers" below; the owner: "The
        point of the ode model is that it models the excitation pulse completely. And we can see
        where the approx models break down"; then, the choices: "a, default ok, QMTODE, can also
        extrapolate superlorentizian to zero"). QMTMAMT's equations and MT pulse, and the
@@ -6835,7 +6836,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        1e-8; the Ernst equation as the excitation shortens, the difference the free pool's
        relaxation during it, proportional to its duration (−2.05e-5 for 2 µs, about −R2f·Te/2);
        the Jacobian against central differences; not in `CASES` (the solver allocates, and
-       Float32 is not for its tolerances). Measured (bench/qmt/qmtode.jl, 2026-11-29; white matter,
+       Float32 is not for its tolerances). Measured (bench/qmt/mamt_excitation.jl, 2026-11-29; white matter,
        1-20 kHz at 3 and 6 µT and an image without the MT pulse, 12-ms block, TR 30 ms, the default
        excitation at 10°): its signals 1.1-2.5% below QMTMAMT's, in two parts. The free pool's
        relaxation during the pulse, 1.2% in every image: its transverse magnetization decays from
@@ -6879,7 +6880,7 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        1.7e-11 (a block excitation), 9.9e-8 (the default sinc: held samples against QMTODE's
        interpolation); the Jacobian with B1 and B0 free against central differences. Fitted to
        QMTODE's signals it recovers the truth (all within 0.05%), where the instant one gives PSR
-       −2.5%. Speed (bench/qmt/qmtode.jl, 4 images, a block MT pulse): 0.20 ms a signal, 1.1 ms a
+       −2.5%. Speed (bench/qmt/mamt_excitation.jl, 4 images, a block MT pulse): 0.20 ms a signal, 1.1 ms a
        Jacobian: 39× and 13× QMTODE's at its tolerance 1e-10, about 50× the instant QMTMAMT's
        (Graham's rate 0.10 ms of it, the excitation's 200 exponentials about 0.08 ms). Measured with it:
        - the segments' length (the owner: "note they use 50us for MT pulse. may need to be shorter
@@ -6920,6 +6921,39 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        Next: where the approximate models break down, protocol by protocol (a bench); the
        scanner's excitation as samples, when the owner has it; benchmark B for the excitation's
        physics.
+     - **One model, two RF solvers** (2026-11-29, `qmtode-proto`; the owner: "MAMT and ODE are
+       fundamentally the same physical model, just different numerical solvers for RF
+       propagation. When RF is off, both should use the same analytical two-pool recovery ...
+       Could both RF solvers return the same affine pulse propagator? ... whether QMTMAMT and
+       QMTODE should actually be one model with a selectable RF solver"; then "yes"). QMTODE
+       merged into QMTMAMT: `solver = nothing` (the default), each pulse as its constant-amplitude
+       segments' exact 5×5 exponentials; `solver = Tsit5()` (any of SciML's, the extension), the
+       pulse as a continuous function, at `tol` (1e-10). The physics written once, in twopool.jl:
+       the Bloch–McConnell generator, `_twopoolgenerator` (Eqs. 1a-1d, the RF's phase general),
+       and a pulse's map from a spoiled state, `_pulsemap` (the state after it from Mzf = 1, from
+       Mzm = 1 and from zero: a 4×3 matrix), by either method: the segments' product, or one ODE
+       solve of the three columns (12 states, stepping on the samples). The sequence written
+       once, in QMTMAMT's `signal!`: the excitation's map (once per flip angle), the MT pulse's,
+       the free recoveries by the 2×2 closed form (`_expm2`, now cached across images of one TR
+       and ts, as QMTYarnykh's), spoiling, the 2×2 steady state, the signal; the ODE no longer
+       solves the free recoveries or passes through the TR three times. The extension only
+       solves (`_odesolve`). Results (against the code before, commit 1de609b): the segments'
+       signals identical or within 3e-16 (one Float32 value, 2.7e-16: the cache's fused
+       multiply-adds), their Jacobians within 2.6e-15 of each column's largest; the ODE's signals
+       within 7.5e-10 of QMTODE's (both at 1e-10), Jacobians within 2e-9. Speed
+       (bench/qmt/mamt_excitation.jl, renamed from qmtode.jl): the segments unchanged; the ODE's
+       signal 1.7-1.9× faster (4 images, a block MT pulse 4.1 ms from 7.6, a 2400-sample Gaussian
+       7.5 from 12.6), its Jacobian unchanged (14 and 22 ms: one solve of 12 states with dual
+       numbers costs about three of 4). Tests: one testset, the two solvers against RK4 and each
+       other, and their pulse maps compared directly (a block MT pulse, 2e-9). The rule in
+       CLAUDE.md changed with it: the qMT physics operators shared; each model's sequence in its
+       own signal!. Considered with it, not done: QMTYarnykh as the same sequence with a rate
+       approximation for the MT pulse (people ask for Yarnykh's model by name, and its
+       approximation is the model); QMTSIR on `_expm2` (its inline R1± form is 3-4× faster:
+       80 against 211 ns a 4-point signal, 203 against 735 with dual numbers); the R1±
+       propagator hoisted for the pulsed models (free recovery is 0.2-4.5% of their time). Open:
+       the instant excitation with the bound pool's saturation by it, Sm = exp(−W̄·Te) (the
+       owner to decide)
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR
