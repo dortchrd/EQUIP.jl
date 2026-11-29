@@ -7025,6 +7025,23 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        fit 2.3 ms a voxel for the Gaussian, 250× QMTMAMT's: a brain on 32 threads in 5 min. With
        it: the RF solver `solver = MatrixExponential()` (an exported singleton, the default;
        `Exponential` would clash with Distributions.jl's), `_checkpulse` shared by the two models
+     - **The lab's protocol, a whole brain** (2026-11-29; the owner: offsets 1, 2, 4, 8, 16 kHz at
+       500° and 1000° and a reference, 11 images, the stock Gaussian MT pulse of 25 ms, 3 ms for a
+       crusher, a 1-ms sinc excitation at 10°, TR 50 ms; R1 from VFA, B1 and B0 measured; "say we
+       have whole brain - 128x128x40 with 40% inside mask ... your benchmarks above seemed slower
+       than our previous session"). bench/qmt/brain_pulsed.jl, 262,104 voxels, SNR 800 (about 100
+       in the images), 4 threads: QMTYarnykh 4.0 s, QMTRamani 1.5 s, QMTSledPike 24 s (3 s on 32
+       threads; its model built in 4 s), QMTMAMT with the MT pulse at 25 µs 7.5-9.3 h (57-70 min
+       on 32), at 5 µs 6 days (18 h on 32), the ODE solver 6 days. Why the earlier numbers looked
+       slow: bench/qmt/pulsed_fits.jl's A had SNR 100 against M0f, about 12 in the images, and
+       27-35 iterations a fit, three times a realistic SNR's 7-11; and this container ran the
+       earlier session's bench/qmt/speed.jl 30% slower than its record, with main's code as fast as
+       this branch's (the machine, not the code). Built with it: Sf's and Graham's tables summed
+       with the map dimensions (B1, B0: plain numbers in a fit) innermost, so only the fitted
+       dimension's 11 or 17 terms run in dual numbers (QMTSledPike 849 to 370 µs a voxel), and Sf's
+       tables built on every thread (20 to 4 s). QMTMAMT with a shaped MT pulse stays costly (a
+       fit plays 1000-5000 samples an image, with dual numbers): the speed-ups proposed for it
+       (operator splitting; tables of each image's map) are open
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

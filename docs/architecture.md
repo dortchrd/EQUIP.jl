@@ -211,6 +211,7 @@ main paths' times (about 1–2 minutes), bench/qmt/speed.jl the qMT models'.
 | … BinghamNODDI, BinghamNODDIConvolved | 95 s, 177 s | same; bench/noddi/four_brain.jl |
 | … QMTSIR, QMTSIREqualR1 | 0.18 s, 0.13 s | bench/qmt/speed.jl (2026-11-27) |
 | … QMTYarnykh, QMTRamani, QMTCW (13 images) | 2.2 s, 0.9 s, 0.85 s | same |
+| the lab's pulsed-MT protocol, 262,104 voxels, 4 threads (11 images, 25-ms Gaussian) | QMTYarnykh 4.0 s, QMTRamani 1.5 s, QMTSledPike 24 s, QMTMAMT 7.5–9.3 h (pulse at 25 µs) | bench/qmt/brain_pulsed.jl (2026-11-29, on `qmtode-proto`) |
 | QMTMAMT, one signal (7 images) | the excitation instant: 6.2 µs a block, 231 µs 64 segments; a fit's Jacobian 121 µs and 1.8 ms (against Tsit5: 37–870× faster). Played (the default, on `qmtode-proto`): 0.20 ms a 4-image signal, 1.1 ms a Jacobian (bench/qmt/mamt_excitation.jl) | bench/qmt/mamt_ode.jl (2026-11-28); against Yarnykh's: status.md, next step 2 |
 | against other solvers (4-point SIR, 4 threads, µs a voxel) | EQUIP 0.94, NonlinearSolve TrustRegion 3.5, LsqFit 18, NonlinearSolve LM 155 | bench/solvers.jl |
 | solver size | P = 7: 2.4 µs, P = 22: 64 µs, P = 28: 74 µs a fit | Performance notes |

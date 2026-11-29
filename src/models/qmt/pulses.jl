@@ -299,18 +299,20 @@ function (g::_GrahamTable)(T2, Δ)
     x = (2 * log(T2) - xlo - xhi) / (xhi - xlo)
     y = (2 * Δ - ylo - yhi) / (yhi - ylo)
     (abs(_plain(x)) <= 1 && abs(_plain(y)) <= 1) || return _grahamrate(g.sp, g.lineshape, T2, Δ)
-    # Clenshaw's recurrence in y over the columns, each column's value by Clenshaw's in x
+    # Clenshaw's recurrence in x over the rows, each row's value by Clenshaw's in y: the offset is
+    # B0's, a map in a fit (a plain number), so the rows' sums run in plain numbers and only the
+    # outer one, 17 terms, in dual numbers (T2m fitted)
     nx, ny = size(g.c) .- 1
-    column(j) = begin
-        b1 = b2 = zero(x)
-        for i in nx:-1:1
-            b1, b2 = 2x * b1 - b2 + g.c[i+1, j+1], b1
+    row(i) = begin
+        b1 = b2 = zero(y)
+        for j in ny:-1:1
+            b1, b2 = 2y * b1 - b2 + g.c[i+1, j+1], b1
         end
-        x * b1 - b2 + g.c[1, j+1]
+        y * b1 - b2 + g.c[i+1, 1]
     end
     d1 = d2 = zero(x * y)
-    for j in ny:-1:1
-        d1, d2 = 2y * d1 - d2 + column(j), d1
+    for i in nx:-1:1
+        d1, d2 = 2x * d1 - d2 + row(i), d1
     end
-    return y * d1 - d2 + column(0)
+    return x * d1 - d2 + row(0)
 end

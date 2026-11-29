@@ -83,9 +83,12 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    played 7.2 ms, instant + Sm 2.4 ms, a brain on 32 threads 15 and 5 min; shaped MT pulses as
    segments 0.6 s a voxel, the ODE 4 s (not for whole brains). Next (the owner, 2026-11-29):
    Sled & Pike's model for shaped MT pulses, **built** (`QMTSledPike`; design.md item 6, "Sled &
-   Pike's model ..."): PSR within 0.3% of QMTMAMT played for a Gaussian MT pulse, 2.3 ms a voxel
-   (250× faster), a brain on 32 threads in 5 min; the RF solver `MatrixExponential()`. Next: the
-   scanner's excitation and MT pulse as samples; Sled & Pike against qMRLab or the lab's MATLAB; benchmark B (MRIgeneralizedBloch.jl) for the bound pool
+   Pike's model ..."): PSR within 0.3% of QMTMAMT played for a Gaussian MT pulse; the RF solver
+   `MatrixExponential()`. The lab's protocol (design.md item 6, "The lab's protocol, a whole
+   brain"; bench/qmt/brain_pulsed.jl): a brain of 262,000 voxels in 24 s with QMTSledPike on 4
+   threads, QMTMAMT 7.5-9.3 h. Next: the lab's protocol's crlb with the maps' errors; the
+   protocol optimisation; QMTMAMT's shaped-pulse speed (open); the scanner's pulses as samples;
+   Sled & Pike against qMRLab or the lab's MATLAB; benchmark B (MRIgeneralizedBloch.jl) for the bound pool
    during the excitation, held. Spoiling stays ideal (on the roadmap). Perhaps Sled & Pike's
    (their rectangular-pulse and CW approximations, as qMRLab's `qmt_spgr` has them). After those,
    the list below, "To revisit after the qMT models".

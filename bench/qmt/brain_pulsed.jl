@@ -16,6 +16,19 @@
 # bench/qmt/pulsed_fits.jl has that), 5 free parameters (PSR, kmf, T2f, T2m, M0f), from the
 # default start. The fast models fit the whole brain; the slow ones a subset, their time per voxel
 # scaled to 262,144 voxels (the voxels are independent: time ∝ voxels / threads).
+#
+# Measured 2026-11-29 (4 threads, a cloud container; 262,104 voxels in the mask; 7-11 iterations a
+# fit): CPU a voxel, the brain on 4 threads, on 32 (scaled):
+#   QMTYarnykh 62 µs, 4.0 s, 0.5 s; QMTRamani 23 µs, 1.5 s, 0.2 s
+#   QMTSledPike 849 µs, 56 s, 7 s; then 370 µs, 24 s, 3 s with its tables' sums reordered (B1 and
+#     B0, plain numbers in a fit, innermost); its model built in 20 s, then 4 s with its ten tables
+#     on the threads
+#   QMTMAMT, the MT pulse at 25 µs (1000 samples): instant + Sm 0.41 s, 7.5 h, 57 min; played
+#     0.51 s, 9.3 h, 70 min
+#   QMTMAMT, the MT pulse at 5 µs (5000 samples): instant + Sm and played 8.0 s, 6.1 days, 18 h;
+#     the ODE solver 7.6 s, 5.8 days, 17 h (stepping on the 5000 samples)
+# The same container ran bench/qmt/speed.jl (the earlier session's) 30% slower than its record,
+# main's code as fast as this branch's: the machine, not the code
 # =================================================================================================
 
 using EQUIP, Printf, Random, Statistics

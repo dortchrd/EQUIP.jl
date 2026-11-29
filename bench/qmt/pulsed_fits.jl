@@ -9,7 +9,9 @@
 #      at 1, 4 and 32 threads (linear in threads: the voxels are independent). An 11-image protocol
 #      (1-20 kHz at 3 and 6 µT, and without the MT pulse; TR 30 ms, 10°, ts 2 ms), a 12-ms MT
 #      pulse, a block or a Gaussian (5 µs, 2400 samples; and at 25 µs, 480); white-matter voxels
-#      (PSR 0.08-0.2, kmf 15-25 /s, T2f 30-60 ms, T2m 10-14 µs, R1f 1.0-1.3 /s as a map), SNR 100;
+#      (PSR 0.08-0.2, kmf 15-25 /s, T2f 30-60 ms, T2m 10-14 µs, R1f 1.0-1.3 /s as a map), SNR 100
+#      against M0f (too low: about 12 in the images, 27-35 iterations a fit, three times a
+#      realistic SNR's; bench/qmt/brain_pulsed.jl, at SNR 800, has the realistic times);
 #      5 free parameters (PSR, kmf, T2f, T2m, M0f)
 #   B. where the approximations break down: QMTYarnykh, QMTRamani, QMTMAMT with the excitation
 #      instant (free pool alone) and instant with its saturation of the macromolecular pool

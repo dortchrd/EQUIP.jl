@@ -582,7 +582,8 @@ function QMTSledPike(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 
     _checkpulse(shape, "MT pulse", :QMTSledPike)
     excitation === nothing || _checkpulse(excitation, "excitation", :QMTSledPike)
     graham = excitation === nothing ? nothing : _GrahamTable(_PowerSpectrum(excitation), f[7])
-    sf = _SfTables([_SfTable(shape, f[1][j], f[2][j], f[3][j]) for j in eachindex(f[1])])
+    # the images' tables built on every thread (independent; a 5000-sample pulse's ten in about 20 s on one)
+    sf = _SfTables(fetch.([Threads.@spawn _SfTable(shape, f[1][j], f[2][j], f[3][j]) for j in eachindex(f[1])]))
     return QMTSledPike(f[1:6]..., shape, f[7], excitation, graham, _fwhmfraction(shape), sf)
 end
 
@@ -627,7 +628,10 @@ function _SfTable(p::RFPulse, offset, B1e, tm)
     return err <= 1e-4 ? _SfTable(offset, B1e, tm, true, c) : none
 end
 
-# The table's Sf at (T2f, B1, B0): Clenshaw's recurrence in each variable in turn (B0 outermost)
+# The table's Sf at (T2f, B1, B0): Clenshaw's recurrence in each variable in turn, T2f outermost:
+# B1 and B0 are maps in a fit (plain numbers), so the inner sums run in plain numbers and only the
+# outermost, 11 terms, in dual numbers (with B0 outermost, 121 sums in dual numbers: QMTSledPike's
+# whole-brain fit 0.85 ms a voxel, bench/qmt/brain_pulsed.jl)
 function _sfeval(c, T2f, B1, B0)
     u = ((2 * log(T2f) - _SF_LO[1] - _SF_HI[1]) / (_SF_HI[1] - _SF_LO[1]),
          (2 * B1 - _SF_LO[2] - _SF_HI[2]) / (_SF_HI[2] - _SF_LO[2]),
@@ -640,7 +644,7 @@ function _sfeval(c, T2f, B1, B0)
         end
         return x * b1 - b2 + f(0)
     end
-    return clen(l -> clen(j -> clen(i -> c[i+1, j+1, l+1], u[1]), u[2]), u[3])
+    return clen(i -> clen(j -> clen(l -> c[i+1, j+1, l+1], u[3]), u[2]), u[1])
 end
 _sfinside(T2f, B1, B0) = _SF_LO[1] <= log(_plain(T2f)) <= _SF_HI[1] && _SF_LO[2] <= _plain(B1) <= _SF_HI[2] &&
                          _SF_LO[3] <= _plain(B0) <= _SF_HI[3]
