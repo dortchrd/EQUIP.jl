@@ -11,7 +11,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 | branch | what it is |
 |---|---|
 | `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since), and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
-| `mt-audit` | **The MT code audit (2026-11-29), not merged** (the owner holds merges): the files reorganized (src/models/magnetizationtransfer/, bench/magnetizationtransfer/), Sled & Pike's tables on request, one raster rule with coarser stock-pulse defaults (25 and 20 µs), the TR as 3×3 operators, one Chebyshev tool; "The MT code audit" below. Built on `main` (a4bb7e0); every group and CI passing (62306ef); to merge when the owner says |
+| `mt-audit` | **The MT code audit (2026-11-29), not merged** (the owner holds merges): the files reorganized (src/models/magnetizationtransfer/, bench/magnetizationtransfer/), Sled & Pike's tables on request, one raster rule with coarser stock-pulse defaults (25 and 20 µs), the TR as 3×3 operators, one Chebyshev tool; "The MT code audit" below. Built on `main` (a4bb7e0); every group and CI passing (62306ef), the speed fix since (35b6b23); to merge when the owner says |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -118,10 +118,10 @@ design.md item 6, "The MT code audit". In short:
   CI on the branch (62306ef: EQUIP, the command line and MRImages, Julia 1 and 1.11). One bug
   found by them and fixed: the 3-D Chebyshev sum, first a recursion over the variables,
   allocated in every QMTSledPike fit (`fit!`'s allocation test; design.md item 6, the audit's
-  item 6). Speed against main: Sled & Pike's Jacobian, and so its fits, 17% slower, Yarnykh's
-  signal 0.4 µs slower, the rest unchanged; QMTMAMT with the stock pulses' defaults 4.6× faster
-  (design.md item 6, "Speed against main"). The cause of the 17% not yet found: to find before
-  a merge, or to accept (the owner's to decide).
+  item 6). Speed: main's for every MT model, QMTMAMT with the stock pulses' defaults 4.6× faster
+  (design.md item 6, "Speed against main"); a 15% slowdown of Sled & Pike's Jacobian (and 24% of
+  Yarnykh's signal) found and fixed (35b6b23: the operators as (E, c) pairs, the Chebyshev
+  degrees read once). Ready to merge when the owner says, after CI on 35b6b23.
 - **Found, not changed** (the owner's to decide): `propagate(m, θ, g)` differentiates every
   parameter; the precompile workload leaves out QMTMAMT and QMTSledPike.
 

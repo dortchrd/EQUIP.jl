@@ -7106,10 +7106,25 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        | QMTMAMT, the stock Gaussian's default raster | 4.8-4.9 → 1.05 ms | 27.1-27.7 → 6.4-6.5 ms |
        | QMTSledPike, the same | 9.5-11.2 → 8.9 µs | 26-29 → 29-32 µs |
        Sled & Pike's Jacobian 17% slower (its fits likewise: a fit is mostly Jacobians), Yarnykh's
-       signal 0.4 µs slower (its Jacobian, and so its fits, unchanged); which item caused them
-       (5, the 3×3 products on dual numbers, or 6, the Chebyshev sum) not yet found. QMTMAMT with
-       the stock pulses' defaults 4.6× faster (480 segments for a 12-ms Gaussian, from 2400), the
-       raster change's intended effect; Sled & Pike's construction 5.8-6.0 → 6.1-6.2 s.
+       signal 0.4 µs slower (its Jacobian, and so its fits, unchanged). QMTMAMT with the stock
+       pulses' defaults 4.6× faster (480 segments for a 12-ms Gaussian, from 2400), the raster
+       change's intended effect; Sled & Pike's construction 5.8-6.0 → 6.1-6.2 s.
+       **Found and fixed** (the owner: "Track down 17 percent"). Timed at each audit commit, then
+       main and the branch in turn, four processes each (the fastest call in a process scatters
+       by up to 15% between processes, so one process each is not enough): the slowdown was 15%
+       on Sled & Pike's Jacobian, 9% on its signal, 24% on Yarnykh's signal, from two causes.
+       Item 5's 3×3 products multiplied the matrices' constant last row too, its zeros dual
+       numbers in a Jacobian, as costly as the rest (27 multiplications a product against 12):
+       each operator is now held as the pair (E, c) of [E c; 0 1], `*` multiplying two pairs as
+       the matrices do (longitudinal.jl's `_Affine`), so the models' products read as before.
+       And item 6's 3-D Chebyshev sum read the table's sizes in each of its 121 inner sums: read
+       once, the evaluation is 1.31 µs against main's 1.39 (it is 90% of Sled & Pike's signal:
+       ten MT images, 1331 terms each). After both (35b6b23 against main, three processes each,
+       the fastest in each): Sled & Pike's signal 14.7-15.2 against 14.6-15.3 µs, its Jacobian
+       31.0-33.9 against 32.0-34.7 µs, Yarnykh's signal 1.58-1.67 against 1.60-1.63 µs, its
+       Jacobian 17.4-19.4 against 18.1-18.8 µs: main's speed. Results to rounding against the
+       3×3 products (Float64 signals 4e-15, Float32 4 ulp, Jacobians 8e-13 elementwise: the
+       products' summation order), the Chebyshev change bit for bit.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

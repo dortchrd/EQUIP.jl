@@ -95,7 +95,8 @@ dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directio
 a model plays), `inversionefficiency`, `saturationefficiency` (pulses.jl); between pulses,
 `_expm2`, the 2×2 matrix exponential in closed form, and the TR's operations as 3×3 matrices on
 (Mzf, Mzm, 1), `_relax`, `_saturate`, `_scale`, `_spoiled`, with their product's `_steadystate`
-(longitudinal.jl), so each pulsed model's TR is one product; through pulses, the
+(longitudinal.jl), so each pulsed model's TR is one product (each held as the pair (E, c) of
+[E c; 0 1], `_Affine`, its `*` the matrices' product without their constant row); through pulses, the
 Bloch–McConnell generator and a pulse's map, `_twopoolgenerator` and `_pulsemap`
 (blochmcconnell.jl).
 
