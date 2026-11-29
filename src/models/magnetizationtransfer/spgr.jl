@@ -389,15 +389,10 @@ function _SfTable(p::RFPulse, offset, B1e, tm)
     (iszero(B1e) || K < 16) && return none
     m = maximum(q for q in 1:K if K % q == 0 && q * tm / K <= 1 / (8 * (abs(offset) + 500)); init = 1)
     γB1e = _GAMMA_H * B1e
-    at(i, u) = (_SF_LO[i] + _SF_HI[i]) / 2 + (_SF_HI[i] - _SF_LO[i]) / 2 * u
-    t = [cos(π * (k + 0.5) / (n + 1)) for k in 0:n]
+    at(i, u) = _fromunit(u, _SF_LO[i], _SF_HI[i])
+    t = _chebnodes(n)
     F = [_sledpikesf(p, γB1e * at(2, b), tm, offset - at(3, c), exp(at(1, a)); m) for a in t, b in t, c in t]
-    w(i, k) = cos(i * π * (k + 0.5) / (n + 1))
-    c = [(2 / (n + 1))^3 * sum(F[a+1, b+1, d+1] * w(i, a) * w(j, b) * w(l, d) for a in 0:n, b in 0:n, d in 0:n)
-         for i in 0:n, j in 0:n, l in 0:n]
-    c[1, :, :] ./= 2
-    c[:, 1, :] ./= 2
-    c[:, :, 1] ./= 2
+    c = _chebcoefficients(F)                                 # (src/tables.jl)
     # the check: Sf from all the samples at points between the nodes
     err = maximum(abs(_sfeval(c, exp(at(1, u1)), at(2, u2), at(3, u3)) - _sledpikesf(p, γB1e * at(2, u2), tm, offset - at(3, u3), exp(at(1, u1))))
                   for (u1, u2, u3) in ((0.31, -0.52, 0.77), (-0.83, 0.11, -0.29), (0.67, 0.89, -0.91), (-0.17, -0.71, 0.43),
@@ -405,24 +400,12 @@ function _SfTable(p::RFPulse, offset, B1e, tm)
     return err <= 1e-4 ? _SfTable(offset, B1e, tm, true, c) : none
 end
 
-# The table's Sf at (T2f, B1, B0): Clenshaw's recurrence in each variable in turn, T2f outermost:
-# B1 and B0 are maps in a fit (plain numbers), so the inner sums run in plain numbers and only the
-# outermost, 11 terms, in dual numbers (with B0 outermost, 121 sums in dual numbers: QMTSledPike's
-# whole-brain fit 0.85 ms a voxel, bench/magnetizationtransfer/brain_pulsed.jl)
-function _sfeval(c, T2f, B1, B0)
-    u = ((2 * log(T2f) - _SF_LO[1] - _SF_HI[1]) / (_SF_HI[1] - _SF_LO[1]),
-         (2 * B1 - _SF_LO[2] - _SF_HI[2]) / (_SF_HI[2] - _SF_LO[2]),
-         (2 * B0 - _SF_LO[3] - _SF_HI[3]) / (_SF_HI[3] - _SF_LO[3]))
-    n = size(c, 1) - 1
-    function clen(f, x)                                     # Σₖ fₖ·Tₖ(x), k = 0..n
-        b1 = b2 = zero(f(0) * x)
-        for k in n:-1:1
-            b1, b2 = 2x * b1 - b2 + f(k), b1
-        end
-        return x * b1 - b2 + f(0)
-    end
-    return clen(i -> clen(j -> clen(l -> c[i+1, j+1, l+1], u[3]), u[2]), u[1])
-end
+# The table's Sf at (T2f, B1, B0), T2f outermost: B1 and B0 are maps in a fit (plain numbers), so
+# the inner sums run in plain numbers and only the outermost, 11 terms, in dual numbers (with B0
+# outermost, 121 sums in dual numbers: QMTSledPike's whole-brain fit 0.85 ms a voxel,
+# bench/magnetizationtransfer/brain_pulsed.jl)
+_sfeval(c, T2f, B1, B0) = _chebeval(c, (_tounit(log(T2f), _SF_LO[1], _SF_HI[1]), _tounit(B1, _SF_LO[2], _SF_HI[2]),
+                                        _tounit(B0, _SF_LO[3], _SF_HI[3])))
 _sfinside(T2f, B1, B0) = _SF_LO[1] <= log(_plain(T2f)) <= _SF_HI[1] && _SF_LO[2] <= _plain(B1) <= _SF_HI[2] &&
                          _SF_LO[3] <= _plain(B0) <= _SF_HI[3]
 

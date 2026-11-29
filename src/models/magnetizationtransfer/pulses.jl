@@ -283,38 +283,15 @@ const _GT_DELTA = (-500.0, 500.0)
 const _GT_DEG = (16, 8)
 function _GrahamTable(sp::_PowerSpectrum, lineshape)
     (nx, ny), (xlo, xhi), (ylo, yhi) = _GT_DEG, _GT_LOGT2, _GT_DELTA
-    tx = [cos(π * (k + 0.5) / (nx + 1)) for k in 0:nx]        # Chebyshev nodes
-    ty = [cos(π * (l + 0.5) / (ny + 1)) for l in 0:ny]
-    F = [_grahamrate(sp, lineshape, exp((xlo + xhi) / 2 + (xhi - xlo) / 2 * a), (ylo + yhi) / 2 + (yhi - ylo) / 2 * b)
-         for a in tx, b in ty]
-    c = [(2 / (nx + 1)) * (2 / (ny + 1)) *
-         sum(F[k+1, l+1] * cos(i * π * (k + 0.5) / (nx + 1)) * cos(j * π * (l + 0.5) / (ny + 1)) for k in 0:nx, l in 0:ny)
-         for i in 0:nx, j in 0:ny]
-    c[1, :] ./= 2
-    c[:, 1] ./= 2
-    return _GrahamTable(sp, lineshape, c)
+    F = [_grahamrate(sp, lineshape, exp(_fromunit(a, xlo, xhi)), _fromunit(b, ylo, yhi)) for a in _chebnodes(nx), b in _chebnodes(ny)]
+    return _GrahamTable(sp, lineshape, _chebcoefficients(F))         # (src/tables.jl)
 end
 function (g::_GrahamTable)(T2, Δ)
-    (xlo, xhi), (ylo, yhi) = _GT_LOGT2, _GT_DELTA
-    x = (2 * log(T2) - xlo - xhi) / (xhi - xlo)
-    y = (2 * Δ - ylo - yhi) / (yhi - ylo)
+    x, y = _tounit(log(T2), _GT_LOGT2...), _tounit(Δ, _GT_DELTA...)
     (abs(_plain(x)) <= 1 && abs(_plain(y)) <= 1) || return _grahamrate(g.sp, g.lineshape, T2, Δ)
-    # Clenshaw's recurrence in x over the rows, each row's value by Clenshaw's in y: the offset is
-    # B0's, a map in a fit (a plain number), so the rows' sums run in plain numbers and only the
-    # outer one, 17 terms, in dual numbers (T2m fitted)
-    nx, ny = size(g.c) .- 1
-    row(i) = begin
-        b1 = b2 = zero(y)
-        for j in ny:-1:1
-            b1, b2 = 2y * b1 - b2 + g.c[i+1, j+1], b1
-        end
-        y * b1 - b2 + g.c[i+1, 1]
-    end
-    d1 = d2 = zero(x * y)
-    for i in nx:-1:1
-        d1, d2 = 2x * d1 - d2 + row(i), d1
-    end
-    return x * d1 - d2 + row(0)
+    # the offset is B0's, a map in a fit (a plain number), so it goes innermost: only the outer
+    # sum, 17 terms, in dual numbers (T2m fitted)
+    return _chebeval(g.c, (x, y))
 end
 
 # A pulse played as its samples (QMTMAMT's pulses, QMTSledPike's MT pulse and excitation): an

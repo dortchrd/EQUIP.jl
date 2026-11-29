@@ -80,3 +80,47 @@ end
     return map((ai, di) -> Dual{T}(ai, di * p), a, d)
 end
 @inline _interp(tab::_QuinticTable, x) = _interp(tab, x, Val(0))
+
+# --- Chebyshev series in a few variables ------------------------------------------------------------
+# For a smooth function of two or three variables a model tabulates once, when it is made (QMTMAMT's
+# and QMTSledPike's Graham rate for the excitation, pulses.jl; Sled & Pike's Sf, spgr.jl):
+#
+#   f(u₁, u₂, ...) ≈ Σ c_ij... · T_i(u₁)·T_j(u₂)···,   each variable mapped to [−1, 1]
+#
+# the coefficients from f at the Chebyshev nodes (u = cos(π(k + ½)/(n + 1)), k = 0..n), one
+# discrete cosine sum per variable (the series then interpolates f at the nodes), read by
+# Clenshaw's recurrence, one variable inside another, the first outermost: put the variables a fit
+# holds fixed (maps, plain numbers) last, so the inner sums run in plain numbers and only the
+# outermost in dual numbers. Each user keeps its own ranges and what to do outside them.
+
+_chebnodes(n) = [cos(π * (k + 0.5) / (n + 1)) for k in 0:n]
+_tounit(x, lo, hi) = (2 * x - lo - hi) / (hi - lo)          # [lo, hi] → [−1, 1]
+_fromunit(u, lo, hi) = (lo + hi) / 2 + (hi - lo) / 2 * u    # and back
+
+# The coefficients from f's values at the nodes, F[k₁+1, k₂+1, ...] (one dimension per variable):
+# along each, cᵢ = (2/(n + 1))·Σₖ F(uₖ)·cos(iπ(k + ½)/(n + 1)), halved for i = 0
+function _chebcoefficients(F::AbstractArray{<:Real})
+    c = Array{Float64}(F)
+    for d in 1:ndims(c)
+        n = size(c, d) - 1
+        W = [(i == 0 ? 0.5 : 1.0) * 2 / (n + 1) * cos(i * π * (k + 0.5) / (n + 1)) for i in 0:n, k in 0:n]
+        c = mapslices(v -> W * v, c; dims = d)
+    end
+    return c
+end
+
+# Σₖ f(k)·T_k(x), k = 0..n (Clenshaw's recurrence)
+@inline function _clenshaw(f, x, n)
+    b1 = b2 = zero(f(0) * x)
+    for k in n:-1:1
+        b1, b2 = 2x * b1 - b2 + f(k), b1
+    end
+    return x * b1 - b2 + f(0)
+end
+
+# The series at u (a tuple, each in [−1, 1]), the first variable outermost: the indices chosen so
+# far carried along as a tuple (its length known when compiling), the coefficients indexed directly
+# (views of the array, one a level, cost 40% more)
+_chebeval(c::AbstractArray{<:Real,N}, u::NTuple{N,Any}) where {N} = _chebsum(c, u, ())
+_chebsum(c, u::Tuple{Any}, idx) = _clenshaw(k -> c[idx..., k + 1], u[1], size(c, length(idx) + 1) - 1)
+_chebsum(c, u::Tuple, idx) = _clenshaw(i -> _chebsum(c, Base.tail(u), (idx..., i + 1)), u[1], size(c, length(idx) + 1) - 1)
