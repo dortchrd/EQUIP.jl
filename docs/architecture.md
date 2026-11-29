@@ -110,7 +110,7 @@ dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directio
 | qMT | `QMTSIR`, `QMTSIREqualR1` (selective inversion recovery) | qmt/qmt_sir.jl | main |
 | | `QMTCW` (CW saturation; holds the family's parameters and R1f tie) | qmt/qmt_cw.jl | main |
 | | `QMTYarnykh`, `QMTRamani` (pulsed MT with SPGR) | qmt/qmt_spgr.jl | main |
-| | `QMTMAMT` (MAMT: the two-pool Bloch equations through the MT pulse; the excitation played by default, or instant with `excitation = nothing`; two RF solvers, `solver = nothing` the pulses' segments, or SciML's ODE solvers; on `qmtode-proto`. Its operators in qmt/twopool.jl (the generator, `_pulsemap`) and qmt/pulses.jl (the excitation's spectrum, Graham's rate)) | qmt/qmt_spgr.jl | `mamt-proto` (as `QMTSPGRPortnoy`), `mtr-trim` |
+| | `QMTMAMT` (MAMT: the two-pool Bloch equations through the MT pulse; the excitation played by default, or instant with `excitation = nothing`; two RF solvers, `solver = MatrixExponential()` the pulses' segments, or SciML's ODE solvers; on `qmtode-proto`. Its operators in qmt/twopool.jl (the generator, `_pulsemap`) and qmt/pulses.jl (the excitation's spectrum, Graham's rate)) | qmt/qmt_spgr.jl | `mamt-proto` (as `QMTSPGRPortnoy`), `mtr-trim` |
 | noise | `RicianMean(m)` (any model's Rician mean) | rician.jl | main |
 
 Time and rate forms are separate types (`T2Decay` calls `R2Decay`'s signal). The pulsed-MT models

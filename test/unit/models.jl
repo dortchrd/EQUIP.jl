@@ -408,7 +408,7 @@ end
     # solver interpolates nothing); the 4×3 maps agree to the solver's tolerance
     r = (R2f = 25.0, R1f = 1.2, kfm = 3.0, kmf = 20.0, R1m = 1.0, PSR = 0.15)
     ω1e, gm = 2π * 42.577478518 * 6.0, superlorentzian(12e-6, 5e3)
-    Gs = EQUIP._pulsemap(nothing, 0.0, k -> ω1e, w -> π * w^2 * gm, 1, 0.012, 2π * 5e3, r)
+    Gs = EQUIP._pulsemap(MatrixExponential(), 0.0, k -> ω1e, w -> π * w^2 * gm, 1, 0.012, 2π * 5e3, r)
     Go = EQUIP._pulsemap(Tsit5(), 1e-12, k -> ω1e, w -> π * w^2 * gm, 1, 0.012, 2π * 5e3, r)
     @test Go ≈ Gs atol = 1e-10
     # the model by either method against RK4 (test/setup.jl: its own integrator, the excitation
@@ -477,7 +477,43 @@ end
     @test occursin("`solver`", msg(() -> signal(QMTMAMT(; acq..., solver = :ode), θ)))
     @test occursin("Te + tm + ts", msg(() -> QMTMAMT(; acq..., excitation = blockpulse(10, 16.2e-3))))
     @test EQUIP._acquisitionviolation(QMTMAMT(acq.offset, acq.B1e, fill(0.012, 4), fill(0.002, 4), fill(0.0135, 4), fill(10.0, 4),
-                                              mx.mtpulse, mx.lineshape, ex, mx.graham, nothing, 1e-10)) ≈ 4 * 0.0007
+                                              mx.mtpulse, mx.lineshape, ex, mx.graham, MatrixExponential(), 1e-10)) ≈ 4 * 0.0007
+end
+
+@testset "QMTSledPike: the free pool's rotation, the rectangular pulse, against QMTMAMT" begin
+    θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 0.95, B0 = 30.0)
+    # the rectangular pulse's duration, the FWHM of ω1²: the truncated Gaussian's, σ = T/7.434, is
+    # 2σ·√(ln 2) (2.3e-6 apart at 5-µs samples, measured); a block's, its duration
+    gp = gaussianpulse(500, 12e-3)
+    @test EQUIP._fwhmfraction(gp) ≈ 2sqrt(log(2)) / 7.434 rtol = 1e-5
+    @test EQUIP._fwhmfraction(blockpulse(90, 1e-3)) == 1
+    # one pool (PSR = 0) and T2f → ∞: Sf is the free pool's rotation alone, inversionefficiency's (its
+    # own code: Rodrigues' rotation a segment), at the pulse's centre, the steady state written by
+    # hand: z = cos α·z decays over t1 (to the centre), times Sf, decays over t2 (to the
+    # excitation); 1.6e-9 measured (T2f 1e6 s, not infinite)
+    acq = (offset = [2e3, 5e3, 0.0], mtpulse = gp, mtflip = [500, 800, 0], ts = 0.002, TR = 0.030, FA = 10)
+    y = signal(QMTSledPike(; acq..., excitation = nothing), merge(θ, (PSR = 0.0, T2f = 1e6)))
+    for j in 1:3
+        Sf = j == 3 ? 1.0 : inversionefficiency(RFPulse(gp.flip .* (acq.mtflip[j] / sum(gp.flip)), gp.phase, gp.duration); B1 = 0.95, Δ = acq.offset[j] - 30.0)
+        α, E1, E2 = deg2rad(0.95 * 10), exp(-1.2 * (0.030 - 0.012 - 0.002 + 0.006)), exp(-1.2 * (0.006 + 0.002))
+        @test y[j] ≈ sin(α) * (E2 * Sf * (1 - E1) + 1 - E2) / (1 - E2 * Sf * E1 * cos(α)) rtol = 1e-8
+    end
+    # against QMTMAMT (the free pool through the pulse exactly), the excitation instantaneous in
+    # both: close far from resonance, apart near it, as Portnoy & Stanisz found (block, measured:
+    # −0.75%, −0.24%, −0.03% at 1, 2, 5 kHz, under 6e-5 beyond; the Gaussian −0.40% at 1 kHz, under
+    # 0.05% from 2 kHz)
+    acqb = (offset = [1e3, 2e3, 5e3, 10e3, 20e3, 0.0], B1e = [6, 6, 6, 6, 6, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+    r = signal(QMTSledPike(; acqb...), θ) ./ signal(QMTMAMT(; acqb..., instant = true), θ) .- 1
+    @test -0.01 < r[1] < -0.005 && all(abs.(r[3:5]) .< 5e-4) && abs(r[6]) < 1e-12
+    # the fit's derivatives against central differences (steps of 1e-4 of each value), B1 and B0
+    # freed too (through Sf, the rectangular pulse and the excitation's saturation)
+    ms = QMTSledPike(; acq...)
+    J = jacobian(ms, θ; B1 = Free(), B0 = Free())
+    for (k, name) in enumerate((:PSR, :kmf, :T2f, :T2m, :M0f, :B1, :B0))
+        h = 1e-4 * θ[name]
+        up, dn = signal(ms, merge(θ, NamedTuple{(name,)}((θ[name] + h,)))), signal(ms, merge(θ, NamedTuple{(name,)}((θ[name] - h,))))
+        @test J[:, k] ≈ (up .- dn) ./ 2h rtol = 1e-6
+    end
 end
 
 @testset "QMTCW and QMTRamani: Henkelman's closed form, the Bloch steady state, the CWPE" begin

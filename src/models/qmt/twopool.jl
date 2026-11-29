@@ -99,14 +99,25 @@ end
 # amplitude, phase 0 or 180°), each held for τ, at the offset Δω from the free pool, the
 # macromolecular pool saturated at `W(ω1)`; `r` the rates.
 #
-#   solver = nothing: each segment exactly, exp(H·τ) (StaticArrays' 5×5 exponential), their product
+#   solver = MatrixExponential(): each segment exactly, exp(H·τ) (StaticArrays' 5×5 exponential), their product
 #     in the order played: exact for the pulse as its samples (Portnoy & Stanisz's method; 3.8e-13
 #     against Vern9, bench/qmt/mamt_ode.jl)
 #   solver = an ODE solver (SciML's, the extension): the pulse as a continuous function, its samples
 #     interpolated linearly (held at the ends), d/dt V = H(t)·V for the three columns at once (12
 #     states), relative and absolute tolerance `tol`, the solver told to step on the samples, where
 #     the interpolation has kinks (without, it stalls near 1e-10)
-@inline function _pulsemap(::Nothing, tol, ω1, W, K, τ, Δω, r)
+"""
+    MatrixExponential()
+
+QMTMAMT's RF solver by default (`solver = MatrixExponential()`): each pulse as its segments of
+constant amplitude, each one exact 5×5 matrix exponential of the two-pool Bloch–McConnell
+equations, their product in the order played: exact for the pulse as its samples (Portnoy &
+Stanisz's method). The other is any ODE solver of SciML's (`using OrdinaryDiffEqTsit5`, then
+`solver = Tsit5()`), which plays the pulse as a continuous function.
+"""
+struct MatrixExponential end
+
+@inline function _pulsemap(::MatrixExponential, tol, ω1, W, K, τ, Δω, r)
     segment(k) = (w = ω1(k); exp(_twopoolgenerator(w, zero(w), Δω, W(w), r) * τ))
     G = segment(1)
     for k in 2:K
@@ -141,5 +152,5 @@ end
 # The state after T seconds of dV/dt = f(V, nothing, t) from V0, stepping on `tstops`: the
 # extension's method, for SciML's ODE algorithms (ext/EQUIPSciMLBaseExt.jl)
 _odesolve(solver, f, V0, T, tstops, tol) =
-    throw(ArgumentError("QMTMAMT's `solver`: nothing (the pulses as their segments' exponentials), or an ODE " *
+    throw(ArgumentError("QMTMAMT's `solver`: MatrixExponential() (the pulses as their segments' exponentials), or an ODE " *
                         "solver of SciML's (`using OrdinaryDiffEqTsit5`, then `solver = Tsit5()`); got $(repr(solver))"))

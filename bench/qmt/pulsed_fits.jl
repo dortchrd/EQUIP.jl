@@ -127,12 +127,12 @@ function partsC()
     ex = sincpulse(1, 1e-3; tbw = 4, hann = true)
     W0 = 100 * _grahamrate(sp, superlorentzian, T2d, 0.0)
     f = k -> 0.1 * deg2rad(ex.flip[k]) / 5e-6 * 10
-    bx = @benchmark _pulsemap(nothing, 0.0, $f, _ -> $W0, 200, 5e-6, 0.0, $rates)
+    bx = @benchmark _pulsemap(MatrixExponential(), 0.0, $f, _ -> $W0, 200, 5e-6, 0.0, $rates)
     ex20 = sincpulse(1, 1e-3; tbw = 4, hann = true, raster = 20e-6)
     f20 = k -> 0.1 * deg2rad(ex20.flip[k]) / 20e-6 * 10
-    bx20 = @benchmark _pulsemap(nothing, 0.0, $f20, _ -> $W0, 50, 20e-6, 0.0, $rates)
+    bx20 = @benchmark _pulsemap(MatrixExponential(), 0.0, $f20, _ -> $W0, 50, 20e-6, 0.0, $rates)
     ω1e, gm = 2π * 42.577478518 * 6.0, superlorentzian(12e-6, 5e3)
-    bm = @benchmark _pulsemap(nothing, 0.0, k -> $ω1e, w -> π * w^2 * $gm, 1, 0.012, 2π * 5e3, $rates)
+    bm = @benchmark _pulsemap(MatrixExponential(), 0.0, k -> $ω1e, w -> π * w^2 * $gm, 1, 0.012, 2π * 5e3, $rates)
     @printf("   Graham's rate %.1f µs; the excitation's map: 200 segments %.1f µs, 50 (20 µs) %.1f µs; a block MT pulse's map %.2f µs\n",
             minimum(bg).time / 1e3, minimum(bx).time / 1e3, minimum(bx20).time / 1e3, minimum(bm).time / 1e3)
     # a table for Graham's rate (a prototype, not in EQUIP): W̄ as a polynomial in T2m over 5-25 µs
@@ -157,7 +157,7 @@ function partsC()
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 1.0, B0 = 0.0)
     m5 = QMTMAMT(; base..., block...)
     m20 = QMTMAMT(; base..., block..., excitation = ex20)
-    m20s = QMTMAMT(m20.offset, m20.B1e, m20.tm, m20.ts, m20.TR, m20.FA, m20.mtpulse, m20.lineshape, m20.excitation, m5.graham, nothing, 1e-10)
+    m20s = QMTMAMT(m20.offset, m20.B1e, m20.tm, m20.ts, m20.TR, m20.FA, m20.mtpulse, m20.lineshape, m20.excitation, m5.graham, MatrixExponential(), 1e-10)
     @printf("   the excitation propagated at 20 µs, Graham's rate from the 5-µs samples: %.0e from 5 µs throughout\n",
             maximum(abs, signal(m20s, θ) ./ signal(m5, θ) .- 1))
 end

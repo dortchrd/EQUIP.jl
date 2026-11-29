@@ -29,7 +29,7 @@
 # the owner, "drop it - can just put this in the readme").
 # =================================================================================================
 
-const _MTMODELS = Union{QMTSIR,QMTSIREqualR1,QMTYarnykh,QMTRamani,QMTMAMT,QMTCW}
+const _MTMODELS = Union{QMTSIR,QMTSIREqualR1,QMTYarnykh,QMTRamani,QMTMAMT,QMTSledPike,QMTCW}
 
 # MPF, from the parameters (`derived`'s rules: no allocation, any number type)
 derived(::_MTMODELS, p) = (MPF = p.PSR / (1 + p.PSR),)

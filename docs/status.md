@@ -70,7 +70,7 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    "`QMTODE`: the excitation played" to "One model, two RF solvers"): QMTMAMT plays the excitation
    by default (a 1-ms Hann sinc, tbw 4; `excitation = nothing` the instant one), the bound pool
    saturated by it at Graham's spectral rate (its singularity subtracted); two RF solvers, one
-   model: `solver = nothing` the pulses' segments (exact 5×5 exponentials), `solver = Tsit5()` an
+   model: `solver = MatrixExponential()` the pulses' segments (exact 5×5 exponentials), `solver = Tsit5()` an
    ODE solver (SciML's, the extension; tolerance 1e-10, stepping on the samples), the
    independent check (they agree to 1e-7). The physics once, in twopool.jl (the generator, a
    pulse's map); the ODE model, first `QMTODE`, merged into it. What the excitation changes, at
@@ -83,7 +83,7 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    played 7.2 ms, instant + Sm 2.4 ms, a brain on 32 threads 15 and 5 min; shaped MT pulses as
    segments 0.6 s a voxel, the ODE 4 s (not for whole brains). Next (the owner, 2026-11-29):
    Sled & Pike's model for shaped MT pulses (its design first); the RF solver's name
-   (`solver = nothing` now; `Exponential()` clashes with Distributions.jl's); the scanner's
+   (`MatrixExponential()`, the owner's choice; `Exponential()` clashes with Distributions.jl's); the scanner's
    excitation as samples; benchmark B (MRIgeneralizedBloch.jl) for the bound pool
    during the excitation, held. Spoiling stays ideal (on the roadmap). Perhaps Sled & Pike's
    (their rectangular-pulse and CW approximations, as qMRLab's `qmt_spgr` has them). After those,
