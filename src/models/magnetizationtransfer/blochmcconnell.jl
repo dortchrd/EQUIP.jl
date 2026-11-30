@@ -48,7 +48,11 @@ end
 #
 #   solver = MatrixExponential(): each segment exactly, exp(H·τ) (StaticArrays' 5×5 exponential), their product
 #     in the order played: exact for the pulse as its samples (Portnoy & Stanisz's method; 3.8e-13
-#     against Vern9, bench/magnetizationtransfer/mamt_ode.jl)
+#     against Vern9, bench/magnetizationtransfer/mamt_ode.jl). A symmetric pulse (`mirrored`, its
+#     samples a palindrome: `_palindromic`) has segment K + 1 − k equal to segment k, so its map
+#     G = E_K ⋯ E₂·E₁ = E₁·E₂ ⋯ E_h·E_h ⋯ E₂·E₁ is built from the middle out, G ← E_k·G·E_k, one
+#     exponential for each pair: the exponentials are 88% of QMTMAMT's time
+#     (bench/magnetizationtransfer/mamt_profile.jl)
 #   solver = an ODE solver (SciML's, the extension): the pulse as a continuous function, its samples
 #     interpolated linearly (held at the ends), d/dt V = H(t)·V for the three columns at once (12
 #     states), relative and absolute tolerance `tol`, the solver told to step on the samples, where
@@ -64,15 +68,27 @@ Stanisz's method). The other is any ODE solver of SciML's (`using OrdinaryDiffEq
 """
 struct MatrixExponential end
 
-@inline function _pulsemap(::MatrixExponential, tol, ω1, W, K, τ, Δω, r)
+@inline function _pulsemap(::MatrixExponential, tol, ω1, W, K, τ, Δω, r, mirrored::Bool = false)
     segment(k) = (w = ω1(k); exp(_twopoolgenerator(w, zero(w), Δω, W(w), r) * τ))
-    G = segment(1)
-    for k in 2:K
-        G = segment(k) * G
+    if mirrored && K > 1
+        h = K ÷ 2                                           # the pairs (k, K + 1 − k), k ≤ h
+        E = segment(h)
+        G = isodd(K) ? E * segment(h + 1) * E : E * E       # the middle: one segment between, or none
+        for k in h-1:-1:1
+            E = segment(k)
+            G = E * G * E
+        end
+    else
+        G = segment(1)
+        for k in 2:K
+            G = segment(k) * G
+        end
     end
     return G[SOneTo(4), SVector(3, 4, 5)]
 end
-function _pulsemap(solver, tol, ω1, W, K, τ, Δω, r)
+# whether a pulse's samples read the same backwards (its segments' durations are equal: _checkpulse)
+_palindromic(p::RFPulse) = all(k -> p.flip[k] == p.flip[end+1-k] && p.phase[k] == p.phase[end+1-k], 1:length(p.flip)÷2)
+function _pulsemap(solver, tol, ω1, W, K, τ, Δω, r, _mirrored::Bool = false)
     function ω1at(t)                                        # the samples (segment midpoints) interpolated
         u = t / τ + 0.5                                     # sample k at u = k
         u <= 1 && return ω1(1)
@@ -259,7 +275,7 @@ function _excitationmap(e::RFPulse, m, fa, B1, B0, W̄, rates)
     W0 = s^2 * W̄
     # its samples as the segments (the raster the pulse was made on: pulses.jl)
     ω1(k) = s * deg2rad(e.flip[k] * cosd(e.phase[k])) / τe
-    return _pulsemap(m.solver, m.tol, ω1, _ -> W0, length(e.flip), τe, -2 * oftype(s, π) * B0, rates)
+    return _pulsemap(m.solver, m.tol, ω1, _ -> W0, length(e.flip), τe, -2 * oftype(s, π) * B0, rates, _palindromic(e))
 end
 # the signal, the transverse magnetization's magnitude at the excitation's end (an instant
 # excitation's lies along y alone: its magnitude without the square root, so its derivative holds
@@ -278,6 +294,7 @@ function signal!(out, m::QMTMAMT, p)
     # each segment's amplitude relative to the pulse's root mean square, so that ω1 = γ·B1·B1e·aₖ
     # keeps the power equivalent B1e: aₖ = flipₖ·cos(phaseₖ)/rms(flip) (equal durations cancel)
     rms = sqrt(sum(abs2, mtpulse.flip) / K)
+    mirrored = _palindromic(mtpulse)                        # a symmetric pulse: half the exponentials
     W̄ = excitation === nothing ? zero(T2m) : graham(T2m, -B0)                 # the excitation's Graham rate
     Te = excitation isa RFPulse ? eltype(TR)(sum(excitation.duration)) : zero(eltype(TR))   # its time in the TR, when played
     # the excitation's map: made for the first image's flip angle, again where an image's differs
@@ -304,7 +321,7 @@ function signal!(out, m::QMTMAMT, p)
         # π·ω1²·gm (none without the MT pulse, whatever gm), then spoiled
         G = _spoiled(_pulsemap(solver, tol, k -> ω1e * oftype(ω1e, mtpulse.flip[k] * cosd(mtpulse.phase[k]) / rms),
                                ω1 -> iszero(B1e[j]) ? zero(gm) * ω1 : π * ω1^2 * gm, K, tm[j] / K,
-                               2 * oftype(B1e[j], π) * Δ, rates))
+                               2 * oftype(B1e[j], π) * Δ, rates, mirrored))
         # one TR, played right to left: the excitation (spoiled), free recovery tr, the MT pulse,
         # free recovery ts; z just before the excitation, the signal at its end
         z = _steadystate(Es * G * Er * _spoiled(X))

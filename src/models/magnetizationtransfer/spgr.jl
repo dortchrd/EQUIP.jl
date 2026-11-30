@@ -375,7 +375,7 @@ function _sledpikesf(p::RFPulse, ω1e, tm, Δ, T2f)
     a(k) = p.flip[k] * cosd(p.phase[k]) / rms
     alone = (R2f = 1 / T2f, R1f = zero(T2f), kfm = zero(T2f), kmf = zero(T2f), R1m = zero(T2f), PSR = zero(T2f))
     G = _pulsemap(MatrixExponential(), 0.0, k -> ω1e * oftype(ω1e, a(k)), _ -> zero(T2f), K, tm / K,
-                  2 * oftype(Δ, π) * Δ, alone)
+                  2 * oftype(Δ, π) * Δ, alone, _palindromic(p))
     return G[3, 1]
 end
 

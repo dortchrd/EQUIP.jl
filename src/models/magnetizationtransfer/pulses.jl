@@ -120,12 +120,15 @@ end
 @doc (@doc gaussianpulse) sincpulse
 
 # The envelope sampled at the segments' midpoints and scaled so the net flip angle is `flip`:
-# each segment's flip its |amplitude|, its phase 0 or 180° by the amplitude's sign
+# each segment's flip its |amplitude|, its phase 0 or 180° by the amplitude's sign. Both stock
+# envelopes are symmetric about T/2, so the second half is the first's mirror image, exactly (its
+# own samples differ from it only by rounding): a symmetric pulse's mirror segments then share
+# their exponential in QMTMAMT (`_pulsemap`, blochmcconnell.jl)
 function _stockpulse(envelope, flip, T, raster, name)
     T > 0 && raster > 0 || throw(ArgumentError("$name: duration and raster must be > 0 (s); got $T, $raster"))
     K = max(1, round(Int, T / raster))
     τ = T / K
-    a = [envelope((k - 0.5) * τ) for k in 1:K]
+    a = [envelope((min(k, K + 1 - k) - 0.5) * τ) for k in 1:K]
     net = sum(a)                     # > 0: a Gaussian's or a sinc's area over its window
     return RFPulse(abs.(a) .* (flip / net), [x < 0 ? 180.0 : 0.0 for x in a], T)
 end

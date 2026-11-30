@@ -410,6 +410,20 @@ end
     Gs = EQUIP._pulsemap(MatrixExponential(), 0.0, k -> ω1e, w -> π * w^2 * gm, 1, 0.012, 2π * 5e3, r)
     Go = EQUIP._pulsemap(Tsit5(), 1e-12, k -> ω1e, w -> π * w^2 * gm, 1, 0.012, 2π * 5e3, r)
     @test Go ≈ Gs atol = 1e-10
+    # a symmetric pulse's map built from the middle out (each mirror pair of segments sharing its
+    # exponential) against the plain product of its segments in order, an even and an odd number
+    # (a Gaussian at 5 kHz); the stock pulses' samples exactly symmetric, so they take it; a pulse
+    # that is not symmetric takes the plain product
+    for K in (64, 65)
+        p = gaussianpulse(500, 0.012; raster = 0.012 / K)
+        @test EQUIP._palindromic(p) && p.flip == reverse(p.flip)
+        amp = k -> ω1e * p.flip[k] / sqrt(sum(abs2, p.flip) / K)
+        Gm = EQUIP._pulsemap(MatrixExponential(), 0.0, amp, w -> π * w^2 * gm, K, 0.012 / K, 2π * 5e3, r, true)
+        Gp = EQUIP._pulsemap(MatrixExponential(), 0.0, amp, w -> π * w^2 * gm, K, 0.012 / K, 2π * 5e3, r, false)
+        @test Gm ≈ Gp rtol = 1e-13
+    end
+    @test EQUIP._palindromic(sincpulse(1, 1e-3; tbw = 4, hann = true))
+    @test !EQUIP._palindromic(RFPulse([1.0, 2.0, 3.0], zeros(3), 1e-3))
     # the model by either method against RK4 (test/setup.jl: its own integrator, the excitation
     # held segment by segment at the rate QMTMAMT uses), a block excitation (200 µs) and a block MT
     # pulse, near resonance, B1 and B0 away from nominal, the MT pulse off in image 4 (2.2e-10 and
