@@ -57,12 +57,17 @@
 #      ms) does not arise in a weak 1-ms pulse. The hybrid the same.
 #    - single-frequency π·ω1²·g(−B0) (off resonance only): Mzm 3e-4 to 2.5e-2 off; protocols 0.6-1.8 σ,
 #      PSR +1.2 to +6.0%: on resonance the spectral average is needed.
-#    - none (no saturation by the excitation): Mzm 1.3e-3 to 4.7e-2; protocols 1.4-1.9 σ, PSR −4 to
-#      −13%: the excitation's saturation matters, so QMTMAMT plays it.
-#    - instant (`instant = true`): |Mxy| 1.3-2% off (the free pool's T2f decay during the 1 ms, not
-#      the macromolecular pool), Mzm up to 1.1e-3; protocols 0.3-1.8 σ, PSR −1.2 to −3.7%; given
-#      here the played excitation's 1 ms of TR without relaxation, which the model itself gives to
-#      the recovery, so somewhat pessimistic.
+#    - none (no saturation by the excitation): Mzm 1.3e-3 to 4.7e-2; protocols 2.2-4.6 σ, PSR −2.1
+#      to −12% (0.27-1.3 SD), T2f up to 0.7 SD: the excitation's saturation matters, so QMTMAMT
+#      plays it.
+#    - instant (`instant = true`): |Mxy| 1.3% high (2% at 300 Hz), Mzm up to 1.1e-3. The played
+#      pulse's free pool decays with T2f while it is being tipped (and off resonance dephases); a
+#      scale common to every image at one flip angle, so M0f takes it: protocols 1.1-1.3 σ in the
+#      signals, M0f −1.5 to −2.0 SD, PSR +0.05 to +0.22% (0.01-0.02 SD), kmf and T2m 0.00, T2f
+#      ≤ 0.05 SD. Fine for all but M0f, as mamt_step.jl found (M0f 3.7 SD, PSR 0.035 SD at SNR
+#      800). (The first run, 2026-11-30, reported PSR −1.2 to −3.7%: this bench's error, the instant
+#      map's 1 ms of TR left without recovery, where QMTMAMT gives it to the recovery; fixed, the
+#      owner having doubted the size: "I'm surprised we see that big of a diff for the free pool".)
 # 6. Pulses in between (the owner: "what about pulses in between", "we often are not exactly on
 #    resonance bc of B0 variation"): Gaussians of 0.5-20 ms at 30°, 180°, 600° (B1rms 0.1-113 µT),
 #    offsets 0-4 kHz dense below 300 Hz; Mzm/M0m after one pulse, each form minus gBloch (162 cases,
@@ -182,13 +187,15 @@ end
 # so a 25-ms pulse at 16 kHz took minutes (one thread: none of the lab's 30 done in 21 minutes).
 # The gBloch solves run on the threads, an image each. The tissue white matter, R1f from R1obs = 1
 # through QMTMAMT's tie, as a fit has it.
-function steadysignals(m, q, maps; xmap = nothing)          # xmap: the excitation's map in place of QMTMAMT's (part 5)
+# Te: the excitation's time in the TR, which its map holds (an instant excitation's map holds none:
+# Te = 0 gives the whole TR to the recovery, as QMTMAMT with `instant = true` does)
+function steadysignals(m, q, maps; xmap = nothing, Te = sum(m.excitation.duration))   # xmap: the excitation's map in place of QMTMAMT's (part 5)
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = q
     kfm = kmf * PSR
     A = SMatrix{2,2}(-(R1f + kfm), kfm, kmf, -(R1m + kmf))
     M0 = SVector(1.0, PSR)
     r = (R2f = 1 / T2f, R1f, kfm, kmf, R1m, PSR)
-    W̄, Te = m.graham(T2m, -B0), sum(m.excitation.duration)
+    W̄ = m.graham(T2m, -B0)
     return map(eachindex(m.offset)) do j
         X = xmap === nothing ? EQUIP._excitationmap(m.excitation, m, m.FA[j], B1, B0, W̄, r) : xmap
         Er, Es = EQUIP._relax(A, M0, m.TR[j] - Te - m.tm[j] - m.ts[j]), EQUIP._relax(A, M0, m.ts[j])
@@ -341,17 +348,19 @@ if occursin('5', PARTS)
             mts = [iszero(m.B1e[j]) ? equipmap(gaussianrf(T, 0.0), 1e3, :single; tis) :
                    equipmap(gaussianrf(T, deg2rad(flips[cld(j, n)])), m.offset[j] - B0, :single; tis) for j in eachindex(m.offset)]
             mp = excmaps(m, q, FA, B0)
-            S = Dict(h => steadysignals(m, q, mts; xmap = X) for (h, X) in mp if X !== nothing)
+            # an instant excitation's map holds no time: its TR's recovery the whole TR, as QMTMAMT's own
+            S = Dict(h => steadysignals(m, q, mts; xmap = X, Te = h in (:instant, :none) ? 0.0 : Te) for (h, X) in mp if X !== nothing)
             σ = S[:gbloch][end] / 100
             J = jacobian(m, θ; R1obs = 1.0, B1 = 1.0, B0 = B0)
             Am = Symmetric(J' * J)
-            sdPSR = σ * sqrt(inv(Am)[1, 1])
+            sd = σ .* sqrt.(diag(inv(Am)))                          # PSR, kmf, T2f, T2m, M0f
             line = String[]
             for h in (:graham, :instant, :hybrid, :single, :none)
                 haskey(S, h) || (push!(line, @sprintf("%-8s —", h)); continue)
                 dS = S[:gbloch] .- S[h]
                 δ = Am \ (J' * dS)
-                push!(line, @sprintf("%-8s %.2f σ, PSR %+.2f%% (%+.2f SD)", h, maximum(abs, dS) / σ, 100δ[1] / q.PSR, δ[1] / sdPSR))
+                push!(line, @sprintf("%-8s %.2f σ, PSR %+.2f%% (%+.2f SD), kmf %+.2f, T2f %+.2f, T2m %+.2f, M0f %+.2f SD", h, maximum(abs, dS) / σ,
+                                     100δ[1] / q.PSR, δ[1] / sd[1], δ[2] / sd[2], δ[3] / sd[3], δ[4] / sd[4], δ[5] / sd[5]))
             end
             @printf("   %-20s B0 %3.0f Hz:  %s\n", name, B0, join(line, ";  "))
             flush(stdout)

@@ -7305,9 +7305,13 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           the 1-ms Hann sinc within 4e-4 of gBloch in Mzm at 30° (1e-6 at 5°), whole protocols
           within 0.01 σ and PSR 0.05% (the lab's at 10°, Battiston's at 7° and 20°, B0 0 and 100
           Hz): validated; a short, weak pulse has no time for the exchange that undoes the constant
-          rate in MT pulses. Single-frequency fails there (0.6-1.8 σ, PSR +1 to +6%), leaving the
-          excitation's saturation out costs 1.4-1.9 σ and PSR −4 to −13%, and `instant = true`
-          0.3-1.8 σ (the free pool's T2f decay during the pulse). So QMTMAMT's two choices, the
+          rate in MT pulses. Single-frequency fails there (0.6-1.8 σ, PSR +1 to +6%), and leaving the
+          excitation's saturation out costs 2.2-4.6 σ and PSR −2 to −12% (0.3-1.3 SD). `instant =
+          true` moves the signals 1.1-1.3 σ, nearly all into M0f (−1.5 to −2 SD: the free pool's
+          T2f decay and dephasing while the pulse tips it, a scale common to every image), PSR by
+          0.01-0.02 SD, the rest ≤ 0.05 SD: fine for all but M0f. (Corrected 2026-11-30, the owner
+          surprised at the size: a first run gave PSR −1.2 to −3.7%, the bench's own error, the
+          instant map's 1 ms of TR left without recovery.) So QMTMAMT's two choices, the
           instantaneous single-frequency rate for the MT pulse and Graham's constant rate for the
           excitation, are each the right one for its pulse.
           Pulses in between (the owner asked, and that B0 keeps pulses off exact resonance): a
