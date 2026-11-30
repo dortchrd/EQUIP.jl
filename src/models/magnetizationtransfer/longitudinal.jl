@@ -80,14 +80,15 @@ end
 # as their matrices do: [E c; 0 1]·[F d; 0 1] = [E·F E·d + c; 0 1]. The full 3×3 products, which
 # multiply that row's zeros too (dual numbers in a Jacobian, as costly as the rest), made
 # Yarnykh's signal 24% slower and Sled & Pike's Jacobian 15% (design.md item 6, the MT code audit).
-struct _Affine{T}
-    E::SMatrix{2,2,T,4}
-    c::SVector{2,T}
+# The same pair holds a pulse segment's map of (Mx, My, Mzf, Mzm), N = 4 (blochmcconnell.jl).
+struct _Affine{N,T,L}
+    E::SMatrix{N,N,T,L}
+    c::SVector{N,T}
 end
 @inline Base.:*(L::_Affine, K::_Affine) = _affine(L.E * K.E, L.E * K.c + L.c)
 
 # z ↦ E·z + c
-@inline _affine(E::SMatrix{2,2}, c::SVector{2}) = _Affine{promote_type(eltype(E), eltype(c))}(E, c)
+@inline _affine(E::SMatrix{N,N,<:Any,L}, c::SVector{N}) where {N,L} = _Affine{N,promote_type(eltype(E), eltype(c)),L}(E, c)
 
 # relaxation and exchange for a time t: free (toward M0), or under constant saturation W =
 # diag(Wf, Wm) (toward its steady state Mss = (W − A)⁻¹·R1·M0, `r` = R1·M0): z ↦ E·z + (I − E)·Mss

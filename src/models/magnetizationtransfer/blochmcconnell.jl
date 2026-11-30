@@ -38,6 +38,68 @@
                       0    0     0             0                 0]
 end
 
+# --- A segment's exponential, written for the generator -------------------------------------------
+# H·τ = [A b; 0 0], its last row zero (the constant coordinate), so every power of it is
+# Xʲ = [Aʲ Aʲ⁻¹·b; 0 0] and exp(H·τ) = [exp(A) φ₁(A)·b; 0 1] (φ₁(A) = Σ Aʲ/(j + 1)!): Padé's
+# approximant of exp computed on the pairs (4×4, 4-vector), `_Affine` (longitudinal.jl), what
+# StaticArrays' `exp` computes on the 5×5 matrix, with the same degrees (3 to 13), thresholds and
+# scaling by the 1-norm of H·τ (Higham, SIAM J Matrix Anal Appl 2005; his Table 2.3's θₘ), so the
+# two differ by rounding. Two savings: Higham's shared powers, X², X⁴, X⁶, X⁸ used by both U and
+# V, where StaticArrays evaluates degrees 3-9 by Horner's rule in X², about twice the products;
+# and every product a 4×4 one with a vector, the zero row never multiplied. Then
+# exp ≈ (V − U)⁻¹(V + U), whose block form needs one 4×4 solve:
+#   V ± U = [Va ± Ua  vb ± ub; 0 v₀] (U has no constant term), so (V − U)·[E c; 0 1] = V + U gives
+#   E = (Va − Ua) \ (Va + Ua), c = (Va − Ua) \ (2·ub)
+# and the squarings [E c; 0 1]² = [E² E·c + c; 0 1]. The exponentials were 88% of QMTMAMT's time
+# (bench/magnetizationtransfer/mamt_profile.jl).
+@inline function _expaffine(A::SMatrix{4,4}, b::SVector{4})
+    n = _plain(max(maximum(sum(abs.(A); dims = Val(1))), sum(abs, b)))   # ‖H·τ‖₁
+    s = n > 2.1 ? max(0, ceil(Int, log2(n / 5.4))) : 0                    # halvings, reversed by squaring
+    if s > 0
+        A, b = A / 2^s, b / 2^s
+    end
+    Id = one(A)
+    A2, c2 = A * A, A * b                                   # X² = [A² A·b; 0 0]
+    if n <= 0.015                                           # degree 3
+        Wa, wb, w0 = 60 * Id + A2, c2, 60                   # W = 60 I + X², U = X·W
+        Va, vb = 120 * Id + 12 * A2, 12 * c2                # V = 120 I + 12 X²
+    elseif n <= 0.25                                        # degree 5
+        A4, c4 = A2 * A2, A2 * c2
+        Wa, wb, w0 = 15120 * Id + 420 * A2 + A4, 420 * c2 + c4, 15120
+        Va, vb = 30240 * Id + 3360 * A2 + 30 * A4, 3360 * c2 + 30 * c4
+    elseif n <= 0.95                                        # degree 7
+        A4, c4 = A2 * A2, A2 * c2
+        A6, c6 = A2 * A4, A2 * c4
+        Wa, wb, w0 = 8648640 * Id + 277200 * A2 + 1512 * A4 + A6, 277200 * c2 + 1512 * c4 + c6, 8648640
+        Va, vb = 17297280 * Id + 1995840 * A2 + 25200 * A4 + 56 * A6, 1995840 * c2 + 25200 * c4 + 56 * c6
+    elseif n <= 2.1                                         # degree 9
+        A4, c4 = A2 * A2, A2 * c2
+        A6, c6 = A2 * A4, A2 * c4
+        A8, c8 = A4 * A4, A4 * c4
+        Wa = 8821612800 * Id + 302702400 * A2 + 2162160 * A4 + 3960 * A6 + A8
+        wb, w0 = 302702400 * c2 + 2162160 * c4 + 3960 * c6 + c8, 8821612800
+        Va = 17643225600 * Id + 2075673600 * A2 + 30270240 * A4 + 110880 * A6 + 90 * A8
+        vb = 2075673600 * c2 + 30270240 * c4 + 110880 * c6 + 90 * c8
+    else                                                    # degree 13: X⁶·(…) + …, as Higham
+        A4, c4 = A2 * A2, A2 * c2
+        A6, c6 = A2 * A4, A2 * c4
+        Ya, yb = A6 + 16380 * A4 + 40840800 * A2, c6 + 16380 * c4 + 40840800 * c2
+        Wa = A6 * Ya + 33522128640 * A6 + 10559470521600 * A4 + 1187353796428800 * A2 + 32382376266240000 * Id
+        wb = A6 * yb + 33522128640 * c6 + 10559470521600 * c4 + 1187353796428800 * c2
+        w0 = 32382376266240000
+        Za, zb = 182 * A6 + 960960 * A4 + 1323241920 * A2, 182 * c6 + 960960 * c4 + 1323241920 * c2
+        Va = A6 * Za + 670442572800 * A6 + 129060195264000 * A4 + 7771770303897600 * A2 + 64764752532480000 * Id
+        vb = A6 * zb + 670442572800 * c6 + 129060195264000 * c4 + 7771770303897600 * c2
+    end
+    Ua, ub = A * Wa, A * wb + w0 * b                        # U = X·W: [A·Wa A·wb + w₀·b; 0 0]
+    R = (Va - Ua) \ hcat(Va + Ua, 2 * ub)                   # one 4×4 solve, five right-hand sides
+    G = _affine(R[SOneTo(4), SOneTo(4)], R[SOneTo(4), 5])
+    for _ in 1:s
+        G = G * G
+    end
+    return G
+end
+
 # --- A pulse's map from a spoiled state, by either numerical method -------------------------------
 # Every pulse in a spoiled sequence starts with no transverse magnetization, so its effect is the
 # affine map from (Mzf, Mzm) to (Mx, My, Mzf, Mzm): three columns of its propagator, from Mzf = 1,
@@ -69,7 +131,11 @@ Stanisz's method). The other is any ODE solver of SciML's (`using OrdinaryDiffEq
 struct MatrixExponential end
 
 @inline function _pulsemap(::MatrixExponential, tol, ω1, W, K, τ, Δω, r, mirrored::Bool = false)
-    segment(k) = (w = ω1(k); exp(_twopoolgenerator(w, zero(w), Δω, W(w), r) * τ))
+    function segment(k)                                     # exp(H·τ) as its pair (above)
+        w = ω1(k)
+        H = _twopoolgenerator(w, zero(w), Δω, W(w), r)
+        return _expaffine(H[SOneTo(4), SOneTo(4)] * τ, H[SOneTo(4), 5] * τ)
+    end
     if mirrored && K > 1
         h = K ÷ 2                                           # the pairs (k, K + 1 − k), k ≤ h
         E = segment(h)
@@ -84,7 +150,7 @@ struct MatrixExponential end
             G = segment(k) * G
         end
     end
-    return G[SOneTo(4), SVector(3, 4, 5)]
+    return hcat(G.E[SOneTo(4), SVector(3, 4)], G.c)          # from Mzf = 1, from Mzm = 1, from zero
 end
 # whether a pulse's samples read the same backwards (its segments' durations are equal: _checkpulse)
 _palindromic(p::RFPulse) = all(k -> p.flip[k] == p.flip[end+1-k] && p.phase[k] == p.phase[end+1-k], 1:length(p.flip)÷2)

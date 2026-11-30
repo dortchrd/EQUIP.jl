@@ -11,7 +11,7 @@
 using EQUIP
 using EQUIP: setup, freenames      # internal functions that the tests inspect
 using LinearAlgebra
-using StaticArrays: SVector, SMatrix
+using StaticArrays: SVector, SMatrix, SOneTo
 using Random
 using Statistics: mean, std, var, cov, median
 using Test

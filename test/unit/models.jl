@@ -424,6 +424,17 @@ end
     end
     @test EQUIP._palindromic(sincpulse(1, 1e-3; tbw = 4, hann = true))
     @test !EQUIP._palindromic(RFPulse([1.0, 2.0, 3.0], zeros(3), 1e-3))
+    # a segment's exponential on the pair (4×4 block, vector) against StaticArrays' exp of the 5×5
+    # [A b; 0 0], at a norm in each Padé degree (3, 5, 7, 9, 13) and with squarings (45: three),
+    # a generator's shape (the precession dominant); and a derivative through it
+    H0 = EQUIP._twopoolgenerator(1500.0, 0.0, 2π * 5e3, 50.0, r)
+    toH(G) = vcat(hcat(G.E, G.c), SMatrix{1,5}(0.0, 0, 0, 0, 1))
+    for n in (0.005, 0.1, 0.6, 1.5, 3.0, 45.0)
+        H = H0 * (n / maximum(sum(abs.(H0); dims = Val(1))))
+        @test toH(EQUIP._expaffine(H[SOneTo(4), SOneTo(4)], H[SOneTo(4), 5])) ≈ exp(H) rtol = 1e-14
+    end
+    dexp(e) = ForwardDiff.derivative(x -> e(EQUIP._twopoolgenerator(1500.0, 0.0, 2π * 5e3, x, r) * 25e-6), 50.0)
+    @test dexp(H -> toH(EQUIP._expaffine(H[SOneTo(4), SOneTo(4)], H[SOneTo(4), 5]))) ≈ dexp(exp) rtol = 1e-12
     # the model by either method against RK4 (test/setup.jl: its own integrator, the excitation
     # held segment by segment at the rate QMTMAMT uses), a block excitation (200 µs) and a block MT
     # pulse, near resonance, B1 and B0 away from nominal, the MT pulse off in image 4 (2.2e-10 and
