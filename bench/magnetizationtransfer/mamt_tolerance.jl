@@ -35,8 +35,13 @@
 # Sled & Pike's start with ftol 1e-5 is 2.7× faster than the default fit and moves the answers by
 # under 1e-3 SD in 99% of voxels, 8e-3 SD at most (√(ftol·(m − p)) = 8e-3 SD, the estimate
 # above, as a bound). The one voxel moving 7e-2 SD at the tighter tolerances: the reference's
-# fit there did not converge (99.9%), the looser ones from Sled & Pike did. T2f had no SD in 35
-# of the 1000 voxels (JᵀJ too ill-conditioned for its variance): the protocol barely determines it.
+# fit there did not converge (99.9%), the looser ones from Sled & Pike did. In the data's own
+# metric (the SSE above the reference's, which flat valleys cannot hide; the second run, the
+# same numbers to 3%): from Sled & Pike at ftol 1e-5 the distance left is 2e-5 SD (median),
+# 9e-4 (99th percentile), 4e-3 at most; at 1e-4, 9e-3 at most. So no voxel stops early in a
+# valley here, the failure that kept the defaults tight for kurtosis (design.md, "Stopping
+# tolerances against the noise"). T2f was on a bound (1 ms or 0.5 s; its SD then NaN) in 35 of
+# the 1000 voxels, identical in every fit from every start: this protocol barely determines T2f.
 # =================================================================================================
 
 using EQUIP, Printf, Random, Statistics
@@ -92,8 +97,24 @@ for (start, sname, r, t) in results
     flush(stdout)
 end
 println("\n== the errors from the noise, for scale: median |θ̂ − θ|/SD over the voxels (default start, default tolerances);")
-println("   voxels without an SD (JᵀJ too ill-conditioned for that parameter's variance) left out above")
+println("   voxels without an SD (the parameter on a bound) left out above")
 for n in FREE[1:4]
     @printf("   %s %.2f (%d without)", n, median(filter(isfinite, abs.(r0.params[n] .- tissue[n]) ./ sd[n])), count(!isfinite, sd[n]))
 end
 println()
+
+# In the data's own metric, which a flat valley cannot hide: the SSE above the reference's, over σ²,
+# is |δ|² with δ in SDs (the excess SSE of an error δ, above), so its square root is the distance
+# left to the minimum in SDs, flat valleys included (a negative excess: the fit found a lower SSE
+# than the reference's, where that one stopped short or found another minimum)
+println("\n== the distance left in the data's metric, √(max(SSE − SSE_ref, 0)/σ²) in SDs: median, 99th percentile, largest;")
+println("   voxels with SSE below the reference's by more than 1e-6 σ²; and T2f in the voxels without its SD (on a bound)")
+flat = findall(!isfinite, sd.T2f)
+for (start, sname, r, t) in results[2:end]
+    e = (r.sse .- r0.sse) ./ σ^2
+    d = sqrt.(max.(e, 0))
+    dT2f = abs.(r.params.T2f[flat] .- r0.params.T2f[flat]) ./ r0.params.T2f[flat]
+    @printf("   %-17s %-18s  %.0e %.0e %.0e   below: %d   T2f in the %d flat voxels: |Δ|/T2f median %.0e, largest %.0e\n",
+            start, sname, median(d), quantile(d, 0.99), maximum(d), count(<(-1e-6), e), length(flat),
+            isempty(flat) ? NaN : median(dT2f), isempty(flat) ? NaN : maximum(dT2f))
+end
