@@ -1,0 +1,18 @@
+# bench/gbloch: an environment of its own for comparing QMTMAMT's treatments of the
+# macromolecular pool with the generalized Bloch model (MRIgeneralizedBloch.jl, Assländer et al.),
+# kept apart from bench/ because it pulls in DifferentialEquations (an 8-minute install, 2026-11-30):
+#     julia --project=bench/gbloch -e 'using Pkg; Pkg.instantiate()'
+[deps]
+DelayDiffEq = "bcd4f6db-9728-5f36-b5f7-82caef46ccdb"
+EQUIP = "e91a3ee4-3281-4795-ac28-6cf92b7cc177"
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+MRIgeneralizedBloch = "9689932d-8765-44d0-985b-2d9644d92569"
+OrdinaryDiffEq = "1dea7af3-3e70-54e6-95c3-0bf5283fa5ed"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+Serialization = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
+StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+
+[sources]
+EQUIP = {path = "../.."}
