@@ -7125,6 +7125,37 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        Jacobian 17.4-19.4 against 18.1-18.8 µs: main's speed. Results to rounding against the
        3×3 products (Float64 signals 4e-15, Float32 4 ulp, Jacobians 8e-13 elementwise: the
        products' summation order), the Chebyshev change bit for bit.
+     - **QMTMAMT fast enough to fit** (2026-11-30, branch `mamt-speed`; the owner: "mamt ... I am
+       hoping to get fast enough for fitting", with its step size set "based on some tolerance of
+       the fitted parameters", caching and tables). Decided in discussion: the ODE solver stays one
+       of QMTMAMT's RF solvers, not a model of its own (the reference then differs from the fast
+       path only in the pulse's propagation, what is checked; a model of its own would repeat the
+       sequence), with `mamt_rk4` (test/setup.jl: RK4, no matrix exponential, its own fixed point)
+       the independent reference; no table for QMTMAMT's pulse map (per image a function of about
+       eight values: T2f, T2m, kmf, PSR, R1f, R1m, B1, B0), reducing it being what Sled & Pike's
+       approximation does; caching: what does not change is cached already (the free recoveries by
+       timing, the excitation by flip angle, a block one exponential), the rest depends on the
+       fitted parameters. Measured, the lab's protocol (bench/magnetizationtransfer/mamt_starts.jl,
+       mamt_tolerance.jl; 1000 voxels, 4 threads):
+       1. Started from a fast model's maps (`Free(start = map)`, nothing new): from Sled & Pike's
+          6.4 iterations against 10.0 (1.6×), from Yarnykh's 7.2; the same answer from every start
+          (8e-6 at the 99th percentile). Sled & Pike the start (the owner asked): made for shaped
+          pulses, its maps closest (PSR 0.07%, kmf 2%, T2f 4% from MAMT's answer, median; Yarnykh's
+          0.7%, 13%, 17%), its fit 15 s for a brain on 4 threads.
+       2. The fits' remaining iterations went to the solver's default tolerances (each parameter
+          to 1e-8 of itself). Stopped at `LM(ftol = 1e-5)`: a fit stopping at ftol leaves about
+          √(ftol·(m − p)) SDs of error (the excess SSE of an error δ is σ²|δ|² in SD units, SSE
+          ≈ (m − p)σ²), here 8e-3 SD. From Sled & Pike's maps with it: 3.1 iterations, 106 ms a
+          voxel against 285 (2.7×), the brain 1.9 h on 4 threads, 15 min on 32 (from 5.2 h and 39
+          min); the answers moved under 1e-3 SD in 99% of voxels, 8e-3 SD at most, against the
+          noise's 0.5-0.7 SD (median). ftol 1e-4: 2.5 iterations, 91 ms, 1e-2 SD at most.
+       Not changed: LM's default tolerances, which every model uses (to the owner: a default tied
+       to the noise for all models, or a recipe for QMTMAMT). Next: QMTMAMT's step through the MT
+       pulse chosen by the error it leaves in the fitted parameters, δθ ≈ (JᵀJ)⁻¹Jᵀ·δS against a
+       fine reference, kept below a fraction of crlb's SD over the protocol's tissues (the owner's
+       idea; spectral copies make the error not monotone in the step: the candidates tested, not
+       extrapolated); then the cost of an iteration (34 ms a voxel: one Jacobian through 1000
+       5×5 exponentials of dual numbers, and the signal), profiled before anything is proposed.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

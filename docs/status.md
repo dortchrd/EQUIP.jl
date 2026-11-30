@@ -12,6 +12,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 |---|---|
 | `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since), and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
 | `mt-audit` | **The MT code audit (2026-11-29), not merged** (the owner holds merges): the files reorganized (src/models/magnetizationtransfer/, bench/magnetizationtransfer/), Sled & Pike's tables on request, one raster rule with coarser stock-pulse defaults (25 and 20 µs), the TR as 3×3 operators, one Chebyshev tool; "The MT code audit" below. Built on `main` (a4bb7e0); every group and CI passing (62306ef), the speed fix since (35b6b23); to merge when the owner says |
+| `mamt-speed` | from `mt-audit`: QMTMAMT fast enough to fit (2026-11-30): benchmarks only so far (bench/magnetizationtransfer/mamt_starts.jl, mamt_tolerance.jl); "QMTMAMT for fitting" below |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -88,6 +89,16 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    during the excitation, held. Spoiling stays ideal (on the roadmap). Perhaps Sled & Pike's
    (their rectangular-pulse and CW approximations, as qMRLab's `qmt_spgr` has them). After those,
    the list below, "To revisit after the qMT models".
+
+**QMTMAMT for fitting** (branch `mamt-speed`; design.md item 6, "QMTMAMT fast enough to fit").
+The owner: MAMT, the reference for shaped MT pulses, "fast enough for fitting". Measured on the
+lab's protocol (1000 voxels): Sled & Pike fitted first (15 s a brain), then QMTMAMT from its maps
+with `solver = LM(ftol = 1e-5)`: 3.1 iterations, 106 ms a voxel against 285 for the default fit
+(2.7×), a brain 1.9 h on 4 threads, 15 min on 32; the answers within 1e-3 SD of the default
+fit's in 99% of voxels. No code changed. Next: (a) for the owner, the solver's tolerance tied
+to the noise as every model's default, or a recipe for QMTMAMT in the guide; (b) the MT pulse's
+step set by the error it leaves in the fitted parameters (a script, the owner's idea); (c) the
+cost of an iteration profiled (34 ms: one Jacobian through 1000 5×5 exponentials).
 
 **Open, the owner's to decide:** the excitation's saturation of the bound pool (QMTMAMT plays
 it; Yarnykh's and Ramani's models neglect it: how much it matters, to measure); the sequence's structure (an MT pulse every TR, as
