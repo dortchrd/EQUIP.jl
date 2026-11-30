@@ -56,6 +56,14 @@
 # whole sampling error, both pulses coarse against both fine (2.5 µs): 3.1e-3 SD (200 µs and
 # 20 µs), 2.2e-3 with the excitation at 10 µs, 3.5e-3 at the defaults (25 µs, 20 µs); the end-
 # to-end comparison above shares the 20-µs excitation with its reference, so it leaves this out.
+# The scan (the owner: "Try it"; every segment count, the first of a run of five that pass):
+#   tolerance 0.1 SD: the MT pulse 59 segments (424 µs; 37 and 38 passed alone, not chosen), the
+#     excitation 13 (77 µs); the pair 0.045 SD from both pulses at 2.5 µs; a Jacobian 0.70 ms
+#     against the defaults' 7.05 (307 exponentials an evaluation, 5025)
+#   tolerance 0.01 SD: 114 (219 µs) and 42 (24 µs); 4.7e-3 SD; 1.23 ms
+# End to end with the recipe (1000 noisy voxels): the 0.1-SD pair 3.0 ms a voxel, the brain
+# 3.3 min on 4 threads, 25 s on 32, the answers within 0.032 SD of the default fit's in 99% of
+# voxels, 0.062 at most; the 0.01-SD pair 5.5 ms (as 200/20 µs), 2.6e-3 and 8.7e-3 SD.
 # =================================================================================================
 
 using EQUIP, LinearAlgebra, Printf, Random, Statistics
@@ -160,12 +168,14 @@ if NF > 0
     println("   QMTMAMT                                 CPU a voxel   iterations   brain: 4 / 32 threads (min)   |Δθ|/SD 99th pct, largest (over the five)")
     @printf("   %-38s %8.1f ms   %8.1f   %8.1f %8.2f\n", "default start and tolerances, 25 µs", 1e3 * t0 * nt / NF,
             mean(r0.iterations), t0 * 262_144 / NF * nt / 4 / 60, t0 * 262_144 / NF * nt / 32 / 60)
-    for K in (1000, 150, 125)                                            # 25, 167, 200 µs
-        m = QMTMAMT(; lab(25e-3 / K)...)
+    # the MT pulse's segments and the excitation's: 25, 167, 200 µs with the default 20-µs
+    # excitation, then the scan's choices below (0.01 SD: 114 and 42; 0.1 SD: 59 and 13)
+    for (K, Ke) in ((1000, 50), (150, 50), (125, 50), (114, 42), (59, 13))
+        m = QMTMAMT(; lab(25e-3 / K)..., excitation = sincpulse(1, 1e-3; tbw = 4, hann = true, raster = 1e-3 / Ke))
         fit(m, Y[1:4, :]; small..., map(x -> Free(start = x.start[1:4]), st)..., solver = LM(ftol = 1e-5))
         t = @elapsed (r = fit(m, Y; maps..., st..., solver = LM(ftol = 1e-5)))
         z = reduce(vcat, [filter(isfinite, abs.(r.params[n] .- r0.params[n]) ./ sd[n]) for n in FREE])
-        @printf("   %-38s %8.1f ms   %8.1f   %8.1f %8.2f          %.1e %.1e\n", @sprintf("from QMTSledPike, ftol 1e-5, %.0f µs", 25e3 / K),
+        @printf("   %-38s %8.1f ms   %8.1f   %8.1f %8.2f          %.1e %.1e\n", @sprintf("from QMTSledPike, ftol 1e-5, %.0f/%.0f µs", 25e3 / K, 1e3 / Ke),
                 1e3 * t * nt / NF, mean(r.iterations), t * 262_144 / NF * nt / 4 / 60, t * 262_144 / NF * nt / 32 / 60,
                 quantile(z, 0.99), maximum(z))
         flush(stdout)
@@ -211,5 +221,80 @@ if get(ENV, "EXC", "1") == "1"
                       ("MT 25 µs, excitation 20 µs (the defaults)", mexc(25e-6, 20e-6)))
         emax, zmax = study(m, SF)
         @printf("   %-42s ‖δS‖/σ %8.1e   |z| largest %8.1e (%s)\n", name, emax, maximum(zmax), FREE[argmax(zmax)])
+    end
+end
+
+# The scan (the owner: "Try it"): every segment count of each pulse, the coarsest within a
+# tolerance in SDs (TOL, a list: "0.1,0.01"). Each pulse gets half of it, so the pair, its two z's
+# adding to first order, stays within it: the MT pulse first (from coarse to fine, the first count
+# that passes over every tissue; its excitation the default 20 µs, as S0's), then the excitation
+# with the MT pulse at its choice, then the pair against both pulses at 2.5 µs. Each candidate is
+# screened on the first 50 tissues before all NT. The choice: the first count of a run of five in
+# a row that pass. Changing the count by one moves the k-th copy of the pulse's spectrum by k/T
+# (k/T = 40·k Hz for the 25-ms pulse; k ≈ Δ·T/K the copy nearest water), so between failures a
+# count can pass alone where the copies happen to fall between water and the offsets (the first
+# scan, 2026-11-30: 37 and 38 segments at 0.025 SD, 36 and 39 at 0.53 and 0.18): such a count is
+# listed, not chosen, and a run of five keeps a margin of about ±2 counts in offset and B0 (for
+# k ≈ 11, ±900 Hz) beyond the range tested.
+if get(ENV, "SCAN", "1") == "1"
+    zw(i, δS) = (A = Symmetric(Js[i]' * Js[i]); maximum(abs, (A \ (Js[i]' * δS)) ./ (σ .* sqrt.(diag(inv(A))))))
+    function worst(m, S, n = NT)
+        z = zeros(n)
+        Threads.@threads for i in 1:n
+            z[i] = zw(i, S[i] .- signal(m, θs[i]))
+        end
+        return maximum(z)
+    end
+    screened(m, S, lim) = (z = worst(m, S, min(50, NT)); z > lim ? z : worst(m, S))
+    excK(Ke) = sincpulse(1, 1e-3; tbw = 4, hann = true, raster = 1e-3 / Ke)
+    mtK(K, Ke) = QMTMAMT(; lab(25e-3 / K)..., excitation = excK(Ke))
+    fine = mtK(10_000, 400)                                                   # both at 2.5 µs
+    SF2 = Vector{Vector{Float64}}(undef, NT)
+    Threads.@threads for i in 1:NT
+        SF2[i] = signal(fine, θs[i])
+    end
+    nexp(K, Ke) = 10 * cld(K, 2) + cld(Ke, 2)                                # exponentials an evaluation (mirrored)
+    for tol in parse.(Float64, split(get(ENV, "TOL", "0.1,0.01"), ","))
+        println("\n== the scan, tolerance $tol SD (each pulse $(tol / 2)), $NT tissues, SNR 800")
+        # the first count starting a run of R in a row that pass; the lone passes before it
+        function firstrun(pass, Ks; R = 5)
+            run, lone = 0, Int[]
+            for K in Ks
+                if pass(K)
+                    run += 1
+                    run == R && return K - R + 1, lone
+                else
+                    run > 0 && append!(lone, K-run:K-1)
+                    run = 0
+                end
+            end
+            return 0, lone
+        end
+        # the MT pulse: counts from 10 (2.5 ms segments) up, against S0 (MT at 2.5 µs, excitation 20 µs)
+        Kmt, lone = firstrun(K -> screened(mtK(K, 50), S0, tol / 2) <= tol / 2, 10:10_000)
+        nb = [(K, screened(mtK(K, 50), S0, Inf)) for K in max(10, Kmt - 3):Kmt+5]
+        @printf("   MT pulse: %d segments (%.1f µs); passing alone before it, not chosen: %s; its neighbours:\n", Kmt, 25e3 / Kmt,
+                isempty(lone) ? "none" : join(lone, ", "))
+        println("     ", join((@sprintf("%d (%.0f µs) %.1e", K, 25e3 / K, z) for (K, z) in nb), ",  "))
+        # the excitation: counts from 2 up, the MT pulse at Kmt, against the excitation at 2.5 µs
+        mref = mtK(Kmt, 400)
+        SE = Vector{Vector{Float64}}(undef, NT)
+        Threads.@threads for i in 1:NT
+            SE[i] = signal(mref, θs[i])
+        end
+        Ke, lonee = firstrun(k -> screened(mtK(Kmt, k), SE, tol / 2) <= tol / 2, 2:400)
+        nbe = [(k, screened(mtK(Kmt, k), SE, Inf)) for k in max(2, Ke - 3):Ke+3]
+        @printf("   excitation: %d segments (%.1f µs); passing alone before it: %s; its neighbours:\n", Ke, 1e3 / Ke,
+                isempty(lonee) ? "none" : join(lonee, ", "))
+        println("     ", join((@sprintf("%d (%.0f µs) %.1e", k, 1e3 / k, z) for (k, z) in nbe), ",  "))
+        # the pair against both fine, and its cost against the defaults' (1000 and 50 segments)
+        m = mtK(Kmt, Ke)
+        zt = worst(m, SF2)
+        tj = best(() -> jacobian(m, θs[1]; fixedof(θs[1])...))
+        md = mtK(1000, 50)
+        td = best(() -> jacobian(md, θs[1]; fixedof(θs[1])...))
+        @printf("   the pair against both pulses at 2.5 µs: |z| largest %.1e SD; a Jacobian %.2f ms (the defaults' %.2f), %d exponentials an evaluation (%d)\n",
+                zt, 1e3tj, 1e3td, nexp(Kmt, Ke), nexp(1000, 50))
+        flush(stdout)
     end
 end

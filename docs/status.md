@@ -101,7 +101,9 @@ pulse's mirror segments share their exponential, and each exponential on the pai
 vector), `_expaffine`, with shared powers: one Jacobian 3.4-3.6× faster, results to rounding.
 Together: 5.4 ms a voxel against 288 for the default fit this morning (53×), the lab's brain
 5.9 min on 4 threads, 44 s on 32, the maps within 1.2e-3 SD of the default fit's in 99% of
-voxels; the default fit itself now 86 min (from 5.2 h). Tested: models (1654), starts_solver,
+voxels; the default fit itself now 86 min (from 5.2 h). The pulses' steps also found by a scan
+of every segment count for a tolerance (the owner's idea, mamt_step.jl): at 0.1 SD, 424 µs and
+77 µs, 3.0 ms a voxel, 3.3 min a brain on 4 threads (the maps within 0.06 SD). Tested: models (1654), starts_solver,
 integration (1782), validation (78) locally; CI on the branch passed (1b6cb99: EQUIP, the
 command line, MRImages, Julia 1 and 1.11). Not merged (the branch is built on `mt-audit`, itself
 held); design.md item 6, "QMTMAMT fast enough to fit".

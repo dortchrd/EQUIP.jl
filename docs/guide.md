@@ -475,7 +475,12 @@ the default fit's in 99% of voxels (bench/magnetizationtransfer/mamt_step.jl):
   δθ ≈ (JᵀJ)⁻¹Jᵀ·δS against a fine reference, in units of their SDs (checked against fits). The
   excitation's 20-µs default adds up to 3.5e-3 SD (mostly to M0f; 1.6e-4 at 5 µs, for about 6%
   more time), so the recipe's whole error from sampling the pulses is 3.1e-3 SD; `instant = true`
-  costs nothing but moves M0f by 3.7 SD (PSR 0.035) at this SNR.
+  costs nothing but moves M0f by 3.7 SD (PSR 0.035) at this SNR. The script also scans every
+  segment count of both pulses for the coarsest within a tolerance you set (each pulse half of
+  it; the first of five counts in a row that pass, since between failures a count can pass alone
+  where the copies happen to miss water): for 0.1 SD, the MT pulse at 424 µs and the excitation
+  at 77 µs, 3.0 ms a voxel, a brain in 3.3 minutes on 4 threads, the maps within 0.06 SD of the
+  default fit's; for 0.01 SD, 219 µs and 24 µs, as fast as the 200 µs below.
 
 ```julia
 offsets = [1e3, 2e3, 4e3, 8e3, 16e3]

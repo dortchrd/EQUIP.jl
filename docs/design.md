@@ -7203,9 +7203,19 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           little (one excitation for all 11 images: about 6% more time at 5 µs); the instant one
           moves M0f by 3.7 SD, PSR by 0.035. The recipe's whole sampling error, both pulses coarse
           against both fine: 3.1e-3 SD (2.2e-3 with the excitation at 10 µs). The 20-µs default
-          kept: 30× below a tolerance of 0.1 SD. Also found: the candidates in the MT pulse's
-          study were chosen by hand (15 segment counts), so 200 µs is the coarsest that passed of
-          those tried, not the coarsest that would; a scan of every count is the owner's to ask for.
+          kept: 30× below a tolerance of 0.1 SD.
+       7. The scan (the owner: "Try it"; the 200 µs above was the coarsest of 15 counts chosen by
+          hand): every segment count of each pulse from coarse to fine, each pulse within half the
+          tolerance (the two z's add to first order). The first scan took the coarsest count
+          that passed and found 37 segments at 0.1 SD, passing alone between 36 and 39 (0.53 and
+          0.18 SD): a count moves the k-th copy by k/T (40·k Hz for 25 ms), and there the copies
+          fell between water and the offsets by chance. So the choice is the first count of a run
+          of five that pass (a margin of about ±2 counts, ±900 Hz for k ≈ 11, beyond the B0
+          range tested), lone passes listed. Found: at 0.1 SD the MT pulse at 424 µs (59
+          segments) and the excitation at 77 µs (13), 0.045 SD from both fine, a Jacobian 10×
+          the defaults' speed, fitted end to end 3.0 ms a voxel, a brain in 3.3 min on 4
+          threads, the maps within 0.032 SD of the default fit's (99%), 0.062 at most; at 0.01 SD
+          219 µs and 24 µs, 5.5 ms a voxel. A script, not an API (the need has come up once).
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR
