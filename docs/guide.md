@@ -472,7 +472,10 @@ the default fit's in 99% of voxels (bench/magnetizationtransfer/mamt_step.jl):
   parameters within 2e-3 SD (SNR 800), where 125 µs (8 kHz) and 62.5 µs (16 kHz) put a copy on
   water and move them by 0.6–2.4 SD. bench/magnetizationtransfer/mamt_step.jl measures this for
   any protocol: each candidate's error in the fitted parameters predicted from the derivatives,
-  δθ ≈ (JᵀJ)⁻¹Jᵀ·δS against a fine reference, in units of their SDs (checked against fits).
+  δθ ≈ (JᵀJ)⁻¹Jᵀ·δS against a fine reference, in units of their SDs (checked against fits). The
+  excitation's 20-µs default adds up to 3.5e-3 SD (mostly to M0f; 1.6e-4 at 5 µs, for about 6%
+  more time), so the recipe's whole error from sampling the pulses is 3.1e-3 SD; `instant = true`
+  costs nothing but moves M0f by 3.7 SD (PSR 0.035) at this SNR.
 
 ```julia
 offsets = [1e3, 2e3, 4e3, 8e3, 16e3]

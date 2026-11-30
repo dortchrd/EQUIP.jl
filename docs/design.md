@@ -7195,6 +7195,17 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           block 1.05e-3 before and after: one 12-ms segment at 1 kHz, ‖H·τ‖ = 75, four squarings in
           Float32; already so on `main`). The profile after: 73% in `_expaffine` (its solve 24%),
           25% the segments' products, 2% the rest.
+       6. The excitation's raster the same way (the owner: "Same for excitation?"; mamt_step.jl):
+          the MT-pulse study's reference shared the candidates' 20-µs excitation, so its error was
+          not in the numbers above. At SNR 800 its largest |z|: 5 µs 1.6e-4 SD, 10 µs 8.2e-4,
+          20 µs 3.5e-3 (the default; PSR 9.8e-4), 40 µs 1.4e-2, 100 µs 8.0e-2, mostly M0f's (the
+          signal's scale), as the step squared (on resonance, no copy near water). A finer one costs
+          little (one excitation for all 11 images: about 6% more time at 5 µs); the instant one
+          moves M0f by 3.7 SD, PSR by 0.035. The recipe's whole sampling error, both pulses coarse
+          against both fine: 3.1e-3 SD (2.2e-3 with the excitation at 10 µs). The 20-µs default
+          kept: 30× below a tolerance of 0.1 SD. Also found: the candidates in the MT pulse's
+          study were chosen by hand (15 segment counts), so 200 µs is the coarsest that passed of
+          those tried, not the coarsest that would; a scan of every count is the owner's to ask for.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

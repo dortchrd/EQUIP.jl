@@ -47,6 +47,15 @@
 # Jacobian 24 → 7.0 ms at 25 µs, 4.5 → 1.3 ms at 200 µs; end to end, the default fit 79 ms a
 # voxel (the brain 86 min on 4 threads, 11 on 32), the recipe at 25 µs 30 ms, at 167 µs 6.4 ms,
 # at 200 µs 5.4 ms (5.9 min on 4 threads, 44 s on 32: 53× the default fit before both).
+# The excitation the same way (the owner: "Same for excitation?"; the MT pulse at 200 µs, 500
+# tissues, SNR 800), its largest |z| (PSR's): 5 µs 1.6e-4 (4.7e-5), 10 µs 8.2e-4 (2.3e-4), 20 µs
+# 3.5e-3 (9.8e-4; the default), 40 µs 1.4e-2, 100 µs 8.0e-2: as the step squared, on resonance no
+# copy near water; mostly M0f's, the signal's scale. A finer one costs little (one excitation for
+# the 11 images, about 25 exponentials against the MT pulse's 630: about 6% more at 5 µs). The
+# instant one (`instant = true`): the signal 7.6 σ off, M0f 3.7 SD, PSR 0.035 SD. The recipe's
+# whole sampling error, both pulses coarse against both fine (2.5 µs): 3.1e-3 SD (200 µs and
+# 20 µs), 2.2e-3 with the excitation at 10 µs, 3.5e-3 at the defaults (25 µs, 20 µs); the end-
+# to-end comparison above shares the 20-µs excitation with its reference, so it leaves this out.
 # =================================================================================================
 
 using EQUIP, LinearAlgebra, Printf, Random, Statistics
@@ -160,5 +169,47 @@ if NF > 0
                 1e3 * t * nt / NF, mean(r.iterations), t * 262_144 / NF * nt / 4 / 60, t * 262_144 / NF * nt / 32 / 60,
                 quantile(z, 0.99), maximum(z))
         flush(stdout)
+    end
+end
+
+# The excitation's raster, the same way: the MT pulse at 200 µs, the excitation (the default
+# 1-ms Hann sinc, tbw 4, 10°) on candidate rasters against it at 2.5 µs, and instantaneous
+# (`instant = true`, the macromolecular pool saturated by its integrated rate). Then the recipe's
+# whole error, both pulses coarse (200 µs, 20 µs) against both fine (2.5 µs): the MT pulse's study
+# above leaves the excitation's part out (its reference shares the candidates' 20-µs excitation).
+if get(ENV, "EXC", "1") == "1"
+    exc(τe) = sincpulse(1, 1e-3; tbw = 4, hann = true, raster = τe)
+    mexc(τ, τe) = QMTMAMT(; lab(τ)..., excitation = exc(τe))
+    ref2, fine = mexc(200e-6, 2.5e-6), mexc(2.5e-6, 2.5e-6)
+    S2, SF = Vector{Vector{Float64}}(undef, NT), Vector{Vector{Float64}}(undef, NT)
+    Threads.@threads for i in 1:NT
+        S2[i], SF[i] = signal(ref2, θs[i]), signal(fine, θs[i])
+    end
+    zof(i, δS) = (A = Symmetric(Js[i]' * Js[i]); (A \ (Js[i]' * δS)) ./ (σ .* sqrt.(diag(inv(A)))))
+    function study(m, S)
+        e, z = zeros(NT), zeros(NT, length(FREE))
+        Threads.@threads for i in 1:NT
+            δS = S[i] .- signal(m, θs[i])
+            e[i], z[i, :] = norm(δS) / σ, zof(i, δS)
+        end
+        zmax = vec(maximum(abs.(z); dims = 1))
+        return maximum(e), zmax
+    end
+    println("\n== the excitation's raster, the MT pulse at 200 µs, against the excitation at 2.5 µs (", NT, " tissues)")
+    println("   excitation          Jacobian   ‖δS‖/σ largest   |z| largest: PSR      kmf      T2f      T2m      M0f")
+    for (name, m) in ((@sprintf("%5.1f µs, %4d segments", 1e6 * 5e-6, 200), mexc(200e-6, 5e-6)),
+                      ("  10 µs,  100 segments", mexc(200e-6, 10e-6)), ("  20 µs,   50 segments (default)", mexc(200e-6, 20e-6)),
+                      ("  40 µs,   25 segments", mexc(200e-6, 40e-6)), ("  50 µs,   20 segments", mexc(200e-6, 50e-6)),
+                      (" 100 µs,   10 segments", mexc(200e-6, 100e-6)), ("instant (+ its saturation)", QMTMAMT(; lab(200e-6)..., instant = true)))
+        tj = best(() -> jacobian(m, θs[1]; fixedof(θs[1])...))
+        emax, zmax = study(m, S2)
+        @printf("   %-31s %5.2f ms   %8.1e       %8.1e %8.1e %8.1e %8.1e %8.1e\n", name, 1e3tj, emax, zmax...)
+        flush(stdout)
+    end
+    println("\n== the recipe's whole error from the pulses' sampling: both coarse against both fine (2.5 µs)")
+    for (name, m) in (("MT 200 µs, excitation 20 µs (the recipe)", mexc(200e-6, 20e-6)), ("MT 200 µs, excitation 10 µs", mexc(200e-6, 10e-6)),
+                      ("MT 25 µs, excitation 20 µs (the defaults)", mexc(25e-6, 20e-6)))
+        emax, zmax = study(m, SF)
+        @printf("   %-42s ‖δS‖/σ %8.1e   |z| largest %8.1e (%s)\n", name, emax, maximum(zmax), FREE[argmax(zmax)])
     end
 end
