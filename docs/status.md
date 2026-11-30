@@ -121,7 +121,7 @@ design.md item 6, "The MT code audit". In short:
   item 6). Speed: main's for every MT model, QMTMAMT with the stock pulses' defaults 4.6× faster
   (design.md item 6, "Speed against main"); a 15% slowdown of Sled & Pike's Jacobian (and 24% of
   Yarnykh's signal) found and fixed (35b6b23: the operators as (E, c) pairs, the Chebyshev
-  degrees read once). Ready to merge when the owner says, after CI on 35b6b23.
+  degrees read once). Unit, integration and CI (35b6b23) passing after it. Ready to merge when the owner says.
 - **Found, not changed** (the owner's to decide): `propagate(m, θ, g)` differentiates every
   parameter; the precompile workload leaves out QMTMAMT and QMTSledPike.
 
