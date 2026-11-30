@@ -7149,13 +7149,34 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           voxel against 285 (2.7×), the brain 1.9 h on 4 threads, 15 min on 32 (from 5.2 h and 39
           min); the answers moved under 1e-3 SD in 99% of voxels, 8e-3 SD at most, against the
           noise's 0.5-0.7 SD (median). ftol 1e-4: 2.5 iterations, 91 ms, 1e-2 SD at most.
-       Not changed: LM's default tolerances, which every model uses (to the owner: a default tied
-       to the noise for all models, or a recipe for QMTMAMT). Next: QMTMAMT's step through the MT
-       pulse chosen by the error it leaves in the fitted parameters, δθ ≈ (JᵀJ)⁻¹Jᵀ·δS against a
-       fine reference, kept below a fraction of crlb's SD over the protocol's tissues (the owner's
-       idea; spectral copies make the error not monotone in the step: the candidates tested, not
-       extrapolated); then the cost of an iteration (34 ms a voxel: one Jacobian through 1000
-       5×5 exponentials of dual numbers, and the signal), profiled before anything is proposed.
+       Not changed: LM's default tolerances, which every model uses (the owner chose a recipe for
+       QMTMAMT, "Recipe for now"). The earlier finding that a loose test stops early in flat
+       valleys (kurtosis; "Stopping tolerances against the noise") checked here in the data's own
+       metric, the SSE above the reference's: at ftol 1e-5 from Sled & Pike's maps, 4e-3 SD left
+       at most; the 35 voxels without a T2f SD were T2f on a bound, the same in every fit.
+       3. The MT pulse's step chosen by the error it leaves in the fitted parameters (the owner's
+          idea; bench/magnetizationtransfer/mamt_step.jl): δθ ≈ (JᵀJ)⁻¹Jᵀ·δS against the pulse at
+          2.5 µs (itself within 1e-6 σ of the ODE solver's), in units of the parameters' SDs at
+          the protocol's SNR, over 500 tissues; bounded by ‖δS‖/σ (Cauchy-Schwarz), checked against
+          fits of noise-free data (to a few percent). Not monotone in the step, as the spectral
+          copies predict: at SNR 800, 25 µs 2.5e-5 SD, 50 µs 1.0e-4, 100 µs 4.2e-4, 200 µs 2.2e-3
+          (copies every 5 kHz, 1 kHz from water at the closest), but 62.5 µs 0.61 SD and 125 µs
+          2.4 (a copy on water from the 16- and 8-kHz images), 250 µs 3.5. End to end, the three
+          together at 200 µs: 19 ms a voxel against 288 (15×), the brain 20 min on 4 threads, 2.6
+          on 32, the answers within 1.2e-3 SD of the default fit's in 99% of voxels, 8e-3 at most.
+          The recipe in the guide ("Fitting `QMTMAMT`"), the raster for another protocol from the
+          script.
+       4. Where the time goes (bench/magnetizationtransfer/mamt_profile.jl): 99% in the pulses'
+          maps, 88% in their 5×5 exponentials (StaticArrays' Padé, of which its solve 29%), 11%
+          the segments' products, 1% everything else; one exponential in dual numbers of five
+          partials 1.5-3.5 µs (Padé 5 to 13 with squarings, by ‖H·τ‖, mostly Δω·τ), 6× its
+          plain-number cost; a product 0.16 µs. Two ways to fewer or cheaper exponentials, to
+          the owner (not built): a symmetric pulse's mirror segments share their exponential
+          (G = E₁(E₂(⋯E_{K/2}E_{K/2}⋯)E₂)E₁, half the exponentials for one product more a pair:
+          about 1.7× expected; exact to rounding; the stock pulses' samples made exactly
+          symmetric, any other pulse checked); and an exponential written for the generator, its
+          last row zero (the 4×4 block and a vector, with Higham's shared powers where StaticArrays
+          evaluates Padé 5-9 by Horner, twice the products): perhaps 1.3-1.5× more, more code.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR
