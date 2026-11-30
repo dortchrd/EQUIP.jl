@@ -7236,6 +7236,31 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           pulse per image in the model now. Found: QMTSledPike's Sf tables fail their check at
           400 Hz (the 15-ms protocol's lowest offset), so as the start it costs more than the
           QMTMAMT fit after it (5.3 against 2.9 ms a voxel).
+       9. Off the cliff (the owner: "shoud we back a little off the cliff for a safety margin? i do
+          think we should create a calibrate function"; Sled & Pike 2001's two protocols and
+          Cercignani & Alexander 2006's schemes 1 and 2 from their papers added, nine protocols).
+          Each choice sits next to a count that fails by 1-4 σ; four ways the prototype could
+          choose badly, each found and fixed in mamt_calibrate.jl:
+          - B0 at random: a narrow failing band in B0 slipped between draws (a larger margin
+            calibrated coarser): B0 on an even grid.
+          - a count passing alone between failures (Sled & Pike 2: 64, then 0.30 and 1.1 σ): the
+            first of three in a row that pass.
+          - the tissues' corners missed: verified on 2000 fresh tissues and on B0's grid × T2f's
+            ends × B1's top, 6 of 9 choices from 300 random tissues were up to 1.9× over budget
+            (never a cliff): the corners in the calibration's tissues (T2f at 10 and 100 ms, B1
+            1.3, R1obs 0.4, where the steady state amplifies an error most), with 200 at random.
+          - an MT pulse on resonance (Cercignani 2's 150 Hz with B0 at 150): the super-Lorentzian
+            is infinite there, the model fails (`superlorentzianextrapolated` is for that); such a
+            tissue left out and counted.
+          Then 8 of 9 verify within budget on fresh tissues; Sled & Pike 1 (40 images to 80 kHz)
+          1.3× over, so the function verifies its choice on fresh tissues and steps finer when it
+          fails. The margin (B0 0, 100 or 200 Hz beyond ±100) changed most choices little; 100 Hz
+          the default. Speed with these rules: one Jacobian 3.1-8.5× faster than the defaults'.
+          The calibrate function (agreed in principle; its design to the owner): the pulses as
+          given the reference (a scanner's samples are what it plays), coarser by averaging them
+          over each new segment (area kept, a symmetric pulse kept exactly symmetric), B0, B1 and
+          R1obs's ranges from the maps, T2f, T2m, PSR, kmf generous, snr and tol, margin 100 Hz,
+          run 3, the corners, a verification on fresh tissues, an @info report.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

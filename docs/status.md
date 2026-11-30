@@ -108,8 +108,12 @@ calibration, the one proposed as an EQUIP function (bench/magnetizationtransfer/
 the signals within tol/2 σ of a fine reference for each pulse, B0's range doubled as the margin,
 generous tissue ranges): five protocols (the lab's and four from the literature) calibrated in
 2-20 s each, 3.5-8.8× faster Jacobians, the lab's brain in 3.4 min on 4 threads; a count per
-image would save at most 1.7×, so not now. To decide: `calibrate(m; snr, tol = 0.1)` in EQUIP;
-QMTSledPike's start where its tables fail (400 Hz). Tested: models (1654), starts_solver,
+image would save at most 1.7×, so not now. Then made safe (the owner: "back a little off the
+cliff"; nine protocols with Sled & Pike's and Cercignani's from their papers): B0 on a grid, the
+first of three passing counts, the tissues' corners tested (T2f's ends, B1's top, R1obs's
+bottom), each choice verified on fresh tissues (8 of 9 within budget; Sled & Pike's 40-image
+protocol 1.3× over): Jacobians 3.1-8.5× faster than the defaults'. The owner wants a `calibrate`
+function; its design is in design.md item 6 ("Off the cliff"), to confirm before building. Tested: models (1654), starts_solver,
 integration (1782), validation (78) locally; CI on the branch passed (1b6cb99: EQUIP, the
 command line, MRImages, Julia 1 and 1.11). Not merged (the branch is built on `mt-audit`, itself
 held); design.md item 6, "QMTMAMT fast enough to fit".
