@@ -7333,8 +7333,17 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           cusp. If tissue's is super-Lorentzian on resonance, SIR's PSR with Sm fixed at 0.83 is
           23-28% low (the 4-point scheme, noise-free, white matter; R1f, Sf, M0f unmoved), and
           more so where B1 is high. Not acted on: which lineshape holds on resonance is the
-          owner's question (the super-Lorentzian is established off resonance only); an
-          empirical test, SIR's and pulsed MT's PSR in the same subjects.
+          owner's question (the super-Lorentzian is established off resonance only).
+          The owner's objection: with gBloch's Sm, SIR's white-matter PSR would be far above the
+          published 0.10-0.15 that saturation methods agree with. Measured
+          (bench/magnetizationtransfer/sir_sm.jl): refitted with Sm 0.45, PSR is 30-34% higher
+          (0.15 → 0.20, 0.20 → 0.27). But SIR's data cannot separate Sm from R1m: one TD's
+          recovery is a biexponential the standard model fits exactly (residuals 1e-9), and a
+          fast R1m, which recent work reports, lowers the standard fit's PSR. White matter at
+          Assländer et al.'s MPF 0.212 (Imaging Neurosci 2024, unconstrained qMT with gBloch),
+          with Sm 0.45 and R1m 4 /s, fits as PSR 0.12-0.14 with apparent R1f 1.1-1.5: standard SIR
+          values. So the agreement does not decide the lineshape; a measurement moving Sm alone
+          (two inversion durations) or R1m alone would.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

@@ -125,8 +125,10 @@ Graham constant rate checked too: within 0.01 σ and PSR 0.05% of gBloch. Pulses
 (0.5-20 ms, 30-600°, the B0 band): QMTMAMT's choices hold where its pulses live; strong pulses
 near resonance and short intense ones need gBloch. SIR's 1-ms block inversion in gBloch: Sm 0.83
 with the Gaussian lineshape (the rate right), 0.46 at T2m 12 µs with the super-Lorentzian; if
-that is tissue's, SIR's PSR with Sm 0.83 is 23-28% low. Open, for the owner: which lineshape
-holds on resonance (design.md item 6, "QMTMAMT fast enough to fit", 11). Tested: models (1654), starts_solver,
+that is tissue's, SIR's PSR with Sm 0.83 is 23-28% low. But SIR cannot separate Sm from a fast
+R1m (bench/magnetizationtransfer/sir_sm.jl): MPF 0.212 with Sm 0.45 and R1m 4 /s fits exactly as
+standard SIR values (PSR 0.12-0.14). Open, for the owner: which lineshape holds on resonance, and
+a measurement to decide it (design.md item 6, "QMTMAMT fast enough to fit", 11). Tested: models (1654), starts_solver,
 integration (1782), validation (78) locally; CI on the branch passed (1b6cb99: EQUIP, the
 command line, MRImages, Julia 1 and 1.11). Not merged (the branch is built on `mt-audit`, itself
 held); design.md item 6, "QMTMAMT fast enough to fit".
