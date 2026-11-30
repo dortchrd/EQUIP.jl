@@ -102,8 +102,9 @@ vector), `_expaffine`, with shared powers: one Jacobian 3.4-3.6× faster, result
 Together: 5.4 ms a voxel against 288 for the default fit this morning (53×), the lab's brain
 5.9 min on 4 threads, 44 s on 32, the maps within 1.2e-3 SD of the default fit's in 99% of
 voxels; the default fit itself now 86 min (from 5.2 h). Tested: models (1654), starts_solver,
-integration (1782); not yet the full Pkg.test, CI or the validation group. Not merged (the
-branch is built on `mt-audit`, itself held); design.md item 6, "QMTMAMT fast enough to fit".
+integration (1782), validation (78) locally; CI on the branch passed (1b6cb99: EQUIP, the
+command line, MRImages, Julia 1 and 1.11). Not merged (the branch is built on `mt-audit`, itself
+held); design.md item 6, "QMTMAMT fast enough to fit".
 
 **Open, the owner's to decide:** the excitation's saturation of the bound pool (QMTMAMT plays
 it; Yarnykh's and Ramani's models neglect it: how much it matters, to measure); the sequence's structure (an MT pulse every TR, as
