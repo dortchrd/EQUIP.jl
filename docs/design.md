@@ -7324,11 +7324,17 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           choices hold where its pulses live (excitations ≤ 30°; MT pulses ≥ 10 ms, offsets beyond
           ~250 Hz after B0); the guide states these limits. The hybrid, never much worse than the
           better of the two, would unify them, but gains nothing measurable where they apply: not
-          adopted. Flagged, not done: SIR's inversion (1-ms 180° block, on resonance) lies in the
-          regime no rate form holds; `saturationefficiency` uses the single-frequency rate with a
-          Gaussian lineshape (finite on resonance, Dortch 2018's convention, Sm 0.83 at 15 µs),
-          to compare with gBloch for tissue's super-Lorentzian if SIR's Sm is to be computed
-          rather than fitted.
+          adopted.
+          SIR's inversion against gBloch (the owner asked: "our approximation is 0.83"; mamt_gbloch.jl
+          part 7): with the Gaussian lineshape, `saturationefficiency`'s rate is right (gBloch
+          0.832 against 0.831 at 15 µs); with the super-Lorentzian, gBloch gives Sm 0.46 at
+          T2m 12 µs, 0.39 at 15 µs (3-4× the saturation), and 0.62-0.30 over B1 0.8-1.2. The
+          lineshape decides, not the rate: the 1-ms block's spectrum sits on the super-Lorentzian's
+          cusp. If tissue's is super-Lorentzian on resonance, SIR's PSR with Sm fixed at 0.83 is
+          23-28% low (the 4-point scheme, noise-free, white matter; R1f, Sf, M0f unmoved), and
+          more so where B1 is high. Not acted on: which lineshape holds on resonance is the
+          owner's question (the super-Lorentzian is established off resonance only); an
+          empirical test, SIR's and pulsed MT's PSR in the same subjects.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

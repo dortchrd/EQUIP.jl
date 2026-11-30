@@ -86,6 +86,22 @@
 #    pulses on resonance and for moderate long pulses near it, e.g. 5 ms 180° within 100 Hz: 0.013
 #    against single's 0.016 and Graham's 0.018), but where the two validated choices apply it
 #    gains nothing measurable.
+# 7. SIR's inversion (the owner: "what would gBloch give us for a SIR inversion pulse, the 1
+#    millisecond block pulse? our approximation is 0.83"): Sm after blockpulse(180, 1e-3) from
+#    equilibrium (28 s). With the Gaussian lineshape the rate holds: gBloch 0.832 against
+#    saturationefficiency's 0.831 at T2m 15 µs (0.906-0.781 over 8-20 µs, within 0.002; B0 0-300
+#    Hz no matter). With the super-Lorentzian gBloch's Sm is about half: 0.46 at 12 µs, 0.39 at 15
+#    µs (0.58-0.29 over 8-20 µs; white matter's exchange during the 1 ms another −0.01), so 3-4×
+#    the saturation 1 − Sm. Graham's spectral rate 0.02-0.07 above gBloch's on resonance (the
+#    pool's memory, at 180°); the single-frequency rate infinite there, within 0.04 at 100-300 Hz.
+#    So here the lineshape matters, not the rate: the block's spectrum (main lobe ±1 kHz) sits on
+#    the super-Lorentzian's cusp, which the Gaussian lacks (gBloch's effective g about 5× the
+#    Gaussian's g(0) at the same T2m). B1 moves it more too: 0.62 to 0.30 over B1 0.8-1.2 at 12 µs
+#    (the Gaussian's 0.91 to 0.81). The 4-point SIR fitted as designed (Sm 0.83, kmf 12.5) to
+#    noise-free data made with Sm 0.45 or 0.38: PSR −23 to −28% (SIR_WM_I and II), R1f, Sf, M0f
+#    unmoved: PSR goes as 1/(Sf − Sm). Which lineshape tissue has on resonance is the open
+#    question: the super-Lorentzian is established off resonance, and infinite on it (an
+#    idealization; gBloch is finite with it, the pulse's duration cutting the memory).
 # =================================================================================================
 
 using EQUIP, MRIgeneralizedBloch, DelayDiffEq, OrdinaryDiffEq, QuadGK, StaticArrays, Printf, Statistics, LinearAlgebra
@@ -411,4 +427,60 @@ if occursin('6', PARTS)
         end
     end
     @printf("\n   (%d cases in %.0f s on %d threads)\n", length(cases), t6, Threads.nthreads())
+end
+
+# --- 7: SIR's inversion pulse (the owner: "what would gBloch give us for a SIR inversion pulse, the
+# 1 millisecond block pulse? our approximation is 0.83"). Sm = Mzm/M0m after blockpulse(180, 1e-3)
+# from equilibrium, against QMTSIR's `saturationefficiency` (the single-frequency rate with the
+# Gaussian lineshape, relaxation and exchange neglected: 0.831 at T2m = 15 µs, Dortch 2018's 0.83):
+#   rate G      saturationefficiency, the Gaussian lineshape (QMTSIR's)
+#   gBloch G    gBloch with the Gaussian lineshape: the same lineshape, so whether its rate holds
+#   rate SL     the single-frequency rate with the super-Lorentzian (infinite on resonance: Sm 0)
+#   Graham SL   exp(−⟨W⟩·T), the block's power spectrum over the super-Lorentzian (= the hybrid, a
+#               block's ω1 being constant)
+#   gBloch SL   gBloch with the super-Lorentzian, tissue's lineshape
+# each the pool alone (no exchange or relaxation, as the formulas), and gBloch SL with white
+# matter's exchange and relaxation (+ex).
+if occursin('7', PARTS)
+    Tb = 1e-3
+    blk = blockpulse(180, Tb)
+    spb = _PowerSpectrum(blk)
+    T2ms = (8e-6, 10e-6, 12e-6, 15e-6, 20e-6)
+    Gsl = interpolate_greens_function(greens_superlorentzian, 0, Tb / minimum(T2ms))
+    function gblochsm(T2m, Δ, G; B1 = 1.0, pool = true)
+        tis = pool ? (PSR = WM.PSR, kmf = 0.0, T2f = WM.T2f, R1f = 0.0, R1m = 0.0) : WM
+        M0S, REX = tis.PSR / (1 + tis.PSR), tis.kmf * (1 + tis.PSR)
+        mfun(p, t; idxs = nothing) = typeof(idxs) <: Real ? 0.0 : zeros(5)
+        p = (t -> π / Tb, B1, 2π * Δ, M0S, tis.R1f, 1 / tis.T2f, REX, tis.R1m, T2m, G)
+        sol = solve(DDEProblem(apply_hamiltonian_gbloch!, [0.0, 0, 1 - M0S, M0S, 1], mfun, (0.0, Tb), p), MethodOfSteps(Tsit5());
+                    reltol = 1e-9, abstol = 1e-9, save_everystep = false)
+        return sol.u[end][4] / M0S
+    end
+    # the units checked where both must agree, a weak block (B1 0.1: 18°), the Gaussian lineshape
+    @printf("\n== 7. SIR's 1-ms block inversion: Sm = Mzm/M0m after it\n   check, B1 0.1 (18°), T2m 15 µs: rate G %.8f, gBloch G %.8f\n",
+            saturationefficiency(blk, 15e-6; B1 = 0.1), gblochsm(15e-6, 0.0, greens_gaussian; B1 = 0.1))
+    println("   T2m (µs)  B0 (Hz)   rate G   gBloch G    rate SL  Graham SL  gBloch SL  gBloch SL+ex")
+    for T2m in T2ms, Δ in (0.0, 100.0, 300.0)
+        rsl = iszero(Δ) ? 0.0 : saturationefficiency(blk, T2m; Δ, lineshape = superlorentzian)
+        @printf("   %5.0f     %5.0f     %.3f    %.3f      %.3f    %.3f      %.3f      %.3f\n", 1e6T2m, Δ,
+                saturationefficiency(blk, T2m; Δ), gblochsm(T2m, Δ, greens_gaussian), rsl,
+                exp(-_grahamrate(spb, superlorentzian, T2m, Δ) * Tb), gblochsm(T2m, Δ, Gsl), gblochsm(T2m, Δ, Gsl; pool = false))
+        flush(stdout)
+    end
+    println("   B1 (on resonance, T2m 12 and 15 µs): B1   rate G (12, 15)   gBloch SL (12, 15)")
+    for B1 in (0.8, 0.9, 1.0, 1.1, 1.2)
+        @printf("                                       %.1f   %.3f  %.3f      %.3f  %.3f\n", B1,
+                saturationefficiency(blk, 12e-6; B1), saturationefficiency(blk, 15e-6; B1),
+                gblochsm(12e-6, 0.0, Gsl; B1), gblochsm(15e-6, 0.0, Gsl; B1))
+    end
+    # what Sm does to SIR's PSR: the 4-point scheme fitted as designed (Sm fixed at 0.83, kmf at
+    # 12.5 /s) to noise-free data made with gBloch's Sm (kmf true at 12.5: Sm the only error)
+    println("   the 4-point SIR fitted with Sm 0.83 to data made with gBloch's Sm:")
+    msir = QMTSIR(; SIR_4POINT...)
+    for tissue in (:SIR_WM_I, :SIR_WM_II), Smtrue in (0.45, 0.38)
+        θs = merge(nominal(msir, tissue), (Sm = Smtrue, kmf = 12.5))
+        p = fit(msir, simulate(msir, θs; noise = :gaussian, snr = 1e9, n = 1)).params
+        @printf("   %-10s Sm %.2f:  PSR %.4f (true %.2f, %+.1f%%), R1f %+.2f%%, Sf %.3f (true %.2f), M0f %+.2f%%\n", tissue, Smtrue,
+                p.PSR[1], θs.PSR, 100(p.PSR[1] / θs.PSR - 1), 100(p.R1f[1] / θs.R1f - 1), p.Sf[1], θs.Sf, 100(p.M0f[1] / θs.M0f - 1))
+    end
 end
