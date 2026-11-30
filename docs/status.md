@@ -112,8 +112,12 @@ image would save at most 1.7×, so not now. Then made safe (the owner: "back a l
 cliff"; nine protocols with Sled & Pike's and Cercignani's from their papers): B0 on a grid, the
 first of three passing counts, the tissues' corners tested (T2f's ends, B1's top, R1obs's
 bottom), each choice verified on fresh tissues (8 of 9 within budget; Sled & Pike's 40-image
-protocol 1.3× over): Jacobians 3.1-8.5× faster than the defaults'. The owner wants a `calibrate`
-function; its design is in design.md item 6 ("Off the cliff"), to confirm before building. Tested: models (1654), starts_solver,
+protocol 1.3× over): Jacobians 3.1-8.5× faster than the defaults'. Built as one specific
+function (the owner asked for that, not a general calibrate): `mamtsegments(m; B0 = 200, tol =
+1e-4)`, the MT pulse's segments, seconds; the guide's recipe now uses it (the lab's brain in 4.3
+min on 4 threads, 32 s on 32). With it the guard: a voxel with its MT pulse exactly on resonance
+no longer stops a dataset's fit. Open, the owner's: the physics near resonance (Graham's spectral
+average for the MT pulse; a comparison with generalized Bloch, MRIgeneralizedBloch.jl). Tested: models (1654), starts_solver,
 integration (1782), validation (78) locally; CI on the branch passed (1b6cb99: EQUIP, the
 command line, MRImages, Julia 1 and 1.11). Not merged (the branch is built on `mt-audit`, itself
 held); design.md item 6, "QMTMAMT fast enough to fit".

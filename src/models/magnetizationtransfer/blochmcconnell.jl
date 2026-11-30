@@ -54,6 +54,13 @@ end
 # (bench/magnetizationtransfer/mamt_profile.jl).
 @inline function _expaffine(A::SMatrix{4,4}, b::SVector{4})
     n = _plain(max(maximum(sum(abs.(A); dims = Val(1))), sum(abs, b)))   # ‖H·τ‖₁
+    # a generator that is not finite gives NaN, not an error, so one voxel cannot stop a dataset's
+    # fit: an MT pulse exactly on resonance (B0 at its offset), where the super-Lorentzian, and so
+    # the macromolecular pool's rate π·ω1²·g, is infinite
+    if !isfinite(n)
+        nan = (A[1] + b[1]) * NaN
+        return _affine(SMatrix{4,4}(ntuple(_ -> nan, Val(16))), SVector{4}(ntuple(_ -> nan, Val(4))))
+    end
     s = n > 2.1 ? max(0, ceil(Int, log2(n / 5.4))) : 0                    # halvings, reversed by squaring
     if s > 0
         A, b = A / 2^s, b / 2^s
@@ -395,3 +402,118 @@ function signal!(out, m::QMTMAMT, p)
     end
     return out
 end
+
+# --- The MT pulse's segments for fitting: mamtsegments ---------------------------------------------
+"""
+    mamtsegments(m::QMTMAMT; B0 = 200, tol = 1e-4) -> QMTMAMT
+
+`m` with its MT pulse on the fewest segments that keep its signals within `tol` of the pulse as
+given, in units of M0f (the change's norm over the images), for B0 within ±`B0` Hz (the largest
+|B0| in your map) and any tissue in a wide range. `QMTMAMT` plays the MT pulse segment by
+segment, one 5×5 exponential each, so their number sets a fit's speed; how few will do depends on
+the pulse, the offsets, B0, T2f and the sequence, so it is measured, not guessed. Give the pulse
+as precisely as you have it, your scanner's samples or a stock pulse on a fine raster: that is
+the reference. Takes seconds; says what it chose. The excitation is left as it is.
+
+```julia
+fine = QMTMAMT(; offset = [1e3, 2e3, 4e3, 8e3, 16e3, 0.0], mtflip = [fill(500, 5); 0],
+               mtpulse = gaussianpulse(500, 25e-3; raster = 5e-6), ts = 0.003, TR = 0.050, FA = 10)
+m = mamtsegments(fine)                  # B0 within ±200 Hz
+m = mamtsegments(fine; B0 = 400)        # a wider B0 map
+```
+
+`tol`: by Cauchy–Schwarz no fitted parameter moves by more than `tol·M0f/σ` of its SD (σ the
+images' noise SD), whichever are fitted; so for a tenth of an SD, `tol ≈ 0.1·S/(M0f·SNR)`, S and
+SNR the reference image's signal and SNR. The default 1e-4 is 0.08 SD for a reference image of
+SNR 100 in a typical protocol (S ≈ 0.125·M0f at 10°, TR 50 ms), less at lower SNR.
+
+How (fixed, not options): the candidates are the given samples averaged over each new segment
+(their areas kept, so each image's flip angle; a symmetric pulse kept exactly symmetric); a count
+must pass on every tissue, with B0 over ±(`B0` + 100 Hz), on a grid (a count fails only for the B0
+values that put a copy of the pulse's spectrum near water, a narrow band), crossed with T2f at
+10 and 100 ms, B1 1.3 and R1obs 0.4 (where the error is largest), and 100 tissues at random over
+PSR 0.02–0.3, kmf 5–50 /s, T2f 10–100 ms, T2m 6–20 µs, R1obs 0.4–2 /s, B1 0.7–1.3; the chosen
+count is the coarsest from which the next two finer counts also pass (between failures a count
+can pass alone, where the copies happen to miss water), checked on tissues it was not chosen on,
+and a finer one taken if that check fails (bench/magnetizationtransfer/mamt_calibrate.jl, nine
+protocols from the lab and the literature). A tissue whose MT pulse falls exactly on resonance
+is left out (the super-Lorentzian is infinite there) and counted.
+"""
+function mamtsegments(m::QMTMAMT; B0::Real = 200, tol::Real = 1e-4)
+    m.solver isa MatrixExponential ||
+        throw(ArgumentError("mamtsegments: segments matter to the solver MatrixExponential() alone; this model's is $(m.solver)"))
+    K0, T = length(m.mtpulse.flip), sum(m.mtpulse.duration)
+    Bmax = Float64(B0) + 100
+    # the tissues: the corners on B0's grid and some at random; fresh ones for the check (fixed
+    # seeds, so the same model gets the same answer)
+    function tissues(seed, nb, nr)
+        rng = Xoshiro(seed)
+        u(a, b) = a + (b - a) * rand(rng)
+        θ0 = nominal(m)
+        corners = [merge(θ0, (PSR = u(0.02, 0.3), kmf = u(5, 50), T2f = t2, T2m = 1e-6 * u(6, 20), M0f = 1.0,
+                              R1obs = 0.4, B1 = 1.3, B0 = b0)) for b0 in range(-Bmax, Bmax; length = nb) for t2 in (0.01, 0.1)]
+        others = [merge(θ0, (PSR = u(0.02, 0.3), kmf = u(5, 50), T2f = u(0.01, 0.1), T2m = 1e-6 * u(6, 20), M0f = 1.0,
+                             R1obs = u(0.4, 2.0), B1 = u(0.7, 1.3), B0 = u(-Bmax, Bmax))) for _ in 1:nr]
+        return Random.shuffle(rng, vcat(corners, others))          # the screening's first 50 sample both
+    end
+    calib, fresh = tissues(1, 201, 100), tissues(2, 200, 200)
+    signals(mk, θs) = (S = Vector{Vector{Float64}}(undef, length(θs));
+                       Threads.@threads for i in eachindex(θs); S[i] = signal(mk, θs[i]); end; S)
+    S0, F0 = signals(m, calib), signals(m, fresh)
+    # the worst ‖δS‖ over the tissues (the first n) whose reference is finite
+    function worst(mk, S, θs, n = length(θs))
+        e = zeros(n)
+        Threads.@threads for i in 1:n
+            all(isfinite, S[i]) || continue
+            d = norm(S[i] .- signal(mk, θs[i]))
+            e[i] = isnan(d) ? Inf : d
+        end
+        return maximum(e)
+    end
+    model(K) = _withmtpulse(m, _resegmented(m.mtpulse, K))
+    passed = Dict{Int,Bool}()                                # each count tried once
+    passes(K) = get!(passed, K) do
+        mk = model(K)
+        worst(mk, S0, calib, 50) <= tol && worst(mk, S0, calib) <= tol
+    end
+    K = K0
+    for k in 4:K0-3
+        if passes(k) && passes(k + 1) && passes(k + 2) && worst(model(k), F0, fresh) <= tol
+            K = k
+            break
+        end
+    end
+    skipped = count(s -> !all(isfinite, s), S0)
+    mk = model(K)
+    @info "mamtsegments: the MT pulse in $K segments of $K0 ($(round(1e6 * T / K; digits = 1)) µs each); the signals within " *
+          "$(round(worst(mk, F0, fresh); sigdigits = 2)) of M0f on fresh tissues (tol $tol), B0 within ±$(round(Int, Bmax)) Hz" *
+          (skipped > 0 ? "; $skipped tissue(s) left out, their MT pulse on resonance" : "")
+    return mk
+end
+
+# The pulse's samples averaged over K equal segments: each new segment's flip angle is the area of
+# the samples it covers (signed, phase 0 or 180°), so the total area, the net flip angle, is kept;
+# a symmetric pulse's second half made the first's exact mirror (so `_pulsemap` shares their
+# exponentials)
+function _resegmented(p::RFPulse, K)
+    K0 = length(p.flip)
+    K == K0 && return p
+    a = p.flip .* cosd.(p.phase)
+    b = zeros(K)
+    for k in 1:K
+        lo, hi = (k - 1) * K0 / K, k * K0 / K                # the new segment, in the old segments' units
+        for i in floor(Int, lo)+1:min(K0, ceil(Int, hi))
+            b[k] += a[i] * (min(hi, i) - max(lo, i - 1))
+        end
+    end
+    _palindromic(p) && for k in 1:K÷2
+        b[K+1-k] = b[k]
+    end
+    return RFPulse(abs.(b), [x < 0 ? 180.0 : 0.0 for x in b], sum(p.duration))
+end
+
+# m with another MT pulse shape: each image's flip angle kept, so its power-equivalent amplitude
+# B1e follows the new shape's (spgr.jl's `_b1eperdegree`)
+_withmtpulse(m::QMTMAMT, p::RFPulse) =
+    QMTMAMT(m.offset, m.B1e .* (_b1eperdegree(p, "mamtsegments") / _b1eperdegree(m.mtpulse, "mamtsegments")), m.tm, m.ts,
+            m.TR, m.FA, p, m.lineshape, m.excitation, m.graham, m.solver, m.tol)

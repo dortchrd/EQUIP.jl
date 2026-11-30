@@ -506,6 +506,41 @@ end
                                               mx.mtpulse, mx.lineshape, ex, mx.graham, MatrixExponential(), 1e-10)) ≈ 4 * 0.0007
 end
 
+@testset "mamtsegments: the MT pulse's coarsest safe segments; an MT pulse on resonance" begin
+    # the choice checked independently: the signals of tissues it never saw (drawn at random,
+    # B0 within the ±200 Hz assumed) within `tol` of the fine pulse's, with far fewer segments
+    acq = (offset = [2e3, 8e3, 0.0], mtflip = [500, 500, 0], ts = 0.002, TR = 0.030, FA = 10)
+    fine = QMTMAMT(; acq..., mtpulse = gaussianpulse(500, 12e-3; raster = 10e-6))   # 1200 segments
+    m = mamtsegments(fine)
+    @test length(m.mtpulse.flip) < length(fine.mtpulse.flip) / 5
+    rng = Xoshiro(5)
+    u(a, b) = a + (b - a) * rand(rng)
+    e = maximum(1:40) do _
+        θ = merge(nominal(fine), (PSR = u(0.05, 0.25), kmf = u(10, 40), T2f = u(0.02, 0.08), T2m = 1e-6 * u(8, 16), M0f = 1.0,
+                                  R1obs = u(0.6, 1.4), B1 = u(0.8, 1.2), B0 = u(-200, 200)))
+        norm(signal(m, θ) .- signal(fine, θ))
+    end
+    @test e <= 1e-4
+    # the averaging keeps the pulse's area (each image's flip angle) and its symmetry; the given
+    # count returns the pulse itself
+    p = fine.mtpulse
+    q = EQUIP._resegmented(p, 37)
+    @test sum(q.flip .* cosd.(q.phase)) ≈ sum(p.flip .* cosd.(p.phase)) rtol = 1e-12
+    @test EQUIP._palindromic(q) && sum(q.duration) ≈ sum(p.duration)
+    @test EQUIP._resegmented(p, length(p.flip)) === p
+    @test_throws "MatrixExponential" mamtsegments(QMTMAMT(; acq..., mtpulse = p, solver = Tsit5()))
+    # Regression: an MT pulse exactly on resonance (a voxel's B0 at its offset) made the
+    # super-Lorentzian, and so the macromolecular pool's rate, infinite, and the exponential's
+    # scaling threw, stopping the whole dataset's fit; now that voxel fails alone
+    mb = QMTMAMT(; offset = [150.0, 2e3, 0.0], B1e = [5.0, 5.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
+    θb = merge(nominal(mb), (R1obs = 1.0, B1 = 1.0))
+    b0 = [0.0, 150.0, 20.0]
+    Y = reduce(vcat, [signal(mb, merge(θb, (B0 = i == 2 ? 0.0 : b0[i],)))' for i in 1:3])
+    r = fit(mb, Y; R1obs = fill(1.0, 3), B1 = fill(1.0, 3), B0 = b0)
+    @test !isconverged(r)[2] && isconverged(r)[1] && isconverged(r)[3]
+    @test r.params.PSR[[1, 3]] ≈ [θb.PSR, θb.PSR] rtol = 1e-6
+end
+
 @testset "QMTSledPike: the free pool's rotation, the rectangular pulse, against QMTMAMT" begin
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 0.95, B0 = 30.0)
     # the rectangular pulse's duration, the FWHM of ω1²: the truncated Gaussian's, σ = T/7.434, is

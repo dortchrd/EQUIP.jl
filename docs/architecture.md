@@ -101,7 +101,10 @@ Bloch–McConnell generator and a pulse's map, `_twopoolgenerator` and `_pulsema
 (blochmcconnell.jl): each segment's exponential `_expaffine` on the same pairs, 4-D (Padé with
 Higham's shared powers, the generator's zero row never multiplied), and a symmetric pulse's map
 built from the middle out, one exponential for each mirror pair of segments (`_palindromic`; the
-stock pulses exactly symmetric).
+stock pulses exactly symmetric). `mamtsegments(m; B0, tol)` (blochmcconnell.jl): QMTMAMT's MT
+pulse on the fewest segments within `tol` of the pulse as given (the samples averaged,
+`_resegmented`; the model rebuilt, `_withmtpulse`), for fitting. A generator that is not finite
+(an MT pulse on resonance) gives NaN, not an error.
 
 ## Built-in models
 

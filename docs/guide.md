@@ -341,7 +341,7 @@ start. It costs about 1 µs per voxel; giving T1 (or R1) a start, `T1 = Free(sta
 | | `QMTCW(offset = ..., B1cw = ...)` | two-pool qMT under continuous-wave off-resonance irradiation at its steady state (Henkelman et al., MRM 1993): S = M0f·Mzf, Henkelman's closed form (the free pool's Lorentzian in full); `B1cw` the irradiation's amplitude (µT), 0 for the reference image. The two-pool model under saturation, which the pulsed models below approximate: its parameters are theirs | PSR, kmf, T2f, T2m, M0f | R1m = 1, R1f tied to R1obs = 1.0, B1 = 1, B0 = 0 |
 | | `QMTYarnykh(offset = ..., B1e = ..., tm = ..., ts = ..., TR = ..., FA = ...)`, or the MT pulse as `mtpulse = RFPulse(...)`, `mtflip = ...` | pulsed MT with a spoiled gradient echo, Yarnykh's two-pool model (MRM 2002; Yarnykh & Yuan, NeuroImage 2004): each TR an excitation (FA, degrees; the free pool only), free recovery, then an off-resonance MT pulse (`offset`, Hz) of power-equivalent amplitude `B1e` (µT) over `tm`, saturating each pool at π·ω1²·g (the free pool's Lorentzian; the macromolecular pool's `lineshape`, `superlorentzian` by default), `ts` before the next excitation; the steady state in closed form; S = M0f·sin α·Mzf. Include an image without the MT pulse (`B1e = 0`): it is fitted with the others, not divided into them. R1f by default from an observed R1 map, `R1obs = r1map`, so the pools' slower recovery rate is R1obs (or `R1f = Free(start = 1.0)` with images at several flip angles); `B1` scales the excitation and the MT pulse, `B0` (Hz) moves every offset | as `QMTCW` | as `QMTCW` |
 | | `QMTRamani(...)`, the same keywords as `QMTYarnykh` | pulsed MT with SPGR, Ramani et al.'s approximation (MRI 2002): the MT pulse replaced by continuous-wave saturation of its power averaged over TR (ω1² = (tm/TR)·(γ·B1·B1e)²), the excitations neglected, so Henkelman's CW steady state, S = M0f·Mzf: a 2×2 solve an image, 3× faster than `QMTYarnykh`; `ts` and `FA` taken and unused, the images at one flip angle and TR (no VFA images in the same fit). Biased on data the pulsed model describes: PSR −29% at 10°, −8% at 5° (white matter; bench/magnetizationtransfer/ramani.jl) | as `QMTCW` | as `QMTCW` |
-| | `QMTMAMT(...)`, the keywords of `QMTYarnykh`: the MT pulse as a block (`B1e`, `tm`) or as its shape and flip angle (`mtpulse = RFPulse(...)`, `mtflip`); the excitation's shape, `excitation = RFPulse(...)` (by default a 1-ms Hann sinc), `instant = true` to take it as instantaneous, or `excitation = nothing` for an instant one on the free pool alone | pulsed MT with SPGR by the two-pool Bloch equations, Portnoy & Stanisz's minimal approximation (MAMT; MRM 2007): the free pool's Mx, My and Mz through the MT pulse, so its direct saturation is its own rotation and relaxation, not a rate; the macromolecular pool saturated at π·ω1²·g; the pulse segment by segment, each an exact 5×5 matrix exponential (a shape's segments of equal duration and real amplitude, phases 0 or 180°); ideal spoiling. The reference for the other two's treatment of the MT pulse (compared with the excitation instant in both, `excitation = nothing`): Yarnykh's signal is above it near resonance (white matter, 12-ms block, TR 30 ms, 10°: at 4 and 8 µT, +20% and +79% at 1 kHz, +9% and +5% at 2 kHz, +2% and +4% at 5 kHz; under 0.1% from 50 kHz; bench/magnetizationtransfer/mamt_rk4.jl). Checked against an RK4 integration of its equations, Henkelman's steady state in the continuous-wave limit, and Yarnykh's model far from resonance. The excitation is played too (by default `sincpulse(1, 1e-3; tbw = 4, hann = true)`, scaled to `FA`; your scanner's as its samples), the free pool following it (relaxation and exchange as it goes), the macromolecular pool saturated by it at Graham's spectral rate (its power spectrum against the lineshape; Graham & Henkelman, JMRI 1997); the signal the transverse magnetization at the excitation's end. Two RF solvers, one model: `solver = MatrixExponential()` (the default), each pulse as its segments' exact 5×5 exponentials; `solver = Tsit5()` (SciML's, loaded by you, `using OrdinaryDiffEqTsit5`: EQUIP does not depend on it), each pulse as a continuous function, by an ODE solver at `tol = 1e-10` (the signals within about 2e-9), the independent check of the segments (they agree to 1e-7, held samples against interpolated; about 1 ms an image, Float64). Against the excitation taken as instant on the free pool alone (`excitation = nothing`, Yarnykh's SPGR; Portnoy & Stanisz's own sequence had no excitation inside the TR): at 10° the signals 1.1–2.5% lower, MTR up to 0.006, and PSR fitted with the instant one 2.5% low (bench/magnetizationtransfer/mamt_excitation.jl). `instant = true`: the excitation instantaneous, the free pool rotated and the macromolecular pool saturated by its integrated rate (relaxation and exchange during it neglected): PSR within 0.4% of the played model's up to 10°, 1.3% at 30° (bench/magnetizationtransfer/pulsed_fits.jl), where the free pool's instant excitation alone gives −0.1 to −27%. Fit times (a brain of 262,000 voxels, 11 images, 4 threads): with a block MT pulse, minutes; with a shaped one (the stock 25-ms Gaussian) the pulse's samples are played in every fit: from the default start at 25 µs, 86 minutes (bench/magnetizationtransfer/mamt_step.jl); started from `QMTSledPike`'s maps, with a tolerance set by the noise and the pulse on a coarser raster, 6 minutes (44 s on 32 threads): "Fitting `QMTMAMT`", below | as `QMTCW` | as `QMTCW` |
+| | `QMTMAMT(...)`, the keywords of `QMTYarnykh`: the MT pulse as a block (`B1e`, `tm`) or as its shape and flip angle (`mtpulse = RFPulse(...)`, `mtflip`); the excitation's shape, `excitation = RFPulse(...)` (by default a 1-ms Hann sinc), `instant = true` to take it as instantaneous, or `excitation = nothing` for an instant one on the free pool alone | pulsed MT with SPGR by the two-pool Bloch equations, Portnoy & Stanisz's minimal approximation (MAMT; MRM 2007): the free pool's Mx, My and Mz through the MT pulse, so its direct saturation is its own rotation and relaxation, not a rate; the macromolecular pool saturated at π·ω1²·g; the pulse segment by segment, each an exact 5×5 matrix exponential (a shape's segments of equal duration and real amplitude, phases 0 or 180°); ideal spoiling. The reference for the other two's treatment of the MT pulse (compared with the excitation instant in both, `excitation = nothing`): Yarnykh's signal is above it near resonance (white matter, 12-ms block, TR 30 ms, 10°: at 4 and 8 µT, +20% and +79% at 1 kHz, +9% and +5% at 2 kHz, +2% and +4% at 5 kHz; under 0.1% from 50 kHz; bench/magnetizationtransfer/mamt_rk4.jl). Checked against an RK4 integration of its equations, Henkelman's steady state in the continuous-wave limit, and Yarnykh's model far from resonance. The excitation is played too (by default `sincpulse(1, 1e-3; tbw = 4, hann = true)`, scaled to `FA`; your scanner's as its samples), the free pool following it (relaxation and exchange as it goes), the macromolecular pool saturated by it at Graham's spectral rate (its power spectrum against the lineshape; Graham & Henkelman, JMRI 1997); the signal the transverse magnetization at the excitation's end. Two RF solvers, one model: `solver = MatrixExponential()` (the default), each pulse as its segments' exact 5×5 exponentials; `solver = Tsit5()` (SciML's, loaded by you, `using OrdinaryDiffEqTsit5`: EQUIP does not depend on it), each pulse as a continuous function, by an ODE solver at `tol = 1e-10` (the signals within about 2e-9), the independent check of the segments (they agree to 1e-7, held samples against interpolated; about 1 ms an image, Float64). Against the excitation taken as instant on the free pool alone (`excitation = nothing`, Yarnykh's SPGR; Portnoy & Stanisz's own sequence had no excitation inside the TR): at 10° the signals 1.1–2.5% lower, MTR up to 0.006, and PSR fitted with the instant one 2.5% low (bench/magnetizationtransfer/mamt_excitation.jl). `instant = true`: the excitation instantaneous, the free pool rotated and the macromolecular pool saturated by its integrated rate (relaxation and exchange during it neglected): PSR within 0.4% of the played model's up to 10°, 1.3% at 30° (bench/magnetizationtransfer/pulsed_fits.jl), where the free pool's instant excitation alone gives −0.1 to −27%. Fit times (a brain of 262,000 voxels, 11 images, 4 threads): with a block MT pulse, minutes; with a shaped one (the stock 25-ms Gaussian) the pulse's samples are played in every fit: from the default start at 25 µs, 87 minutes; with the pulse's segments from `mamtsegments`, started from `QMTSledPike`'s maps and stopped at a tolerance set by the noise, 4.3 minutes (32 s on 32 threads): "Fitting `QMTMAMT`", below | as `QMTCW` | as `QMTCW` |
 | | `QMTSledPike(...)`, the keywords of `QMTYarnykh`, the MT pulse as a block or as its shape; `excitation` (its shape, by default a 1-ms Hann sinc) or `excitation = nothing` | pulsed MT with SPGR, Sled & Pike's approximation (J Magn Reson 2000; MRM 2001; as Portnoy & Stanisz, MRM 2007, describe it): the longitudinal magnetizations alone; the MT pulse saturates the free pool instantaneously at its centre by Sf, the fraction of its Mz the pulse's rotation and T2f leave (from the pulse's samples, R1 and exchange neglected), and the macromolecular pool as a rectangular pulse of the same energy lasting the FWHM of ω1(t)²; the excitation instantaneous, saturating the macromolecular pool by its integrated rate (or the free pool alone, `excitation = nothing`). For a shaped MT pulse Sf comes from per-image tables in T2f, B1 and B0 (built with the model, seconds on Julia's threads; checked then, a table that fails said by a warning; `tables = false` builds none, for scripts that make many models), so a fit never plays the pulse's samples: a brain of 262,000 voxels (the stock 25-ms Gaussian, 11 images) in 24 s on 4 threads, where `QMTMAMT` takes 7.5–9.3 hours with the pulse at 25 µs (bench/magnetizationtransfer/brain_pulsed.jl). PSR within 0.3% of `QMTMAMT` played for the Gaussian, within 0.9% for a block (bench/magnetizationtransfer/pulsed_fits.jl); the signals −0.75% at 1 kHz, under 0.05% from 5 kHz (block). The fast model for shaped MT pulses | as `QMTCW` | as `QMTCW` |
 
 ### SIR's Sf and Sm from the inversion pulse
@@ -453,46 +453,45 @@ not matter.
 
 **Fitting `QMTMAMT`.** Fitted from its default start, `QMTMAMT` spends its time getting near
 the answer and then taking each parameter to 1e-8 of itself, far below the noise, and with a
-shaped MT pulse each evaluation plays every segment of it (one 5×5 exponential each: 99% of the
-time; a symmetric pulse's mirror segments share theirs). Three settings take the lab's protocol
-(11 images, offsets 1-16 kHz, the stock 25-ms Gaussian) from 79 to 5.4 ms a voxel, a brain of
-262,000 voxels from 86 minutes to 6 on 4 threads (44 s on 32), the maps within 1e-3 of an SD of
-the default fit's in 99% of voxels (bench/magnetizationtransfer/mamt_step.jl):
+shaped MT pulse each evaluation plays every segment of it (one 5×5 exponential each: nearly all
+the time; a symmetric pulse's mirror segments share theirs). Three steps take the lab's protocol
+(11 images, offsets 1-16 kHz, the stock 25-ms Gaussian) from 80 to 3.7 ms a voxel, a brain of
+262,000 voxels from 87 minutes to 4.3 on 4 threads (32 s on 32), the maps within 0.011 SD of
+the default fit's in 99% of voxels, 0.07 at most:
 
+- **The MT pulse on the fewest segments that keep it accurate**, `mamtsegments(m)`. Give the
+  pulse as precisely as you have it (your scanner's samples, or a stock pulse on a fine raster);
+  it averages the samples over fewer, longer segments and keeps the coarsest count whose signals
+  stay within `tol` of the pulse as given (1e-4 of M0f by default: a tenth of the noise's SD at a
+  reference image SNR of about 100), for B0 within ±`B0` Hz (200 by default: the largest |B0| in
+  your map) and a wide range of tissues, in seconds. How few depends on the pulse, the offsets
+  and B0 (copies of the pulse's spectrum at multiples of 1/segment must stay off water), so it is
+  measured, not guessed: for this protocol 71 of 5000 segments (352 µs); for nine protocols from
+  the lab and the literature, 99 to 414 µs (bench/magnetizationtransfer/mamt_calibrate.jl). The
+  excitation stays at its default (20 µs: within 0.004 SD).
 - **Start from `QMTSledPike`'s maps**, fitted first (seconds for a brain): close to `QMTMAMT`'s
-  answer (PSR 0.07%, kmf 2%, median), which then takes three iterations instead of ten.
+  answer (PSR 0.07%, kmf 2%, median), which then takes three iterations instead of ten. Give it
+  the coarse pulse too: where its Sf tables fail their check (an offset near resonance), it
+  computes Sf from the samples, 70× cheaper with 71 of them than with 5000.
 - **Stop at a tolerance set by the noise**, `solver = LM(ftol = 1e-5)`. A fit stopped at `ftol`
   is left about √(ftol·(m − p)) of its SDs from its minimum (m images, p free parameters; here
   0.008). The defaults are tight because a loose test can stop early in a flat valley (`solver`,
   above); for `QMTMAMT` none did, measured in the data's own metric, the sum of squares left
   (bench/magnetizationtransfer/mamt_tolerance.jl).
-- **The MT pulse on a coarser raster**, as coarse as the rule above allows: the copies of the
-  pulse's spectrum at multiples of 1/raster kept away from water for every offset, B0 included.
-  For these offsets 200 µs (copies every 5 kHz, 1 kHz from water at the closest) leaves the
-  parameters within 2e-3 SD (SNR 800), where 125 µs (8 kHz) and 62.5 µs (16 kHz) put a copy on
-  water and move them by 0.6–2.4 SD. bench/magnetizationtransfer/mamt_step.jl measures this for
-  any protocol: each candidate's error in the fitted parameters predicted from the derivatives,
-  δθ ≈ (JᵀJ)⁻¹Jᵀ·δS against a fine reference, in units of their SDs (checked against fits). The
-  excitation's 20-µs default adds up to 3.5e-3 SD (mostly to M0f; 1.6e-4 at 5 µs, for about 6%
-  more time), so the recipe's whole error from sampling the pulses is 3.1e-3 SD; `instant = true`
-  costs nothing but moves M0f by 3.7 SD (PSR 0.035) at this SNR. The script also scans every
-  segment count of both pulses for the coarsest within a tolerance you set (each pulse half of
-  it; the first of five counts in a row that pass, since between failures a count can pass alone
-  where the copies happen to miss water): for 0.1 SD, the MT pulse at 424 µs and the excitation
-  at 77 µs, 3.0 ms a voxel, a brain in 3.3 minutes on 4 threads, the maps within 0.06 SD of the
-  default fit's; for 0.01 SD, 219 µs and 24 µs, as fast as the 200 µs below.
 
 ```julia
 offsets = [1e3, 2e3, 4e3, 8e3, 16e3]
-acq(raster) = (offset = [offsets; offsets; 0], mtpulse = gaussianpulse(500, 25e-3; raster),
-               mtflip = [fill(500, 5); fill(1000, 5); 0], ts = 0.003, TR = 0.050, FA = 10)
+acq = (offset = [offsets; offsets; 0], mtflip = [fill(500, 5); fill(1000, 5); 0], ts = 0.003, TR = 0.050, FA = 10)
+m = mamtsegments(QMTMAMT(; acq..., mtpulse = gaussianpulse(500, 25e-3; raster = 5e-6)))   # seconds
 fixed = (mask = mask, R1obs = r1map, B1 = b1map, B0 = b0map)
-sp = fit(QMTSledPike(; acq(25e-6)...), data; fixed...)               # the start, seconds
+sp = fit(QMTSledPike(; acq..., mtpulse = m.mtpulse), data; fixed...)                    # the start
 start = (; (n => Free(start = sp.params[n]) for n in keys(sp.params))...)
-res = fit(QMTMAMT(; acq(200e-6)...), data; fixed..., start..., solver = LM(ftol = 1e-5))
+res = fit(m, data; fixed..., start..., solver = LM(ftol = 1e-5))
 ```
 
-`QMTSledPike` keeps the 25-µs pulse: its fits read Sf from tables, so its raster costs it nothing.
+An MT pulse exactly on resonance (a voxel whose B0 equals an offset) makes the super-Lorentzian,
+and so the macromolecular pool's rate in `QMTMAMT`, infinite: that voxel's fit fails (status
+`Failed`) and the others go on.
 
 **Ramani's approximation.** `QMTRamani` takes the same acquisition and replaces the pulsed
 sequence by continuous-wave saturation of the MT pulse's power averaged over TR, leaving out the

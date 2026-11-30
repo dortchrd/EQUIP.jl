@@ -69,7 +69,7 @@ export ADCDecay, ADCKurtosis, DTI, DKI, SMT, SMTFreeWater, SMTT2, SMT_PROTOCOLS 
 export StickZeppelin, StickZeppelinBall, BallStick, NODDI, NODDIConvolved, BinghamNODDI, BinghamNODDIConvolved, IVIM
 export sphericalmean, directionset
 export QMTSIR, QMTSIREqualR1, SIR_5POINT, SIR_4POINT, SIR_16POINT           # qMT models
-export QMTYarnykh, QMTRamani, QMTMAMT, QMTSledPike, QMTCW, MatrixExponential
+export QMTYarnykh, QMTRamani, QMTMAMT, QMTSledPike, QMTCW, MatrixExponential, mamtsegments
 export mtr                                                                  # MTR from images (its errors: propagate)
 export lorentzian, gaussian, superlorentzian, superlorentzianextrapolated                                # absorption lineshapes
 export RFPulse, blockpulse, gaussianpulse, sincpulse                            # pulses: shapes

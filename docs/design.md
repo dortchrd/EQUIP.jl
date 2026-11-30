@@ -7261,6 +7261,25 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           over each new segment (area kept, a symmetric pulse kept exactly symmetric), B0, B1 and
           R1obs's ranges from the maps, T2f, T2m, PSR, kmf generous, snr and tol, margin 100 Hz,
           run 3, the corners, a verification on fresh tissues, an @info report.
+      10. Built, smaller (the owner: "really dont like the calibrate api ... we really just need a
+          very specifc function to determin a robust but fast step size. i feel like we may be
+          wading into overengineering agina"): `mamtsegments(m::QMTMAMT; B0 = 200, tol = 1e-4)`,
+          the MT pulse alone (the excitation's 20-µs default is within 0.004 SD and a small part
+          of the cost), two keywords: `tol` in units of M0f (the owner: "so this is a
+          tolerance,,,maybe just give that?", in place of an SNR, which in EQUIP is against M0f
+          while users quote an image's, about 8× apart here), and B0 the largest |B0| in the map
+          (the owner: "plus minus 200 is good"). Fixed inside: the 100-Hz margin, the run of
+          three, the corners and 100 random tissues, the check on 600 fresh ones. On the lab's
+          protocol: 2-3 s, 71 of 5000 segments, an independent check on 300 random tissues within
+          3.1e-5 of M0f, one Jacobian 30.7 → 0.85 ms; the guide's recipe end to end (1000 voxels)
+          3.7 ms a voxel against the default fit's 80, a brain in 4.3 min on 4 threads, the maps
+          within 0.011 SD (99%), 0.067 at most. With it, the guard: an MT pulse exactly on
+          resonance gave an infinite generator and `_expaffine`'s scaling threw (StaticArrays'
+          `exp` did too), stopping a whole dataset's fit for one voxel whose B0 equals an offset;
+          now NaN, that voxel `Failed` (a regression test). The physics there (Graham's spectral
+          average for the MT pulse, its decomposition into one function of Δ·T a shape, measured
+          to collapse within 1e-4; a comparison with generalized Bloch, MRIgeneralizedBloch.jl)
+          is the owner's to take up or not.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR
