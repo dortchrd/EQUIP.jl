@@ -82,7 +82,8 @@ place and point to it from the others.
   and the TR's operations as 3×3 matrices on (Mzf, Mzm, 1), `_relax`, `_saturate`, `_scale`,
   `_spoiled` and their product's `_steadystate` (longitudinal.jl); through pulses, the
   Bloch–McConnell generator `_twopoolgenerator` and a pulse's map `_pulsemap` (blochmcconnell.jl;
-  by the pulse's samples as segments, or an ODE solver); Graham's rate (pulses.jl); Chebyshev
+  by the pulse's samples as segments, each `_expaffine` on the same (E, c) pairs, a symmetric
+  pulse's mirror pairs sharing it, or an ODE solver); Graham's rate (pulses.jl); Chebyshev
   tables in a few variables (src/tables.jl). Each model's sequence (the
   order of the operators, its approximations, its steady state) stays in its own `signal!`,
   readable as the sequence; a model's own approximation (Yarnykh's rates, QMTSIR's closed form)

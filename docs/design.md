@@ -7170,13 +7170,31 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           maps, 88% in their 5×5 exponentials (StaticArrays' Padé, of which its solve 29%), 11%
           the segments' products, 1% everything else; one exponential in dual numbers of five
           partials 1.5-3.5 µs (Padé 5 to 13 with squarings, by ‖H·τ‖, mostly Δω·τ), 6× its
-          plain-number cost; a product 0.16 µs. Two ways to fewer or cheaper exponentials, to
-          the owner (not built): a symmetric pulse's mirror segments share their exponential
-          (G = E₁(E₂(⋯E_{K/2}E_{K/2}⋯)E₂)E₁, half the exponentials for one product more a pair:
-          about 1.7× expected; exact to rounding; the stock pulses' samples made exactly
-          symmetric, any other pulse checked); and an exponential written for the generator, its
-          last row zero (the 4×4 block and a vector, with Higham's shared powers where StaticArrays
-          evaluates Padé 5-9 by Horner, twice the products): perhaps 1.3-1.5× more, more code.
+          plain-number cost; a product 0.16 µs.
+       5. Fewer and cheaper exponentials (the owner: "Try both"), each checked to rounding against
+          a saved baseline of every MT model (47 arrays, both precisions) and timed in turn:
+          - A symmetric pulse's mirror segments share their exponential: segment K + 1 − k
+            equals segment k, so G = E_K ⋯ E₁ = E₁(E₂(⋯E_h·E_h⋯)E₂)E₁, built from the middle out,
+            one exponential and two products a pair (`_pulsemap`, `mirrored`; `_palindromic` the
+            check, so an asymmetric pulse takes the plain product). The stock pulses' second half
+            made the first's exact mirror (it differed by rounding). MAMT's Jacobian 25.4 → 13.4 ms
+            at 25 µs (1.9×, more than the 1.7× expected), Sled & Pike's tables 6.6 → 3.7 s (its Sf
+            through the same map); Float64 results within 2.3e-14 (signals), 1.8e-12 (Jacobians).
+          - Each segment's exponential on the pair (4×4 block, vector), `_expaffine`: H·τ =
+            [A b; 0 0], its powers [Aʲ Aʲ⁻¹b; 0 0], so Padé's approximant computes on the pairs
+            with StaticArrays' degrees, thresholds and scaling but Higham's shared powers (it
+            evaluates degrees 3-9 by Horner, about twice the products), 4×4 products and one 4×4
+            solve; the segments' products as the same `_Affine` pairs (now of any dimension).
+            Against StaticArrays' exp 2.6e-18 to 4.7e-15 at every degree with squarings, its
+            derivatives 1.4e-16; one exponential 0.79-1.87 µs against 1.44-3.53. MAMT's Jacobian
+            13.8 → 7.0 ms at 25 µs (1.9× again, the 1.3-1.5× estimate low: the products at 64 for
+            125 multiplications and the shared powers together), 2.35 → 1.27 ms at 200 µs.
+          Together, one Jacobian 3.4-3.6× faster; the lab's brain from its default start 86 min on
+          4 threads (from 5.2 h), with the recipe at 200 µs 5.4 ms a voxel, 5.9 min (44 s on 32
+          threads): 53× the default fit before. Float32 as far from Float64 as before (Sled & Pike's
+          block 1.05e-3 before and after: one 12-ms segment at 1 kHz, ‖H·τ‖ = 75, four squarings in
+          Float32; already so on `main`). The profile after: 73% in `_expaffine` (its solve 24%),
+          25% the segments' products, 2% the rest.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

@@ -43,6 +43,10 @@
 # 24 min, 3.0 min; at 200 µs 19 ms, 3.1, 20 min, 2.6 min (15×), the answers within 1.2e-3 SD of
 # the default fit's in 99% of voxels, 8.2e-3 at most. For another protocol (offsets, the pulse,
 # the B0 range, the SNR), edit `lab` and the tissues and run this again.
+# Again after the mirrored segments and `_expaffine` (2026-11-30; the errors unchanged): one
+# Jacobian 24 → 7.0 ms at 25 µs, 4.5 → 1.3 ms at 200 µs; end to end, the default fit 79 ms a
+# voxel (the brain 86 min on 4 threads, 11 on 32), the recipe at 25 µs 30 ms, at 167 µs 6.4 ms,
+# at 200 µs 5.4 ms (5.9 min on 4 threads, 44 s on 32: 53× the default fit before both).
 # =================================================================================================
 
 using EQUIP, LinearAlgebra, Printf, Random, Statistics
@@ -144,16 +148,16 @@ if NF > 0
     sd = stderror(r0; σ)
     nt = Threads.nthreads()
     println("\n== end to end, $NF noisy voxels (SNR 800), $nt threads: QMTSledPike first ($(round(1e6 * tsp * nt / NF; digits = 0)) µs a voxel), then QMTMAMT")
-    println("   QMTMAMT                                 CPU a voxel   iterations   brain: 4 / 32 threads    |Δθ|/SD 99th pct, largest (over the five)")
-    @printf("   %-38s %8.0f ms   %8.1f   %8.1f h %8.1f min\n", "default start and tolerances, 25 µs", 1e3 * t0 * nt / NF,
-            mean(r0.iterations), t0 * 262_144 / NF * nt / 4 / 3600, t0 * 262_144 / NF * nt / 32 / 60)
+    println("   QMTMAMT                                 CPU a voxel   iterations   brain: 4 / 32 threads (min)   |Δθ|/SD 99th pct, largest (over the five)")
+    @printf("   %-38s %8.1f ms   %8.1f   %8.1f %8.2f\n", "default start and tolerances, 25 µs", 1e3 * t0 * nt / NF,
+            mean(r0.iterations), t0 * 262_144 / NF * nt / 4 / 60, t0 * 262_144 / NF * nt / 32 / 60)
     for K in (1000, 150, 125)                                            # 25, 167, 200 µs
         m = QMTMAMT(; lab(25e-3 / K)...)
         fit(m, Y[1:4, :]; small..., map(x -> Free(start = x.start[1:4]), st)..., solver = LM(ftol = 1e-5))
         t = @elapsed (r = fit(m, Y; maps..., st..., solver = LM(ftol = 1e-5)))
         z = reduce(vcat, [filter(isfinite, abs.(r.params[n] .- r0.params[n]) ./ sd[n]) for n in FREE])
-        @printf("   %-38s %8.0f ms   %8.1f   %8.1f h %8.1f min    %.1e %.1e\n", @sprintf("from QMTSledPike, ftol 1e-5, %.0f µs", 25e3 / K),
-                1e3 * t * nt / NF, mean(r.iterations), t * 262_144 / NF * nt / 4 / 3600, t * 262_144 / NF * nt / 32 / 60,
+        @printf("   %-38s %8.1f ms   %8.1f   %8.1f %8.2f          %.1e %.1e\n", @sprintf("from QMTSledPike, ftol 1e-5, %.0f µs", 25e3 / K),
+                1e3 * t * nt / NF, mean(r.iterations), t * 262_144 / NF * nt / 4 / 60, t * 262_144 / NF * nt / 32 / 60,
                 quantile(z, 0.99), maximum(z))
         flush(stdout)
     end

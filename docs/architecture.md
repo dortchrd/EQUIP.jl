@@ -98,7 +98,10 @@ a model plays), `inversionefficiency`, `saturationefficiency` (pulses.jl); betwe
 (longitudinal.jl), so each pulsed model's TR is one product (each held as the pair (E, c) of
 [E c; 0 1], `_Affine`, its `*` the matrices' product without their constant row); through pulses, the
 Bloch–McConnell generator and a pulse's map, `_twopoolgenerator` and `_pulsemap`
-(blochmcconnell.jl).
+(blochmcconnell.jl): each segment's exponential `_expaffine` on the same pairs, 4-D (Padé with
+Higham's shared powers, the generator's zero row never multiplied), and a symmetric pulse's map
+built from the middle out, one exponential for each mirror pair of segments (`_palindromic`; the
+stock pulses exactly symmetric).
 
 ## Built-in models
 
@@ -195,6 +198,8 @@ regression value, not a check (CLAUDE.md, Tests).
 | a smooth MT pulse in K segments | O(τ²); spikes where an offset is near a multiple of 1/τ; under 1e-6 with 1/τ ≥ 2× the largest offset | the continuous pulse by Vern9 |
 | the stock pulses' defaults (MT pulse 25 µs, excitation 20 µs) | QMTMAMT 1.1e-5 (the excitation's sampling; 10 µs: 2.2e-6), QMTSledPike 1.0e-5 | every 5-µs sample played (2026-11-29) |
 | StaticArrays' 5×5 `exp` at large \|Hτ\| | 5e-15 (1 kHz) to 2.5e-13 (100 kHz) | BigFloat |
+| `_expaffine`, a segment's exponential on (4×4, vector) | 2.6e-18 to 4.7e-15 at every Padé degree and with squarings; derivatives 1.4e-16 | StaticArrays' 5×5 `exp` (2026-11-30) |
+| QMTMAMT's mirrored product (a symmetric pulse) | 1e-13 | the plain product in order |
 | Rician functions (Chebyshev Bessel fits, src/models/rician.jl) | 3e-14 | `besselix` (AMOS) |
 | `inner` against LinearAlgebra's `⋅` | the last bits | (the order of the sum) |
 
@@ -219,7 +224,7 @@ main paths' times (about 1–2 minutes), bench/magnetizationtransfer/speed.jl th
 | … BinghamNODDI, BinghamNODDIConvolved | 95 s, 177 s | same; bench/noddi/four_brain.jl |
 | … QMTSIR, QMTSIREqualR1 | 0.18 s, 0.13 s | bench/magnetizationtransfer/speed.jl (2026-11-27) |
 | … QMTYarnykh, QMTRamani, QMTCW (13 images) | 2.2 s, 0.9 s, 0.85 s | same |
-| the lab's pulsed-MT protocol, 262,104 voxels, 4 threads (11 images, 25-ms Gaussian) | QMTYarnykh 4.0 s, QMTRamani 1.5 s, QMTSledPike 24 s, QMTMAMT 7.5–9.3 h (pulse at 25 µs) | bench/magnetizationtransfer/brain_pulsed.jl (2026-11-29) |
+| the lab's pulsed-MT protocol, 262,104 voxels, 4 threads (11 images, 25-ms Gaussian) | QMTYarnykh 4.0 s, QMTRamani 1.5 s, QMTSledPike 24 s (2026-11-29); QMTMAMT 86 min from its default start (pulse at 25 µs), 5.9 min with the guide's recipe (QMTSledPike's maps as the start, ftol 1e-5, the pulse at 200 µs; 2026-11-30) | bench/magnetizationtransfer/brain_pulsed.jl; mamt_step.jl |
 | QMTMAMT, one signal (7 images) | the excitation instant: 6.2 µs a block, 231 µs 64 segments; a fit's Jacobian 121 µs and 1.8 ms (against Tsit5: 37–870× faster). Played (the default): 0.20 ms a 4-image signal, 1.1 ms a Jacobian (bench/magnetizationtransfer/mamt_excitation.jl) | bench/magnetizationtransfer/mamt_ode.jl (2026-11-28); against Yarnykh's: status.md, next step 2 |
 | against other solvers (4-point SIR, 4 threads, µs a voxel) | EQUIP 0.94, NonlinearSolve TrustRegion 3.5, LsqFit 18, NonlinearSolve LM 155 | bench/solvers.jl |
 | solver size | P = 7: 2.4 µs, P = 22: 64 µs, P = 28: 74 µs a fit | Performance notes |
