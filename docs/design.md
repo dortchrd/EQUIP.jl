@@ -7310,6 +7310,21 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           0.3-1.8 σ (the free pool's T2f decay during the pulse). So QMTMAMT's two choices, the
           instantaneous single-frequency rate for the MT pulse and Graham's constant rate for the
           excitation, are each the right one for its pulse.
+          Pulses in between (the owner asked, and that B0 keeps pulses off exact resonance): a
+          sweep of Gaussians, 0.5-20 ms, 30°-600°, offsets 0-4 kHz dense in the B0 band, against
+          gBloch. Weak pulses (30°) at any duration and offset: Graham and the hybrid within 7e-4,
+          single failing near resonance when short (−0.05 at 0.5 ms, 50 Hz). Long pulses (5-20 ms,
+          B1rms ≤ 11 µT) from 200-300 Hz: single within 2e-3 from 10 ms (0.017 at 5 ms, 600°,
+          300-500 Hz), Graham 0.003-0.03 off. Strong pulses within ~100 Hz of resonance, and short
+          intense ones (≤ 2 ms at ≳ 8 µT): no rate form holds (0.03-0.25 in Mzm). So QMTMAMT's
+          choices hold where its pulses live (excitations ≤ 30°; MT pulses ≥ 10 ms, offsets beyond
+          ~250 Hz after B0); the guide states these limits. The hybrid, never much worse than the
+          better of the two, would unify them, but gains nothing measurable where they apply: not
+          adopted. Flagged, not done: SIR's inversion (1-ms 180° block, on resonance) lies in the
+          regime no rate form holds; `saturationefficiency` uses the single-frequency rate with a
+          Gaussian lineshape (finite on resonance, Dortch 2018's convention, Sm 0.83 at 15 µs),
+          to compare with gBloch for tissue's super-Lorentzian if SIR's Sm is to be computed
+          rather than fitted.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

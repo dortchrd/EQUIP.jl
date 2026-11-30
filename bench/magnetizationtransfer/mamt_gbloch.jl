@@ -63,6 +63,24 @@
 #      the macromolecular pool), Mzm up to 1.1e-3; protocols 0.3-1.8 σ, PSR −1.2 to −3.7%; given
 #      here the played excitation's 1 ms of TR without relaxation, which the model itself gives to
 #      the recovery, so somewhat pessimistic.
+# 6. Pulses in between (the owner: "what about pulses in between", "we often are not exactly on
+#    resonance bc of B0 variation"): Gaussians of 0.5-20 ms at 30°, 180°, 600° (B1rms 0.1-113 µT),
+#    offsets 0-4 kHz dense below 300 Hz; Mzm/M0m after one pulse, each form minus gBloch (162 cases,
+#    105 s on 4 threads). Three regimes:
+#    - weak pulses (30°, any duration, any offset, the B0 band included): Graham and the hybrid
+#      within 7e-4 (0.5 ms), 2e-4 (1 ms), 1e-4 from 2 ms; single fails near resonance when short
+#      (−0.05 at 0.5 ms and 50 Hz, −0.02 at 1 ms, −0.007 at 2 ms), fine from 5 ms. QMTMAMT's
+#      excitation is in this regime.
+#    - long pulses (5-20 ms, B1rms ≤ 11 µT) from about 200-300 Hz off resonance: single within 2e-3
+#      from 10 ms (5 ms, 600°: up to 0.017 at 300-500 Hz), the hybrid about the same, Graham
+#      0.003-0.03 off. QMTMAMT's MT pulses are in this regime.
+#    - strong pulses within about 100 Hz of resonance, or short and intense ones (≤ 2 ms at B1rms
+#      ≳ 8 µT: 180° in 1 ms, 17 µT): no rate form holds, errors 0.03-0.25 in Mzm (Graham +0.13 for a
+#      1-ms 180° on resonance: Mzm 0.28 against gBloch's 0.15). Only gBloch.
+#    The hybrid is never much worse than the better of the other two (best of the three for weak
+#    pulses on resonance and for moderate long pulses near it, e.g. 5 ms 180° within 100 Hz: 0.013
+#    against single's 0.016 and Graham's 0.018), but where the two validated choices apply it
+#    gains nothing measurable.
 # =================================================================================================
 
 using EQUIP, MRIgeneralizedBloch, DelayDiffEq, OrdinaryDiffEq, QuadGK, StaticArrays, Printf, Statistics, LinearAlgebra
@@ -339,4 +357,49 @@ if occursin('5', PARTS)
             flush(stdout)
         end
     end
+end
+
+# --- 6: pulses in between (the owner: "what about pulses in between", "we often are not exactly on
+# resonance bc of B0 variation"). The MT pulses (10-25 ms, strong, ≥ 400 Hz) want the instantaneous
+# rate, the excitation (1 ms, weak, on resonance) the constant one; in between? Gaussians of
+# 0.5-20 ms at 30°, 180° and 600° (their rms B1 printed), offsets 0-4 kHz, dense below 300 Hz,
+# where B0 alone puts an excitation or a near-resonance pulse. Mzm/M0m after one pulse from
+# equilibrium (one gBloch solve each), each rate form minus gBloch.
+function gblochfrom(rf, Δ; tol = 1e-7, tis = WM)
+    G = GREENS[rf.T]
+    mfun(p, t; idxs = nothing) = typeof(idxs) <: Real ? 0.0 : zeros(5)
+    M0S, REX = tis.PSR / (1 + tis.PSR), tis.kmf * (1 + tis.PSR)
+    p = (rf.ω1, 1.0, 2π * Δ, M0S, tis.R1f, 1 / tis.T2f, REX, tis.R1m, T2M, G)
+    sol = solve(DDEProblem(apply_hamiltonian_gbloch!, [0.0, 0, 1 - M0S, M0S, 1], mfun, (0.0, rf.T), p), MethodOfSteps(Tsit5());
+                reltol = tol, abstol = tol, save_everystep = false)
+    return sol.u[end][4] / M0S
+end
+if occursin('6', PARTS)
+    Ts, flips6 = (0.5e-3, 1e-3, 2e-3, 5e-3, 10e-3, 20e-3), (30, 180, 600)
+    Δs = (0.0, 50.0, 100.0, 200.0, 300.0, 500.0, 1e3, 1.5e3, 4e3)
+    for T in Ts
+        haskey(GREENS, T) || (GREENS[T] = interpolate_greens_function(greens_superlorentzian, 0, T / T2M))
+    end
+    cases = [(T, f, Δ) for T in Ts for f in flips6 for Δ in Δs]
+    res = Vector{NTuple{4,Float64}}(undef, length(cases))
+    t6 = @elapsed Threads.@threads for i in eachindex(cases)
+        T, f, Δ = cases[i]
+        rf = gaussianrf(T, deg2rad(f))
+        g = gblochfrom(rf, Δ)
+        e(h) = (h === :single && iszero(Δ)) ? NaN : afterpulse(equipmap(rf, Δ, h))[2] - g
+        res[i] = (g, e(:single), e(:graham), e(:hybrid))
+    end
+    γ = 2π * 42.577478518e6
+    rows = [(T, f) for T in Ts for f in flips6]
+    for (k, title) in ((1, "gBloch's Mzm/M0m"), (2, "single − gBloch"), (3, "Graham (constant) − gBloch"), (4, "hybrid − gBloch"))
+        println("\n== 6. pulses in between: $title, after one Gaussian pulse from equilibrium")
+        println("   T (ms)  flip  B1rms (µT)  ", join((@sprintf("%9.0f", Δ) for Δ in Δs), ""), "   Hz")
+        for (T, f) in rows
+            rf = gaussianrf(T, deg2rad(f))
+            b1 = 1e6 * sqrt(mean(abs2, rf.a)) / γ
+            vals = [res[findfirst(c -> c == (T, f, Δ), cases)][k] for Δ in Δs]
+            @printf("   %5.1f  %4d°  %8.1f    %s\n", 1e3T, f, b1, join((isnan(v) ? "        —" : k == 1 ? @sprintf("%9.4f", v) : @sprintf("%+9.4f", v) for v in vals), ""))
+        end
+    end
+    @printf("\n   (%d cases in %.0f s on %d threads)\n", length(cases), t6, Threads.nthreads())
 end

@@ -493,6 +493,15 @@ An MT pulse exactly on resonance (a voxel whose B0 equals an offset) makes the s
 and so the macromolecular pool's rate in `QMTMAMT`, infinite: that voxel's fit fails (status
 `Failed`) and the others go on.
 
+**Where `QMTMAMT`'s rates hold.** Checked against the generalized Bloch model (Assländer et al.,
+MRM 2022, through its authors' MRIgeneralizedBloch.jl; bench/magnetizationtransfer/
+mamt_gbloch.jl): the MT pulse's instantaneous rate π·ω1(t)²·g(Δ) matches it for MT pulses of
+10 ms and more beyond about 250 Hz from resonance after B0 (whole protocols down to 234 Hz within
+0.1 σ, PSR within 0.22%), and the excitation's constant Graham rate for excitations up to 30°
+across the B0 band (within 0.01 σ, PSR 0.05%). Within about 100 Hz of resonance a strong pulse,
+and a short intense one (2 ms or less at 8 µT or more), is outside every rate model: keep MT
+offsets clear of resonance by more than the B0 range.
+
 **Ramani's approximation.** `QMTRamani` takes the same acquisition and replaces the pulsed
 sequence by continuous-wave saturation of the MT pulse's power averaged over TR, leaving out the
 excitations (Ramani et al., MRI 2002): three times faster (a whole brain in 0.8 s against 2.4 s,

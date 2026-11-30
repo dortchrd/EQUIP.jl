@@ -121,8 +121,10 @@ no longer stops a dataset's fit. The physics near resonance checked against gene
 form matches it for real protocols (0.01-0.10 σ, PSR within 0.22%, offsets down to 234 Hz); the
 hybrid (Graham's average with the pulse's time course) not adopted, no better; Graham's constant
 rate 0.5-0.9 σ off for strong MT pulses; at 150 Hz and under no rate form holds. The excitation's
-Graham constant rate checked too: within 0.01 σ and PSR 0.05% of gBloch (design.md item 6,
-"QMTMAMT fast enough to fit", 11). Tested: models (1654), starts_solver,
+Graham constant rate checked too: within 0.01 σ and PSR 0.05% of gBloch. Pulses in between swept
+(0.5-20 ms, 30-600°, the B0 band): QMTMAMT's choices hold where its pulses live; strong pulses
+near resonance and short intense ones need gBloch. Flagged: SIR's computed Sm (a 1-ms inversion)
+is in that last regime (design.md item 6, "QMTMAMT fast enough to fit", 11). Tested: models (1654), starts_solver,
 integration (1782), validation (78) locally; CI on the branch passed (1b6cb99: EQUIP, the
 command line, MRImages, Julia 1 and 1.11). Not merged (the branch is built on `mt-audit`, itself
 held); design.md item 6, "QMTMAMT fast enough to fit".
