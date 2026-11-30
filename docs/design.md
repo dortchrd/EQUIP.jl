@@ -7280,6 +7280,27 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           average for the MT pulse, its decomposition into one function of Δ·T a shape, measured
           to collapse within 1e-4; a comparison with generalized Bloch, MRIgeneralizedBloch.jl)
           is the owner's to take up or not.
+      11. Checked (the owner: "check both ... and benchmark"; bench/magnetizationtransfer/
+          mamt_gbloch.jl, its own environment bench/gbloch): the macromolecular pool's saturation
+          by a shaped MT pulse four ways against the generalized Bloch model (Assländer et al., MRM
+          2022; MRIgeneralizedBloch.jl, its authors' package: the pool's transverse magnetization
+          through the lineshape's Green's function, no rate), the free pool and the RF the same in
+          all. EQUIP's Graham rate within 1.1e-6 of the package's. After one MT pulse: from 400 Hz
+          QMTMAMT's single-frequency form within 1.1e-3 of gBloch in Mzm, the hybrid the same,
+          Graham's constant rate 0.005-0.03 off (strong pulses: the time course matters); at 150 Hz
+          and under all three 0.02-0.09 off (memory: spins near the magic angle with a long T2), the
+          hybrid no better. Whole protocols: the lab's, Battiston's (from 400 Hz) and Sled & Pike's
+          protocol 1 (from 234 Hz): single within 0.01-0.10 σ of gBloch's signals and PSR fitted to
+          them within 0.22% (0.06 SD); Graham's constant rate 0.47-0.93 σ, PSR +1.0 to +2.9%, kmf
+          −4.6 to −12%. Decided: QMTMAMT keeps its single-frequency form (validated by gBloch for
+          these protocols); the hybrid not adopted (at most 0.07 σ gained at 234-318 Hz, wrong like
+          the others where it would matter, and a table per pulse shape); its decomposition kept on
+          record only. At 150 Hz and under (Cercignani's scheme 2) no rate form is right: gBloch, or
+          offsets kept above about 250 Hz for 10-25-ms pulses. Found: Graham's constant rate, which
+          QMTMAMT uses for the excitation, is accurate for weak pulses only; the excitation (10°,
+          1 ms) saturates little, so likely fine there, not measured. Cost: gBloch 2.4 s a 25-ms
+          pulse at 1 kHz, 4400× QMTMAMT's segments at 5 µs, 216,000× at mamtsegments' 71, minutes
+          at 16 kHz: a reference, not a fitting model.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

@@ -116,8 +116,12 @@ protocol 1.3× over): Jacobians 3.1-8.5× faster than the defaults'. Built as on
 function (the owner asked for that, not a general calibrate): `mamtsegments(m; B0 = 200, tol =
 1e-4)`, the MT pulse's segments, seconds; the guide's recipe now uses it (the lab's brain in 4.3
 min on 4 threads, 32 s on 32). With it the guard: a voxel with its MT pulse exactly on resonance
-no longer stops a dataset's fit. Open, the owner's: the physics near resonance (Graham's spectral
-average for the MT pulse; a comparison with generalized Bloch, MRIgeneralizedBloch.jl). Tested: models (1654), starts_solver,
+no longer stops a dataset's fit. The physics near resonance checked against generalized Bloch
+(MRIgeneralizedBloch.jl; bench/magnetizationtransfer/mamt_gbloch.jl): QMTMAMT's single-frequency
+form matches it for real protocols (0.01-0.10 σ, PSR within 0.22%, offsets down to 234 Hz); the
+hybrid (Graham's average with the pulse's time course) not adopted, no better; Graham's constant
+rate 0.5-0.9 σ off for strong MT pulses; at 150 Hz and under no rate form holds (design.md item 6,
+"QMTMAMT fast enough to fit", 11). Tested: models (1654), starts_solver,
 integration (1782), validation (78) locally; CI on the branch passed (1b6cb99: EQUIP, the
 command line, MRImages, Julia 1 and 1.11). Not merged (the branch is built on `mt-audit`, itself
 held); design.md item 6, "QMTMAMT fast enough to fit".
