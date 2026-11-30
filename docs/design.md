@@ -7216,6 +7216,26 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           the defaults' speed, fitted end to end 3.0 ms a voxel, a brain in 3.3 min on 4
           threads, the maps within 0.032 SD of the default fit's (99%), 0.062 at most; at 0.01 SD
           219 µs and 24 µs, 5.5 ms a voxel. A script, not an API (the need has come up once).
+       8. A simpler calibration, the one proposed for EQUIP (the owner: "We need a good way to
+          calibrate that makes sure accurate while maxing speed"; mamt_calibrate.jl): the signals
+          within tol/2 of a fine reference in units of the noise for each pulse, ‖δS‖/σ ≤ tol/2
+          (every parameter then within tol SD by Cauchy-Schwarz, whichever are fitted: no
+          Jacobian), over generous tissue ranges with B0 twice the expected range (the margin, in
+          place of the run of five), the reference (2.5 µs) checked by halving, the coarsest count
+          from coarse to fine. Not a tolerance on each pulse's propagator: the steady state
+          amplifies a pulse's error by about 1/(1 − λ) (λ the TR's decay, about 0.95 at TR 50 ms),
+          which changes with TR, the flip angle and T1, so the signal is what to measure, at the
+          same cost. Five protocols, from the lab and the literature (qMRLab's qmt_spgr default;
+          Battiston et al. 2017's offsets and powers at 15 ms and TR 25 ms; Yarnykh's single
+          point; Naumova et al.'s rat Z-spectrum to 48 kHz): calibrated in 2-20 s each, one
+          Jacobian 3.5-8.8× faster than at the defaults, each pair within 0.059 σ of both fine.
+          End to end, the recipe at the calibrated counts: the lab's 3.1 ms a voxel against 75.4
+          for the default fit (24×; a brain in 3.4 min on 4 threads), the 15-ms protocol's 2.9
+          against 53.6 (18×), the answers within 0.022 SD. A count per image would save 1.0-1.7×
+          (the lab's 1.60, qMRLab's 1.69, the 15-ms 1.20, Yarnykh's one image 1.00): not worth a
+          pulse per image in the model now. Found: QMTSledPike's Sf tables fail their check at
+          400 Hz (the 15-ms protocol's lowest offset), so as the start it costs more than the
+          QMTMAMT fit after it (5.3 against 2.9 ms a voxel).
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR
