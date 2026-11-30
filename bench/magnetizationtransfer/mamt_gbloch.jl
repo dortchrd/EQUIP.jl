@@ -49,6 +49,20 @@
 # at 71 (mamtsegments); gBloch 2.4 s (three solves: 4400× and 216,000×), minutes at 16 kHz, its
 # memory integral over the whole pulse at every step; Graham's spectral sum 0.85 s a pulse and
 # tissue (a table, if it were used in a fit).
+# 5. The excitation (the default 1-ms Hann sinc, 5-30°, B0 0-300 Hz; the owner: "have you measured
+#    this for the excitation pulse against generalized Bloch"), against gBloch:
+#    - QMTMAMT's Graham constant rate: Mzm within 1e-6 (5°), 8e-6 (10°), 9e-5 (20°), 4e-4 (30°),
+#      |Mxy| within 1.4e-5; in whole protocols (the MT pulse the same in all) within 0.01 σ, PSR
+#      within 0.05%. The constant rate's trouble with MT pulses (exchange and recovery over 10-25
+#      ms) does not arise in a weak 1-ms pulse. The hybrid the same.
+#    - single-frequency π·ω1²·g(−B0) (off resonance only): Mzm 3e-4 to 2.5e-2 off; protocols 0.6-1.8 σ,
+#      PSR +1.2 to +6.0%: on resonance the spectral average is needed.
+#    - none (no saturation by the excitation): Mzm 1.3e-3 to 4.7e-2; protocols 1.4-1.9 σ, PSR −4 to
+#      −13%: the excitation's saturation matters, so QMTMAMT plays it.
+#    - instant (`instant = true`): |Mxy| 1.3-2% off (the free pool's T2f decay during the 1 ms, not
+#      the macromolecular pool), Mzm up to 1.1e-3; protocols 0.3-1.8 σ, PSR −1.2 to −3.7%; given
+#      here the played excitation's 1 ms of TR without relaxation, which the model itself gives to
+#      the recovery, so somewhat pessimistic.
 # =================================================================================================
 
 using EQUIP, MRIgeneralizedBloch, DelayDiffEq, OrdinaryDiffEq, QuadGK, StaticArrays, Printf, Statistics, LinearAlgebra
@@ -150,7 +164,7 @@ end
 # so a 25-ms pulse at 16 kHz took minutes (one thread: none of the lab's 30 done in 21 minutes).
 # The gBloch solves run on the threads, an image each. The tissue white matter, R1f from R1obs = 1
 # through QMTMAMT's tie, as a fit has it.
-function steadysignals(m, q, maps)
+function steadysignals(m, q, maps; xmap = nothing)          # xmap: the excitation's map in place of QMTMAMT's (part 5)
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = q
     kfm = kmf * PSR
     A = SMatrix{2,2}(-(R1f + kfm), kfm, kmf, -(R1m + kmf))
@@ -158,7 +172,7 @@ function steadysignals(m, q, maps)
     r = (R2f = 1 / T2f, R1f, kfm, kmf, R1m, PSR)
     W̄, Te = m.graham(T2m, -B0), sum(m.excitation.duration)
     return map(eachindex(m.offset)) do j
-        X = EQUIP._excitationmap(m.excitation, m, m.FA[j], B1, B0, W̄, r)
+        X = xmap === nothing ? EQUIP._excitationmap(m.excitation, m, m.FA[j], B1, B0, W̄, r) : xmap
         Er, Es = EQUIP._relax(A, M0, m.TR[j] - Te - m.tm[j] - m.ts[j]), EQUIP._relax(A, M0, m.ts[j])
         G = EQUIP._affine(maps[j][:, SVector(1, 2)], maps[j][:, 3])
         z = EQUIP._steadystate(Es * G * Er * EQUIP._spoiled(X))
@@ -231,4 +245,98 @@ if occursin('4', PARTS)
     @printf("\n== the cost of one 25-ms MT pulse's map at 1 kHz, one thread: EQUIP's segments %.2f ms at 5 µs (5000), %.3f ms at 71 (mamtsegments);\n", 1e3t5, 1e3t71)
     @printf("   Graham's mean rate (the spectral sum, once a pulse and tissue) %.1f ms; gBloch %.1f s (its three solves): %.0f× the 5-µs segments, %.0f× the 71\n",
             1e3tg, tb, tb / t5, tb / t71)
+end
+
+# --- 5: the excitation. QMTMAMT saturates the macromolecular pool through its played excitation at
+# Graham's constant rate s²·⟨W⟩ (pulses.jl: the excitation's power spectrum against the lineshape,
+# its singularity subtracted, tabulated in T2m and −B0); is that right? The default 1-ms Hann sinc
+# (tbw 4), at 5-30°, B0 0-300 Hz (its offset −B0: on resonance at 0), its macromolecular pool:
+#   graham    QMTMAMT's: the free pool played, the macromolecular pool at s²·⟨W⟩ throughout
+#   instant   QMTMAMT's `instant = true`: an instant rotation, Sm = exp(−s²·⟨W⟩·Te)
+#   hybrid    the free pool played, π·ω1(t)²·g_eff, g_eff = s²·⟨W⟩/(π·mean ω1²)
+#   single    π·ω1(t)²·g(−B0) (finite only off resonance)
+#   none      `excitation = nothing`: the free pool alone, instantly (the size of the whole effect)
+#   gBloch    the reference
+# The RF the same: an analytic Hann sinc, EQUIP's samples every 2.5 µs; the sequence's timing the
+# same for all (the 1-ms excitation inside TR).
+if occursin('5', PARTS)
+    Te, tbw = 1e-3, 4
+    envx(t) = sinc(tbw * (t - Te / 2) / Te) * 0.5 * (1 - cos(2π * t / Te))
+    ex = sincpulse(1, Te; tbw, hann = true, raster = 2.5e-6)           # its samples (EQUIP's), 400
+    netx = sum(ex.flip .* cosd.(ex.phase))
+    function excmaps(mm, q, fa, B0)                                     # each method's 4×3 map (Mx, My, Mzf, Mzm)
+        r = rates(q)
+        W̄ = mm.graham(q.T2m, -B0)
+        s = fa / netx
+        ω = s .* deg2rad.(ex.flip .* cosd.(ex.phase)) ./ ex.duration[1]
+        K, τ = length(ω), ex.duration[1]
+        W0 = s^2 * W̄
+        geff = W0 / (π * mean(abs2, ω))
+        maps = Dict{Symbol,Any}()
+        maps[:graham] = EQUIP._excitationmap(ex, mm, fa, 1.0, B0, W̄, r)
+        maps[:instant] = EQUIP._excitationmap(EQUIP._InstantPulse(ex), mm, fa, 1.0, B0, W̄, r)
+        maps[:none] = EQUIP._excitationmap(nothing, mm, fa, 1.0, B0, W̄, r)
+        maps[:hybrid] = _pulsemap(MatrixExponential(), 0.0, k -> ω[k], w -> π * w^2 * geff, K, τ, -2π * B0, r, true)
+        maps[:single] = iszero(B0) ? nothing :
+                        _pulsemap(MatrixExponential(), 0.0, k -> ω[k], w -> π * w^2 * superlorentzian(q.T2m, -B0), K, τ, -2π * B0, r, true)
+        # gBloch, three solves (affine in the starting state), the package's units to EQUIP's
+        A = deg2rad(fa) / quadgk(envx, 0, Te)[1]
+        G = get!(() -> interpolate_greens_function(greens_superlorentzian, 0, Te / T2M), GREENS, Te)
+        M0S, REX = q.PSR / (1 + q.PSR), q.kmf * (1 + q.PSR)
+        mfun(p, t; idxs = nothing) = typeof(idxs) <: Real ? 0.0 : zeros(5)
+        p = (t -> A * envx(t), 1.0, -2π * B0, M0S, q.R1f, 1 / q.T2f, REX, q.R1m, q.T2m, G)
+        final(zf, zs) = (sol = solve(DDEProblem(apply_hamiltonian_gbloch!, [0.0, 0, zf, zs, 1], mfun, (0.0, Te), p),
+                                     MethodOfSteps(Tsit5()); reltol = 1e-8, abstol = 1e-8, save_everystep = false); sol.u[end][1:4])
+        sc = 1 - M0S
+        c = final(0.0, 0.0)
+        cf, cm = (final(sc, 0.0) .- c) ./ sc, (final(0.0, sc) .- c) ./ sc
+        maps[:gbloch] = SMatrix{4,3}(cf..., cm..., (c ./ sc)...)
+        return maps
+    end
+    mx = QMTMAMT(; offset = [2e3, 0.0], mtflip = [500, 0], mtpulse = gaussianpulse(1, 12e-3), ts = 0.002, TR = 0.030, FA = 10, excitation = ex)
+    θx = merge(nominal(mx), (PSR = WM.PSR, kmf = WM.kmf, T2f = WM.T2f, T2m = WM.T2m, M0f = 1.0, R1obs = 1.0, B1 = 1.0, B0 = 0.0))
+    qx = EQUIP.resolve(mx, θx)
+    println("\n== 5. the excitation (1-ms Hann sinc) from equilibrium: |Mxy| after it relative to gBloch's, and Mzm/M0m minus gBloch's")
+    println("   flip   B0 (Hz)  gBloch |Mxy|  Mzm/M0m   graham: |Mxy|  Mzm      instant: |Mxy|  Mzm     hybrid: |Mxy|  Mzm      single: |Mxy|  Mzm      none: Mzm")
+    for fa in (5.0, 10.0, 20.0, 30.0), B0 in (0.0, 100.0, 300.0)
+        mp = excmaps(mx, qx, fa, B0)
+        z0 = SVector(1.0, qx.PSR, 1.0)
+        out(X) = (v = X * z0; (hypot(v[1], v[2]), v[4] / qx.PSR))
+        g = out(mp[:gbloch])
+        d(h) = mp[h] === nothing ? "      —        —   " : (o = out(mp[h]); @sprintf("%+9.1e %+8.1e", o[1] / g[1] - 1, o[2] - g[2]))
+        @printf("   %4.0f°  %5.0f     %.6f    %.6f   %s   %s   %s   %s   %+8.1e\n", fa, B0, g[1], g[2], d(:graham), d(:instant), d(:hybrid), d(:single),
+                out(mp[:none])[2] - g[2])
+        flush(stdout)
+    end
+    # whole protocols: each method's excitation in the sequence, the MT pulse the same (single) in all
+    println("\n   whole protocols (the MT pulse the same in all): the largest |δS| against gBloch's excitation (σ: reference SNR 100), PSR fitted to gBloch's")
+    for (name, T, offs, flips, ts, TR, FA) in (("the lab's, 10°", 25e-3, [1e3, 2e3, 4e3, 8e3, 16e3], [500, 1000], 0.003, 0.050, 10),
+                                               ("Battiston's, 7°", 15e-3, [400.0, 768, 1474, 2828, 5429, 10420, 20000], [601, 1100], 0.002, 0.025, 7),
+                                               ("Battiston's at 20°", 15e-3, [400.0, 768, 1474, 2828, 5429, 10420, 20000], [601, 1100], 0.002, 0.025, 20))
+        n = length(offs)
+        m = QMTMAMT(; offset = [repeat(offs, length(flips)); 0.0], mtflip = [repeat(flips; inner = n); 0], mtpulse = gaussianpulse(1, T; raster = 5e-6),
+                    ts, TR, FA, excitation = ex)
+        for B0 in (0.0, 100.0)
+            θ = merge(nominal(m), (PSR = WM.PSR, kmf = WM.kmf, T2f = WM.T2f, T2m = WM.T2m, M0f = 1.0, R1obs = 1.0, B1 = 1.0, B0 = B0))
+            q = EQUIP.resolve(m, θ)
+            tis = (PSR = q.PSR, kmf = q.kmf, T2f = q.T2f, R1f = q.R1f, R1m = q.R1m, T2m = q.T2m)
+            mts = [iszero(m.B1e[j]) ? equipmap(gaussianrf(T, 0.0), 1e3, :single; tis) :
+                   equipmap(gaussianrf(T, deg2rad(flips[cld(j, n)])), m.offset[j] - B0, :single; tis) for j in eachindex(m.offset)]
+            mp = excmaps(m, q, FA, B0)
+            S = Dict(h => steadysignals(m, q, mts; xmap = X) for (h, X) in mp if X !== nothing)
+            σ = S[:gbloch][end] / 100
+            J = jacobian(m, θ; R1obs = 1.0, B1 = 1.0, B0 = B0)
+            Am = Symmetric(J' * J)
+            sdPSR = σ * sqrt(inv(Am)[1, 1])
+            line = String[]
+            for h in (:graham, :instant, :hybrid, :single, :none)
+                haskey(S, h) || (push!(line, @sprintf("%-8s —", h)); continue)
+                dS = S[:gbloch] .- S[h]
+                δ = Am \ (J' * dS)
+                push!(line, @sprintf("%-8s %.2f σ, PSR %+.2f%% (%+.2f SD)", h, maximum(abs, dS) / σ, 100δ[1] / q.PSR, δ[1] / sdPSR))
+            end
+            @printf("   %-20s B0 %3.0f Hz:  %s\n", name, B0, join(line, ";  "))
+            flush(stdout)
+        end
+    end
 end

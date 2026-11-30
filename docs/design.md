@@ -7301,6 +7301,15 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           1 ms) saturates little, so likely fine there, not measured. Cost: gBloch 2.4 s a 25-ms
           pulse at 1 kHz, 4400× QMTMAMT's segments at 5 µs, 216,000× at mamtsegments' 71, minutes
           at 16 kHz: a reference, not a fitting model.
+          The excitation then measured too (the owner asked): QMTMAMT's Graham constant rate for
+          the 1-ms Hann sinc within 4e-4 of gBloch in Mzm at 30° (1e-6 at 5°), whole protocols
+          within 0.01 σ and PSR 0.05% (the lab's at 10°, Battiston's at 7° and 20°, B0 0 and 100
+          Hz): validated; a short, weak pulse has no time for the exchange that undoes the constant
+          rate in MT pulses. Single-frequency fails there (0.6-1.8 σ, PSR +1 to +6%), leaving the
+          excitation's saturation out costs 1.4-1.9 σ and PSR −4 to −13%, and `instant = true`
+          0.3-1.8 σ (the free pool's T2f decay during the pulse). So QMTMAMT's two choices, the
+          instantaneous single-frequency rate for the MT pulse and Graham's constant rate for the
+          excitation, are each the right one for its pulse.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR
