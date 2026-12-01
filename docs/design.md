@@ -2934,6 +2934,20 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   random repair). `design`'s search stays: population 10·D, a value past a bound onto it, local
   mating. Open: Optim's Nelder–Mead for the polish; the 8-point SIR's best, 1.9% below what the
   search finds (in Eq. 5, variance × time: about 1% in SD at the same scan time).
+  Then (the owner: "what is ours doing that is special", "i think bounds handling is probably a big
+  factor"): a walk-through (bench/design/walk.jl) from a BlackBoxOptim-like version of the search
+  to ours, each feature switched alone both ways: the bound repair is the whole difference in
+  reliability (BlackBoxOptim-like with our placing on the bound 75%, ours with its random repair
+  61%); crossover, F and constraint handling (ranking or penalty) nothing beyond the noise. On six
+  held-out problems never used in tuning (bench/design/heldout.jl, heldrun.jl: Table 2's 5-point
+  SIR, IVIM, kurtosis, VFA T1, CW qMT, T2), `design`'s search alone reaches the best in every run;
+  but they are easier (8 starts suffice for every method) and none has an interior optimum. On
+  the 8-point SIR (bench/design/sir8.jl, runs near its best): rare for every strategy;
+  BlackBoxOptim's own code within 2% in 30% of runs against ours 5%, which the imitation does not
+  reproduce (its window-based target choice, its F and CR adaptation, or the polish). So: not "best
+  in general"; best on twelve design problems but one, where an optimum inside the bounds, with
+  replicated points, favors BlackBoxOptim's exploration. Open, for the owner: whether that one
+  matters enough to run a second kind of start (a portfolio) or a second optimizer.
   Found on the way, a bug: on the T2 problem two runs returned negative values, at protocols with
   three distinct echo times for four parameters. The information matrix is singular but for
   rounding, and `_crlb!` inverts it into a negative variance (−1.8e12): the design objective takes
