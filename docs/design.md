@@ -2948,6 +2948,15 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   in general"; best on twelve design problems but one, where an optimum inside the bounds, with
   replicated points, favors BlackBoxOptim's exploration. Open, for the owner: whether that one
   matters enough to run a second kind of start (a portfolio) or a second optimizer.
+  The polish ruled out (the owner: "yes do option 2, test the polish"; bench/design/polish8.jl):
+  BlackBoxOptim's runs reach the 8-point basin before any polish (35 of 100 within 2%, 4 within
+  0.5%, against design's 0 and 0) and neither Nelder–Mead changes them; design's DE with either
+  polish 5 and 8 of 100 within 2%, within the noise. So its edge is its global step, and
+  `design`'s own Nelder–Mead stays (Optim's measured no better: no dependency for it). The owner's
+  observation that optimal protocols repeat measurements ("if you add more obs ... you just get
+  more weighted averages"): optimal designs for nonlinear models put their points on a few
+  settings, about one per free parameter, the rest replicates; a search over N independent points
+  must make replicates coincide by chance. A direction, not built: replicates by construction.
   Found on the way, a bug: on the T2 problem two runs returned negative values, at protocols with
   three distinct echo times for four parameters. The information matrix is singular but for
   rounding, and `_crlb!` inverts it into a negative variance (−1.8e12): the design objective takes
