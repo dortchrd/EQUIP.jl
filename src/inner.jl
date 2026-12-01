@@ -10,9 +10,11 @@
 #   - calls LinearAlgebra's scalar `dot` once per term, a function not marked @inline, which the
 #     compiler declines to inline for dual numbers of many partials (a DKI fit's 22; crlb's nested
 #     duals): each term a call returning a large struct through memory, 1.75–3× slower;
-#   - starts from a zero term, two products and a sum of zeros for nothing;
+#   - starts from a zero term (two products of zeros; nothing measurable);
 #   - reorders its sum (@simd), so its last bits depend on the vector width, and differ between
-#     machines.
+#     machines; and on dual numbers it vectorizes across terms, the wrong way for them: 2.8×
+#     slower at 5 partials, and why an @inline on the scalar dot alone would not do at 22
+#     (bench/dot/inline.jl).
 # Here the products are inlined (ForwardDiff's are), there is one accumulator, and the terms are
 # summed in order: the same bits on every machine, nothing allocated. Measured against ⋅,
 # sum(a .* b), mapreduce(*, +, a, b) and the sum written out, for Float32, Float64, duals of 5 and

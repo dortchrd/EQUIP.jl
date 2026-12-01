@@ -9952,6 +9952,16 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
      zero term, no reordering (the same bits on every machine and vector width), and no
      allocation. So not specific to DKI: wherever many-partial or nested duals meet ⋅, in fits of
      models with many parameters and in crlb's second derivatives.
+   - **An @inline is not enough** (the owner, 2026-12-01: "You can't just put an @inline around
+     the standard dot?"; bench/dot/inline.jl, length 15). A call-site `@inline a ⋅ b` changes
+     nothing (92 against 95 ns at 22 partials; `inner` 28): it reaches ⋅, not the scalar dot
+     calls inside StaticArrays' loop. And the scalar dot inlined (StaticArrays' loop copied with
+     the product inlined) is slower still with the loop's `@simd` kept, 138 ns: `@simd` lets the
+     compiler reorder the sum across terms, the right way to vectorize Float64 and the wrong way
+     for a dual, whose 23 numbers already fill the registers. Inlined without `@simd`: 28.7 ns,
+     `inner`'s. At 5 partials the scalar dot is inlined already and `@simd` alone costs 2.8×
+     (24.9 against 9.0). So the slowness has two causes, and a fix upstream in StaticArrays'
+     `_vecdot` needs both (the product inlined, `@simd` for plain floats only); `inner` stays.
    - **EQUIP's own dot product, `inner(a, b)`** (the owner: "I just don't like the inconsistency.
      Maybe create our own dot product function", then "Name suggestion? Inner product?", "Yes";
      src/inner.jl, exported). The ordered loop of the matrix above: `s = a[1]·b[1]; for j in 2:N;
