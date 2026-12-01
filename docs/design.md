@@ -100,7 +100,7 @@ Each was built or prototyped and measured; the code of most is kept on the `expe
 | the 8-shell cache for NODDI | replaced by the kₗ table (NODDI 18.0 → 11.1 s a brain) | item 7 |
 | DKI in the precompile workload | its fit 20–70% slower from the package image | Performance notes |
 | MRIgeneralizedBloch.jl for MAMT | rectangular pulses only, its own derivatives, heavy dependencies | item 6 |
-| a package optimizer for `design` (24 configurations, 6 problems) | not adopted for now (2026-12-01): local mating, BlackBoxOptim's idea, taken into `design`'s search instead (mean hit rate 74%, 5 of 6 problems' bests; only BlackBoxOptim's radius-limited DEs reach the sixth, in 1 of 50 runs); Optim's Nelder–Mead for the polish still open | "The plan: ProtocolDesign"; bench/design/suite.jl, mating.jl |
+| a package optimizer for `design`'s global step (24 configurations, 12 problems) | not adopted (2026-12-01): `design`'s differential evolution, with BlackBoxOptim's local mating taken into it, the most reliable on 11 of 12 problems by its bound handling; the polish is now Optim's Nelder–Mead | "The plan: ProtocolDesign"; bench/design/suite.jl, mating.jl |
 | FastChebInterp.jl for src/tables.jl's Chebyshev series | 8.7× slower in a fit (it makes every coordinate dual; EQUIP keeps the fixed ones plain); depends on FFTW, a GPL library | bench/tables_fastchebinterp.jl |
 | StaticArrays' 2×2 `exp` for `_exp2x2` (was `_expm2`); ExponentialUtilities for `_expaffine` | the first loses precision near equal eigenvalues (3e-3 in Float32 at a fit's corner); the second no faster than StaticArrays' 5×5 `exp` and allocates with duals | item 6 |
 | mirroring qMRLab's core (parallel vectors, settings on the model) | its vocabulary taken, not its structure: unsafe across threads | item 8 |
@@ -2951,8 +2951,19 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   The polish ruled out (the owner: "yes do option 2, test the polish"; bench/design/polish8.jl):
   BlackBoxOptim's runs reach the 8-point basin before any polish (35 of 100 within 2%, 4 within
   0.5%, against design's 0 and 0) and neither Nelder–Mead changes them; design's DE with either
-  polish 5 and 8 of 100 within 2%, within the noise. So its edge is its global step, and
-  `design`'s own Nelder–Mead stays (Optim's measured no better: no dependency for it). The owner's
+  polish 5 and 8 of 100 within 2%, within the noise. So its edge is its global step. The polish
+  then Optim's (the owner: "use an established Nelder Mead rather than having to use our. I am
+  fine with dependencies. I dont want to maintain an algo if it doesnt have a real benefit (like
+  our levmar)"; the rule CLAUDE.md states, applied backwards at first): `_polish` (search.jl)
+  calls Optim.NelderMead with its defaults (adaptive coefficients), at most 200·D iterations,
+  stopping when the simplex's values agree to 1e-10 of the start's; a point past a bound scored at
+  the bound and the answer clamped; the constraints without a weight (from a feasible start an
+  infeasible point scores Inf; from an infeasible one the violation is minimized), the start kept
+  unless the polish ranks better. EQUIP's own Nelder–Mead (about 50 lines) deleted. Measured on
+  all twelve problems, 50 runs each: unchanged within the noise (6-point T1 40% against 42%, MT
+  98% against 100%, the 8-point SIR 1.78% above against 1.85%, the held-out six at 100%); Table
+  2's optima found (the design tests; the example's 0.243255). Optim a dependency ([compat] 2.3.2,
+  Julia ≥ 1.10): precompiling EQUIP with its workload 128 → 125 s, `using EQUIP` 1.07 → 1.5 s. The owner's
   observation that optimal protocols repeat measurements ("if you add more obs ... you just get
   more weighted averages"): optimal designs for nonlinear models put their points on a few
   settings, about one per free parameter, the rest replicates; a search over N independent points

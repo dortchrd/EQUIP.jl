@@ -17,7 +17,8 @@
 #                       either Nelder–Mead     the same: its runs end converged
 # So the global step, not the polish: BlackBoxOptim's runs spread wider (median 7.8% against 4.1%)
 # and more of them land in the best basin. The two Nelder–Meads within the noise (5 against 8 of
-# 100): design's own kept (no dependency for no measured gain).
+# 100); the polish then Optim's (the owner: "use an established Nelder Mead"), EQUIP's own deleted
+# (its rows here are now the same as Optim's: `_onestart` calls Optim's).
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics, BlackBoxOptim
 import Optim

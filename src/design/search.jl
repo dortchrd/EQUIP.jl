@@ -4,7 +4,7 @@
 #   r = design(d; starts, rng)          (named `optimize_protocol` until 2026-11-09)
 #       for each start (a task, with its own copy of the design and its own random stream):
 #         1. differential evolution over the bounds (global: finds the right basin)
-#         2. Nelder–Mead from its best point (local: the last digits)
+#         2. Nelder–Mead from its best point (local: the last digits; Optim.jl's)
 #       the best start's protocol, sorted by TI; the same rounded to the ms, evaluated again
 #
 # Why these two (docs/design.md, "The plan: ProtocolDesign"): the variables are a handful of
@@ -14,8 +14,8 @@
 # converges; the others drawn from its neighbors on a ring (local mating), so separate parts of it
 # can settle into separate basins before the best wins. The objective has corners (the maximum over scenarios: at a minimax optimum the
 # worst ones tie) and no exact gradient with respect to the acquisition yet, so the polish
-# compares values only (Nelder–Mead). Both compare points by `_rank`: feasibility first, then
-# the objective, so constraints need no penalty weight.
+# compares values only (Nelder–Mead, Optim's). Points are compared by `_rank`: feasibility first,
+# then the objective, so constraints need no penalty weight (the polish keeps that rule: `_polish`).
 # =================================================================================================
 
 """
@@ -108,7 +108,7 @@ end
 function _onestart(d, rng, x0, popsize, generations, polish)
     x, s, n = _differential_evolution(d, rng, x0, popsize, generations)
     if polish
-        x, s, m = _nelder_mead(d, x, s)
+        x, s, m = _polish(d, x, s)
         n += m
     end
     return (x = x, score = s, evaluations = n)
@@ -189,54 +189,31 @@ function _converged(score)
 end
 
 # -------------------------------------------------------------------------------------------------
-# Nelder–Mead (Lagarias et al., SIAM J Optim 1998;9:112): the polish
+# The polish: Optim's Nelder–Mead
 # -------------------------------------------------------------------------------------------------
 
-# A simplex of D + 1 points around x (steps of 1% of each variable's range), moved by
-# reflecting, expanding, contracting or shrinking toward its best point; every point clamped
-# to the bounds. Stops when the simplex is within 1e-10 of the variables' ranges, or after
-# 200·D iterations.
-function _nelder_mead(d, x, sx)
+# Optim.jl's Nelder–Mead (its defaults: adaptive coefficients, Gao & Han, Comput Optim Appl
+# 2012;51:259) from the search's best point, at most 200·D iterations, stopping when the simplex's
+# values agree to 1e-10 of the start's. An established implementation in place of EQUIP's own (the
+# owner, 2026-12-01: "use an established Nelder Mead ... I dont want to maintain an algo if it
+# doesnt have a real benefit"): measured as good (bench/design/polish8.jl). The bounds: a point
+# past one is scored at the bound (clamped), and the answer clamped. The constraints without a
+# weight, as `_rank` ranks: from a feasible start an infeasible point scores Inf, so the polish
+# stays feasible; from an infeasible one (no feasible point found) it lowers the violation. The
+# start is kept unless the polish ranks better.
+function _polish(d, x, sx)
     lo, hi = d.lower, d.upper
     D = length(x)
-    pts = [copy(x) for _ in 1:D+1]
-    for j in 1:D
-        step = 0.01 * (hi[j] - lo[j])
-        pts[j+1][j] = x[j] + step <= hi[j] ? x[j] + step : x[j] - step
-    end
-    sc = [i == 1 ? sx : _rank(d, pts[i]) for i in 1:D+1]
-    n = D
-    at(c, y, t) = clamp.(c .+ t .* (y .- c), lo, hi)     # the point c + t(y − c), in the bounds
-    for _ in 1:200D
-        o = sortperm(sc; lt = isless)
-        pts, sc = pts[o], sc[o]
-        maximum(j -> maximum(abs(p[j] - pts[1][j]) for p in pts) / (hi[j] - lo[j]), 1:D) <= 1e-10 && break
-        c = sum(pts[1:D]) ./ D                          # the centroid of all but the worst
-        xr = at(c, pts[end], -1.0); sr = _rank(d, xr); n += 1         # reflection
-        if isless(sr, sc[1])
-            xe = at(c, pts[end], -2.0); se = _rank(d, xe); n += 1     # expansion
-            if isless(se, sr)
-                pts[end] = xe; sc[end] = se
-            else
-                pts[end] = xr; sc[end] = sr
-            end
-        elseif isless(sr, sc[D])
-            pts[end] = xr; sc[end] = sr
-        else
-            outside = isless(sr, sc[end])
-            xc = outside ? at(c, xr, 0.5) : at(c, pts[end], 0.5)       # contraction
-            scc = _rank(d, xc); n += 1
-            if isless(scc, outside ? sr : sc[end])
-                pts[end] = xc; sc[end] = scc
-            else                                         # shrink toward the best point
-                for i in 2:D+1
-                    pts[i] = at(pts[1], pts[i], 0.5); sc[i] = _rank(d, pts[i]); n += 1
-                end
-            end
-        end
-    end
-    i = argmin(sc)
-    return pts[i], sc[i], n
+    feasible = sx[1] == 0
+    feasible && !isfinite(sx[2]) && return x, sx, 0       # nothing determined to improve on
+    inbox(y) = clamp.(y, lo, hi)
+    f(y) = (r = _rank(d, inbox(y)); feasible ? (r[1] > 0 ? Inf : Float64(r[2])) : Float64(r[1]))
+    tol = 1e-10 * abs(feasible ? sx[2] : sx[1])
+    o = Optim.optimize(f, collect(Float64, x), Optim.NelderMead(), Optim.Options(iterations = 200D, g_tol = tol))
+    xb = inbox(Optim.minimizer(o))
+    sb = _rank(d, xb)
+    n = Optim.f_calls(o) + 1
+    return isless(sb, sx) ? (xb, sb, n) : (x, sx, n)
 end
 
 # The values rounded to `step` (the ms): of the ways to round each one down or up, the one that

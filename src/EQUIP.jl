@@ -35,6 +35,7 @@ using Statistics: mean, median, quantile, std, cov   # starts; summaries; compar
 import Statistics: cor                     # cor(c), cor(mc): correlations of the estimates
 using Random: AbstractRNG, randn, Xoshiro   # simulate: noise; montecarlo: one stream per seed
 import Random                               # Random.default_rng()
+import Optim                               # design: the polish, Optim's Nelder–Mead
 import CommonSolve                         # owner of `init` (the SciML convention)
 using CommonSolve: init
 import StatsAPI: fit, fit!, nobs, fitted, residuals   # owner of these names (StatsBase, GLM, ...)
