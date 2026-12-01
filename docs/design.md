@@ -2972,8 +2972,12 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   bench/design/copymove.jl): after crossover, with probability pc, one of a trial's points copied
   onto another. The 6-point T1 48% → 74% → 82% of runs (pc 0, 10%, 25%), MT 100% → 94% → 70%,
   the 8-point SIR's best within 0.01% once at 25%, the held-out six unchanged: replicates help where
-  the optimum repeats measurements and hurt where it does not, so no fixed pc. Next to try: a pc
-  each member learns, or half the starts copying. Not built yet. Further: settings plus weights
+  the optimum repeats measurements and hurt where it does not, so no fixed pc. Then both ways
+  round it (the owner: "test both"; bench/design/copystrategies.jl): a probability each member
+  learns (0 or 25%, kept with a better trial) takes most of the gain (6-point T1 76% of runs) and
+  almost none of the loss (MT 96%); half the starts copying gives the mean per run. With 8 starts
+  every strategy reaches the best on 11 of 12 problems; the 8-point SIR is reached by none. Proposed
+  to the owner: the learned probability in `design`'s search (ProtocolDesign only). Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
   fit as replicates would.
