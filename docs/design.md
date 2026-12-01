@@ -100,6 +100,8 @@ Each was built or prototyped and measured; the code of most is kept on the `expe
 | the 8-shell cache for NODDI | replaced by the kₗ table (NODDI 18.0 → 11.1 s a brain) | item 7 |
 | DKI in the precompile workload | its fit 20–70% slower from the package image | Performance notes |
 | MRIgeneralizedBloch.jl for MAMT | rectangular pulses only, its own derivatives, heavy dependencies | item 6 |
+| a package optimizer for `design` (BlackBoxOptim, Metaheuristics, CMA-ES) | less reliable on the constrained SIR designs at the same budget and speed (Table 2's optimum in 8 of 8 runs by `design`'s jDE + Nelder–Mead, fewer by each package); they need a penalty for constraints | "The plan: ProtocolDesign"; bench/design/optimizers.jl |
+| FastChebInterp.jl for src/tables.jl's Chebyshev series | 8.7× slower in a fit (it makes every coordinate dual; EQUIP keeps the fixed ones plain); depends on FFTW, a GPL library | bench/tables_fastchebinterp.jl |
 | StaticArrays' 2×2 `exp` for `_expm2`; ExponentialUtilities for `_expaffine` | the first loses precision near equal eigenvalues (3e-3 in Float32 at a fit's corner); the second no faster than StaticArrays' 5×5 `exp` and allocates with duals | item 6 |
 | mirroring qMRLab's core (parallel vectors, settings on the model) | its vocabulary taken, not its structure: unsafe across threads | item 8 |
 | preparing per-fit work once (`prepare-proto`) | NODDI 9%, DKI nothing; low priority | item 28 |
@@ -2906,6 +2908,14 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   lines), rather than an extension on BlackBoxOptim and Optim: no dependencies, the inner loop
   stays allocation-free, the same `rng` convention as `simulate`. `d(x)` is a plain function,
   so any other optimizer works on it today, and an extension (Optimization.jl) can come later.
+  Revisited 2026-12-01 (the owner, on hand-written code against tested packages;
+  bench/design/optimizers.jl): BlackBoxOptim's adaptive DE, Metaheuristics' DE and ECA and CMA-ES
+  against `design`'s search at the same budget, 8 seeds. Table 2's 4-point SIR: `design` at the
+  optimum (0.243255) in every run; BlackBoxOptim median 0.2676, Metaheuristics' DE 0.24331 (one run
+  0.292), CMA-ES 0.292 in every run, ECA rarely feasible. An 8-point SIR (D = 16): `design`'s median
+  0.2689, the packages' 0.281-0.290, though one BlackBoxOptim run found 0.2622 (at D = 16 `design`'s
+  starts settle 2.3% higher: more starts or generations would help). The same speed; the packages
+  take constraints as a penalty. Kept.
   Budget: DE with a population of 10 × dim (80 for 4 points) over 500 generations, 40 000
   evaluations: about 0.5 s a start for the four tissues (11.5 µs each), 24 starts in about 3 s
   on 4 threads; 48 scenarios (4 tissues × 12 conditions) about 12× that.
