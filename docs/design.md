@@ -7194,7 +7194,12 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           threads): 53× the default fit before. Float32 as far from Float64 as before (Sled & Pike's
           block 1.05e-3 before and after: one 12-ms segment at 1 kHz, ‖H·τ‖ = 75, four squarings in
           Float32; already so on `main`). The profile after: 73% in `_expaffine` (its solve 24%),
-          25% the segments' products, 2% the rest.
+          25% the segments' products, 2% the rest. Against a package (the owner, 2026-12-01: "you can't use exponential
+          utilities on our affine matrices and just do in-place operations. Double check that";
+          bench/magnetizationtransfer/mamt_expu.jl): ExponentialUtilities' in-place Higham method
+          works on the 5×5, dual numbers too, as fast as StaticArrays' exp with them (3.3-7.4 µs a
+          call against 3.2-6.6; `_expaffine` 1.6-3.9) but allocating 96 bytes a call, and 2-3×
+          slower than StaticArrays' in Float64. Kept; StaticArrays' exp the fallback.
        6. The excitation's raster the same way (the owner: "Same for excitation?"; mamt_step.jl):
           the MT-pulse study's reference shared the candidates' 20-µs excitation, so its error was
           not in the numbers above. At SNR 800 its largest |z|: 5 µs 1.6e-4 SD, 10 µs 8.2e-4,
