@@ -126,7 +126,7 @@ the "tried and not adopted" table):
 | `_exp2x2` | numerics/matrixexp.jl | StaticArrays' 2×2 `exp` | accurate near equal eigenvalues (StaticArrays': 3e-3 in Float32 where a fit can go) | bench/magnetizationtransfer/exp2x2_staticarrays.jl |
 | `_expaffine`, `_Affine` | numerics/matrixexp.jl | StaticArrays' 5×5 `exp`, ExponentialUtilities | 1.7-2× faster with duals; no allocations | bench/magnetizationtransfer/mamt_expu.jl |
 | the Levenberg–Marquardt solver | fit/levmar.jl | LsqFit, NonlinearSolve, FastLevenbergMarquardt | EQUIP's core (small fits, allocation-free, both precisions) | bench/solvers.jl |
-| `design`'s search (jDE + Nelder–Mead) | design/search.jl | BlackBoxOptim, Metaheuristics, CMA-ES | more reliable on constrained designs at the same speed; feasibility ranked, no penalty | bench/design/optimizers.jl |
+| `design`'s search (jDE + Nelder–Mead) | design/search.jl | BlackBoxOptim, Metaheuristics, CMA-ES | escapes a protocol design's competing optima on other bounds (Table 2: 8 of 8 runs; the packages fewer); even at D = 16; constraints ranked, no penalty | bench/design/optimizers.jl |
 
 ## Built-in models
 
