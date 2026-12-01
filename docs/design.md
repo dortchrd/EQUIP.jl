@@ -2968,6 +2968,15 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   more weighted averages"): optimal designs for nonlinear models put their points on a few
   settings, about one per free parameter, the rest replicates; a search over N independent points
   must make replicates coincide by chance. A direction, not built: replicates by construction.
+  The copy move tried (the owner: "Test the copy move in our differential evolution";
+  bench/design/copymove.jl): after crossover, with probability pc, one of a trial's points copied
+  onto another. The 6-point T1 48% → 74% → 82% of runs (pc 0, 10%, 25%), MT 100% → 94% → 70%,
+  the 8-point SIR's best within 0.01% once at 25%, the held-out six unchanged: replicates help where
+  the optimum repeats measurements and hurt where it does not, so no fixed pc. Next to try: a pc
+  each member learns, or half the starts copying. Not built yet. Further: settings plus weights
+  (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
+  formulation any optimizer can search; its first step, checking that `averages` weights the
+  fit as replicates would.
   Found on the way, a bug: on the T2 problem two runs returned negative values, at protocols with
   three distinct echo times for four parameters. The information matrix is singular but for
   rounding, and `_crlb!` inverts it into a negative variance (−1.8e12): the design objective takes
