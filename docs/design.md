@@ -100,6 +100,7 @@ Each was built or prototyped and measured; the code of most is kept on the `expe
 | the 8-shell cache for NODDI | replaced by the kₗ table (NODDI 18.0 → 11.1 s a brain) | item 7 |
 | DKI in the precompile workload | its fit 20–70% slower from the package image | Performance notes |
 | MRIgeneralizedBloch.jl for MAMT | rectangular pulses only, its own derivatives, heavy dependencies | item 6 |
+| StaticArrays' 2×2 `exp` for `_expm2`; ExponentialUtilities for `_expaffine` | the first loses precision near equal eigenvalues (3e-3 in Float32 at a fit's corner); the second no faster than StaticArrays' 5×5 `exp` and allocates with duals | item 6 |
 | mirroring qMRLab's core (parallel vectors, settings on the model) | its vocabulary taken, not its structure: unsafe across threads | item 8 |
 | preparing per-fit work once (`prepare-proto`) | NODDI 9%, DKI nothing; low priority | item 28 |
 | MTR's fuller interface: references found from an acquisition, `MTRResult`, the MTRmap writer, image quantities' second order, uncertain inputs and Monte Carlo, `ObjectiveDesign` | trimmed 2026-11-28: beyond the goal, and an API before the need (the owner's rule); the core kept (`mtr`, `propagate` on images, `design(f, lower, upper)`) | item 5, "Trimmed"; branch `mtr` |
@@ -7200,6 +7201,13 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           works on the 5×5, dual numbers too, as fast as StaticArrays' exp with them (3.3-7.4 µs a
           call against 3.2-6.6; `_expaffine` 1.6-3.9) but allocating 96 bytes a call, and 2-3×
           slower than StaticArrays' in Float64. Kept; StaticArrays' exp the fallback.
+          And `_expm2`, the 2×2 longitudinal exponential, against StaticArrays' 2×2 `exp` (proposed
+          for deletion, then measured; bench/magnetizationtransfer/expm2_staticarrays.jl): the
+          same formula, 20% faster (12 against 15 ns), equal on typical tissues, but it divides by
+          δ (half the eigenvalues' gap) and subtracts e^(m+δ) − e^(m−δ), so near equal eigenvalues
+          its error grows as eps/δ, and a fit reaches them (PSR at its bound 0, R1f → R1obs, kmf ≈
+          R1obs − R1m): against BigFloat 1e-11 in Float64 and 3.2e-3 in Float32 at kmf 1e-6 from
+          the meeting point, where `_expm2`'s series stays at rounding. Kept.
        6. The excitation's raster the same way (the owner: "Same for excitation?"; mamt_step.jl):
           the MT-pulse study's reference shared the candidates' 20-µs excitation, so its error was
           not in the numbers above. At SNR 800 its largest |z|: 5 µs 1.6e-4 SD, 10 µs 8.2e-4,

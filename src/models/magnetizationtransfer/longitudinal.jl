@@ -36,7 +36,9 @@
 # and sinh(δ)/δ in δ², so a dual number passes through (no √ of 0). Equal to LinearAlgebra's
 # `exp` to 2e-16 (checked in Octave against `expm` on the lab's matrices, 2026-11-26; in the tests
 # against `exp` on random matrices). The lab's MATLAB (yarnykh_pulseMT.m) took exponentials by
-# `eig`, which has no method for dual numbers.
+# `eig`, which has no method for dual numbers. Not StaticArrays' 2×2 `exp`, the same formula: it
+# divides by δ, so near equal eigenvalues (a fit reaches them: PSR → 0, kmf ≈ R1obs − R1m) its
+# error grows as eps/δ, 3e-3 in Float32 (bench/magnetizationtransfer/expm2_staticarrays.jl).
 # =================================================================================================
 
 # cosh δ and sinh(δ)/δ as functions of q = δ²: by cos and sin for q < 0 (δ = i·√−q), by their
