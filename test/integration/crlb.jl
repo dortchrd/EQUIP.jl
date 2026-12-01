@@ -92,6 +92,13 @@
     # Undetermined parameters get Inf: 5 free parameters, 4 observations
     @test all(==(Inf), values(crlb(m4, θ; snr = 200, kmf = Free()).sd))
     @test cond(crlb(m4, θ; snr = 200, kmf = Free())) == Inf
+    # ... and so do parameters the data determine only to rounding (regression, 2026-12-01): four
+    # parameters, three distinct echo times, in an order whose JᵀJ passes the pivot test by
+    # rounding; the sandwich's variances came out about −1e12, crlb threw a DomainError on their
+    # square root, and the protocol search took the protocol as its best (a negative objective)
+    m3te = T2BiexpDecay(TE = [0.07875, 0.22625, 0.22625, 0.22625, 0.22625, 0.22625, 0.07875, 0.1525])
+    c3te = crlb(m3te, (S0 = 1.0, fshort = 0.05, T2short = 0.02, T2long = 0.08); snr = 200)
+    @test all(==(Inf), values(c3te.sd))
     # cond: computed when called, from what the result keeps (the kernel's J₀ᵀJ₀); the
     # condition number of J₀ with its columns scaled by the true values, without the
     # parameters held on a bound

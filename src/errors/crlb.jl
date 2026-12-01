@@ -413,10 +413,17 @@ function _crlb!(c::CRLBCache{F,P,T}, m::MRIModel, t::NamedTuple, σ2, dm::MRIMod
     _, okH = @_piece _cholesky(Hm)
     (N >= count(!, pinned) && (@_piece _determined(G, u)) && okH) || return out(_infcov(u), nan)
 
-    # ④ The covariance. The sandwich, H⁻¹(J₀ᵀΣJ₀)H⁻¹ ...
+    # ④ The covariance. The sandwich, H⁻¹(J₀ᵀΣJ₀)H⁻¹ ... A negative variance in it means H was
+    #    singular but for rounding, its inverse meaningless: Inf, as for an exactly singular one.
+    #    The pivots `_determined` tests carry that rounding too, and can sit just above its
+    #    threshold (found 2026-12-01: biexponential T2 at three distinct echo times for four
+    #    parameters, a last pivot² of 1.1e-11, variances −1.8e12; the protocol search took the
+    #    negative values as its best, and crlb threw on their square root).
     if !c.biased
         M = exact ? (@_piece meat(c.jbuf, σ2, u, c.w)) : (@_piece meat(c.hbuf, σ2, u, c.w))    # J₀ᵀWΣWJ₀
-        return out((@_piece sandwich(Hm, M)), nan)
+        C = @_piece sandwich(Hm, M)
+        all(j -> C[j, j] >= 0, 1:P) || return out(_infcov(u), nan)
+        return out(C, nan)
     end
     #    ... or Eq. 3: J_t (the true signal's Jacobian at the truth, in `c.fitbuf`), the bias
     #    gradient ∇b = H⁻¹J₀ᵀJ_t − I, and F = J_tᵀΣ⁻¹J_t.

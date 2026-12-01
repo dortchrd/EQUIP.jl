@@ -2927,8 +2927,14 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   three distinct echo times for four parameters. The information matrix is singular but for
   rounding, and `_crlb!` inverts it into a negative variance (−1.8e12): the design objective takes
   it as a negative Eq. 5, and `crlb(m, s)` there throws a DomainError (the square root of it).
-  Exactly singular protocols already give Inf. To fix: a nearly singular information counted as
-  undetermined (Inf), with a regression test.
+  Exactly singular protocols already give Inf. Fixed (the owner: "fix the crlb bug first"):
+  `_crlb!` returns the sandwich only when none of its variances is negative, otherwise Inf, as for
+  an exactly singular H; the pivot test `_determined` stays (it catches the rest; its pivots carry
+  the same rounding, which put this one at 1.1e-11, above its 1e-12). Eq. 3's covariance, XᵀX,
+  cannot go negative. A negative variance is the only sign of it: the huge positive ones the
+  same rounding gives elsewhere make the objective huge, which no search takes. Regression test
+  in test/integration/crlb.jl (crlb threw a DomainError there); every CASES model's crlb
+  bit-identical before and after.
   Budget: DE with a population of 10 × dim (80 for 4 points) over 500 generations, 40 000
   evaluations: about 0.5 s a start for the four tissues (11.5 µs each), 24 starts in about 3 s
   on 4 threads; 48 scenarios (4 tissues × 12 conditions) about 12× that.
