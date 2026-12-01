@@ -42,8 +42,7 @@ n = fiberdirection(0.7, 0.3)
 ```
 """
 @inline function inner(a::StaticVector{N}, b::StaticVector{N}) where {N}
-    N == 0 && return zero(eltype(a)) * zero(eltype(b))
-    s = a[1] * b[1]
+    s = a[1] * b[1]                     # empty vectors have no physics: a BoundsError, not a zero
     @inbounds for j in 2:N
         s += a[j] * b[j]
     end
