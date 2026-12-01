@@ -10,7 +10,12 @@
 # copy move, Optim's Nelder–Mead):
 #   - the budget: 5000 generations in place of 1000;
 #   - the rearrangement step, after the polish: every single-point copy (point k's settings onto
-#     point j), each polished, the best kept if it improves; repeated while it improves.
+#     point j), each polished, the best kept if it improves; repeated while it improves;
+#   - and two cheaper steps (the owner: "try the cheaper version too - polish only the best
+#     copies"): the 5 best copies by their value as copied, or the 5 best after a short polish
+#     (20·D Nelder–Mead iterations, about 600 evaluations against 5000 for the full polish), fully
+#     polished. Why both: the copy that leads to the best ranks 8th-13th of 56 by its raw value but
+#     1st-5th after the short polish (three protocols that miss, scratch check of 2026-12-01).
 # One differential evolution per run to 5000 generations, its best at generation 1000 kept (the
 # same draws as design's 1000: checked below), so the four strategies share their runs. 50 runs
 # per problem; a hit: within 1e-4 of the best known value (the best of these runs if lower).
@@ -18,6 +23,7 @@
 # Measured: (see the summary printed at the end; recorded in docs/design.md)
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics, Serialization
+import Optim
 include(joinpath(@__DIR__, "problems.jl")); include(joinpath(@__DIR__, "heldout.jl"))
 const ALL = [PROBLEMS; HELDOUT]
 const BEST = [0.24325512, 0.25759856, 0.0013202085, 0.0012618875, 1.2052904, 4.7343435,
@@ -60,20 +66,41 @@ function search(d, rng, NP)
     return snap, (copy(pop[i]), score[i], n)
 end
 
-# The rearrangement step: from x (polished), every single-point copy polished; the best kept if it
-# improves (relative 1e-9); repeated while it improves, at most 10 rounds
-function rearrange(d, x, s)
+# design's polish (_polish: Optim's Nelder–Mead) with fewer iterations: the short polish that screens
+function shortpolish(d, x, sx, iters)
+    lo, hi = d.lower, d.upper
+    inbox(y) = clamp.(y, lo, hi)
+    f(y) = (r = EQUIP._rank(d, inbox(y)); r[1] > 0 ? Inf : Float64(r[2]))
+    o = Optim.optimize(f, collect(Float64, x), Optim.NelderMead(), Optim.Options(iterations = iters, g_tol = 1e-10 * abs(sx[2])))
+    xb = inbox(Optim.minimizer(o)); sb = EQUIP._rank(d, xb)
+    return isless(sb, sx) ? (xb, sb, Optim.f_calls(o) + 1) : (x, sx, Optim.f_calls(o) + 1)
+end
+
+# The rearrangement step: from x (polished), the single-point copies polished (mode :all, every
+# one; :raw, the m best as copied; :screen, the m best after a short polish, polished on from
+# there); the best kept if it improves (relative 1e-9); repeated while it improves, at most 10 rounds
+function rearrange(d, x, s; mode = :all, m = 5)
     N, fields = EQUIP._points(d)
     n = 0
     (N > 1 && !isempty(fields) && s[1] == 0) || return x, s, n
+    D = length(x)
     for _ in 1:10
         xb, sb = x, s
+        cands = Tuple{Vector{Float64},Tuple{Float64,Float64}}[]
         for k in 1:N, j in 1:N
             j == k && continue
             all(off -> x[off + j] == x[off + k], fields) && continue      # already a replicate
             y = copy(x)
             for off in fields; y[off + j] = x[off + k]; end
-            yp, sp, m = EQUIP._polish(d, y, EQUIP._rank(d, y)); n += m
+            sy = EQUIP._rank(d, y); n += 1
+            if mode === :screen
+                y, sy, q = shortpolish(d, y, sy, 20D); n += q
+            end
+            push!(cands, (y, sy))
+        end
+        mode === :all || (cands = sort(cands, by = last)[1:min(m, end)])
+        for (y, sy) in cands
+            yp, sp, q = EQUIP._polish(d, y, sy); n += q
             if isless(sp, sb)                # (not `cond && (xb, sb = yp, sp)`: a tuple, no assignment)
                 xb, sb = yp, sp
             end
@@ -94,7 +121,9 @@ let (name, d) = ALL[2], D = length(d.lower)
     println("check: the generation-$SHORT snapshot is design's search, draw for draw")
 end
 
-const STRATS = ["1000 generations (design now)", "1000 + rearrangement", "5000 generations", "5000 + rearrangement"]
+const MODES = (:all, :raw, :screen)
+const STRATS = ["1000 generations (design now)", "1000 + step, all copies", "1000 + step, 5 best raw", "1000 + step, 5 best screened",
+                "5000 generations", "5000 + step, all copies", "5000 + step, 5 best raw", "5000 + step, 5 best screened"]
 jobs = [(k, r) for k in eachindex(ALL) for r in 1:RUNS]
 out = Vector{Any}(undef, length(jobs))
 t0 = time()
@@ -106,8 +135,10 @@ Threads.@threads :dynamic for q in eachindex(jobs)
     for (x, s, n) in (snap, last)
         xp, sp, m = EQUIP._polish(d, x, s)
         push!(res, (value(sp), n + m))
-        xr, sr, mr = rearrange(d, xp, sp)
-        push!(res, (value(sr), n + m + mr))
+        for mode in MODES
+            xr, sr, mr = rearrange(d, xp, sp; mode)
+            push!(res, (value(sr), n + m + mr))
+        end
     end
     out[q] = (k, r, res)
 end
@@ -117,19 +148,19 @@ serialize(joinpath(@__DIR__, "rearrange.jls"), out)
 # summary: per-run hit rate, the best of 8 starts, mean evaluations per run
 best = [min(BEST[k], minimum(minimum(first.(o[3])) for o in out if o[1] == k)) for k in eachindex(ALL)]
 hit(v, k) = v <= best[k] * (1 + 1e-4)
-@printf("%-42s", "problem (hit rate per run; mean evaluations)")
-foreach(s -> @printf("%-24s", s), STRATS); println()
+println("hit rate per run (mean evaluations), by problem; the strategies in order:")
+foreach(((i, s),) -> println("  $i. $s"), enumerate(STRATS))
 for k in eachindex(ALL)
-    @printf("%-42s", first(ALL[k][1], 41))
-    for s in 1:4
+    @printf("%-32s", first(ALL[k][1], 31))
+    for s in eachindex(STRATS)
         v = [o[3][s][1] for o in out if o[1] == k]; e = [o[3][s][2] for o in out if o[1] == k]
-        @printf("%3.0f%% (%6.0fk)          ", 100 * mean(hit.(v, k)), mean(e) / 1000)
+        @printf("%4.0f%% (%5.0fk)", 100 * mean(hit.(v, k)), mean(e) / 1000)
     end
     println()
 end
 println("\nbest of 8 starts (1 − (1 − p)^8) and, for the 8-point SIR, its best of 8 resampled 2000 times:")
 rng = Xoshiro(0)
-for s in 1:4
+for s in eachindex(STRATS)
     p8 = [1 - (1 - mean(hit.([o[3][s][1] for o in out if o[1] == k], k)))^8 for k in eachindex(ALL)]
     v2 = [o[3][s][1] for o in out if o[1] == 2]
     gaps = [100 * (minimum(rand(rng, v2, 8)) / best[2] - 1) for _ in 1:2000]
