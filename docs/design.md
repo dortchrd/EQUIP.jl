@@ -2927,8 +2927,13 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   nothing more: `design`'s search now draws a trial's three members from the 8 neighbors of the
   member on the population ring (`_three_neighbors`, search.jl; any three when there are 9 or
   fewer). Table 2's optima (4- and 5-point) still found (the design tests), the example's 0.243255
-  as before. Open: the 8-point SIR's best (BlackBoxOptim's radius-limited DEs, 1 of 50 runs);
-  Optim's Nelder–Mead for the polish.
+  as before. Then BlackBoxOptim's other two differences on top of it (the owner: "yes try
+  population size and bound repair"; bench/design/popbound.jl): a population of 50 (mean 71%),
+  its random bound repair (61-64%: the optima on bounds lost, SIR 4-point 56-78%), either repair
+  at random (70-72%); none reaches the 8-point SIR's best (nearest 1.1% above, population 50 with
+  random repair). `design`'s search stays: population 10·D, a value past a bound onto it, local
+  mating. Open: Optim's Nelder–Mead for the polish; the 8-point SIR's best, 1.9% below what the
+  search finds (in Eq. 5, variance × time: about 1% in SD at the same scan time).
   Found on the way, a bug: on the T2 problem two runs returned negative values, at protocols with
   three distinct echo times for four parameters. The information matrix is singular but for
   rounding, and `_crlb!` inverts it into a negative variance (−1.8e12): the design objective takes
