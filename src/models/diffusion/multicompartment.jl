@@ -248,6 +248,6 @@ end
 # a fixed one pins the labels.
 function _upperdirection(θ)
     haskey(θ, :theta) && haskey(θ, :phi) || return θ
-    n = _upperhemisphere(SVector(fiberdirection(θ.theta, θ.phi)))
+    n = _upperhemisphere(fiberdirection(θ.theta, θ.phi))
     return merge(θ, (theta = acos(clamp(n[3], -one(n[3]), one(n[3]))), phi = atan(n[2], n[1])))
 end

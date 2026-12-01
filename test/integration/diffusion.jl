@@ -172,24 +172,20 @@ end
     write(joinpath(dir, "dwi.bvec"), join((join(G[k, :], " ") for k in 1:3), "\n") * "\n")
     @test diffusionencoding(joinpath(dir, "dwi.bval"), joinpath(dir, "dwi.bvec")) == acq
     # the directional view: a fiber's direction, and its cosine with a gradient direction
-    n = fiberdirection(0.7, 0.3)
-    @test n isa NTuple{3,Float64} && sum(abs2, n) ≈ 1 && fiberdirection(0.0, 1.2) == (0.0, 0.0, 1.0)
-    # the cosine is Julia's dot, exported by EQUIP too (the same function: no clash with LinearAlgebra)
-    @test :inner in names(EQUIP) && !(:⋅ in names(EQUIP))      # EQUIP's dot product; ⋅ is LinearAlgebra's
-    @test Tuple(dirs[3]) ⋅ n ≈ dirs[3] ⋅ SVector(n)                          # two tuples
-    @test dirs[3] ⋅ n == Tuple(dirs[3]) ⋅ n                                  # or an SVector
-    @test (0.0, 0.0, 1.0) ⋅ fiberdirection(π / 3, 0.4) ≈ 0.5
-    tdot(g, n) = @allocated g ⋅ n
-    @test (tdot((1.0, 2.0, 3.0), n); tdot((1.0, 2.0, 3.0), n) == 0)
+    n = fiberdirection(0.7, 0.3)                                # an SVector{3}, the form of g[j]
+    @test n isa SVector{3,Float64} && sum(abs2, n) ≈ 1 && fiberdirection(0.0, 1.2) == SVector(0.0, 0.0, 1.0)
+    # the cosine is EQUIP's dot product, `inner`; ⋅ is LinearAlgebra's, not exported
+    @test :inner in names(EQUIP) && !(:⋅ in names(EQUIP))
+    @test inner(SVector(0.0, 0.0, 1.0), fiberdirection(π / 3, 0.4)) ≈ 0.5     # cos 60°
     # EQUIP's dot product, `inner`: the sum in order, a₁b₁ + a₂b₂ + …, bit for bit (written out
-    # here as the reference), for static vectors and tuples in any mix, plain numbers in both
-    # precisions and dual numbers (a fit's) and nested ones (crlb's); LinearAlgebra's ⋅ to
-    # rounding; nothing allocated; another array, LinearAlgebra's dot; lengths that differ, refused
+    # here as the reference), for static vectors, plain numbers in both precisions and dual numbers
+    # (a fit's) and nested ones (crlb's); LinearAlgebra's ⋅ to rounding; nothing allocated; another
+    # array, LinearAlgebra's dot; lengths that differ, refused
     a15 = SVector{15}(randn(MersenneTwister(1), 15)); b15 = SVector{15}(randn(MersenneTwister(2), 15))
     ordered(a, b) = foldl((s, j) -> s + a[j] * b[j], 2:length(a); init = a[1] * b[1])
     @test inner(a15, b15) === ordered(a15, b15) && inner(a15, b15) ≈ a15 ⋅ b15
     @test inner(Float32.(a15), Float32.(b15)) === ordered(Float32.(a15), Float32.(b15))
-    @test inner(Tuple(dirs[3]), n) === inner(dirs[3], SVector(n)) === inner(dirs[3], n)
+    @test inner(dirs[3], n) === ordered(dirs[3], n)                          # a gradient against a fiber
     dk(x) = ForwardDiff.derivative(t -> inner(a15, b15 .* t), x)             # a dual through it
     @test dk(1.3) ≈ inner(a15, b15) && ForwardDiff.derivative(t -> dk(t) * t, 0.7) ≈ inner(a15, b15)
     ia(a, b) = @allocated inner(a, b)
@@ -231,7 +227,7 @@ end
     tbs = (S0 = 1000.0, f = 0.5, d = 1.2e-3, theta = 0.7, phi = 0.3)
     # BallStick against Behrens et al. (MRM 2003), written out: one diffusivity, isotropic and
     # along the fiber (StickZeppelin's signal is checked written out in the test set above)
-    n = SVector(fiberdirection(0.7, 0.3))
+    n = fiberdirection(0.7, 0.3)
     ξ = [acq.g[j] ⋅ n for j in eachindex(bv)]
     @test signal(mbs, tbs) ≈ (@. 1000 * (0.5 * exp(-bv * 1.2e-3) + 0.5 * exp(-bv * 1.2e-3 * ξ^2))) rtol = 1e-12
     # StickZeppelinBall (its signal written out in NODDI's test set, its limit ODI → 0) is
@@ -311,7 +307,7 @@ end
     mh = NODDI(; diffusionencoding(bh, Gh)...)
     for (κ, th) in ((0.5, 0.3), (12.0, 1.1), (64.0, 0.6))
         ph = (S0 = 1.0, vic = 1.0, viso = 0.0, ODI = 2 / π * atan(1 / κ), theta = th, phi = 0.4, Dpar = 1.7e-3, Diso = 3.0e-3)
-        μh = SVector(fiberdirection(th, 0.4))
+        μh = fiberdirection(th, 0.4)
         refh = [reference(bh[j] * 1.7e-3, gs[(j - 1) ÷ 10 + 1] ⋅ μh, κ) for j in eachindex(bh)]
         @test signal(mh, ph) ≈ refh rtol = 1e-7
     end
@@ -334,7 +330,7 @@ end
     iso1 = @. 1000 * (0.8 * (0.5 * sp + 0.5 * exp(-bv * (Dp + (1.7e-3 - Dp) / 3))) + 0.2 * exp(-bv * 3e-3))
     @test signal(m, t1) ≈ iso1 rtol = 1e-7
     # ODI → 0 (κ → ∞): the stick, zeppelin and ball without dispersion; the difference falls as 1/κ
-    n = SVector(fiberdirection(0.7, 0.3))
+    n = fiberdirection(0.7, 0.3)
     ξ = [acq.g[j] ⋅ n for j in eachindex(bv)]
     nodisp = @. 1000 * (0.8 * (0.5 * exp(-bv * 1.7e-3 * ξ^2) + 0.5 * zeppelin(bv, 1.7e-3, Dp, ξ)) + 0.2 * exp(-bv * 3e-3))
     # ... which is StickZeppelinBall's signal, its axial diffusivity NODDI's D∥
@@ -352,7 +348,7 @@ end
     r = fit(m, Y)
     c = crlb(m, tw; snr = 100)
     @test all(isconverged, r.status)
-    @test median(acosd.(clamp.(abs.(dot.(SVector.(fiberdirection.(r.params.theta, r.params.phi)), dirs)), 0, 1))) < 1
+    @test median(acosd.(clamp.(abs.(dot.(fiberdirection.(r.params.theta, r.params.phi), dirs)), 0, 1))) < 1
     for k in (:vic, :ODI)
         @test abs(mean(r.params[k]) - tw[k]) < 4 * std(r.params[k]) / sqrt(nv)
         @test std(r.params[k]) ≈ c.sd[k] rtol = 0.2

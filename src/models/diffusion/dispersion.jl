@@ -372,10 +372,10 @@ struct WatsonView{W<:Watson,X}
     dist::W
     ξ::X
 end
-# From the cosine itself (a number: a dual one too), or from the gradient direction g (three
-# numbers, an SVector or a tuple), its cosine with the axis made here
+# From the cosine itself (a number: a dual one too), or from the gradient direction g (an
+# SVector{3}, a model's g[j]), its cosine with the axis made here
 @inline (w::Watson)(ξ::Real) = WatsonView(w, ξ)
-@inline (w::Watson)(g::Union{StaticVector{3},NTuple{3,Real}}) = WatsonView(w, inner(g, _watsonaxis(w)))
+@inline (w::Watson)(g::StaticVector{3}) = WatsonView(w, inner(g, _watsonaxis(w)))
 @inline _watsonaxis(w::Watson) = w.μ
 @noinline _watsonaxis(::Watson{T,R,Nothing}) where {T,R} = throw(ArgumentError("this Watson " *
     "distribution has no axis: make it with `watson(κ, μ)` to give it gradient directions, or " *
@@ -388,7 +388,7 @@ end
 end
 
 @inline watson(κ) = Watson(κ, _watsoncoeffs(κ), _watsoncos2(κ), nothing)
-@inline watson(κ, μ) = Watson(κ, _watsoncoeffs(κ), _watsoncos2(κ), μ)
+@inline watson(κ, μ) = Watson(κ, _watsoncoeffs(κ), _watsoncos2(κ), SVector{3}(μ[1], μ[2], μ[3]))
 
 # The stick averaged over W (the header): 1 at b = 0; the series, kₗ from the table; the
 # quadrature above β = 12.75

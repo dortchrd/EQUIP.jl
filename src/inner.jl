@@ -29,8 +29,8 @@
 
 The dot product a₁b₁ + a₂b₂ + … + a_N·b_N, summed in that order: EQUIP's, which its models and
 routines use (a gradient direction's cosine with a fiber, `ξ = inner(g[j], n)`; gᵀDg as weights
-against the tensor's elements). For static vectors (`SVector`) and tuples, in any mix, and any
-number type (plain, or the dual numbers of a fit's derivatives and crlb's second derivatives):
+against the tensor's elements). For static vectors (`SVector`, the form of every direction and
+weight vector in EQUIP) of any number type (plain, or the dual numbers of a fit's derivatives and crlb's second derivatives):
 inlined, one accumulator, nothing allocated, the same result on every machine. Faster than
 LinearAlgebra's `⋅` on dual numbers of many partials, which it calls one term at a time (1.75–3×,
 measured: docs/design.md, item 30); `⋅` gives the same value to the last bits or so (EQUIP does
@@ -48,11 +48,6 @@ n = fiberdirection(0.7, 0.3)
     end
     return s
 end
-# tuples as static vectors (their elements promoted to one type, so the sum's type is stable)
-@inline inner(a::Tuple, b::Tuple) = inner(SVector(a), SVector(b))
-@inline inner(a::StaticVector, b::Tuple) = inner(a, SVector(b))
-@inline inner(a::Tuple, b::StaticVector) = inner(SVector(a), b)
-@noinline inner(a::StaticVector, b::StaticVector) = throw(DimensionMismatch("inner: lengths " *
-    "$(length(a)) and $(length(b))"))
-# any other array: LinearAlgebra's (BLAS for long vectors of floats)
+# any other array: LinearAlgebra's (BLAS for long vectors of floats; static vectors of different
+# lengths come here too, and its DimensionMismatch says so)
 inner(a, b) = LinearAlgebra.dot(a, b)

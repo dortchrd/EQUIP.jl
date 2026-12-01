@@ -68,12 +68,12 @@ const _B0THRESHOLD = 50
     "directions must be unit vectors (where b > $_B0THRESHOLD s/mm²)"))
 
 """
-    fiberdirection(θ, φ) -> (nx, ny, nz)
+    fiberdirection(θ, φ) -> SVector{3}
 
 The unit vector at polar angle θ (from z) and azimuth φ (from x, in the x–y plane), in
-radians, as a tuple of three numbers: a fiber's direction n. With one image's gradient direction
-g[j] (a model's field `g`, a unit `SVector{3}` per image), the cosine between them is
-ξ = inner(g[j], n) (EQUIP's dot product, [`inner`](@ref): tuples and static vectors, nothing
+radians: a fiber's direction n, an `SVector{3}` like the gradient directions it is compared with
+(a model's field `g`, a unit `SVector{3}` per image). The cosine between them is
+ξ = inner(g[j], n) (EQUIP's dot product, [`inner`](@ref): nothing
 allocated; LinearAlgebra's `g[j] ⋅ n`, after `using LinearAlgebra`, gives the same, more slowly on dual
 numbers): the view `ξ`
 that the compartments
@@ -94,7 +94,7 @@ for j in eachindex(out, b, g)
 end
 ```
 """
-@inline fiberdirection(θ, φ) = (sin(θ) * cos(φ), sin(θ) * sin(φ), cos(θ))
+@inline fiberdirection(θ, φ) = SVector(sin(θ) * cos(φ), sin(θ) * sin(φ), cos(θ))
 
 """
     directionset(N; iterations = 2000) -> Vector{SVector{3,Float64}}

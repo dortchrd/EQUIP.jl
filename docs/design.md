@@ -9970,6 +9970,18 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
      `inner`'s. At 5 partials the scalar dot is inlined already and `@simd` alone costs 2.8×
      (24.9 against 9.0). So the slowness has two causes, and a fix upstream in StaticArrays'
      `_vecdot` needs both (the product inlined, `@simd` for plain floats only); `inner` stays.
+   - **Directions as `SVector{3}`; `inner` on static vectors only** (the owner, 2026-12-01: "What
+     do we need all these extra versions that are not static arrays", "shouldnt it return the same
+     form as g for the models?", and of the empty case, "I'd rather get an error than run for a case
+     that can't exist from the physics"). `fiberdirection` returned a tuple (2026-11-06, when the
+     gradients were three numbers and models were to need no StaticArrays); since `g` became a
+     vector of `SVector{3}`s, every directional model mixed the two, the only use of `inner`'s three
+     tuple methods. Now `fiberdirection` returns an `SVector{3}`, `watson(κ, μ)` holds its axis as
+     one (as `bingham` does), a Watson view takes an `SVector{3}` gradient, and `inner` has two
+     methods: the ordered loop for static vectors and LinearAlgebra's `dot` for other arrays (whose
+     DimensionMismatch covers static vectors of different lengths, so that method went too; an
+     empty vector is a BoundsError, not a zero). Every CASES model's signal (both precisions),
+     Jacobian and fits (both precisions) bit-identical before and after.
    - **EQUIP's own dot product, `inner(a, b)`** (the owner: "I just don't like the inconsistency.
      Maybe create our own dot product function", then "Name suggestion? Inner product?", "Yes";
      src/inner.jl, exported). The ordered loop of the matrix above: `s = a[1]·b[1]; for j in 2:N;
