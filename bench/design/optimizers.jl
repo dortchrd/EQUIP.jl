@@ -1,103 +1,133 @@
 # =================================================================================================
-# design's search (jDE + Nelder–Mead, src/design/search.jl) against package optimizers
+# design's search against the global optimizers of Julia's main packages, 50 runs each
 #
-#     julia -t 1 --project=bench bench/design/optimizers.jl        (about 3 minutes)
+#     julia -t 4 --project=bench bench/design/optimizers.jl        (about 15 minutes)
 #
-# The question (the owner, 2026-12-01, on hand-written code against tested packages): could an
-# established optimizer replace design's own differential evolution and Nelder–Mead (about 100
-# lines)? Three problems, the same evaluation budget for every method, one thread, 8 seeds; each
-# run's best value (lower is better): Dortch 2018 Table 2's 4-point SIR (D = 8, the constraint
-# TI + TD ≥ 0.5 s; the paper's optimum 0.2433), an 8-point SIR (D = 16), and MTR's CNR efficiency
-# (examples/mtr_design.jl, D = 4, SAR and TR constraints). design ranks feasibility first (no
-# penalty weight); the packages get the objective with a penalty, 1e3 + the violation (Metaheuristics'
-# own constraint handling, f returning (fx, gx, hx), returned infeasible points as set up here).
+# The question (the owner, 2026-12-01): "in our past we ran 50 times and picked best. the goal is
+# to just find the optimal solution. do each 50 times and look across more optimizations and
+# benchmark". 17 methods, each 50 times from random points (design's search through its
+# one-start function, without the design's own protocol: no head start), each run polished by
+# Optim's Nelder–Mead (design's search also with its own), at the same budget: Dortch 2018 Table
+# 2's 4-point SIR (D = 8, 40 000 evaluations a run) and an 8-point SIR (D = 16, 80 000). The
+# packages see the objective with a penalty for the constraint (1e3 + the violation) and the
+# undetermined protocols' Inf as 1e6.
 #
-# Measured 2026-12-01 (BlackBoxOptim 0.6.13, Metaheuristics 3.6.1, CMAEvolutionStrategy 0.2.6), best /
-# median / worst of 8 runs, every method from random points (design's search without the design's
-# own protocol in its population; with it, as `design` runs, the same results), and the time a run:
-#   4-point SIR, 40 000 evaluations   EQUIP          0.243255 / 0.243255 / 0.243255   0.64 s
-#                                     BlackBoxOptim  0.243255 / 0.267638 / 0.292021   0.62 s
-#                                     Metaheur. DE   0.243260 / 0.243310 / 0.292124   0.56 s
-#                                     Metaheur. ECA  3.14 / 751 / 4e7 (feasible, not converged)
-#                                     CMA-ES         0.292021 in all 8
-#   8-point SIR, 80 000 evaluations   EQUIP          0.268407 / 0.269054 / 0.269866   1.71 s
-#                                     BlackBoxOptim  0.257599 / 0.269809 / 0.281377   2.27 s (its
-#                                                    runs vary between invocations, seed or not)
-#                                     Metaheur. DE   0.284121 / 0.289989 / 0.328040   1.69 s
-#                                     CMA-ES         0.277768 / 0.281375 / 0.295655   2.16 s
-#   MTR, 8 000 evaluations            all within 1e-4 of −31.0339 (EQUIP and ECA in every run)
-# Why the packages fall short on the 4-point design (the owner: "that seems odd and concerning";
-# checked, not assumed): not the constraint (0.4% of random protocols break it), not a head start
-# (the results above have none), not the objective's infinite region (91% of random protocols:
-# the parameters undetermined; every method left it in every run). It is a second optimum of
-# another structure, 0.292021: TI 0.01, 0.28, 0.75, 2.91 s, TD 4.35, 2.67, 0.01, 0.01 s, against
-# the optimum's TI 0.01, 0.01, 0.28, 1.01 s, TD 4.19, 0.71, 2.72, 0.01 s: each tissue's error
-# term the same to 0.0002, but 20% more scan time (12.2 against 10.1 s), from which values sit on
-# the 10-ms bounds. Leaving it moves several values at once through worse protocols. design's
-# search is built for that (search.jl): a trial past a bound lands on it, so the population tries
-# which values sit on bounds; its crossover (CR about 0.9) moves many values at once; a trial no
-# worse is accepted. CMA-ES, one adapting Gaussian, stays in the basin it starts converging in.
-# At D = 16 neither wins outright: one BlackBoxOptim run found 0.2576, 4% below design's best,
-# its median the same as design's; more starts (design runs 2 per thread, these runs one)
-# would help. Kept; any optimizer can still be used on `design(f, lower, upper)`'s objective.
-# Not tried: a gradient method (no exact gradient of the objective with respect to the
-# acquisition yet, and a minimax objective has corners where its worst scenarios tie).
+# Measured 2026-12-01 (4 threads; BlackBoxOptim 0.6.13 unseeded then: its RngSeed is ignored,
+# seeded here now through Random.seed!; Metaheuristics 3.6.1, CMAEvolutionStrategy 0.2.6, Optim
+# 2.3.2, NLopt 1.2.1). Best of 50 / runs within 1e-4 of the best any method found / median; each
+# method's 50 runs took 30-46 s of one thread (D = 8) and 78-160 s (D = 16), the objective
+# being nearly all of it:
+#                                 4-point (optimum 0.243255)       8-point (best found 0.257599)
+#   EQUIP jDE + own NM            0.243255  50/50  0.243255         0.266242  0/50  0.268900
+#   EQUIP jDE + Optim NM          0.243255  47/50  0.243255         0.265730  0/50  0.268165
+#   BBO adaptive DE               0.243255  15/50  0.292021         0.257599  2/50  0.277769
+#   BBO xNES                      0.243255   2/50  0.292021         0.272076  0/50  0.339165
+#   BBO generating set search     0.243255  20/50  0.275898         0.262192  0/50  0.274962
+#   Metaheuristics DE             0.243255  23/50  0.292021         0.257634  0/50  0.268124
+#   Metaheuristics PSO            0.243255   9/50  0.321269         0.262205  0/50  0.319562
+#   Metaheuristics ABC            0.292021   0/50  0.562410         0.300353  0/50  0.577466
+#   Metaheuristics ECA            0.292021   0/50  0.292021         0.278084  0/50  0.348199
+#   Metaheuristics SA             0.243255  42/50  0.243256         0.262251  0/50  0.268052
+#   CMA-ES                        0.292021   0/50  0.292021         0.277427  0/50  0.281375
+#   Optim particle swarm          0.243255  39/50  0.243256         0.262186  0/50  0.268006
+#   Optim SAMIN                   0.243255   2/50  0.292021         0.257601  1/50  0.277800
+#   NLopt CRS2                    0.243255  13/50  0.292021         0.262186  0/50  0.307301
+#   NLopt ISRES                   0.292021   0/50  0.292021         0.277953  0/50  0.296712
+#   NLopt ESCH                    0.243255  15/50  0.259773         0.257629  0/50  0.266527
+#   NLopt DIRECT-L (one run)      never left the Inf region
+# Read: as best of 50, the 4-point optimum is found by 11 of the 17, design's search in every run
+# (one start would do). At D = 16, design's search never finds the best basin: its best of 50 is
+# 3.3% above the 0.2576 that four methods reach (BlackBoxOptim's adaptive DE, Optim's SAMIN,
+# Metaheuristics' DE, NLopt's ESCH; each in only a few of 50 runs), though its median is among the
+# best. Checked (bench/design/jde_variants.jl): not its budget (2× and 4× the generations, best
+# 0.2659); not only its clamping onto bounds (repaired halfway to the bound instead: 34/50 on the
+# 4-point design and no better at D = 16; either at random: 50/50 and 0.2629, still 0/50). The
+# best 8-point protocol repeats a measurement, three points at TI ≈ 0.31 s, TD ≈ 1.0 s, and puts
+# two TIs and two TDs on the 10-ms bounds; design's puts three and three: 15.8 s of scan against
+# 19.1, each tissue's error term larger (0.0169 against 0.0135 for the worst).
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics
-using BlackBoxOptim, Metaheuristics, CMAEvolutionStrategy
-const NSEED = 8
-# the problems: (name, rank function x -> (violation, value), lower, upper, start, budget)
+using BlackBoxOptim, Metaheuristics, CMAEvolutionStrategy, NLopt
+import Optim
+const RUNS = 50
 tissues = [:SIR_WM_I, :SIR_WM_II, :SIR_GM, :SIR_lesion]
 ss = scenarios(QMTSIR, tissues; kmf = 12.5)
 sir(m) = ProtocolDesign(m, ss; snr = 200, acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)),
                         constraints = m -> m.TI .+ m.TD .- 0.5, scantime = m -> sum(m.TI .+ m.TD .+ 0.3))
-d4 = sir(QMTSIR(; SIR_4POINT..., magnitude = false))                                    # Dortch 2018 Table 2
-d8 = sir(QMTSIR(TI = collect(range(0.02, 2.0, 8)), TD = fill(1.0, 8), magnitude = false))  # 8 points
-# MTR's CNR efficiency (examples/mtr_design.jl), negated
-wm = (PSR = 0.15, kmf = 20.0, T2f = 0.040, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 1.0, B0 = 0.0)
-lesion = merge(wm, (PSR = 0.08, T2f = 0.070, R1f = 0.9, R1obs = 0.85))
-protocol(x) = QMTYarnykh(offset = [x[1], 0.0], B1e = [x[2], 0.0], tm = 0.012, ts = 0.002, TR = x[3], FA = x[4])
-function negcnr(x)
-    p = protocol(x); g(y) = mtr(y[1], y[2])
-    a, b = propagate(p, wm, g; snr = 800), propagate(p, lesion, g; snr = 800)
-    return -abs(a.truth - b.truth) / sqrt(a.sd^2 + b.sd^2) / sqrt(2 * x[3])
+problems = [("SIR 4-point (D = 8, Table 2)", sir(QMTSIR(; SIR_4POINT..., magnitude = false)), 40_000),
+            ("SIR 8-point (D = 16)", sir(QMTSIR(TI = collect(range(0.02, 2.0, 8)), TD = fill(1.0, 8), magnitude = false)), 80_000)]
+objective(d) = x -> (r = EQUIP._rank(d, x); r[1] > 0 ? 1e3 + r[1] : (isfinite(r[2]) ? r[2] : 1e6))
+function polish(f, x, lo, hi)
+    fc(y) = f(clamp.(y, lo, hi))
+    o = Optim.optimize(fc, x, Optim.NelderMead(), Optim.Options(iterations = 200 * length(x)))
+    return fc(Optim.minimizer(o))
 end
-mtrrank(x) = (v = max(0, -(25.6 - x[2]^2 * 0.012 / x[3])) + max(0, -(x[3] - 0.014)); v > 0 ? (v, Inf) : (0.0, negcnr(x)))
-problems = [("SIR 4-point (D = 8, Table 2)", x -> EQUIP._rank(d4, x), d4.lower, d4.upper, d4, 40_000),
-            ("SIR 8-point (D = 16)", x -> EQUIP._rank(d8, x), d8.lower, d8.upper, d8, 80_000),
-            ("MTR CNR efficiency (D = 4)", mtrrank, [2e3, 1.0, 0.02, 3.0], [20e3, 12.0, 0.1, 30.0], nothing, 8_000)]
-pen(rank) = x -> (r = rank(x); r[1] > 0 ? 1e3 + r[1] : r[2])           # penalty for packages without constraints
-for (name, rank, lo, hi, d, budget) in problems
+function nlopt(alg, f, lo, hi, budget, s)
     D = length(lo)
-    println("\n== ", name, ": budget ", budget, " evaluations a run")
-    f = pen(rank)
-    results = Dict{String,Vector{Tuple{Float64,Float64}}}()
-    function run!(label, g)
-        v = Tuple{Float64,Float64}[]
-        for s in 1:NSEED
-            t = @elapsed y = g(s)
-            push!(v, (y, t))
+    opt = NLopt.Opt(alg, D)
+    opt.lower_bounds, opt.upper_bounds, opt.maxeval = lo, hi, budget
+    opt.min_objective = (x, g) -> f(x)
+    NLopt.srand(s)
+    minf, minx, _ = NLopt.optimize(opt, lo .+ rand(Xoshiro(s), D) .* (hi .- lo))
+    return minf, minx
+end
+# each method: s -> (value, x) for one run, given its own objective f; :own marks design's own polish
+methods(lo, hi, budget, D, NP) = [
+    ("EQUIP jDE + own NM", :own, (f, d, s) -> (r = EQUIP._onestart(d, Xoshiro(s), nothing, NP, budget ÷ NP, true); (f(r.x), r.x))),
+    ("EQUIP jDE + Optim NM", :polish, (f, d, s) -> (r = EQUIP._onestart(d, Xoshiro(s), nothing, NP, budget ÷ NP, false); (f(r.x), r.x))),
+    ("BBO adaptive DE", :polish, (f, d, s) -> (Random.seed!(s); r = bboptimize(f; SearchRange = collect(zip(lo, hi)), NumDimensions = D, MaxFuncEvals = budget,
+        Method = :adaptive_de_rand_1_bin_radiuslimited, TraceMode = :silent); (best_fitness(r), best_candidate(r)))),
+    ("BBO xNES", :polish, (f, d, s) -> (Random.seed!(s); r = bboptimize(f; SearchRange = collect(zip(lo, hi)), NumDimensions = D, MaxFuncEvals = budget,
+        Method = :xnes, TraceMode = :silent); (best_fitness(r), best_candidate(r)))),
+    ("BBO generating set search", :polish, (f, d, s) -> (Random.seed!(s); r = bboptimize(f; SearchRange = collect(zip(lo, hi)), NumDimensions = D, MaxFuncEvals = budget,
+        Method = :generating_set_search, TraceMode = :silent); (best_fitness(r), best_candidate(r)))),
+    ("Metaheuristics DE", :polish, (f, d, s) -> (r = Metaheuristics.optimize(f, boxconstraints(lb = lo, ub = hi), DE(N = NP, options = Options(f_calls_limit = budget, seed = s))); (minimum(r), minimizer(r)))),
+    ("Metaheuristics PSO", :polish, (f, d, s) -> (r = Metaheuristics.optimize(f, boxconstraints(lb = lo, ub = hi), PSO(N = NP, options = Options(f_calls_limit = budget, seed = s))); (minimum(r), minimizer(r)))),
+    ("Metaheuristics ABC", :polish, (f, d, s) -> (r = Metaheuristics.optimize(f, boxconstraints(lb = lo, ub = hi), ABC(N = NP, options = Options(f_calls_limit = budget, seed = s))); (minimum(r), minimizer(r)))),
+    ("Metaheuristics ECA", :polish, (f, d, s) -> (r = Metaheuristics.optimize(f, boxconstraints(lb = lo, ub = hi), ECA(options = Options(f_calls_limit = budget, seed = s))); (minimum(r), minimizer(r)))),
+    ("Metaheuristics SA", :polish, (f, d, s) -> (r = Metaheuristics.optimize(f, boxconstraints(lb = lo, ub = hi), SA(options = Options(f_calls_limit = budget, seed = s))); (minimum(r), minimizer(r)))),
+    ("CMA-ES", :polish, (f, d, s) -> (r = CMAEvolutionStrategy.minimize(f, lo .+ rand(Xoshiro(s), D) .* (hi .- lo), 0.25 * minimum(hi .- lo);
+        lower = lo, upper = hi, maxfevals = budget, verbosity = 0, seed = s); (fbest(r), xbest(r)))),
+    ("Optim particle swarm", :polish, (f, d, s) -> (Random.seed!(s); o = Optim.optimize(f, lo .+ rand(Xoshiro(s), D) .* (hi .- lo),
+        Optim.ParticleSwarm(lower = lo, upper = hi, n_particles = NP), Optim.Options(iterations = budget ÷ NP)); (Optim.minimum(o), Optim.minimizer(o)))),
+    ("Optim SAMIN", :polish, (f, d, s) -> (Random.seed!(s); o = Optim.optimize(f, lo, hi, lo .+ rand(Xoshiro(s), D) .* (hi .- lo),
+        Optim.SAMIN(verbosity = 0), Optim.Options(iterations = budget)); (Optim.minimum(o), Optim.minimizer(o)))),
+    ("NLopt CRS2", :polish, (f, d, s) -> nlopt(:GN_CRS2_LM, f, lo, hi, budget, s)),
+    ("NLopt ISRES", :polish, (f, d, s) -> nlopt(:GN_ISRES, f, lo, hi, budget, s)),
+    ("NLopt ESCH", :polish, (f, d, s) -> nlopt(:GN_ESCH, f, lo, hi, budget, s)),
+    ("NLopt DIRECT-L (deterministic: once)", :polish, (f, d, s) -> nlopt(:GN_DIRECT_L, f, lo, hi, budget, s)),
+]
+for (pname, d0, budget) in problems
+    lo, hi = d0.lower, d0.upper
+    D, NP = length(lo), 10 * length(lo)
+    println("\n== ", pname, ": ", RUNS, " runs a method, ", budget, " evaluations a run (+ the polish), ", Threads.nthreads(), " threads")
+    rows = []
+    for (label, kind, run) in methods(lo, hi, budget, D, NP)
+        n = occursin("deterministic", label) ? 1 : RUNS
+        vals, ts = fill(NaN, n), fill(NaN, n)
+        wall = @elapsed Threads.@threads :dynamic for s in 1:n
+            d = copy(d0); f = objective(d)
+            t = @elapsed begin
+                v = try
+                    y, x = run(f, d, s)
+                    kind === :own ? y : polish(f, x, lo, hi)
+                catch e
+                    e isa InterruptException && rethrow(); NaN
+                end
+            end
+            vals[s], ts[s] = v, t
         end
-        vals = first.(v)
-        @printf("  %-34s best %.6f  median %.6f  worst %.6f   %.2f s a run\n", label, minimum(vals), median(vals), maximum(vals), median(last.(v)))
+        push!(rows, (label, vals, ts, wall))
+        @printf("  %-38s done (%.0f s)\n", label, wall); flush(stdout)
     end
-    # design's search: jDE (popsize 10·D) for budget/popsize generations, then Nelder–Mead
-    NP = 10D
-    if d === nothing
-        run!("EQUIP jDE + Nelder–Mead", s -> design(negcnr, lo, hi; start = [2e3, 6.0, 0.030, 10.0], constraints = x -> [25.6 - x[2]^2 * 0.012 / x[3], x[3] - 0.014],
-                                                     starts = 1, rng = Xoshiro(s), generations = budget ÷ NP, round = nothing).value)
-    else
-        # its one-start function without the design's own protocol: from random points, as the packages
-        run!("EQUIP jDE + Nelder–Mead", s -> (r = EQUIP._onestart(copy(d), Xoshiro(s), nothing, NP, budget ÷ NP, true);
-                                             r.score[1] > 0 ? Inf : r.score[2]))
+    best = minimum(minimum(filter(!isnan, r[2]); init = Inf) for r in rows)
+    @printf("  best found by any method: %.6f\n", best)
+    @printf("  %-38s %10s %8s %10s %10s %10s\n", "method", "best", "reach it", "median", "s a run", "50 runs, s")
+    for (label, vals, ts, wall) in rows
+        ok = filter(!isnan, vals)
+        isempty(ok) && (@printf("  %-38s failed\n", label); continue)
+        @printf("  %-38s %10.6f %5d/%-3d %10.6f %10.2f %10.0f\n", label, minimum(ok), count(v -> v <= best * (1 + 1e-4), ok), length(vals),
+                median(ok), median(ts), sum(ts))
     end
-    run!("BlackBoxOptim adaptive DE", s -> best_fitness(bboptimize(f; SearchRange = collect(zip(lo, hi)), NumDimensions = D,
-                                         Method = :adaptive_de_rand_1_bin_radiuslimited, MaxFuncEvals = budget,
-                                         TraceMode = :silent, RandomizeRngSeed = false, RngSeed = s)))
-    # (its own constraint handling, f returning (fx, gx, hx), returned infeasible points here: the penalty instead)
-    mh(alg) = s -> minimum(Metaheuristics.optimize(f, boxconstraints(lb = lo, ub = hi), alg(s)))
-    run!("Metaheuristics DE", mh(s -> DE(N = NP, options = Options(f_calls_limit = budget, seed = s))))
-    run!("Metaheuristics ECA", mh(s -> ECA(options = Options(f_calls_limit = budget, seed = s))))
-    run!("CMA-ES", s -> (Random.seed!(s); x0 = lo .+ rand(Xoshiro(s), D) .* (hi .- lo);
-                         fbest(CMAEvolutionStrategy.minimize(f, x0, 0.25 * minimum(hi .- lo); lower = lo, upper = hi, maxfevals = budget, verbosity = 0, seed = s))))
+    flush(stdout)
 end

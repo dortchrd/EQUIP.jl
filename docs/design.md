@@ -100,7 +100,7 @@ Each was built or prototyped and measured; the code of most is kept on the `expe
 | the 8-shell cache for NODDI | replaced by the kₗ table (NODDI 18.0 → 11.1 s a brain) | item 7 |
 | DKI in the precompile workload | its fit 20–70% slower from the package image | Performance notes |
 | MRIgeneralizedBloch.jl for MAMT | rectangular pulses only, its own derivatives, heavy dependencies | item 6 |
-| a package optimizer for `design` (BlackBoxOptim, Metaheuristics, CMA-ES) | less reliable on Table 2's design at the same budget and speed (its optimum in 8 of 8 runs by `design`'s jDE + Nelder–Mead, fewer by each package: a second optimum on other bounds traps them); even at D = 16 | "The plan: ProtocolDesign"; bench/design/optimizers.jl |
+| a package optimizer for `design` (17 methods, 5 packages) | open (2026-12-01): `design`'s search finds Table 2's optimum in 50 of 50 runs, the packages in at most 42; at D = 16 four packages reach a basin 3.3% better that it never does; Optim's Nelder–Mead polishes as well or better | "The plan: ProtocolDesign"; bench/design/optimizers.jl |
 | FastChebInterp.jl for src/tables.jl's Chebyshev series | 8.7× slower in a fit (it makes every coordinate dual; EQUIP keeps the fixed ones plain); depends on FFTW, a GPL library | bench/tables_fastchebinterp.jl |
 | StaticArrays' 2×2 `exp` for `_exp2x2` (was `_expm2`); ExponentialUtilities for `_expaffine` | the first loses precision near equal eigenvalues (3e-3 in Float32 at a fit's corner); the second no faster than StaticArrays' 5×5 `exp` and allocates with duals | item 6 |
 | mirroring qMRLab's core (parallel vectors, settings on the model) | its vocabulary taken, not its structure: unsafe across threads | item 8 |
@@ -2908,18 +2908,22 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   lines), rather than an extension on BlackBoxOptim and Optim: no dependencies, the inner loop
   stays allocation-free, the same `rng` convention as `simulate`. `d(x)` is a plain function,
   so any other optimizer works on it today, and an extension (Optimization.jl) can come later.
-  Revisited 2026-12-01 (the owner, on hand-written code against tested packages;
-  bench/design/optimizers.jl): BlackBoxOptim's adaptive DE, Metaheuristics' DE and ECA and CMA-ES
-  against `design`'s search at the same budget, 8 seeds, every method from random points. Table
-  2's 4-point SIR: `design` at the optimum (0.243255) in every run; BlackBoxOptim median 0.2676,
-  Metaheuristics' DE 0.24331 (one run 0.292), CMA-ES 0.292 in every run, ECA not converged. Why
-  (the owner: "that seems odd and concerning"; the first explanations checked and dropped: not the
-  constraint, not a head start, not the 91% of protocols whose objective is infinite): a second
-  optimum, 0.292021, as precise for each tissue but 20% longer to scan, its values on other
-  bounds; leaving it moves several values at once, what `design`'s clamping onto bounds and
-  high crossover are built for. An 8-point SIR (D = 16): no winner (`design`'s median 0.2691,
-  BlackBoxOptim's 0.2698, one of its runs 0.2576, 4% better: more starts would help `design`
-  there). The same speed. Kept.
+  Revisited 2026-12-01 (the owner, on hand-written code against tested packages, then "do each
+  50 times and look across more optimizations and benchmark"; bench/design/optimizers.jl): 17
+  global methods from BlackBoxOptim, Metaheuristics, CMAEvolutionStrategy, Optim and NLopt, 50
+  runs each from random points, each polished by Optim's Nelder–Mead, the same budget. Table 2's
+  4-point SIR: the optimum (0.243255) found as best of 50 by 11 of them, by `design`'s search in
+  every run (the others in at most 42 of 50); a second optimum, 0.292, as precise for each tissue
+  but 20% longer to scan, its values on other bounds, traps the rest. An 8-point SIR (D = 16):
+  four methods reach 0.2576 in a few of their 50 runs (BlackBoxOptim's adaptive DE, Optim's SAMIN,
+  Metaheuristics' DE, NLopt's ESCH); `design`'s search never does, its best of 50 3.3% above,
+  though its median is among the best. Not its budget (4× the generations: 0.2659) nor only its
+  clamping onto bounds (bench/design/jde_variants.jl); that best protocol repeats a measurement at
+  an interior point (three at TI ≈ 0.31 s, TD ≈ 1.0 s) where `design`'s puts more values on the
+  bounds. Optim's Nelder–Mead polishes as well as `design`'s or better (D = 16 median 0.2682
+  against 0.2689). The same speed for all, the objective nearly all of it. Open, for the owner:
+  Optim's Nelder–Mead in place of `design`'s; and the global step (`design`'s for designs with
+  optima on bounds, a second method beside it for larger ones, or a package's).
   Budget: DE with a population of 10 × dim (80 for 4 points) over 500 generations, 40 000
   evaluations: about 0.5 s a start for the four tissues (11.5 µs each), 24 starts in about 3 s
   on 4 threads; 48 scenarios (4 tissues × 12 conditions) about 12× that.
