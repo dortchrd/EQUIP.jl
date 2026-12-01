@@ -36,7 +36,7 @@ adopted** (tried, measured, and left out), **undone** (built, then removed).
 | Scope so far | the scope as of 2026-10-31 | historical: architecture.md has today's |
 | The prerelease | what shipped as 0.3.0 (2026-11-08) | built |
 | Tier 2, bias from noise at low SNR | Rician fits, crlb for them, second-order bias, `propagate`, uncertain inputs, validation | built; step 3 (estimating σ) on hold |
-| Roadmap | the priorities (agreed 2026-11-08) and items 1–31 | below |
+| Roadmap | the priorities (agreed 2026-11-08) and items 1–32 | below |
 
 ### The roadmap items
 
@@ -73,6 +73,7 @@ adopted** (tried, measured, and left out), **undone** (built, then removed).
 | 29 | SMI, the Standard Model | planned |
 | 30 | gᵀDg's weights; `inner` | built |
 | 31 | joint models, several scans as one | planned (SIR with a two-pool VFA first) |
+| 32 | other optimizers for `design` (BlackBoxOptim first) | planned |
 
 ### Tried and not adopted
 
@@ -2984,7 +2985,20 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   with 8 starts, 3 seeds, the twelve problems: the best known on 11; the 8-point SIR 3.2% above it, 1.8% before
   (copystrategies.jl's best of 8 likewise: median 3.2% with the copy move, 2.2% without; neither
   reaches it, the copy move a point further off: its one cost); evaluations +2%; the move's own
-  lines 9 ns per trial (0.4% of a 6-point T1 evaluation, 2% of the cheapest, T2's). Further: settings plus weights
+  lines 9 ns per trial (0.4% of a 6-point T1 evaluation, 2% of the cheapest, T2's).
+  Why the 8-point SIR's best is out of reach (the owner: "what is it about this solution or the
+  cost function landscape ... there may be some just minor flaw with our approach";
+  bench/design/sir8_families.jl): its local optima are replicate arrangements. A, the best: five
+  settings, 3 points at (TI 0.31, TD 1.0) and 2 at (1.01, 0.01); B, 1.8% above: the same settings
+  with those counts 2 and 3 (the long TI at 0.76); C, 3.2% above: four points on TI + TD = 0.5,
+  the shortest TR. Of 12 starts, B 3 and C 8 at 1000 generations, B 6 and C 6 at 5000, A none.
+  Two flaws: (1) the budget: at the 1000-generation cap no population has converged (values spread
+  18-35%), the convergence test never met; (2) B → A is one point moved between two settings, and
+  every such move is worse before the other settings shift (from B, the 56 single-point copies:
+  median 37% above, none better), so greedy selection rejects it; polished, 11 of the 56 beat B
+  and the best is A. C → B is not one move (no copy, polished, leaves C): a longer run or another
+  start. Proposed to test (not built): a step after the polish, every single-point copy polished
+  and the best kept, repeated while it improves; and a longer or adaptive budget. Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
   fit as replicates would.
@@ -10156,3 +10170,14 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
      files and geometries (`readdata` per part, then stacked; registration outside EQUIP); (5) the
      command line and sidecars (a provenance per part). First case, when built: SIR with a
      two-pool VFA (the owner's data).
+
+32. **Other optimizers for `design`, BlackBoxOptim first** (the owner, 2026-12-01: "it might be
+   nice to have hooks to call Blackbox Optim from our package, just to give users that option,
+   similar to how we're going to give users options to call other nonlinear fitting algorithms
+   besides our LevMar"). EQUIP's search stays the default (the most reliable on 11 of 12 design
+   problems, bench/design/heldrun.jl); a package's optimizer as an option, through a package
+   extension loaded with the package (as SciML's ODE solvers for QMTMAMT), e.g. `design(d;
+   optimizer = ...)`: BlackBoxOptim's adaptive DE reaches the 8-point SIR's best more often
+   (bench/design/sir8.jl). The pair of item 11 (solver backends for fitting). To decide: the
+   option's form (a type per package, or the package's own method names), what of `design`'s
+   result it fills (the starts, evaluations), and whether the polish and rounding follow it.

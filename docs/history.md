@@ -9,6 +9,19 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (fast-forward, 2026-12-01, the owner: "run the full local suite then merge
+mamt-speed"): `mamt-speed` at 87d6d94, holding all of `mt-audit`: the MT code audit (the files in
+src/models/magnetizationtransfer/ and bench/magnetizationtransfer/, one raster rule, the TR as
+3×3 operators, Sled & Pike's tables on request, one Chebyshev tool, the 15% Jacobian slowdown
+fixed); QMTMAMT fast enough to fit (the guide's recipe, mirrored segments, `_expaffine`,
+`mamtsegments`); the hand-written numerics audited and gathered in src/numerics/ (`_exp2x2`,
+`inner` on static vectors); `fiberdirection` an `SVector{3}`; crlb's negative variances sent to
+Inf (a bug, with its test); the protocol search's local mating, Optim's Nelder–Mead for the polish
+(Optim a new dependency) and the learned copy move (docs/design.md, "The plan: ProtocolDesign").
+Checked on 87d6d94: Pkg.test (3738 tests) and the validation group (78) locally, CI (EQUIP, the
+command line, MRImages; Julia 1 and 1.11). To delete then, the owner's to do (a session's delete
+refused, 403): `mt-audit`, `mamt-speed`.
+
 Merged into `main` (fast-forward, 2026-11-29, the owner: "i want to clean things up - delete old
 branches and push into main so my old session can take back over"): `qmtode-proto` at a4bb7e0
 (CI passed on it), holding `qmt-names` (the design fix and the shorter qMT names), `mtr-trim`

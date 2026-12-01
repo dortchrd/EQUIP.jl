@@ -1,4 +1,4 @@
-# Where the work stands (2026-11-29)
+# Where the work stands (2026-12-01)
 
 The page to read first when coming back: the branches, the work in progress, what is next, and
 what waits on the owner. The code as it is: [architecture.md](architecture.md). The reasons and
@@ -10,9 +10,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 
 | branch | what it is |
 |---|---|
-| `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since), and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
-| `mt-audit` | **The MT code audit (2026-11-29), not merged** (the owner holds merges): the files reorganized (src/models/magnetizationtransfer/, bench/magnetizationtransfer/), Sled & Pike's tables on request, one raster rule with coarser stock-pulse defaults (25 and 20 µs), the TR as 3×3 operators, one Chebyshev tool; "The MT code audit" below. Built on `main` (a4bb7e0); every group and CI passing (62306ef), the speed fix since (35b6b23); to merge when the owner says |
-| `mamt-speed` | from `mt-audit`: QMTMAMT fast enough to fit (2026-11-30): the guide's recipe, benchmarks (bench/magnetizationtransfer/mamt_starts.jl, mamt_tolerance.jl, mamt_step.jl, mamt_profile.jl), and two speed-ups of the pulse map (mirrored segments, `_expaffine`); "QMTMAMT for fitting" below. Also on it (2026-12-01): the hand-written numerics audited against packages, all kept (design.md's not-adopted table; architecture.md, "Hand-written numerical tools"), and gathered in src/numerics/ (`_expm2` renamed `_exp2x2`); `fiberdirection` an `SVector{3}`, `inner` on static vectors only; the protocol search benchmarked (24 optimizers, six design problems) and given local mating (mean hit rate 58% → 74%); the crlb bug it found fixed; then a feature walk-through (bound handling is the whole reliability difference), held-out problems (design's search at 100% of runs on all six) and the polish (not the cause; then Optim's Nelder–Mead in place of EQUIP's own, at the owner's word: Optim a new dependency); then a copy move for replicated measurements (bench/design/copymove.jl, copystrategies.jl: a copy probability each member learns lifts the 6-point T1 from 48% to 76% of runs with MT at 96%; built into `design`'s search at the owner's word, the twelve problems' optima as before); open: the 8-point SIR's interior optimum, reached by no copy strategy (BlackBoxOptim's global step reaches it more often; settings plus weights is the roadmap idea) (design.md, "The plan: ProtocolDesign") |
+| `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since); `mt-audit` and `mamt-speed`, merged on 2026-12-01 (a fast-forward, the owner: "run the full local suite then merge mamt-speed"; Pkg.test 3738 and validation 78 locally, CI passed, 87d6d94): the MT code audit, QMTMAMT fast enough to fit, src/numerics/, the crlb fix, and the protocol search's local mating, Optim's Nelder–Mead and learned copy move (history.md); and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -22,10 +20,22 @@ To delete, by the owner (a session cannot: GitHub refused this session's delete,
 commit of each in `main` since the merge (the owner chose these six): `qmtode-proto`,
 `mtr-trim`, `qmt-names`, `mamt-proto`, `mtr` (also archived in `experiments`),
 `claude/peaceful-lovelace-lybjbl`: `git push origin --delete qmtode-proto mtr-trim qmt-names
-mamt-proto mtr claude/peaceful-lovelace-lybjbl` (history.md). The owner holds every merge
+mamt-proto mtr claude/peaceful-lovelace-lybjbl` (history.md). Since 2026-12-01 also `mt-audit`
+and `mamt-speed` (every commit in `main`): `git push origin --delete mt-audit mamt-speed`. The owner holds every merge
 (2026-11-27: "Hold all merges until I say so"). The remote moved from dortchrd/voxelfit.jl to
 dortchrd/EQUIP.jl: old clones need `git remote set-url origin
 https://github.com/dortchrd/EQUIP.jl.git`.
+
+## In progress: the protocol search's 8-point SIR
+
+The 8-point SIR's best is reached by no search (design.md, "The plan: ProtocolDesign", the
+entry after the copy move; bench/design/sir8_families.jl): its local optima are replicate
+arrangements, the best one point away from the second (1.8% above), but every such move is worse
+until the other settings shift, so the search rejects it; and at 1000 generations no start has
+converged. Proposed to the owner (not run): test a rearrangement step after the polish (every
+single-point copy polished, the best kept, repeated) and a longer or adaptive budget, on the
+twelve problems, 50 runs each (about 15-20 minutes). On the roadmap: other optimizers for
+`design`, BlackBoxOptim first (design.md item 32).
 
 ## In progress: MT protocol optimization
 
@@ -90,7 +100,7 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    (their rectangular-pulse and CW approximations, as qMRLab's `qmt_spgr` has them). After those,
    the list below, "To revisit after the qMT models".
 
-**QMTMAMT for fitting** (branch `mamt-speed`; design.md item 6, "QMTMAMT fast enough to fit").
+**QMTMAMT for fitting** (in `main` since 2026-12-01; design.md item 6, "QMTMAMT fast enough to fit").
 The owner: MAMT, the reference for shaped MT pulses, "fast enough for fitting". Measured on the
 lab's protocol (1000 voxels): the guide's recipe ("Fitting `QMTMAMT`"; the owner: "Recipe for
 now"), three settings: Sled & Pike fitted first (15 s a brain), QMTMAMT from its maps,
@@ -130,8 +140,8 @@ R1m (bench/magnetizationtransfer/sir_sm.jl): MPF 0.212 with Sm 0.45 and R1m 4 /s
 standard SIR values (PSR 0.12-0.14). Open, for the owner: which lineshape holds on resonance, and
 a measurement to decide it (design.md item 6, "QMTMAMT fast enough to fit", 11). Tested: models (1654), starts_solver,
 integration (1782), validation (78) locally; CI on the branch passed (1b6cb99: EQUIP, the
-command line, MRImages, Julia 1 and 1.11). Not merged (the branch is built on `mt-audit`, itself
-held); design.md item 6, "QMTMAMT fast enough to fit".
+command line, MRImages, Julia 1 and 1.11). Merged into `main` 2026-12-01; design.md item 6,
+"QMTMAMT fast enough to fit".
 
 **Open, the owner's to decide:** the excitation's saturation of the bound pool (QMTMAMT plays
 it; Yarnykh's and Ramani's models neglect it: how much it matters, to measure); the sequence's structure (an MT pulse every TR, as
@@ -139,7 +149,7 @@ now, or every N excitations, or MT-prepared TSE); the lab's MT pulse shapes (as 
 MTsat, a model or not; which B1 and B0 methods the
 lab acquires. Testing on the owner's computer is still blocked (no Remote Control folder).
 
-## The MT code audit of 2026-11-29 (branch `mt-audit`, for the owner)
+## The MT code audit of 2026-11-29 (in `main` since 2026-12-01)
 
 The owner: "lets do a code audit of the new qMT stuff", then "i agree do 1-10", with the files
 laid out first (src/models/qmt/ → src/models/magnetizationtransfer/: spgr.jl Yarnykh, Ramani
@@ -165,7 +175,7 @@ design.md item 6, "The MT code audit". In short:
   item 6). Speed: main's for every MT model, QMTMAMT with the stock pulses' defaults 4.6× faster
   (design.md item 6, "Speed against main"); a 15% slowdown of Sled & Pike's Jacobian (and 24% of
   Yarnykh's signal) found and fixed (35b6b23: the operators as (E, c) pairs, the Chebyshev
-  degrees read once). Unit, integration and CI (35b6b23) passing after it. Ready to merge when the owner says.
+  degrees read once). Unit, integration and CI (35b6b23) passing after it. Merged 2026-12-01.
 - **Found, not changed** (the owner's to decide): `propagate(m, θ, g)` differentiates every
   parameter; the precompile workload leaves out QMTMAMT and QMTSledPike.
 

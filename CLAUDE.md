@@ -13,7 +13,7 @@ owner is an MRI physicist learning Julia.
 - **docs/architecture.md**: the code as it is: the layers and where each part lives, the model
   interface, the built-in models and their branches, the rules the code keeps, its numerical
   accuracy, its speed.
-- **docs/design.md**: why things are as they are: the decision log and the roadmap (items 1–31).
+- **docs/design.md**: why things are as they are: the decision log and the roadmap (items 1–32).
   Too long to read whole: its index at the top gives each section's and item's status, what was
   tried and not adopted (read it before proposing one of those again), and the decisions that
   constrain new work.
@@ -29,8 +29,8 @@ place and point to it from the others.
 
 ## Commands
 
-- Tests, in groups (test/runtests.jl; about 3550 tests in unit + integration at the last full
-  run):
+- Tests, in groups (test/runtests.jl; about 3740 tests in unit + integration at the last full
+  run, 2026-12-01):
   - while developing, directly, without Pkg.test's setup: `julia -t auto --project=test
     test/runtests.jl unit` (about 5 minutes in a cloud container, 2026-11-28: the models file
     about 3 of them), or a file by name (`... runtests.jl crlb`), or `integration`,
