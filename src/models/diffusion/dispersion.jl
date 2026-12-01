@@ -174,7 +174,7 @@ end
     return SVector(k), SVector(d1), SVector(d2)
 end
 # The table (the header): kₗ, k′ₗ and k″ₗ at β = i·h, i = 0 … 257, h = 0.05, made once, read by
-# quintic Hermite interpolation (src/tables.jl, shared with the super-Lorentzian lineshape's)
+# quintic Hermite interpolation (src/numerics/tables.jl, shared with the super-Lorentzian lineshape's)
 const _STICK_TABLE = _QuinticTable(_stickk, 0.0, 0.05, ceil(Int, _WATSON_βMAX / 0.05) + 3)
 const _STICK_TOP = _tabletop(_STICK_TABLE)                     # the table's last point, 12.85
 @inline _stickkinterp(β) = _interp(_STICK_TABLE, β)
@@ -271,9 +271,6 @@ end
     end
     return s
 end
-# a number's value through any layers of dual numbers
-@inline _plain(x::Dual) = _plain(value(x))
-@inline _plain(x::Real) = x
 
 # The smallest eigenvalue of a symmetric 3×3 matrix: the trigonometric solution of the cubic
 # (Smith, Commun ACM 1961). On dual numbers, the value's, and its derivative by first-order

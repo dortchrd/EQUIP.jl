@@ -293,7 +293,7 @@ const _GT_DEG = (16, 8)
 function _GrahamTable(sp::_PowerSpectrum, lineshape)
     (nx, ny), (xlo, xhi), (ylo, yhi) = _GT_DEG, _GT_LOGT2, _GT_DELTA
     F = [_grahamrate(sp, lineshape, exp(_fromunit(a, xlo, xhi)), _fromunit(b, ylo, yhi)) for a in _chebnodes(nx), b in _chebnodes(ny)]
-    return _GrahamTable(sp, lineshape, _chebcoefficients(F))         # (src/tables.jl)
+    return _GrahamTable(sp, lineshape, _chebcoefficients(F))         # (src/numerics/tables.jl)
 end
 function (g::_GrahamTable)(T2, Δ)
     x, y = _tounit(log(T2), _GT_LOGT2...), _tounit(Δ, _GT_DELTA...)

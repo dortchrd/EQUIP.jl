@@ -1,7 +1,8 @@
 # =================================================================================================
-# The 2×2 longitudinal exponential: EQUIP's _expm2 against StaticArrays' exp, near equal eigenvalues
+# The 2×2 longitudinal exponential: EQUIP's _exp2x2 (named _expm2 until 2026-12-01) against
+# StaticArrays' exp, near equal eigenvalues
 #
-#     julia --project=test bench/magnetizationtransfer/expm2_staticarrays.jl     (seconds)
+#     julia --project=test bench/magnetizationtransfer/exp2x2_staticarrays.jl     (seconds)
 #
 # The question (the owner, 2026-12-01: "Did you also suggest getting rid of _expm2? If so, do
 # that"): StaticArrays' 2×2 exp is the same Cayley–Hamilton formula, equal to ours to 4.6e-16 on
@@ -14,7 +15,7 @@
 #   - a fit's corner: free recovery (tr 16 ms) with PSR → 0 (its lower bound, a voxel without MT),
 #     R1f → R1obs = 1.2, R1m = 1 and kmf = 0.2 + ε, where the diagonals meet: Float64 1.0e-13 at
 #     ε = 1e-4, 1.1e-11 at 1e-6; Float32 4.1e-5 and 3.2e-3, against ours' rounding (≤ 6e-8)
-# Kept: _expm2. Its 3 ns are nothing in a signal; 3e-3 of a Float32 fit's recovery is not.
+# Kept: _expm2, since renamed _exp2x2 (src/numerics/matrixexp.jl). Its 3 ns are nothing in a signal; 3e-3 of a Float32 fit's recovery is not.
 # =================================================================================================
 
 using EQUIP, StaticArrays, Printf
@@ -32,7 +33,7 @@ for δ in (1e-1, 1e-3, 1e-5, 1e-7, 1e-9, 0.0)
     X = SMatrix{2,2}(-1.0, 0.0, 0.5, -1.0 + 2δ)
     E = exact(X)
     r(M) = Float64(maximum(abs.(big.(Matrix(M)) .- E)) / maximum(abs.(E)))
-    @printf("  δ = %-6g  ours %.1e   StaticArrays %.1e\n", δ, r(EQUIP._expm2(X)), r(exp(X)))
+    @printf("  δ = %-6g  ours %.1e   StaticArrays %.1e\n", δ, r(EQUIP._exp2x2(X)), r(exp(X)))
 end
 
 # Can a fit reach it? Free recovery, A = [−(R1f + kfm)  kmf; kfm  −(R1m + kmf)]: equal diagonals
@@ -45,5 +46,5 @@ for ε in (1e-2, 1e-4, 1e-6), T in (Float64, Float32)
     X = T.(A * 0.016)
     E = exact(Float64.(X))
     r(M) = Float64(maximum(abs.(big.(Float64.(Matrix(M))) .- E)) / maximum(abs.(E)))
-    @printf("  ε = %-6g %-8s ours %.1e   StaticArrays %.1e\n", ε, T, r(EQUIP._expm2(X)), r(exp(X)))
+    @printf("  ε = %-6g %-8s ours %.1e   StaticArrays %.1e\n", ε, T, r(EQUIP._exp2x2(X)), r(exp(X)))
 end

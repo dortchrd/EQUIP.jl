@@ -102,7 +102,7 @@ Each was built or prototyped and measured; the code of most is kept on the `expe
 | MRIgeneralizedBloch.jl for MAMT | rectangular pulses only, its own derivatives, heavy dependencies | item 6 |
 | a package optimizer for `design` (BlackBoxOptim, Metaheuristics, CMA-ES) | less reliable on the constrained SIR designs at the same budget and speed (Table 2's optimum in 8 of 8 runs by `design`'s jDE + Nelder–Mead, fewer by each package); they need a penalty for constraints | "The plan: ProtocolDesign"; bench/design/optimizers.jl |
 | FastChebInterp.jl for src/tables.jl's Chebyshev series | 8.7× slower in a fit (it makes every coordinate dual; EQUIP keeps the fixed ones plain); depends on FFTW, a GPL library | bench/tables_fastchebinterp.jl |
-| StaticArrays' 2×2 `exp` for `_expm2`; ExponentialUtilities for `_expaffine` | the first loses precision near equal eigenvalues (3e-3 in Float32 at a fit's corner); the second no faster than StaticArrays' 5×5 `exp` and allocates with duals | item 6 |
+| StaticArrays' 2×2 `exp` for `_exp2x2` (was `_expm2`); ExponentialUtilities for `_expaffine` | the first loses precision near equal eigenvalues (3e-3 in Float32 at a fit's corner); the second no faster than StaticArrays' 5×5 `exp` and allocates with duals | item 6 |
 | mirroring qMRLab's core (parallel vectors, settings on the model) | its vocabulary taken, not its structure: unsafe across threads | item 8 |
 | preparing per-fit work once (`prepare-proto`) | NODDI 9%, DKI nothing; low priority | item 28 |
 | MTR's fuller interface: references found from an acquisition, `MTRResult`, the MTRmap writer, image quantities' second order, uncertain inputs and Monte Carlo, `ObjectiveDesign` | trimmed 2026-11-28: beyond the goal, and an API before the need (the owner's rule); the core kept (`mtr`, `propagate` on images, `design(f, lower, upper)`) | item 5, "Trimmed"; branch `mtr` |
@@ -7212,12 +7212,13 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           call against 3.2-6.6; `_expaffine` 1.6-3.9) but allocating 96 bytes a call, and 2-3×
           slower than StaticArrays' in Float64. Kept; StaticArrays' exp the fallback.
           And `_expm2`, the 2×2 longitudinal exponential, against StaticArrays' 2×2 `exp` (proposed
-          for deletion, then measured; bench/magnetizationtransfer/expm2_staticarrays.jl): the
+          for deletion, then measured; bench/magnetizationtransfer/exp2x2_staticarrays.jl): the
           same formula, 20% faster (12 against 15 ns), equal on typical tissues, but it divides by
           δ (half the eigenvalues' gap) and subtracts e^(m+δ) − e^(m−δ), so near equal eigenvalues
           its error grows as eps/δ, and a fit reaches them (PSR at its bound 0, R1f → R1obs, kmf ≈
           R1obs − R1m): against BigFloat 1e-11 in Float64 and 3.2e-3 in Float32 at kmf 1e-6 from
-          the meeting point, where `_expm2`'s series stays at rounding. Kept.
+          the meeting point, where `_expm2`'s series stays at rounding. Kept, and renamed `_exp2x2`
+          (below).
        6. The excitation's raster the same way (the owner: "Same for excitation?"; mamt_step.jl):
           the MT-pulse study's reference shared the candidates' 20-µs excitation, so its error was
           not in the numbers above. At SNR 800 its largest |z|: 5 µs 1.6e-4 SD, 10 µs 8.2e-4,
@@ -9992,6 +9993,19 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
      DimensionMismatch covers static vectors of different lengths, so that method went too; an
      empty vector is a BoundsError, not a zero). Every CASES model's signal (both precisions),
      Jacobian and fits (both precisions) bit-identical before and after.
+   - **src/numerics/: the hand-written numerical tools in one folder** (the owner, 2026-12-01:
+     "shuold we organize all of these specailzed functions into one file?", then "folder", and of
+     the names "_exp2x2" and `inner` exported "yes"). The general tools with no physics in them,
+     each file saying which package it was measured against and why ours: duals.jl (`_plain`,
+     from diffusion/dispersion.jl), inner.jl and tables.jl (moved from src/), matrixexp.jl (the
+     `_Affine` pairs and `_exp2x2` from magnetizationtransfer/longitudinal.jl, `_expaffine` from
+     blochmcconnell.jl). Not one file: a dot product, tables and matrix exponentials have nothing
+     in common but being ours. The algorithms stay with their pipelines (fit/levmar.jl,
+     design/search.jl), and the MT files now hold only physics (the operators, each model's
+     sequence). `_expm2` (MATLAB's `expm`, 2×2) renamed `_exp2x2`: Julia calls a matrix
+     exponential `exp`, which ours cannot be (StaticArrays' 2×2 method). `inner` stays exported:
+     the documented way to write a directional model's cosine, the same in built-in and users'
+     models. The code moved unchanged: every CASES model's results bit-identical.
    - **EQUIP's own dot product, `inner(a, b)`** (the owner: "I just don't like the inconsistency.
      Maybe create our own dot product function", then "Name suggestion? Inner product?", "Yes";
      src/inner.jl, exported). The ordered loop of the matrix above: `s = a[1]·b[1]; for j in 2:N;

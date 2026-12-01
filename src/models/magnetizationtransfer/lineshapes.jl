@@ -27,7 +27,7 @@
 #
 #   g(Δ) = T2·G(x),   x = 2π·|Δ|·T2,   G(x) = √(2/π) ∫₀¹ exp(−2x²/s²)/s du,   s = |3u² − 1|,
 #
-# so G is tabulated once (src/tables.jl), as ln(G·e^(x²/2)) against ln x (close to a line at both
+# so G is tabulated once (src/numerics/tables.jl), as ln(G·e^(x²/2)) against ln x (close to a line at both
 # ends: G grows as ln(1/x) at small x and falls as e^(−x²/2)/x² at large x), with its first two
 # derivatives, at spacing 0.01 from x = e^(−14) ≈ 8e-7 to e^(3.5) ≈ 33: from 13 Hz at T2 = 10 µs,
 # to G ≈ 1e-237 (no saturation). Within 1e-13 of the quadrature, its first derivative 6e-12 and

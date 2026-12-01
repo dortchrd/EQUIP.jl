@@ -38,6 +38,9 @@ The choices everything else follows from (reasons in design.md, "Fitting pipelin
 ## The layers, in the order a call goes through them
 
 ```
+numerics/ duals.jl: _plain      inner.jl: inner      tables.jl: quintic Hermite and Chebyshev tables
+          matrixexp.jl: _Affine pairs, _exp2x2, _expaffine (the MT operators' exponentials)
+  │
 models/   a model: its acquisition (a struct), parameters(m) (roles, starts, bounds), signal!(out, m, p)
   │
 fit/      setup.jl: roles + keywords → FitSpec      cache.jl: init → FitCache
@@ -82,10 +85,10 @@ delta method), `fromderived` (`nominal(m; MPF = 0.12)`). `signal(m, θ)`, `resol
 `defaults` are built on these. A model in one step: `@mrimodel` (src/models/macro.jl, from a
 function of one observation); as a file to edit: `newmodel` (src/models/template.jl).
 
-Shared pieces a model may use: `inner(a, b)` (src/inner.jl, every dot product); `_QuinticTable`
-(src/tables.jl, a function of one variable tabulated with its first two derivatives, with its
+Shared pieces a model may use: `inner(a, b)` (src/numerics/inner.jl, every dot product); `_QuinticTable`
+(src/numerics/tables.jl, a function of one variable tabulated with its first two derivatives, with its
 own dual-number rule: the super-Lorentzian's G, the Watson stick's kₗ) and Chebyshev series in a
-few variables (src/tables.jl, `_chebcoefficients`, `_chebeval`: the Graham rate's and Sled &
+few variables (src/numerics/tables.jl, `_chebcoefficients`, `_chebeval`: the Graham rate's and Sled &
 Pike's Sf tables); the diffusion
 compartments `iso`, `stick`, `zeppelin`, `powder` (src/models/diffusion/compartments.jl), their
 dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directionset`,
@@ -93,18 +96,37 @@ dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directio
 `gaussian`, `superlorentzian` (lineshapes.jl), `RFPulse`, `blockpulse`, the stock shapes
 `gaussianpulse` and `sincpulse` (qMRLab's; on 25-µs and 20-µs rasters by default, the segments
 a model plays), `inversionefficiency`, `saturationefficiency` (pulses.jl); between pulses,
-`_expm2`, the 2×2 matrix exponential in closed form, and the TR's operations as 3×3 matrices on
+`_exp2x2`, the 2×2 matrix exponential in closed form (src/numerics/matrixexp.jl), and the TR's operations as 3×3 matrices on
 (Mzf, Mzm, 1), `_relax`, `_saturate`, `_scale`, `_spoiled`, with their product's `_steadystate`
 (longitudinal.jl), so each pulsed model's TR is one product (each held as the pair (E, c) of
-[E c; 0 1], `_Affine`, its `*` the matrices' product without their constant row); through pulses, the
+[E c; 0 1], `_Affine` (src/numerics/matrixexp.jl), its `*` the matrices' product without their constant row); through pulses, the
 Bloch–McConnell generator and a pulse's map, `_twopoolgenerator` and `_pulsemap`
-(blochmcconnell.jl): each segment's exponential `_expaffine` on the same pairs, 4-D (Padé with
+(blochmcconnell.jl): each segment's exponential `_expaffine` (src/numerics/matrixexp.jl) on the same pairs, 4-D (Padé with
 Higham's shared powers, the generator's zero row never multiplied), and a symmetric pulse's map
 built from the middle out, one exponential for each mirror pair of segments (`_palindromic`; the
 stock pulses exactly symmetric). `mamtsegments(m; B0, tol)` (blochmcconnell.jl): QMTMAMT's MT
 pulse on the fewest segments within `tol` of the pulse as given (the samples averaged,
 `_resegmented`; the model rebuilt, `_withmtpulse`), for fitting. A generator that is not finite
 (an MT pulse on resonance) gives NaN, not an error.
+
+
+## Hand-written numerical tools
+
+EQUIP writes its own numerical code only where a package was measured and failed a requirement
+inside the signal (dual numbers, allocations, speed, accuracy); otherwise it uses the package
+(CLAUDE.md, Style). The general tools are in src/numerics/, each file saying which package and
+why; the algorithms stay with their pipelines. Each was compared on 2026-12-01 (docs/design.md,
+the "tried and not adopted" table):
+
+| Tool | Where | Package measured | Why ours | Benchmark |
+|---|---|---|---|---|
+| `_plain` | numerics/duals.jl | ForwardDiff's `value` | peels every layer of nested duals, not one | none needed |
+| `inner` | numerics/inner.jl | LinearAlgebra's `⋅` (StaticArrays' method) | 3× faster on duals of many partials (`⋅` calls a scalar `dot` per term and reorders with `@simd`) | bench/dot/dot.jl, bench/dot/inline.jl |
+| `_QuinticTable`, `_chebeval` | numerics/tables.jl | FastChebInterp | 8.7× faster in a fit (fixed variables kept plain); no FFTW (GPL) | bench/tables_fastchebinterp.jl |
+| `_exp2x2` | numerics/matrixexp.jl | StaticArrays' 2×2 `exp` | accurate near equal eigenvalues (StaticArrays': 3e-3 in Float32 where a fit can go) | bench/magnetizationtransfer/exp2x2_staticarrays.jl |
+| `_expaffine`, `_Affine` | numerics/matrixexp.jl | StaticArrays' 5×5 `exp`, ExponentialUtilities | 1.7-2× faster with duals; no allocations | bench/magnetizationtransfer/mamt_expu.jl |
+| the Levenberg–Marquardt solver | fit/levmar.jl | LsqFit, NonlinearSolve, FastLevenbergMarquardt | EQUIP's core (small fits, allocation-free, both precisions) | bench/solvers.jl |
+| `design`'s search (jDE + Nelder–Mead) | design/search.jl | BlackBoxOptim, Metaheuristics, CMA-ES | more reliable on constrained designs at the same speed; feasibility ranked, no penalty | bench/design/optimizers.jl |
 
 ## Built-in models
 

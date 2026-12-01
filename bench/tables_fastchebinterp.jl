@@ -1,9 +1,9 @@
 # =================================================================================================
-# EQUIP's Chebyshev tables (src/tables.jl) against FastChebInterp.jl
+# EQUIP's Chebyshev tables (src/numerics/tables.jl) against FastChebInterp.jl
 #
 #     julia --project=bench bench/tables_fastchebinterp.jl        (about a minute)
 #
-# The question (the owner, 2026-12-01): could FastChebInterp replace src/tables.jl's Chebyshev
+# The question (the owner, 2026-12-01): could FastChebInterp replace src/numerics/tables.jl's Chebyshev
 # series (about 50 lines: nodes, coefficients, Clenshaw in two and three variables)? The same
 # function, degrees and box: Graham's rate for the default excitation (QMTMAMT's), log T2m over
 # 1-50 µs by Δ over ±500 Hz, degrees 16 × 8.
@@ -17,7 +17,7 @@
 #     and its sums stay plain (the reason for that ordering, tables.jl's header)
 #   - both allocation-free
 #   - its dependencies: FFTW, whose library is GPL (v2 or later), where EQUIP is MIT
-# Kept: src/tables.jl's series.
+# Kept: src/numerics/tables.jl's series.
 # =================================================================================================
 using EQUIP, FastChebInterp, StaticArrays, ForwardDiff, BenchmarkTools, Printf, Random
 using ForwardDiff: Dual

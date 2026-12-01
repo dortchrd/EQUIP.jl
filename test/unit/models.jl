@@ -292,9 +292,9 @@ end
     # the closed-form 2×2 exponential against LinearAlgebra's: real eigenvalues, complex ones,
     # nearly equal ones (the series), and its derivative (a dual number) against central differences
     for X in ([-3.0 2.0; 0.5 -40.0], [-1.0 -2.0; 3.0 -0.5], [-2.0 1e-5; 1e-5 -2.0 + 1e-6], [-25.0 0.0; 0.0 -25.0])
-        @test EQUIP._expm2(SMatrix{2,2}(X)) ≈ exp(X) rtol = 1e-13
+        @test EQUIP._exp2x2(SMatrix{2,2}(X)) ≈ exp(X) rtol = 1e-13
     end
-    f(t) = EQUIP._expm2(SMatrix{2,2}([-3.0 2.0; 0.5 -40.0] * t))[1, 2]
+    f(t) = EQUIP._exp2x2(SMatrix{2,2}([-3.0 2.0; 0.5 -40.0] * t))[1, 2]
     @test ForwardDiff.derivative(f, 0.03) ≈ (f(0.03 + 1e-7) - f(0.03 - 1e-7)) / 2e-7 rtol = 1e-7
     # the fit's derivatives against central differences (the super-Lorentzian's table among them)
     J = jacobian(m, θ)

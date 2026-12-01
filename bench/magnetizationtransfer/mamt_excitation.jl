@@ -68,7 +68,7 @@
 using EQUIP, BenchmarkTools, Printf, StaticArrays
 using OrdinaryDiffEqTsit5: Tsit5
 using LinearAlgebra: eigvals
-using EQUIP: _pulsemap, _grahamrate, _PowerSpectrum, _expm2
+using EQUIP: _pulsemap, _grahamrate, _PowerSpectrum, _exp2x2
 
 ms(f) = (b = @benchmark $f() samples = 20 evals = 1 seconds = 10; minimum(b).time / 1e6)
 
@@ -127,7 +127,7 @@ function partstimes(ex, gp)
                 ms(() -> _pulsemap(Tsit5(), 1e-10, f, W, K, τ, Δω, rates)), maximum(abs, Go - Gs))
     end
     A = SMatrix{2,2}(-(1.2 + 3.0), 3.0, 20.0, -(1.0 + 20.0))
-    b = @benchmark _expm2($A * 0.016)
+    b = @benchmark _exp2x2($A * 0.016)
     @printf("   a free recovery (the 2×2 closed form): %.1f ns\n", minimum(b).time)
 end
 partstimes(ex, gp)

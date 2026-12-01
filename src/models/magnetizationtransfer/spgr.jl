@@ -390,7 +390,7 @@ function _SfTable(p::RFPulse, offset, B1e, tm)
     at(i, u) = _fromunit(u, _SF_LO[i], _SF_HI[i])
     t = _chebnodes(n)
     F = [_sledpikesf(p, γB1e * at(2, b), tm, offset - at(3, c), exp(at(1, a))) for a in t, b in t, c in t]
-    c = _chebcoefficients(F)                                 # (src/tables.jl)
+    c = _chebcoefficients(F)                                 # (src/numerics/tables.jl)
     # the check: Sf from all the samples at points between the nodes
     err = maximum(abs(_sfeval(c, exp(at(1, u1)), at(2, u2), at(3, u3)) - _sledpikesf(p, γB1e * at(2, u2), tm, offset - at(3, u3), exp(at(1, u1))))
                   for (u1, u2, u3) in ((0.31, -0.52, 0.77), (-0.83, 0.11, -0.29), (0.67, 0.89, -0.91), (-0.17, -0.71, 0.43),

@@ -91,7 +91,9 @@ end
 # discrete cosine sum per variable (the series then interpolates f at the nodes), read by
 # Clenshaw's recurrence, one variable inside another, the first outermost: put the variables a fit
 # holds fixed (maps, plain numbers) last, so the inner sums run in plain numbers and only the
-# outermost in dual numbers. Each user keeps its own ranges and what to do outside them.
+# outermost in dual numbers. Each user keeps its own ranges and what to do outside them. Not
+# FastChebInterp's: as accurate, but it makes every coordinate a dual number, 8.7× slower in a
+# fit, and it depends on FFTW, a GPL library (bench/tables_fastchebinterp.jl).
 
 _chebnodes(n) = [cos(π * (k + 0.5) / (n + 1)) for k in 0:n]
 _tounit(x, lo, hi) = (2 * x - lo - hi) / (hi - lo)          # [lo, hi] → [−1, 1]

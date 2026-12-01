@@ -92,8 +92,10 @@ export MRImage, readimage, writeimage, readvalues, readbvec                 # (f
 # each use models alone); io (data in, maps out) uses fit.
 
 # models: the interface every model implements, and the built-in models
-include("inner.jl")                    # inner: EQUIP's dot product, ordered and inlined
-include("tables.jl")                   # tables of a function of one variable (quintic Hermite)
+include("numerics/duals.jl")           # _plain: a number's value through its dual numbers
+include("numerics/inner.jl")           # inner: EQUIP's dot product, ordered and inlined
+include("numerics/tables.jl")          # tables: quintic Hermite (one variable), Chebyshev (a few)
+include("numerics/matrixexp.jl")       # _Affine pairs, _exp2x2, _expaffine: the MT operators' exponentials
 include("models/interface.jl")         # MRIModel, Free, Fixed, parameters, signal!, signal, nobs
 include("models/macro.jl")             # @mrimodel: a model from a function of one observation
 include("models/template.jl")          # newmodel: a model file to edit, blank or from @mrimodel
