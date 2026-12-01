@@ -126,7 +126,7 @@ the "tried and not adopted" table):
 | `_exp2x2` | numerics/matrixexp.jl | StaticArrays' 2×2 `exp` | accurate near equal eigenvalues (StaticArrays': 3e-3 in Float32 where a fit can go) | bench/magnetizationtransfer/exp2x2_staticarrays.jl |
 | `_expaffine`, `_Affine` | numerics/matrixexp.jl | StaticArrays' 5×5 `exp`, ExponentialUtilities | 1.7-2× faster with duals; no allocations | bench/magnetizationtransfer/mamt_expu.jl |
 | the Levenberg–Marquardt solver | fit/levmar.jl | LsqFit, NonlinearSolve, FastLevenbergMarquardt | EQUIP's core (small fits, allocation-free, both precisions) | bench/solvers.jl |
-| `design`'s search (jDE + Nelder–Mead) | design/search.jl | 24 configurations (BlackBoxOptim, Metaheuristics, NLopt, Optim, TikTak, QuadDIRECT) on 6 problems | under review (2026-12-01): 5 of 6 problems' bests (not the 8-point SIR); BlackBoxOptim's radius-limited DE all 6; Optim's Nelder–Mead polishes as well or better | bench/design/suite.jl, optimizers.jl, jde_variants.jl |
+| `design`'s search (jDE with local mating + Nelder–Mead) | design/search.jl | 24 configurations (BlackBoxOptim, Metaheuristics, NLopt, Optim, TikTak, QuadDIRECT) on 6 problems | with BlackBoxOptim's local mating (2026-12-01): mean hit rate 74%, 5 of 6 problems' bests (not the 8-point SIR, 1.9% above); Optim's Nelder–Mead polishes as well or better (open) | bench/design/suite.jl, mating.jl, optimizers.jl, jde_variants.jl |
 
 ## Built-in models
 

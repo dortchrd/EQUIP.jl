@@ -100,7 +100,7 @@ Each was built or prototyped and measured; the code of most is kept on the `expe
 | the 8-shell cache for NODDI | replaced by the kₗ table (NODDI 18.0 → 11.1 s a brain) | item 7 |
 | DKI in the precompile workload | its fit 20–70% slower from the package image | Performance notes |
 | MRIgeneralizedBloch.jl for MAMT | rectangular pulses only, its own derivatives, heavy dependencies | item 6 |
-| a package optimizer for `design` (24 configurations, 6 problems) | open (2026-12-01): only BlackBoxOptim's radius-limited DEs reach all six problems' bests as best of 50; `design`'s search 5 of 6, its local-mating variant 5 of 6 with the best hit rate (73%); Optim's Nelder–Mead polishes as well or better | "The plan: ProtocolDesign"; bench/design/suite.jl |
+| a package optimizer for `design` (24 configurations, 6 problems) | not adopted for now (2026-12-01): local mating, BlackBoxOptim's idea, taken into `design`'s search instead (mean hit rate 74%, 5 of 6 problems' bests; only BlackBoxOptim's radius-limited DEs reach the sixth, in 1 of 50 runs); Optim's Nelder–Mead for the polish still open | "The plan: ProtocolDesign"; bench/design/suite.jl, mating.jl |
 | FastChebInterp.jl for src/tables.jl's Chebyshev series | 8.7× slower in a fit (it makes every coordinate dual; EQUIP keeps the fixed ones plain); depends on FFTW, a GPL library | bench/tables_fastchebinterp.jl |
 | StaticArrays' 2×2 `exp` for `_exp2x2` (was `_expm2`); ExponentialUtilities for `_expaffine` | the first loses precision near equal eigenvalues (3e-3 in Float32 at a fit's corner); the second no faster than StaticArrays' 5×5 `exp` and allocates with duals | item 6 |
 | mirroring qMRLab's core (parallel vectors, settings on the model) | its vocabulary taken, not its structure: unsafe across threads | item 8 |
@@ -2920,9 +2920,15 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   (the 8-point SIR 3.4% above), mean hit rate 58%. Its variant with local mating and a crossover
   from two peaks (0.1 or 0.95): 5 of 6 (2.2% above), the best mean hit rate, 73% (MT 50 of 50
   against 19). DIRECT methods and the multistart fail where most of the space is infinite.
-  Optim's Nelder–Mead polishes as well as `design`'s or better. The same speed for all. Open, for
-  the owner: `design`'s search with local mating (our variant, then the 8-point SIR), BlackBoxOptim's
-  radius-limited DE, or both side by side; Optim's Nelder–Mead for the polish.
+  Optim's Nelder–Mead polishes as well as `design`'s or better. The same speed for all.
+  Then (the owner: "fix the crlb bug first, then add local mating"; bench/design/mating.jl): local
+  mating alone gives the variant's whole gain (mean hit rate 58% → 74%; MT 38% → 100%, T1 at 6
+  points 12% → 42%, the 8-point SIR's best of 50 3.4% → 1.9% above), the two-peaked crossover
+  nothing more: `design`'s search now draws a trial's three members from the 8 neighbors of the
+  member on the population ring (`_three_neighbors`, search.jl; any three when there are 9 or
+  fewer). Table 2's optima (4- and 5-point) still found (the design tests), the example's 0.243255
+  as before. Open: the 8-point SIR's best (BlackBoxOptim's radius-limited DEs, 1 of 50 runs);
+  Optim's Nelder–Mead for the polish.
   Found on the way, a bug: on the T2 problem two runs returned negative values, at protocols with
   three distinct echo times for four parameters. The information matrix is singular but for
   rounding, and `_crlb!` inverts it into a negative variance (−1.8e12): the design objective takes

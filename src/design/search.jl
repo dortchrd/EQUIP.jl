@@ -11,7 +11,8 @@
 # continuous acquisition values within bounds, the case differential evolution was made for
 # (Storn & Price, J Glob Optim 1997;11:341): a population, each member challenged by a trial
 # built from the scaled difference of two others, so the steps shrink as the population
-# converges. The objective has corners (the maximum over scenarios: at a minimax optimum the
+# converges; the others drawn from its neighbors on a ring (local mating), so separate parts of it
+# can settle into separate basins before the best wins. The objective has corners (the maximum over scenarios: at a minimax optimum the
 # worst ones tie) and no exact gradient with respect to the acquisition yet, so the polish
 # compares values only (Nelder–Mead). Both compare points by `_rank`: feasibility first, then
 # the objective, so constraints need no penalty weight.
@@ -119,7 +120,7 @@ end
 # -------------------------------------------------------------------------------------------------
 
 # For each member xᵢ of the population, a trial: xₐ + F(x_b − x_c) from three others (a, b, c),
-# taken for each variable with probability CR (and for one at random, so the trial differs),
+# its neighbors (below), taken for each variable with probability CR (and for one at random, so the trial differs),
 # the rest from xᵢ. The trial replaces xᵢ when it scores no worse. Each member has its own F and
 # CR, renewed at random with probability 0.1 and kept when they gave a better trial: the search
 # tunes itself. A trial outside the bounds is put back on the bound it crossed (the optima of
@@ -137,7 +138,7 @@ function _differential_evolution(d, rng, x0, NP, generations)
         for i in 1:NP
             Fi = rand(rng) < 0.1 ? 0.1 + 0.9 * rand(rng) : F[i]
             CRi = rand(rng) < 0.1 ? rand(rng) : CR[i]
-            a, b, c = _three_others(rng, NP, i)
+            a, b, c = _three_neighbors(rng, NP, i)
             jr = rand(rng, 1:D)
             @inbounds for j in 1:D
                 t = rand(rng) < CRi || j == jr ? pop[a][j] + Fi * (pop[b][j] - pop[c][j]) : pop[i][j]
@@ -154,6 +155,22 @@ function _differential_evolution(d, rng, x0, NP, generations)
     end
     i = argmin(score)
     return pop[i], score[i], n
+end
+
+# Three distinct members among i's 8 neighbors on the population ring, i − 4 … i + 4 (local mating,
+# BlackBoxOptim's radius-limited sampling): mixing travels slowly round the ring, so the population
+# keeps several basins longer. Measured (bench/design/mating.jl, six design problems, 50 runs each):
+# the runs reaching each problem's best known value, 58% → 74% on average (pulsed MT 38% → 100%,
+# T1 with TD at 6 points 12% → 42%, the others at 100% as before), the 8-point SIR's best of 50
+# 3.4% → 1.9% above its best known, at the same speed; BlackBoxOptim's other change, a crossover
+# rate from two peaks, adds nothing to it. A population of 9 or fewer has every member within
+# reach: any three others.
+function _three_neighbors(rng, NP, i)
+    NP <= 9 && return _three_others(rng, NP, i)
+    off() = (k = rand(rng, 1:8); k <= 4 ? k - 5 : k - 4)      # −4 … −1, 1 … 4
+    a = off(); b = off(); while b == a; b = off(); end
+    c = off(); while c == a || c == b; c = off(); end
+    return mod1(i + a, NP), mod1(i + b, NP), mod1(i + c, NP)
 end
 
 # Three distinct members other than i.
