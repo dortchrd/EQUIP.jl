@@ -1296,7 +1296,9 @@ r.rounded, r.rounded_value      # to the ms: 0.243312
   in WM I at Sm = 0.78. Each scenario costs 3–4 µs per evaluation: 243 (a 3⁵ grid) make one
   evaluation 0.8 ms.
 - The search: differential evolution, each trial built from a member's neighbors in the
-  population (local mating, which keeps several candidate optima in play longer), then
+  population (local mating, which keeps several candidate optima in play longer) and at times
+  given a replicate, one point's settings copied onto another (optimal protocols mostly repeat
+  a few settings; how often each member copies, it learns), then
   Nelder–Mead (Optim.jl's), from several starts on threads (repeatable with `rng`); the result rounded to the ms by a search of its own (rounding each
   value to the nearest ms can raise one of the tissues that tie at the optimum). It finds both
   Table 2 optima (4-point 0.2433, 5-point 1.6020) in seconds; docs/design.md has the

@@ -51,6 +51,15 @@
     dsh = ProtocolDesign(m4s, s4; snr = 200, acquisition = space, shared = (:TD,), scantime = st)
     @test length(dsh.lower) == 5 && dsh([m4.TI; 2.5]) == dsh(m4s)
     @test dsh(m4s) ≈ eq5(m4s, s4) rtol = 1e-12
+    # the search's copy move (search.jl): one point's settings onto another, every per-point
+    # field together (x: the TIs, then the TDs, as x4 above), so the trial has a replicate; a
+    # shared field is not copied (one value for every point)
+    pts(x) = [(x[i], x[4 + i]) for i in 1:4]
+    x8 = collect(1.0:8.0)
+    y8 = EQUIP._copypoint!(copy(x8), MersenneTwister(1), EQUIP._points(d4)...)
+    @test count(pts(y8) .!= pts(x8)) == 1 && length(unique(pts(y8))) == 3
+    y5 = EQUIP._copypoint!(collect(1.0:5.0), MersenneTwister(1), EQUIP._points(dsh)...)
+    @test y5[5] == 5 && length(unique(y5[1:4])) == 3
     # the search reaches the paper's optima (Fopt4 0.2433, Fopt5 1.6020, the GA's before
     # rounding), and the rounded protocols are no worse than Table 2's own
     r4 = design(d4; starts = 2, generations = 400, rng = MersenneTwister(1))

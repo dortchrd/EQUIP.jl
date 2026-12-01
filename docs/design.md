@@ -2976,8 +2976,15 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   round it (the owner: "test both"; bench/design/copystrategies.jl): a probability each member
   learns (0 or 25%, kept with a better trial) takes most of the gain (6-point T1 76% of runs) and
   almost none of the loss (MT 96%); half the starts copying gives the mean per run. With 8 starts
-  every strategy reaches the best on 11 of 12 problems; the 8-point SIR is reached by none. Proposed
-  to the owner: the learned probability in `design`'s search (ProtocolDesign only). Further: settings plus weights
+  every strategy reaches the best on 11 of 12 problems; the 8-point SIR is reached by none. Built
+  (the owner, 2026-12-01: "yes build the learned copy probability"): `_copypoint!` and a PC per
+  member in `_differential_evolution`, for ProtocolDesign only (an objective of your own has no
+  points and draws nothing for it: `design(f, lower, upper)` returns the same x as before).
+  Checked: the built search identical draw for draw to the benchmarked one (36 runs); `design`
+  with 8 starts, 3 seeds, the twelve problems: the best known on 11; the 8-point SIR 3.2% above it, 1.8% before
+  (copystrategies.jl's best of 8 likewise: median 3.2% with the copy move, 2.2% without; neither
+  reaches it, the copy move a point further off: its one cost); evaluations +2%; the move's own
+  lines 9 ns per trial (0.4% of a 6-point T1 evaluation, 2% of the cheapest, T2's). Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
   fit as replicates would.
