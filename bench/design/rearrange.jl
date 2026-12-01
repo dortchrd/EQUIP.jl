@@ -74,7 +74,9 @@ function rearrange(d, x, s)
             y = copy(x)
             for off in fields; y[off + j] = x[off + k]; end
             yp, sp, m = EQUIP._polish(d, y, EQUIP._rank(d, y)); n += m
-            isless(sp, sb) && (xb, sb = yp, sp)
+            if isless(sp, sb)                # (not `cond && (xb, sb = yp, sp)`: a tuple, no assignment)
+                xb, sb = yp, sp
+            end
         end
         sb[1] == 0 && sb[2] < s[2] * (1 - 1e-9) || break
         x, s = xb, sb
