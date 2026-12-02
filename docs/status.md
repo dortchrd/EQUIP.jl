@@ -11,7 +11,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 | branch | what it is |
 |---|---|
 | `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since); `design-search`, merged on 2026-12-02 (a fast-forward, the owner: "yes remove the copy move then merge"; Pkg.test 3741 and the command line's 189 locally, CI passed on 22c4f8d): the protocol search's rearrangement step, 5000 generations by default, the copy move removed (history.md); `mt-audit` and `mamt-speed`, merged on 2026-12-01 (a fast-forward, the owner: "run the full local suite then merge mamt-speed"; Pkg.test 3738 and validation 78 locally, CI passed, 87d6d94): the MT code audit, QMTMAMT fast enough to fit, src/numerics/, the crlb fix, and the protocol search's local mating, Optim's Nelder–Mead and learned copy move (history.md); and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
-| `bbo-why` | from `main` (2026-12-02): bench/design/bbo_knobs.jl, why BlackBoxOptim avoids the 8-point SIR's other arrangement (below) |
+| `bbo-why` | from `main` (2026-12-02): why BlackBoxOptim avoids the 8-point SIR's other arrangement (bench/design/bbo_knobs.jl, why8.jl, repair12.jl, ablation2.jl), and the fix built: random bound repair, 1000 generations; CI passed; waits on the owner to merge (below) |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -49,9 +49,13 @@ twelve problems (bench/design/repair12.jl): at random, every problem's best in 4
 at 1.1-2.3 times the evaluations; half and half does not fix the 8-point SIR. The ablation again
 with random repair (bench/design/ablation2.jl): the step, local mating and jDE still needed; 5000
 generations not (at 1000 every problem's best of 8 at 100%, at a third to a half of the
-evaluations). **Waits on the owner**: random repair and back to 1000 generations in `design`
-(two lines; then tests, the twelve problems through `design`, the full suite, a merge on the
-owner's word).
+evaluations). Built on `bbo-why` (the owner: "Do it"): random bound repair (`_repair`,
+search.jl) and `generations = 1000` again; checked (design.md's entry): the twelve problems'
+best on every seed, faster (the 8-point SIR 44 → 38 s), Pkg.test 3743, the command line's 189,
+CI passed (0a7e962). **Waits on the owner**: the merge into `main`. Proposed next (the owner's
+questions, 2026-12-02): a fixed default number of starts (8, not 2 per thread, so the answer is
+the same on every machine); each start's protocol in the result; the printout's agreement at
+0.01% and the rule of three ("a better optimum, if any, is found by fewer than 3/n of starts").
 
 ## In progress: MT protocol optimization
 
