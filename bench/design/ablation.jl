@@ -21,7 +21,27 @@
 #   5. at design's (800 000, about what 5000 generations use there).
 # A hit: within 1e-4 of the best known value (the best of these runs if lower).
 #
-# Measured: (see the summary printed at the end; recorded in docs/design.md)
+# Measured 2026-12-02 (1900 runs, 23 minutes on 4 threads; recorded in docs/design.md). Runs
+# reaching the best known, of 50 (mean evaluations a run):
+#                                      1. as built     2. no copy move   3. no local mating
+#     SIR 8-point                      15  (1218k)     22  (1213k)        0  (1228k)
+#     T1 IR with TD, 6-point           49   (474k)     45   (501k)       48   (467k)
+#     the other ten                    50 each         50 each           50 each
+# Local mating is still needed: without it every 8-point SIR run ends in C (47 of 50; with it 35).
+# The copy move, with the step: the 8-point SIR 15 → 22 runs without it (best of 8 94% → 99%),
+# the 6-point T1 49 → 45 (best of 8 above 99.9% either way), neither difference beyond chance
+# (z 1.45 and 1.8: different random streams, not paired); without it most problems take fewer
+# evaluations. The 8-point SIR's runs by family, polished → after the step:
+#     1. as built                      A 1  B 13  C 33  other 3   →  A 15  C 35
+#     2. without the copy move         A 0  B 22  C 26  other 2   →  A 22  C 26  other 2
+#     3. without local mating          A 0  B 0   C 14  other 36  →  C 47  other 3
+#     4. BlackBoxOptim, 80k            A 1  B 14  C 0   other 35  →  A 49  C 1     (618k)
+#     5. BlackBoxOptim, 800k           A 1  B 14  C 0   other 35  →  A 49  C 1
+# BlackBoxOptim's runs are not settled at 80k (best 8-10% above, 80 002 calls) but none is in C,
+# and the step takes 49 of 50 to the best, at half design's evaluations; at 800k it stops when
+# converged (440-660k calls in two checked runs, so 5's count, 1342k, is an upper bound) with the
+# same outcome. Not run here: BlackBoxOptim with the step on the other eleven problems (alone, at
+# 80k, it reached the 4-point SIR's best in 36% of runs, the 6-point T1's 4%, suite.jl).
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics, Serialization
 import BlackBoxOptim

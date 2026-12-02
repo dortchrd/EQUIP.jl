@@ -3031,8 +3031,23 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   s. A regression test (test/integration/design.jl): a 6-point T1 protocol that the polish leaves
   0.1% above the best with 3 points at the shortest TI, and the step moves to the best with 4.
   The full suite (Pkg.test) 3742 of 3742, the command line's 189 of 189.
-  The 35 runs in C need another start or a move between arrangements of more than one
-  point. Further: settings plus weights
+  Which features are still needed (the owner: "are we convinced all were needed or did we just
+  need to increase generations", "keep 5000 and run the ablation test"; bench/design/ablation.jl,
+  12 problems × 50 runs, each with 5000 generations, the polish and the step): local mating yes
+  (without it the 8-point SIR 0 runs of 50 reach its best, every run ending in C; the others as
+  before); the copy move unclear (without it the 8-point SIR 15 → 22 runs, best of 8 94% → 99%,
+  the 6-point T1 49 → 45, best of 8 above 99.9% either way; neither difference beyond chance, the
+  random streams not paired). And BlackBoxOptim's default (adaptive DE, radius-limited) in place
+  of the differential evolution, then the same polish and step, on the 8-point SIR: 49 of 50 runs
+  reach its best at its benchmark budget (80 000 evaluations; 618k with the polish and step, half
+  design's 1218k). Its runs are far from settled at 80k (8-10% above) but none is in C, where 70%
+  of design's end; the step does the rest. So the 35 runs in C are the differential evolution's:
+  something in BlackBoxOptim's search (its population of 50, its random bound repair, its window
+  of targets, its F and CR: walk.jl and sir8.jl could not say which) keeps its runs out of C.
+  Not yet run: BlackBoxOptim with the step on the other eleven problems (alone it was weaker
+  where optima sit on bounds: the 4-point SIR's best in 36% of runs, suite.jl), which decides
+  between an option (item 32), a portfolio of starts, or neither.
+  Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
   fit as replicates would.
