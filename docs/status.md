@@ -18,11 +18,9 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 
 Deleted by the owner (by 2026-12-02; every commit of each in `main`): `qmtode-proto`,
 `mtr-trim`, `qmt-names`, `mamt-proto`, `mtr` (also archived in `experiments`),
-`claude/peaceful-lovelace-lybjbl`, `mt-audit`, `mamt-speed`. To delete, by the owner (a session
-cannot: GitHub refused this session's delete, 403): `design-search`, merged 2026-12-02:
-`git push origin --delete design-search` (naming a branch already deleted in the same command
-makes git refuse the whole push, "failed to push some refs", so delete only what exists:
-`git ls-remote --heads origin` lists it). The owner holds every merge
+`claude/peaceful-lovelace-lybjbl`, `mt-audit`, `mamt-speed`, `design-search`. Nothing waits to be
+deleted (a session cannot delete a branch: GitHub refused this session's delete, 403; naming a
+branch already deleted makes git refuse the whole push, so `git ls-remote --heads origin` first). The owner holds every merge
 (2026-11-27: "Hold all merges until I say so"). The remote moved from dortchrd/voxelfit.jl to
 dortchrd/EQUIP.jl: old clones need `git remote set-url origin
 https://github.com/dortchrd/EQUIP.jl.git`.
