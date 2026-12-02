@@ -1,0 +1,60 @@
+# =================================================================================================
+# `design` on more threads: the time, and the same answer
+#
+#     for t in 1 4 12 32; do julia -t $t --project=bench bench/design/threads.jl; done
+#     julia --project=bench bench/design/threads.jl summary        (the table, from the runs' files)
+#
+# (OUT= sets the folder of the results files, threads_<t>.jls; bench/design by default.)
+#
+# The question (the owner, 2026-12-02: "run each on 1 4 12 and 32 threads and benchmark"): each
+# start of `design` is a task of its own (Threads.@spawn), with its own copy of the design and its
+# own random stream, so the threads change the time, never the answer. Here, with each thread
+# count:
+#   1. the twelve design problems with the default 8 starts (rng = Xoshiro(1)): the wall time of
+#      `design` and its result;
+#   2. the 4-point SIR (Dortch 2018 Table 2) with 32 starts, more starts than threads.
+# Each problem's first call compiles (a short warm-up search first, not timed). The summary
+# prints the times by thread count, the speed-up against one thread, and whether every result is
+# identical to one thread's (values and protocols).
+#
+# Threads beyond the machine's cores share them: no faster (Julia's threads are the OS's).
+#
+# Measured: (see the summary; recorded in docs/design.md)
+# =================================================================================================
+using EQUIP, Random, Printf, Serialization
+const DIR = get(ENV, "OUT", @__DIR__)
+
+if get(ARGS, 1, "") == "summary"
+    runs = sort([deserialize(joinpath(DIR, f)) for f in readdir(DIR) if startswith(f, "threads_") && endswith(f, ".jls")], by = r -> r.threads)
+    ref = runs[1]
+    @printf("%-40s", "wall time of design (s), by threads:"); foreach(r -> @printf("%10d", r.threads), runs); println()
+    for (k, row) in enumerate(ref.rows)
+        @printf("  %-38s", first(row.name, 37)); foreach(r -> @printf("%10.2f", r.rows[k].time), runs); println()
+    end
+    @printf("  %-38s", "all twelve"); foreach(r -> @printf("%10.1f", sum(x.time for x in r.rows)), runs); println()
+    @printf("  %-38s", "speed-up against 1 thread"); foreach(r -> @printf("%10.2f", sum(x.time for x in ref.rows) / sum(x.time for x in r.rows)), runs); println()
+    @printf("  %-38s", "4-point SIR, 32 starts"); foreach(r -> @printf("%10.2f", r.many.time), runs); println()
+    same(r) = all(r.rows[k].value == ref.rows[k].value && r.rows[k].x == ref.rows[k].x &&
+                  r.rows[k].rounded_value == ref.rows[k].rounded_value for k in eachindex(ref.rows)) &&
+              r.many.value == ref.many.value && r.many.x == ref.many.x
+    @printf("  %-38s", "results identical to 1 thread's"); foreach(r -> @printf("%10s", same(r) ? "yes" : "NO"), runs); println()
+    @printf("  (machine: %d cores seen by the runs)\n", ref.cores)
+    exit()
+end
+
+include(joinpath(@__DIR__, "problems.jl")); include(joinpath(@__DIR__, "heldout.jl"))
+const ALL = [PROBLEMS; HELDOUT]
+row(name, r, t) = (name = name, time = t, value = r.value, rounded_value = r.rounded_value, x = r.x)
+rows = []
+for (name, d) in ALL
+    design(d; starts = 1, generations = 3, rng = Xoshiro(0))                   # compile
+    t = @elapsed r = design(d; rng = Xoshiro(1))
+    push!(rows, row(name, r, t))
+    @printf("%2d threads  %-36s %7.2f s  value %.8g\n", Threads.nthreads(), first(name, 35), t, r.value)
+end
+name, d = ALL[1]
+t = @elapsed r = design(d; starts = 32, rng = Xoshiro(1))
+many = row(name, r, t)
+@printf("%2d threads  %-36s %7.2f s  value %.8g\n", Threads.nthreads(), "4-point SIR, 32 starts", t, r.value)
+serialize(joinpath(DIR, "threads_$(Threads.nthreads()).jls"),
+          (threads = Threads.nthreads(), cores = Sys.CPU_THREADS, rows = rows, many = many))
