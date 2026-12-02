@@ -3143,6 +3143,11 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   3.75 times with more threads than cores (8 starts on 4 threads run in two waves, cores idle while
   the second waits). Expected on more cores, not measured: 8 starts take about the slowest start's
   time; more threads than starts change nothing. To measure, the file's commands on that machine.
+  Then on the owner's computer, 12 threads (1, 4, 8, 12): every result identical again; the
+  twelve problems 3.26 times faster on 4 threads, 4.39 on 8, 4.41 on 12 (the 8-point SIR 89 → 21
+  s, Table 2's 5.8 → 1.1 s); 8 threads give all the gain for 8 starts, the time then the slowest
+  start's (about twice the mean); the 4-point SIR's 32 starts 23 → 4.6 s on 8 threads and the same
+  on 12 (the four past 8 add nothing there; perhaps slower efficiency cores, not checked).
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
