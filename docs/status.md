@@ -10,8 +10,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 
 | branch | what it is |
 |---|---|
-| `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since); `mt-audit` and `mamt-speed`, merged on 2026-12-01 (a fast-forward, the owner: "run the full local suite then merge mamt-speed"; Pkg.test 3738 and validation 78 locally, CI passed, 87d6d94): the MT code audit, QMTMAMT fast enough to fit, src/numerics/, the crlb fix, and the protocol search's local mating, Optim's Nelder–Mead and learned copy move (history.md); and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
-| `design-search` | from `main` (2026-12-01): the protocol search's rearrangement step and 5000 generations, built (src/design/search.jl), bench/design/rearrange.jl; waits on the owner to merge, below |
+| `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since); `design-search`, merged on 2026-12-02 (a fast-forward, the owner: "yes remove the copy move then merge"; Pkg.test 3741 and the command line's 189 locally): the protocol search's rearrangement step, 5000 generations by default, the copy move removed (history.md); `mt-audit` and `mamt-speed`, merged on 2026-12-01 (a fast-forward, the owner: "run the full local suite then merge mamt-speed"; Pkg.test 3738 and validation 78 locally, CI passed, 87d6d94): the MT code audit, QMTMAMT fast enough to fit, src/numerics/, the crlb fix, and the protocol search's local mating, Optim's Nelder–Mead and learned copy move (history.md); and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -22,31 +21,25 @@ commit of each in `main` since the merge (the owner chose these six): `qmtode-pr
 `mtr-trim`, `qmt-names`, `mamt-proto`, `mtr` (also archived in `experiments`),
 `claude/peaceful-lovelace-lybjbl`: `git push origin --delete qmtode-proto mtr-trim qmt-names
 mamt-proto mtr claude/peaceful-lovelace-lybjbl` (history.md). Since 2026-12-01 also `mt-audit`
-and `mamt-speed` (every commit in `main`): `git push origin --delete mt-audit mamt-speed`. The owner holds every merge
+and `mamt-speed`, since 2026-12-02 `design-search` (every commit in `main`): `git push origin --delete mt-audit mamt-speed design-search`. The owner holds every merge
 (2026-11-27: "Hold all merges until I say so"). The remote moved from dortchrd/voxelfit.jl to
 dortchrd/EQUIP.jl: old clones need `git remote set-url origin
 https://github.com/dortchrd/EQUIP.jl.git`.
 
-## In progress: the protocol search's 8-point SIR
+## Done: the protocol search's 8-point SIR (merged 2026-12-02)
 
-The 8-point SIR's best was reached by no search (design.md, "The plan: ProtocolDesign", the
-entry after the copy move; bench/design/sir8_families.jl): its local optima are replicate
-arrangements (A the best, B 1.8% above, C 3.2% above), B one point from A but every such move
-worse until the other settings shift. Tested (bench/design/rearrange.jl, 2026-12-02) and built on
-`design-search` (the owner: "build the screened step with 5000 generations"): after the polish,
-the rearrangement step (every single-point copy given a short polish, the 5 best polished fully,
-the best kept, repeated), and `generations = 5000` by default (`design`, `design(f, lower,
-upper)`, the command line). A start reaches the 8-point SIR's best 30% of the time, the best of 8
-starts 94% (before: never); `design` there about 40 s against 5 s, elsewhere at most 7 s. The
-checks and the numbers: design.md's entry (Pkg.test 3742 of 3742, the command line's 189). **Waits on the owner**: the merge into `main` (the
-change touches the command line's default, so CI before merging). The ablation (bench/design/ablation.jl,
-2026-12-02): local mating still needed; the copy move unclear (without it the 8-point SIR 15 → 22
-runs of 50, the 6-point T1 49 → 45, both within chance); BlackBoxOptim's default in place of the
-differential evolution, with the polish and step, reaches the 8-point SIR's best in 49 of 50 runs
-at half the evaluations (none of its runs ends in C). On all twelve (bench/design/bbostep.jl):
-BlackBoxOptim with the step misses where optima sit on bounds (the 4-point SIR 17 of 50 runs,
-pulsed MT 33), where design never does. The owner wants one engine, not both. **Waits on the
-owner**: which engine (recommended: design's own), whether to drop the copy move, then the merge.
+No search reached the 8-point SIR's best: its good protocols repeat a few settings, and the
+search ended with the right settings but the wrong number of points on each, a move it never
+accepts. Built and merged (design.md, "The plan: ProtocolDesign", the entries from "Why the
+8-point SIR's best is out of reach"; history.md): after the polish, the rearrangement step
+(every single-point copy given a short polish, the 5 best polished fully, the best kept,
+repeated) and up to 5000 generations; the copy move removed. A start now reaches the 8-point
+SIR's best about 44% of the time, 8 starts 99% (before: never); `design` there about 44 s
+against 5 s, the other problems at most 6 s. Decided: design's own search, not BlackBoxOptim
+(bench/design/bbostep.jl: better on the 8-point SIR, worse where optima sit on bounds, the 4-point
+SIR's best in 17 of 50 runs). Open, not urgent: the starts that still end in another arrangement
+of the 8-point SIR (half of them), which BlackBoxOptim's search avoids for reasons not found;
+BlackBoxOptim as an option, design.md item 32 (estimated 2-4 hours).
 
 ## In progress: MT protocol optimization
 

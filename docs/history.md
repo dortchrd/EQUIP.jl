@@ -9,6 +9,17 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (fast-forward, 2026-12-02, the owner: "yes remove the copy move then merge"):
+`design-search`: the protocol search's rearrangement step after the polish (`_rearrange`, the
+screened version: every single-point copy given a short polish, the 5 best polished fully),
+`generations = 5000` by default (`design`, `design(f, lower, upper)`, the command line's
+`--generations`), and the learned copy move of 2026-12-01 removed (with the step it no longer
+helped); the benchmarks behind them (bench/design/sir8_families.jl, rearrange.jl, ablation.jl,
+bbostep.jl; docs/design.md, "The plan: ProtocolDesign"). The 8-point SIR's best, reached by no
+search before, now by 8 starts 99% of the time. Checked: Pkg.test (3741 tests) and the command
+line's (189) locally, CI on the branch with the step (EQUIP, the command line, MRImages; Julia 1
+and 1.11). To delete then, the owner's to do: `design-search`.
+
 Merged into `main` (fast-forward, 2026-12-01, the owner: "run the full local suite then merge
 mamt-speed"): `mamt-speed` at 87d6d94, holding all of `mt-audit`: the MT code audit (the files in
 src/models/magnetizationtransfer/ and bench/magnetizationtransfer/, one raster rule, the TR as
