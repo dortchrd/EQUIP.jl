@@ -57,8 +57,9 @@ CI passed (0a7e962); merged into `main` (the owner: "yes merge and build it"). B
 `design-tuning` (the owner's questions, 2026-12-02; design.md's entry): 8 starts by default (not
 2 per thread: the same answer on every machine); each start's protocol in the result; the
 printout counts the starts at the best (0.01%) and states the rule of three; the internals by
-name (`tuning = (...)`). The defaults give the same results as before. **Waits on the owner**:
-the merge (after the full suite and CI: the command line's default starts changed).
+name (`tuning = (...)`). The defaults give the same results as before; Pkg.test 3752, the
+command line's 189. **Waits on the owner**: the merge (after CI on the branch: the command line's
+default starts changed). CI passed on `main` after `bbo-why`'s merge (40f623b).
 
 ## In progress: MT protocol optimization
 

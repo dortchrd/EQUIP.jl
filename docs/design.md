@@ -3122,7 +3122,7 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   `neighbors`, `convergence`, `polishiterations`, `rearrange`, `shortpolish`, `movespolished`,
   `maxrounds`; jDE's own rules not among them (the published method's). Checked: the defaults
   give the same values, evaluations and `design(f, lower, upper)` x as before on the twelve
-  problems (8 starts, 3 seeds); tests of each new path.
+  problems (8 starts, 3 seeds); tests of each new path; Pkg.test 3752, the command line's 189.
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
