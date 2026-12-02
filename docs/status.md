@@ -38,7 +38,7 @@ the rearrangement step (every single-point copy given a short polish, the 5 best
 the best kept, repeated), and `generations = 5000` by default (`design`, `design(f, lower,
 upper)`, the command line). A start reaches the 8-point SIR's best 30% of the time, the best of 8
 starts 94% (before: never); `design` there about 40 s against 5 s, elsewhere at most 7 s. The
-checks and the numbers: design.md's entry. **Waits on the owner**: the merge into `main` (the
+checks and the numbers: design.md's entry (Pkg.test 3742 of 3742, the command line's 189). **Waits on the owner**: the merge into `main` (the
 change touches the command line's default, so CI before merging). Next, if wanted: the 70% of
 starts that end in C (another start or a move of more than one point). On the roadmap: other
 optimizers for `design`, BlackBoxOptim first (design.md item 32).

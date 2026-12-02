@@ -3030,6 +3030,7 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   upper)` the same x; examples/protocol_design.jl and mtr_design.jl the same results, 15 s and 11
   s. A regression test (test/integration/design.jl): a 6-point T1 protocol that the polish leaves
   0.1% above the best with 3 points at the shortest TI, and the step moves to the best with 4.
+  The full suite (Pkg.test) 3742 of 3742, the command line's 189 of 189.
   The 35 runs in C need another start or a move between arrangements of more than one
   point. Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
