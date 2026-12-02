@@ -1,7 +1,7 @@
 # =================================================================================================
 # The rearrangement step and the generation budget, on the twelve design problems
 #
-#     julia -t 4 --project=bench bench/design/rearrange.jl        (about 20 minutes)
+#     julia -t 4 --project=bench bench/design/rearrange.jl        (95 minutes on 4 threads)
 #
 # The question (the owner, 2026-12-01: "yes run the rearrangement and budget test"): the 8-point
 # SIR's best is one point away from the arrangement most runs reach, but that move is worse until
@@ -17,10 +17,35 @@
 #     polished. Why both: the copy that leads to the best ranks 8th-13th of 56 by its raw value but
 #     1st-5th after the short polish (three protocols that miss, scratch check of 2026-12-01).
 # One differential evolution per run to 5000 generations, its best at generation 1000 kept (the
-# same draws as design's 1000: checked below), so the four strategies share their runs. 50 runs
+# same draws as design's 1000: checked below), so the eight strategies share their runs. 50 runs
 # per problem; a hit: within 1e-4 of the best known value (the best of these runs if lower).
 #
-# Measured: (see the summary printed at the end; recorded in docs/design.md)
+# Measured (2026-12-02; recorded in docs/design.md, the 8-point SIR's entry). The 8-point SIR's
+# runs end in the three families of sir8_families.jl: A the best, B 1.78% above, C 3.16% above
+# (other: not yet settled, mostly 3.2-4.3% above). Of 50 runs, and the mean evaluations per run:
+#                                     A   B   C  other  best of 8   evaluations
+#     1000 generations (design now)   0   3  13   34        0%        165k
+#       + step, all copies           13   0  36    1       91%       2112k  (12.8×)
+#       + step, 5 best raw            0   7  34    9        0%        390k
+#       + step, 5 best screened       7   0  41    2       70%        584k  (3.5×)
+#     5000 generations                1  13  33    3       15%        807k
+#       + step, all copies           15   0  35    0       94%       2526k
+#       + step, 5 best raw            1  14  35    0       15%       1081k
+#       + step, 5 best screened      15   0  35    0       94%       1218k  (7.4×)
+# Both full steps take every run near B to A, and none in C: C is a different arrangement, more
+# than one copy away. The screened step matches the full one once the runs have settled (5000),
+# at half its cost; at 1000 it takes half as many. The raw ranking does not work (the copy that
+# leads to A is not among the 5 best as copied). The other eleven problems: every strategy reaches
+# the best known on each but the 6-point T1 per run 84% (design now), 98% screened, 100% full,
+# 90% at 5000 alone; the step's cost there at most +79k evaluations (6-point T1, 0.13 s per
+# start); on the 4- and 5-point SIR every copy makes the protocol singular (Inf), so the step
+# costs 12-20 evaluations. The budget doubles or triples the evaluations where a population has
+# not converged by 1000 generations (4-point SIR 81k → 164k, pulsed MT 120k → 339k) and gains only
+# on the 8-point SIR and the 6-point T1. Time, the 8-point SIR, one start on one thread (scratch
+# timing of two runs): the search 2.3 s (1.4e-5 s per evaluation; 2.1e-5 s in Nelder–Mead), the
+# polish 0.1-1.4 s, the screened step 3-7 s, the full step 55-61 s; `design` runs two starts per
+# thread (8 on 4), so about 5 s now, 20-25 s with the screened step, 40 s with 5000 generations
+# and the screened step, 2 minutes with the full step.
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics, Serialization
 import Optim

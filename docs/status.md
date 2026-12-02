@@ -1,4 +1,4 @@
-# Where the work stands (2026-12-01)
+# Where the work stands (2026-12-02)
 
 The page to read first when coming back: the branches, the work in progress, what is next, and
 what waits on the owner. The code as it is: [architecture.md](architecture.md). The reasons and
@@ -11,6 +11,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 | branch | what it is |
 |---|---|
 | `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since); `mt-audit` and `mamt-speed`, merged on 2026-12-01 (a fast-forward, the owner: "run the full local suite then merge mamt-speed"; Pkg.test 3738 and validation 78 locally, CI passed, 87d6d94): the MT code audit, QMTMAMT fast enough to fit, src/numerics/, the crlb fix, and the protocol search's local mating, Optim's Nelder–Mead and learned copy move (history.md); and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
+| `design-search` | from `main` (2026-12-01): the protocol search's 8-point SIR, bench/design/rearrange.jl (the rearrangement step and the budget, tested; nothing in src/ yet), below |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -30,12 +31,16 @@ https://github.com/dortchrd/EQUIP.jl.git`.
 
 The 8-point SIR's best is reached by no search (design.md, "The plan: ProtocolDesign", the
 entry after the copy move; bench/design/sir8_families.jl): its local optima are replicate
-arrangements, the best one point away from the second (1.8% above), but every such move is worse
-until the other settings shift, so the search rejects it; and at 1000 generations no start has
-converged. Proposed to the owner (not run): test a rearrangement step after the polish (every
-single-point copy polished, the best kept, repeated) and a longer or adaptive budget, on the
-twelve problems, 50 runs each (about 15-20 minutes). On the roadmap: other optimizers for
-`design`, BlackBoxOptim first (design.md item 32).
+arrangements (A the best, B 1.8% above, C 3.2% above), B one copy away from A but every such move
+worse until the other settings shift. Tested on `design-search` (bench/design/rearrange.jl,
+2026-12-02, the numbers in design.md's entry): a rearrangement step after the polish (single-point
+copies polished, the best kept) takes every run near B to A, none in C. The screened version (the
+5 best copies after a short polish) equals the full one at 5000 generations at half its cost
+(best of 8 starts 94% against 0% now; `design` on the 8-point SIR about 40 s against 5 s), and at
+1000 generations reaches 70% (20-25 s); the full step at 1000 91% (2 minutes); the 5 best by raw
+value fail. **Waits on the owner**: which version and budget to build into `design` (the step not
+yet in src/). Next after that: the runs in C (70% of them), another start or a larger move. On
+the roadmap: other optimizers for `design`, BlackBoxOptim first (design.md item 32).
 
 ## In progress: MT protocol optimization
 

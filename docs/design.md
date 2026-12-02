@@ -2997,8 +2997,24 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   every such move is worse before the other settings shift (from B, the 56 single-point copies:
   median 37% above, none better), so greedy selection rejects it; polished, 11 of the 56 beat B
   and the best is A. C → B is not one move (no copy, polished, leaves C): a longer run or another
-  start. Proposed to test (not built): a step after the polish, every single-point copy polished
-  and the best kept, repeated while it improves; and a longer or adaptive budget. Further: settings plus weights
+  start. Tested (the owner, 2026-12-01: "yes run the rearrangement and budget test", "try the
+  cheaper version too - polish only the best copies"; bench/design/rearrange.jl, 12 problems × 50
+  runs): a step after the polish, the single-point copies polished and the best kept, repeated
+  while it improves, in three versions (every copy; the 5 best as copied; the 5 best after a short
+  polish of 20·D Nelder–Mead iterations, then fully polished), at 1000 and 5000 generations. The
+  8-point SIR's runs end in A, B or C; at 5000 generations 1, 14 and 35 of 50. The full step and
+  the screened one both take every run near B to A, none in C (C is more than one copy away): 15
+  of 50 runs, best of 8 starts 94%. At 1000 generations, where the runs have not settled, the full
+  step 13 runs (91%), the screened 7 (70%), the raw ranking none (the copy that leads to A ranks
+  8th-13th as copied). Its cost on the 8-point SIR: design's evaluations 165k per start → 584k
+  screened, 2.1M full, at 1000 generations; 1.2M and 2.5M at 5000; in time, `design` (8 starts on
+  4 threads) about 5 s now, 20-25 s screened, 40 s screened at 5000, 2 minutes full. Elsewhere:
+  the 6-point T1 per run 84% → 98% screened (100% full); every other problem at 100% already,
+  the step adding at most 0.13 s per start (on the 4- and 5-point SIR every copy is singular and
+  costs nothing); the 5000-generation budget doubles or triples the work where a population has
+  not converged by 1000 (4-point SIR, pulsed MT) without gain. Not built: the owner chooses the
+  version. The 35 runs in C need another start or a move between arrangements of more than one
+  point. Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
   fit as replicates would.
