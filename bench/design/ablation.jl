@@ -46,6 +46,7 @@
 using EQUIP, Random, Printf, Statistics, Serialization
 import BlackBoxOptim
 include(joinpath(@__DIR__, "problems.jl")); include(joinpath(@__DIR__, "heldout.jl"))
+include(joinpath(@__DIR__, "copymove_fns.jl"))     # the copy move, removed from design 2026-12-02
 const ALL = [PROBLEMS; HELDOUT]
 const BEST = [0.24325512, 0.25759837, 0.0013202085, 0.0012618875, 1.2052904, 4.7343435,
               1.6020247, 0.76131628, 0.01962597, 0.10666917, 0.029002479, 0.0003317915]
@@ -60,20 +61,20 @@ function search(d, rng, NP; copies = true, mating = true)
     pop = [lo .+ rand(rng, D) .* (hi .- lo) for _ in 1:NP]
     score = [EQUIP._rank(d, x) for x in pop]
     F, CR = fill(0.5, NP), fill(0.9, NP)
-    PC = [copies ? EQUIP._drawpc(rng) : 0.0 for _ in 1:NP]
+    PC = [copies ? drawpc(rng) : 0.0 for _ in 1:NP]
     trial = zeros(D); n = NP
     for _ in 1:GENS
         for i in 1:NP
             Fi = rand(rng) < 0.1 ? 0.1 + 0.9 * rand(rng) : F[i]
             CRi = rand(rng) < 0.1 ? rand(rng) : CR[i]
-            PCi = copies && rand(rng) < 0.1 ? EQUIP._drawpc(rng) : PC[i]
+            PCi = copies && rand(rng) < 0.1 ? drawpc(rng) : PC[i]
             a, b, c = mating ? EQUIP._three_neighbors(rng, NP, i) : EQUIP._three_others(rng, NP, i)
             jr = rand(rng, 1:D)
             for j in 1:D
                 t = rand(rng) < CRi || j == jr ? pop[a][j] + Fi * (pop[b][j] - pop[c][j]) : pop[i][j]
                 trial[j] = clamp(t, lo[j], hi[j])
             end
-            copies && rand(rng) < PCi && EQUIP._copypoint!(trial, rng, N, fields)
+            copies && rand(rng) < PCi && copypoint!(trial, rng, N, fields)
             st = EQUIP._rank(d, trial); n += 1
             if !isless(score[i], st)
                 pop[i] .= trial; score[i], F[i], CR[i], PC[i] = st, Fi, CRi, PCi
@@ -106,12 +107,13 @@ function finish(d, (x, s, n))
     return (value(sp), value(sr), n + m + k)
 end
 
-# check: the version with every feature is design's own search, draw for draw
+# check: the version without the copy move is design's own search, draw for draw (when run,
+# 2026-12-02, the version with every feature was; the copy move has since been removed)
 let (name, d) = ALL[4], D = length(d.lower)
-    x1, s1, _ = search(copy(d), Xoshiro(7), 10D)
+    x1, s1, _ = search(copy(d), Xoshiro(7), 10D; copies = false)
     x2, s2, _ = EQUIP._differential_evolution(copy(d), Xoshiro(7), nothing, 10D, GENS)
-    @assert x1 == x2 && s1 == s2 "the search with every feature differs from design's"
-    println("check: the search with every feature is design's own, draw for draw")
+    @assert x1 == x2 && s1 == s2 "the search without the copy move differs from design's"
+    println("check: the search without the copy move is design's own, draw for draw")
 end
 
 const CONFIGS = ["1. design as built", "2. without the copy move", "3. without local mating",

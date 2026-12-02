@@ -20,7 +20,8 @@
 # The learned probability takes most of copying's gain on the 6-point T1 and almost none of its
 # loss on MT (48 of 50); with 8 starts the strategies tie on 11 of 12 problems; the 8-point SIR
 # unsolved by any. Built into design's search (2026-12-01, the owner's word): src/design/search.jl,
-# `_copypoint!`; its `_differential_evolution` is :learned here, draw for draw.
+# `_copypoint!`; its `_differential_evolution` is :learned here, draw for draw. Removed
+# 2026-12-02 (ablation.jl: with the rearrangement step it no longer helped).
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics
 include(joinpath(@__DIR__, "problems.jl")); include(joinpath(@__DIR__, "heldout.jl"))   # bench/design/

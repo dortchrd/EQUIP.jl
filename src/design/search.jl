@@ -16,9 +16,8 @@
 # built from the scaled difference of two others, so the steps shrink as the population
 # converges; the others drawn from its neighbors on a ring (local mating), so separate parts of it
 # can settle into separate basins before the best wins. Optimal protocols repeat measurements
-# (about one setting per free parameter, the rest replicates), which differences of continuous
-# values reach only by chance, so a trial may also copy one point's settings onto another (the
-# copy move, below). The objective has corners (the maximum over scenarios: at a minimax optimum the
+# (about one setting per free parameter, the rest replicates), and how many points sit on each
+# setting is what the rearrangement step settles (below). The objective has corners (the maximum over scenarios: at a minimax optimum the
 # worst ones tie) and no exact gradient with respect to the acquisition yet, so the polish
 # compares values only (Nelder–Mead, Optim's). Points are compared by `_rank`: feasibility first,
 # then the objective, so constraints need no penalty weight (the polish keeps that rule: `_polish`).
@@ -137,9 +136,7 @@ end
 # the rest from xᵢ. The trial replaces xᵢ when it scores no worse. Each member has its own F and
 # CR, renewed at random with probability 0.1 and kept when they gave a better trial: the search
 # tunes itself. A trial outside the bounds is put back on the bound it crossed (the optima of
-# SIR schemes sit on bounds: TI = 10 ms, TD = 10 ms). Then, with the member's own probability
-# PC (the copy move, below; learned as F and CR are), one point of the trial is made a replicate
-# of another.
+# SIR schemes sit on bounds: TI = 10 ms, TD = 10 ms).
 function _differential_evolution(d, rng, x0, NP, generations)
     lo, hi = d.lower, d.upper
     D = length(lo)
@@ -147,28 +144,23 @@ function _differential_evolution(d, rng, x0, NP, generations)
     x0 === nothing || (pop[1] = copy(x0))
     score = [_rank(d, x) for x in pop]
     F, CR = fill(0.5, NP), fill(0.9, NP)
-    N, fields = _points(d)
-    copies = N > 1 && !isempty(fields)     # else no draws for it: the search as before
-    PC = [copies ? _drawpc(rng) : 0.0 for _ in 1:NP]
     trial = zeros(D)
     n = NP
     for _ in 1:generations
         for i in 1:NP
             Fi = rand(rng) < 0.1 ? 0.1 + 0.9 * rand(rng) : F[i]
             CRi = rand(rng) < 0.1 ? rand(rng) : CR[i]
-            PCi = copies && rand(rng) < 0.1 ? _drawpc(rng) : PC[i]
             a, b, c = _three_neighbors(rng, NP, i)
             jr = rand(rng, 1:D)
             @inbounds for j in 1:D
                 t = rand(rng) < CRi || j == jr ? pop[a][j] + Fi * (pop[b][j] - pop[c][j]) : pop[i][j]
                 trial[j] = clamp(t, lo[j], hi[j])
             end
-            copies && rand(rng) < PCi && _copypoint!(trial, rng, N, fields)
             st = _rank(d, trial)
             n += 1
             if !isless(score[i], st)             # no worse: feasibility first, then the value
                 pop[i] .= trial
-                score[i], F[i], CR[i], PC[i] = st, Fi, CRi, PCi
+                score[i], F[i], CR[i] = st, Fi, CRi
             end
         end
         _converged(score) && break
@@ -201,28 +193,14 @@ function _three_others(rng, NP, i)
     return a, b, c
 end
 
-# The copy move: point k's settings (every field that has one value per point) copied onto
-# point j ≠ k, so the trial measures setting k twice. Optimal protocols are mostly replicates (an
-# optimal design for p parameters at one truth needs at most p(p + 1)/2 distinct settings,
-# Carathéodory's bound, often just p; Pukelsheim, Optimal Design of Experiments, Wiley 1993), and
-# a difference of continuous values lands on an existing setting only by chance. How often to copy depends on the problem, so each member learns it as F and
-# CR: PC is 0 or 0.25, renewed at random with probability 0.1 and kept with a better trial. A
-# fixed probability could not do both (bench/design/copymove.jl: the 6-point T1 with TD, whose
-# optimum repeats measurements, reached its best in 48% of runs without copying and 82% at 0.25,
-# pulsed MT, whose optimum does not, 100% → 70%); learned (copystrategies.jl, 50 runs on twelve
-# problems): 76% and 96%, the others as before. A shared field (one value for every point) is
-# not copied; an objective of your own (`design(f, lower, upper)`) has no points, and no copy.
+# The points of a protocol, for the rearrangement step: their number N and the offsets of the
+# fields that have one value per point (point i of a field at x[off + i]); a shared field (one
+# value for every point) is not a point's own, and an objective of your own (`design(f, lower,
+# upper)`) has no points. (Until 2026-12-02 the search also had a copy move, a trial's point made
+# a replicate of another with a probability each member learned, bench/design/copystrategies.jl;
+# with the rearrangement step it no longer helped and was removed: docs/design.md, the ablation.)
 _points(d::ProtocolDesign{N}) where {N} = (N, [d.offsets[k] for k in eachindex(d.offsets) if !d.shared[k]])
 _points(::VectorObjective) = (1, Int[])
-_drawpc(rng) = rand(rng) < 0.5 ? 0.0 : 0.25
-function _copypoint!(x, rng, N, fields)
-    k = rand(rng, 1:N)
-    j = rand(rng, 1:N); while j == k; j = rand(rng, 1:N); end
-    for off in fields                    # field blocks: point i of the field at x[off + i]
-        x[off + j] = x[off + k]
-    end
-    return x
-end
 
 # Converged: every member feasible and their values within 1e-6 of the best (relative).
 function _converged(score)
@@ -269,7 +247,7 @@ end
 # worse until the other settings shift (its 56 single-point copies: median 37% above, none
 # better), so differential evolution, which keeps only a better trial, does not make the move once
 # its population has settled, and Nelder–Mead cannot (it moves values, not points). The step makes
-# it: every single-point copy (point k's settings onto point j, as the copy move does), each given
+# it: every single-point copy (point k's settings onto point j, every field of the point), each given
 # a short polish (20·D iterations, about 600 evaluations at D = 16) so the other settings can
 # start to shift; the 5 best of them polished fully (200·D, about 5000); the best kept if it
 # improves (relative 1e-9), and again from there, at most 10 rounds. Why the short polish first:
@@ -279,7 +257,8 @@ end
 # Measured (bench/design/rearrange.jl, 12 problems × 50 runs, 5000 generations): the 8-point
 # SIR's runs reaching its best 1 → 15 of 50 (best of 8 starts 15% → 94%; the other 35 end in an
 # arrangement more than one point away); the 6-point T1 with TD 90% → 98%; the others at 100%,
-# the step adding at most 0.13 s a start. A copy that makes the protocol singular scores Inf and
+# the step adding at most 0.13 s a start. That with the copy move, since removed; without it
+# (ablation.jl): the 8-point SIR 22 of 50 (best of 8 99%), the 6-point T1 45, the others 50. A copy that makes the protocol singular scores Inf and
 # is passed over at once (`_polish`: on the 4- and 5-point SIR every copy is), and an objective
 # of your own (`design(f, lower, upper)`) has no points, and no step.
 function _rearrange(d, x, s)

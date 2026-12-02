@@ -53,6 +53,7 @@
 using EQUIP, Random, Printf, Statistics, Serialization
 import Optim
 include(joinpath(@__DIR__, "problems.jl")); include(joinpath(@__DIR__, "heldout.jl"))
+include(joinpath(@__DIR__, "copymove_fns.jl"))     # the copy move, removed from design 2026-12-02
 const ALL = [PROBLEMS; HELDOUT]
 const BEST = [0.24325512, 0.25759856, 0.0013202085, 0.0012618875, 1.2052904, 4.7343435,
               1.602025, 0.7613163, 0.01962597, 0.1066692, 0.02900248, 0.0003317915]
@@ -66,21 +67,21 @@ function search(d, rng, NP)
     pop = [lo .+ rand(rng, D) .* (hi .- lo) for _ in 1:NP]
     score = [EQUIP._rank(d, x) for x in pop]
     F, CR = fill(0.5, NP), fill(0.9, NP)
-    PC = [copies ? EQUIP._drawpc(rng) : 0.0 for _ in 1:NP]
+    PC = [copies ? drawpc(rng) : 0.0 for _ in 1:NP]
     trial = zeros(D); n = NP
     snap = nothing
     for gen in 1:LONG
         for i in 1:NP
             Fi = rand(rng) < 0.1 ? 0.1 + 0.9 * rand(rng) : F[i]
             CRi = rand(rng) < 0.1 ? rand(rng) : CR[i]
-            PCi = copies && rand(rng) < 0.1 ? EQUIP._drawpc(rng) : PC[i]
+            PCi = copies && rand(rng) < 0.1 ? drawpc(rng) : PC[i]
             a, b, c = EQUIP._three_neighbors(rng, NP, i)
             jr = rand(rng, 1:D)
             for j in 1:D
                 t = rand(rng) < CRi || j == jr ? pop[a][j] + Fi * (pop[b][j] - pop[c][j]) : pop[i][j]
                 trial[j] = clamp(t, lo[j], hi[j])
             end
-            copies && rand(rng) < PCi && EQUIP._copypoint!(trial, rng, N, fields)
+            copies && rand(rng) < PCi && copypoint!(trial, rng, N, fields)
             st = EQUIP._rank(d, trial); n += 1
             if !isless(score[i], st); pop[i] .= trial; score[i], F[i], CR[i], PC[i] = st, Fi, CRi, PCi; end
         end
@@ -141,13 +142,8 @@ end
 
 value(s) = s[1] > 0 ? Inf : s[2]
 
-# check: the snapshot at SHORT is design's _differential_evolution at SHORT, draw for draw
-let (name, d) = ALL[2], D = length(d.lower)
-    snap, _ = search(d, Xoshiro(7), 10D)
-    x, s, _ = EQUIP._differential_evolution(d, Xoshiro(7), nothing, 10D, SHORT)
-    @assert snap[1] == x && snap[2] == s "the snapshot differs from design's search"
-    println("check: the generation-$SHORT snapshot is design's search, draw for draw")
-end
+# (checked when run, 2026-12-02: the snapshot at SHORT was design's _differential_evolution at SHORT,
+# draw for draw; design's search has since lost the copy move, so the check is no longer run)
 
 const MODES = (:all, :raw, :screen)
 const STRATS = ["1000 generations (design now)", "1000 + step, all copies", "1000 + step, 5 best raw", "1000 + step, 5 best screened",

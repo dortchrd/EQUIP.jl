@@ -51,15 +51,10 @@
     dsh = ProtocolDesign(m4s, s4; snr = 200, acquisition = space, shared = (:TD,), scantime = st)
     @test length(dsh.lower) == 5 && dsh([m4.TI; 2.5]) == dsh(m4s)
     @test dsh(m4s) ≈ eq5(m4s, s4) rtol = 1e-12
-    # the search's copy move (search.jl): one point's settings onto another, every per-point
-    # field together (x: the TIs, then the TDs, as x4 above), so the trial has a replicate; a
-    # shared field is not copied (one value for every point)
-    pts(x) = [(x[i], x[4 + i]) for i in 1:4]
-    x8 = collect(1.0:8.0)
-    y8 = EQUIP._copypoint!(copy(x8), MersenneTwister(1), EQUIP._points(d4)...)
-    @test count(pts(y8) .!= pts(x8)) == 1 && length(unique(pts(y8))) == 3
-    y5 = EQUIP._copypoint!(collect(1.0:5.0), MersenneTwister(1), EQUIP._points(dsh)...)
-    @test y5[5] == 5 && length(unique(y5[1:4])) == 3
+    # the points the rearrangement step moves (search.jl's `_points`): 4 points, the TIs at x[1:4]
+    # and the TDs at x[5:8] (offsets 0 and 4, as x4 above); a shared field (one value for every
+    # point) is no point's own, so a move leaves it
+    @test EQUIP._points(d4) == (4, [0, 4]) && EQUIP._points(dsh) == (4, [0])
     # the rearrangement step (search.jl): T1 by inversion recovery with a TD per point (Li et al.,
     # MRM 2010), 6 points, T1 0.6-2 s. This protocol, polished, has 3 points at the shortest TI
     # (0.01 s) and 2 near 0.9 s (TD 5 s), 0.1% above the best known, which has 4 and 1 (0.0012618875:

@@ -24,6 +24,7 @@
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics
 include(joinpath(@__DIR__, "problems.jl"))
+include(joinpath(@__DIR__, "copymove_fns.jl"))     # the copy move, removed from design 2026-12-02
 const BEST8 = 0.25759856
 name, d0 = PROBLEMS[2]
 D = length(d0.lower); N = 8
@@ -34,21 +35,21 @@ function search(d, rng, NP, generations; mode = :learned)
     pop = [lo .+ rand(rng, D) .* (hi .- lo) for _ in 1:NP]
     score = [EQUIP._rank(d, x) for x in pop]
     F, CR = fill(0.5, NP), fill(0.9, NP); trial = zeros(D)
-    PC = mode === :learned ? [EQUIP._drawpc(rng) for _ in 1:NP] : fill(0.25, NP)
+    PC = mode === :learned ? [drawpc(rng) for _ in 1:NP] : fill(0.25, NP)
     g = 0
     for gen in 1:generations
         g = gen
         for i in 1:NP
             Fi = rand(rng) < 0.1 ? 0.1 + 0.9 * rand(rng) : F[i]
             CRi = rand(rng) < 0.1 ? rand(rng) : CR[i]
-            PCi = mode === :learned && rand(rng) < 0.1 ? EQUIP._drawpc(rng) : PC[i]
+            PCi = mode === :learned && rand(rng) < 0.1 ? drawpc(rng) : PC[i]
             a, b, c = EQUIP._three_neighbors(rng, NP, i)
             jr = rand(rng, 1:D)
             for j in 1:D
                 t = rand(rng) < CRi || j == jr ? pop[a][j] + Fi * (pop[b][j] - pop[c][j]) : pop[i][j]
                 trial[j] = clamp(t, lo[j], hi[j])
             end
-            rand(rng) < PCi && EQUIP._copypoint!(trial, rng, N, fields)
+            rand(rng) < PCi && copypoint!(trial, rng, N, fields)
             st = EQUIP._rank(d, trial)
             if !isless(score[i], st); pop[i] .= trial; score[i], F[i], CR[i], PC[i] = st, Fi, CRi, PCi; end
         end
