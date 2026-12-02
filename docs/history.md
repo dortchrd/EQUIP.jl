@@ -9,6 +9,14 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (fast-forward, 2026-12-02, the owner: "merge when CI passes"): `design-tuning`:
+`design`'s `tuning` keyword (the search's internals by name, defaults in `_TUNING`, search.jl),
+`starts = 8` by default (not 2 per thread: the same answer on every machine), each start's
+protocol in the result (`startprotocols`), and the printout's count of starts at the best
+(within 0.01%) with the rule of three. The defaults give the same results as before. Checked:
+Pkg.test (3752 tests) and the command line's (189) locally, CI on the branch (d1d99bc). To delete
+then, the owner's to do: `design-tuning`.
+
 Merged into `main` (fast-forward, 2026-12-02, the owner: "yes merge and build it"): `bbo-why`:
 why BlackBoxOptim's search reached the 8-point SIR's best where design's did not, and the fix:
 its random bound repair (a value past a bound put back at random inside, `_repair`), found by

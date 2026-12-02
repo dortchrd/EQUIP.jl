@@ -10,8 +10,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 
 | branch | what it is |
 |---|---|
-| `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since); `bbo-why`, merged on 2026-12-02 (a fast-forward, the owner: "yes merge and build it"; Pkg.test 3743 and the command line's 189 locally, CI passed on the branch, 0a7e962): the protocol search's random bound repair and 1000 generations again, the benchmarks that found it (history.md); `design-search`, merged on 2026-12-02 (a fast-forward, the owner: "yes remove the copy move then merge"; Pkg.test 3741 and the command line's 189 locally, CI passed on 22c4f8d): the protocol search's rearrangement step, 5000 generations by default, the copy move removed (history.md); `mt-audit` and `mamt-speed`, merged on 2026-12-01 (a fast-forward, the owner: "run the full local suite then merge mamt-speed"; Pkg.test 3738 and validation 78 locally, CI passed, 87d6d94): the MT code audit, QMTMAMT fast enough to fit, src/numerics/, the crlb fix, and the protocol search's local mating, Optim's Nelder–Mead and learned copy move (history.md); and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
-| `design-tuning` | from `main` (2026-12-02): `design`'s `tuning` keyword, 8 starts by default, each start's protocol, the rule-of-three printout (below) |
+| `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since); `design-tuning`, merged on 2026-12-02 (a fast-forward, the owner: "merge when CI passes"; Pkg.test 3752 and the command line's 189 locally, CI passed on the branch, d1d99bc): `design`'s `tuning` keyword, 8 starts by default, each start's protocol, the rule-of-three printout (history.md); `bbo-why`, merged on 2026-12-02 (a fast-forward, the owner: "yes merge and build it"; Pkg.test 3743 and the command line's 189 locally, CI passed on the branch, 0a7e962): the protocol search's random bound repair and 1000 generations again, the benchmarks that found it (history.md); `design-search`, merged on 2026-12-02 (a fast-forward, the owner: "yes remove the copy move then merge"; Pkg.test 3741 and the command line's 189 locally, CI passed on 22c4f8d): the protocol search's rearrangement step, 5000 generations by default, the copy move removed (history.md); `mt-audit` and `mamt-speed`, merged on 2026-12-01 (a fast-forward, the owner: "run the full local suite then merge mamt-speed"; Pkg.test 3738 and validation 78 locally, CI passed, 87d6d94): the MT code audit, QMTMAMT fast enough to fit, src/numerics/, the crlb fix, and the protocol search's local mating, Optim's Nelder–Mead and learned copy move (history.md); and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -20,7 +19,8 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 Deleted by the owner (by 2026-12-02; every commit of each in `main`): `qmtode-proto`,
 `mtr-trim`, `qmt-names`, `mamt-proto`, `mtr` (also archived in `experiments`),
 `claude/peaceful-lovelace-lybjbl`, `mt-audit`, `mamt-speed`, `design-search`. To delete, by the
-owner: `bbo-why`, merged 2026-12-02 (`git push origin --delete bbo-why`). Otherwise nothing waits to be
+owner: `bbo-why` and `design-tuning`, merged 2026-12-02 (`git push origin --delete bbo-why
+design-tuning`). Otherwise nothing waits to be
 deleted (a session cannot delete a branch: GitHub refused this session's delete, 403; naming a
 branch already deleted makes git refuse the whole push, so `git ls-remote --heads origin` first). The owner holds every merge
 (2026-11-27: "Hold all merges until I say so"). The remote moved from dortchrd/voxelfit.jl to
@@ -58,8 +58,8 @@ CI passed (0a7e962); merged into `main` (the owner: "yes merge and build it"). B
 2 per thread: the same answer on every machine); each start's protocol in the result; the
 printout counts the starts at the best (0.01%) and states the rule of three; the internals by
 name (`tuning = (...)`). The defaults give the same results as before; Pkg.test 3752, the
-command line's 189. **Waits on the owner**: the merge (after CI on the branch: the command line's
-default starts changed). CI passed on `main` after `bbo-why`'s merge (40f623b).
+command line's 189; CI passed on the branch (d1d99bc); merged into `main` (the owner: "merge when
+CI passes"). CI passed on `main` after `bbo-why`'s merge (40f623b).
 
 ## In progress: MT protocol optimization
 
