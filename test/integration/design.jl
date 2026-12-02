@@ -55,6 +55,13 @@
     # and the TDs at x[5:8] (offsets 0 and 4, as x4 above); a shared field (one value for every
     # point) is no point's own, so a move leaves it
     @test EQUIP._points(d4) == (4, [0, 4]) && EQUIP._points(dsh) == (4, [0])
+    # the search's bound repair (search.jl's `_repair`): a trial value past a bound put back at
+    # random between that bound and the challenged member's own value (0.3 here), not on the bound
+    # (on the bound, the 8-point SIR's runs settled where they should not: bench/design/why8.jl)
+    rr = MersenneTwister(1)
+    below, above = [EQUIP._repair(-1.0, 0.0, 1.0, 0.3, rr) for _ in 1:100], [EQUIP._repair(2.0, 0.0, 1.0, 0.3, rr) for _ in 1:100]
+    @test all(v -> 0 <= v <= 0.3, below) && all(v -> 0.3 <= v <= 1, above) && length(unique(below)) == 100
+    @test EQUIP._repair(0.7, 0.0, 1.0, 0.3, rr) == 0.7
     # the rearrangement step (search.jl): T1 by inversion recovery with a TD per point (Li et al.,
     # MRM 2010), 6 points, T1 0.6-2 s. This protocol, polished, has 3 points at the shortest TI
     # (0.01 s) and 2 near 0.9 s (TD 5 s), 0.1% above the best known, which has 4 and 1 (0.0012618875:

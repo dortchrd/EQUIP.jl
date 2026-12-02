@@ -53,7 +53,7 @@ end
 
 """
     design(d::ProtocolDesign; starts = 2 * Threads.nthreads(), rng, popsize,
-           generations = 5000, polish = true, round = 0.001) -> DesignResult
+           generations = 1000, polish = true, round = 0.001) -> DesignResult
     design(m, scenarios; snr, acquisition, scantime, ..., starts, rng, ...) -> DesignResult
 
 Search the protocol that minimizes the objective `d` ([`ProtocolDesign`](@ref)) within its
@@ -68,8 +68,7 @@ line's `equip design`.)
 - `rng`: the random number generator; one number is drawn from it per start (that start's
   seed), so `MersenneTwister(1)` (from Random) repeats a search exactly, threads or not.
 - `popsize`: the population of each start (default 10 per variable); `generations`: at most
-  this many, fewer when the population has converged (its values within 1e-6 of each other;
-  most problems converge within 1000 or 2000, the 8-point SIR not by 5000).
+  this many, fewer when the population has converged (its values within 1e-6 of each other).
 - `polish`: Nelder–Mead after differential evolution, then the rearrangement step: one point
   moved onto another point's settings, the protocol polished again and kept when better.
   Optimal protocols repeat a few settings, and a search can end with the right settings but the
@@ -84,7 +83,7 @@ r.rounded, r.rounded_value     # rounded to the ms
 """
 function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 2 * Threads.nthreads(),
                 rng::AbstractRNG = Random.default_rng(),
-                popsize::Integer = 10 * length(d.lower), generations::Integer = 5000,
+                popsize::Integer = 10 * length(d.lower), generations::Integer = 1000,
                 polish::Bool = true, round = _defaultround(d))
     starts >= 1 || throw(ArgumentError("`starts` must be at least 1"))
     popsize >= 4 || throw(ArgumentError("`popsize` must be at least 4 (a trial uses three others)"))
@@ -107,7 +106,7 @@ end
 # In one call: the objective (ProtocolDesign's keywords), then the search (its own).
 function design(m::MRIModel, scenarios; starts::Integer = 2 * Threads.nthreads(),
                 rng::AbstractRNG = Random.default_rng(), popsize = nothing,
-                generations::Integer = 5000, polish::Bool = true, round = 0.001, kwargs...)
+                generations::Integer = 1000, polish::Bool = true, round = 0.001, kwargs...)
     d = ProtocolDesign(m, scenarios; kwargs...)
     return design(d; starts, rng, popsize = something(popsize, 10 * length(d.lower)),
                   generations, polish, round)
@@ -135,8 +134,7 @@ end
 # its neighbors (below), taken for each variable with probability CR (and for one at random, so the trial differs),
 # the rest from xᵢ. The trial replaces xᵢ when it scores no worse. Each member has its own F and
 # CR, renewed at random with probability 0.1 and kept when they gave a better trial: the search
-# tunes itself. A trial outside the bounds is put back on the bound it crossed (the optima of
-# SIR schemes sit on bounds: TI = 10 ms, TD = 10 ms).
+# tunes itself. A trial value outside the bounds is put back inside (`_repair`, below).
 function _differential_evolution(d, rng, x0, NP, generations)
     lo, hi = d.lower, d.upper
     D = length(lo)
@@ -154,7 +152,7 @@ function _differential_evolution(d, rng, x0, NP, generations)
             jr = rand(rng, 1:D)
             @inbounds for j in 1:D
                 t = rand(rng) < CRi || j == jr ? pop[a][j] + Fi * (pop[b][j] - pop[c][j]) : pop[i][j]
-                trial[j] = clamp(t, lo[j], hi[j])
+                trial[j] = _repair(t, lo[j], hi[j], pop[i][j], rng)
             end
             st = _rank(d, trial)
             n += 1
@@ -168,6 +166,16 @@ function _differential_evolution(d, rng, x0, NP, generations)
     i = argmin(score)
     return pop[i], score[i], n
 end
+
+# A trial value t past a bound, put back at random between that bound and the challenged member's
+# own value (BlackBoxOptim's RandomBound), not on the bound. Placed on the bound, values that overshoot pile onto
+# the bounds' values, and the population can settle where many points sit on bounds and on a
+# constraint's edge: the 8-point SIR's runs reached its best in 22 of 50 that way, 50 of 50 at
+# random (bench/design/why8.jl, which found it among BlackBoxOptim's differences). The optima that
+# do sit on bounds (TI = 10 ms in the SIR schemes) are still reached: the population comes as
+# close as it likes, and the polish, which scores a point past a bound at the bound, lands on it
+# (bench/design/repair12.jl: every one of the twelve problems' best in 48-50 runs of 50).
+_repair(t, l, u, ref, rng) = t < l ? l + rand(rng) * (ref - l) : t > u ? u + rand(rng) * (ref - u) : t
 
 # Three distinct members among i's 8 neighbors on the population ring, i − 4 … i + 4 (local mating,
 # BlackBoxOptim's radius-limited sampling): mixing travels slowly round the ring, so the population
@@ -254,11 +262,11 @@ end
 # ranked as copied, the copy that leads to the best was 8th-13th of 56 (three runs), after the
 # short polish 1st-5th; polishing all 56 fully cost twice as much in all and, at 5000
 # generations, reached the best in no more runs.
-# Measured (bench/design/rearrange.jl, 12 problems × 50 runs, 5000 generations): the 8-point
-# SIR's runs reaching its best 1 → 15 of 50 (best of 8 starts 15% → 94%; the other 35 end in an
-# arrangement more than one point away); the 6-point T1 with TD 90% → 98%; the others at 100%,
-# the step adding at most 0.13 s a start. That with the copy move, since removed; without it
-# (ablation.jl): the 8-point SIR 22 of 50 (best of 8 99%), the 6-point T1 45, the others 50. A copy that makes the protocol singular scores Inf and
+# Measured (bench/design/rearrange.jl, 12 problems × 50 runs, 5000 generations, values placed on
+# the bounds): the 8-point SIR's runs reaching its best 1 → 15 of 50; the 6-point T1 with TD 90% →
+# 98%; the others at 100%, the step adding at most 0.13 s a start. With the bound repair at random
+# and 1000 generations, as now (bench/design/ablation2.jl): without the step the 8-point SIR 45 → 8
+# runs of 50 and the 6-point T1 48 → 10; the step is what finishes those runs. A copy that makes the protocol singular scores Inf and
 # is passed over at once (`_polish`: on the 4- and 5-point SIR every copy is), and an objective
 # of your own (`design(f, lower, upper)`) has no points, and no step.
 function _rearrange(d, x, s)

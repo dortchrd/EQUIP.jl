@@ -101,7 +101,7 @@ Each was built or prototyped and measured; the code of most is kept on the `expe
 | the 8-shell cache for NODDI | replaced by the kₗ table (NODDI 18.0 → 11.1 s a brain) | item 7 |
 | DKI in the precompile workload | its fit 20–70% slower from the package image | Performance notes |
 | MRIgeneralizedBloch.jl for MAMT | rectangular pulses only, its own derivatives, heavy dependencies | item 6 |
-| a package optimizer for `design`'s global step (24 configurations, 12 problems) | not adopted (2026-12-01): `design`'s differential evolution, with BlackBoxOptim's local mating taken into it, the most reliable on 11 of 12 problems by its bound handling; the polish is now Optim's Nelder–Mead | "The plan: ProtocolDesign"; bench/design/suite.jl, mating.jl |
+| a package optimizer for `design`'s global step (24 configurations, 12 problems) | not adopted (2026-12-01): `design`'s differential evolution, with BlackBoxOptim's local mating taken into it, the most reliable on 11 of 12 problems by its bound handling (reversed 2026-12-02: BlackBoxOptim's random bound repair taken in, with the rearrangement step and 1000 generations every problem's best in 45-50 runs of 50, bench/design/why8.jl, ablation2.jl); the polish is now Optim's Nelder–Mead | "The plan: ProtocolDesign"; bench/design/suite.jl, mating.jl |
 | FastChebInterp.jl for src/tables.jl's Chebyshev series | 8.7× slower in a fit (it makes every coordinate dual; EQUIP keeps the fixed ones plain); depends on FFTW, a GPL library | bench/tables_fastchebinterp.jl |
 | StaticArrays' 2×2 `exp` for `_exp2x2` (was `_expm2`); ExponentialUtilities for `_expaffine` | the first loses precision near equal eigenvalues (3e-3 in Float32 at a fit's corner); the second no faster than StaticArrays' 5×5 `exp` and allocates with duals | item 6 |
 | mirroring qMRLab's core (parallel vectors, settings on the model) | its vocabulary taken, not its structure: unsafe across threads | item 8 |
@@ -2932,7 +2932,7 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   population size and bound repair"; bench/design/popbound.jl): a population of 50 (mean 71%),
   its random bound repair (61-64%: the optima on bounds lost, SIR 4-point 56-78%), either repair
   at random (70-72%); none reaches the 8-point SIR's best (nearest 1.1% above, population 50 with
-  random repair). `design`'s search stays: population 10·D, a value past a bound onto it, local
+  random repair). `design`'s search stays: population 10·D, a value past a bound onto it (reversed 2026-12-02, with the rearrangement step: below, "Why BlackBoxOptim's search avoids"), local
   mating. Open: Optim's Nelder–Mead for the polish; the 8-point SIR's best, 1.9% below what the
   search finds (in Eq. 5, variance × time: about 1% in SD at the same scan time).
   Then (the owner: "what is ours doing that is special", "i think bounds handling is probably a big
@@ -3096,8 +3096,17 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   best of 8 starts 100% on every problem) at a third to a half of the evaluations (the 8-point
   SIR 1380k → 715k a run, pulsed MT 482k → 120k), fewer than `design` uses now (on the bound,
   5000: 1213k and 272k). The polish adds nothing with the step after it here, but it is the only
-  local search for an objective of your own and costs about 5k evaluations: kept. Proposed:
-  random repair and `generations = 1000` again.
+  local search for an objective of your own and costs about 5k evaluations: kept. Built (the
+  owner, 2026-12-02: "Do it", on `bbo-why`): `_repair` in `_differential_evolution` (search.jl),
+  a value past a bound put back at random between the bound and the challenged member's own value;
+  `generations = 1000` again (`design`, `design(f, lower, upper)`, the command line). Checked: the
+  built start against ablation2.jl's configuration 2, runs 1-12 of each problem: values and
+  evaluations identical; `design` end to end (8 starts, 3 seeds): the best known on all twelve,
+  the 8-point SIR on every seed, faster everywhere it was slow (the 8-point SIR 44 → 38 s,
+  pulsed MT 6.1 → 3.7 s, the 6-point T1 2.3 → 1.2 s, the 4-point SIR 3.4 → 2.5 s; kurtosis 0.2 →
+  0.3 s); `design(f, lower, upper)` the same optimum (x within 3e-6: its draws differ where a
+  trial crosses a bound); examples/protocol_design.jl 0.243255 as before, rounded 0.243311
+  (0.243312 before), 14 s; mtr_design.jl the same, 11 s. A test of `_repair`'s rule.
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the

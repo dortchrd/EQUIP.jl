@@ -1256,7 +1256,7 @@ d = ProtocolDesign(QMTSIR(; SIR_4POINT..., magnitude = false), ss; snr = 200,
 d(QMTSIR(; SIR_4POINT..., magnitude = false))   # Eq. 5 of a protocol: 0.243395 (Table 2)
 r = design(d; starts = 8, rng = MersenneTwister(1))
 r.protocol, r.value             # 0.243255 (the paper's optimum before rounding: 0.2433)
-r.rounded, r.rounded_value      # to the ms: 0.243312
+r.rounded, r.rounded_value      # to the ms: 0.243311
 ```
 
 - `d(x)`, x the varied values (the TIs, then the TDs), takes 11 µs here and allocates nothing:
@@ -1296,20 +1296,23 @@ r.rounded, r.rounded_value      # to the ms: 0.243312
   in WM I at Sm = 0.78. Each scenario costs 3–4 µs per evaluation: 243 (a 3⁵ grid) make one
   evaluation 0.8 ms.
 - The search: differential evolution, each trial built from a member's neighbors in the
-  population (local mating, which keeps several candidate optima in play longer), for at most
-  5000 generations (fewer once a start's population has converged), then Nelder–Mead
+  population (local mating, which keeps several candidate optima in play longer), a trial value
+  past a bound put back at random inside (not on the bound, where the population can pile up and
+  settle in the wrong place), for at most 1000 generations (fewer once a start's population has
+  converged), then Nelder–Mead
   (Optim.jl's), then a rearrangement step (one point moved onto another's settings and the
   protocol polished again, kept when better: optimal protocols repeat a few settings, and a
   search can end with the right settings but the wrong number of points on each), from several
   starts on threads (repeatable with `rng`); the result rounded to the ms by a search of its own
   (rounding each value to the nearest ms can raise one of the tissues that tie at the optimum).
   It finds both Table 2 optima (4-point 0.2433, 5-point 1.6020) in seconds, every start. The
-  hardest of the twelve test problems, an 8-point SIR, is found by about two starts in five
-  (best of 8: 99%): the printed result says how many starts came within 1% of the best, and when
+  hardest of the twelve test problems, an 8-point SIR, is found by about nine starts in ten
+  (bench/design/ablation2.jl): the printed result says how many starts came within 1% of the best, and when
   they disagree, more starts (`starts = 24`) settle it. docs/design.md has the comparisons: with
   simulated annealing and a genetic algorithm, with 22 configurations of Julia's optimization
   packages on six design problems (bench/design/suite.jl), and with BlackBoxOptim on twelve
-  (bench/design/bbostep.jl: better on the 8-point SIR, worse where optima sit on bounds).
+  (bench/design/bbostep.jl; its bound repair, taken into this search, is what made it better on
+  the 8-point SIR: why8.jl).
 
 ### An objective of your own: MTR's CNR efficiency
 
