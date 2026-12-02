@@ -34,7 +34,8 @@ What [`design`](@ref) returns:
 - `rounded` and `rounded_value`: the same rounded (to the ms by default for a fit's errors,
   `ProtocolDesign`; as `round` says for an objective of your own) and its objective: of the
   ways to round each value down or up, the best, since rounding each to the nearest step can
-  raise one of the scenarios that tie at the optimum
+  raise one of the scenarios that tie at the optimum; and of the starts at the best (within
+  0.01%), whose protocols differ in their last digits, the one whose rounding scores best
 - `x`: the best values as the search saw them (the varied fields one after the other)
 - `starts`: every start's best value, in order, and `startprotocols`, each start's protocol
   (sorted as `protocol`), so their spread shows how reliable the search is: the printed result
@@ -112,7 +113,8 @@ function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 8,
     results = fetch.(tasks)
     best = argmin(r -> r.score, results)
     x = best.x
-    xr, sr, nr = round === nothing ? (copy(x), best.score, 0) : _rounded(d, x, round)
+    xr, sr, nr = round === nothing ? (copy(x), best.score, 0) :
+                 _bestrounded(d, [[x]; [r.x for r in results if r !== best && _atbest(r.score, best.score)]], round)
     p, pr = _sortedprotocol(d, x), _sortedprotocol(d, xr)
     return DesignResult(p, _objective(best.score), pr, _objective(sr), x,
                         [_objective(r.score) for r in results], [_sortedprotocol(d, r.x) for r in results],
@@ -358,11 +360,38 @@ function _rearrange(d, x, s, tn = _TUNING)
     return x, s, n
 end
 
+# Starts at the best: their values within 0.01% of it (relative; the printout counts them the same
+# way), or the best itself where nothing is feasible.
+_atbest(s, b) = s == b || (s[1] == 0 && b[1] == 0 && s[2] - b[2] <= 1e-4 * abs(b[2]))
+
+# The best rounding of several protocols (the starts at the best, the best start first): each
+# rounded as `_rounded` rounds, the one that scores best kept, the first on a tie. Why: starts
+# that reach the same optimum stop at protocols that differ in the last digits, and the grid point
+# each rounds to can differ: the 4-point SIR with 8 starts rounded to 0.243311, with 50 to 0.243314,
+# its best start's protocol a little off another's (2026-12-02). The cost: one rounding per such
+# start, at most 2^D evaluations each (256 for the 4-point SIR), small beside the search.
+function _bestrounded(d, xs, round)
+    xr, sr, n = _rounded(d, xs[1], round)
+    for x in xs[2:end]
+        y, s, m = _rounded(d, x, round)
+        n += m
+        if isless(s, sr)                     # (not `cond && (xr, sr = y, s)`: a tuple, no assignment)
+            xr, sr = y, s
+        end
+    end
+    return xr, sr, n
+end
+
 # The values rounded to `step` (the ms): of the ways to round each one down or up, the one that
 # scores best (all 2^D of them up to D = 12 variables), then single steps up or down while one
 # improves. Why not the nearest step: at a minimax optimum the worst scenarios tie, and rounding
 # each value to the nearest ms can raise one of them (4-point SIR: WM I and the lesion tie, and
-# the nearest ms raised the maximum by 0.3%, past Table 2's own rounded scheme).
+# the nearest ms raised the maximum by 0.3%, past Table 2's own rounded scheme). The single steps
+# only finish the rounding: a step counts when it improves by 1e-9 (relative) or more, and at most
+# 100 passes are made. Without both, where a step is fine for its value (0.001 Hz on a pulsed-MT
+# offset of kHz, the default step meant for times in s), the steps crawled: each "improved" by
+# about 1e-12, and one start's rounding took 400 000 evaluations, from an unconverged protocol
+# (5 generations) longer than ten minutes (2026-12-02).
 function _rounded(d, x, round)
     lo, hi = d.lower, d.upper
     steps = _roundsteps(d, round)
@@ -387,15 +416,16 @@ function _rounded(d, x, round)
             end
         end
     end
-    improved = true
-    while improved
-        improved = false
+    improves(s, b) = s[1] < b[1] || (s[1] == b[1] && s[2] < b[2] - 1e-9 * abs(b[2]))
+    improved, passes = true, 0
+    while improved && passes < 100
+        improved = false; passes += 1
         for j in 1:D, δ in (-1, 1)
             steps[j] === nothing && continue
             y = copy(best)
             y[j] = grid(Base.round(y[j] * k[j]) + δ, j)
             s = _rank(d, y); n += 1
-            if isless(s, sbest)
+            if improves(s, sbest)
                 best = y; sbest = s; improved = true
             end
         end

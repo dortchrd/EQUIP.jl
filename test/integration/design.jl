@@ -88,6 +88,15 @@
     @test r5.value <= 1.6021 && r5.rounded_value <= 1.6021
     @test design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x ==
           design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x   # repeatable
+    # the rounded protocol from every start at the best: two of the 4-point SIR's 50 starts
+    # (MersenneTwister(1), 2026-12-02), both at its optimum (0.243255 and 0.243259), whose roundings
+    # to the ms differ (0.243316 and 0.243286, the first the lower before rounding): the better
+    # rounding kept, whichever comes first
+    xa = [0.01, 0.01, 0.278181, 1.010179, 4.182074, 0.712169, 2.717352, 0.01]
+    xb = [0.01, 0.01, 0.278562, 1.017759, 4.208359, 0.714105, 2.729754, 0.01]
+    sa, sb = EQUIP._rounded(d4, xa, 0.001)[2], EQUIP._rounded(d4, xb, 0.001)[2]
+    @test EQUIP._atbest(EQUIP._rank(d4, xb), EQUIP._rank(d4, xa)) && sb[2] < sa[2]
+    @test EQUIP._bestrounded(d4, [xa, xb], 0.001)[2] == sb == EQUIP._bestrounded(d4, [xb, xa], 0.001)[2]
     # each start's protocol kept, in the order of its value: the best of them is the result
     @test length(r4.startprotocols) == 2
     @test d4(r4.startprotocols[argmin(r4.starts)]) ≈ r4.value rtol = 1e-12
@@ -178,6 +187,12 @@ end
                 generations = 1, polish = false, rng = MersenneTwister(3))
     @test rs.value == 0
     @test EQUIP._rank(rs.design, [7e3, 11.0, 0.045]) == (0.0, Inf)
+    # the rounding's single steps are bounded: from a point far from the minimum (offset 2 kHz, the
+    # minimum's 7 kHz) on a 0.001 grid, each step improves and the steps crawled, 5 million to reach
+    # it (2026-12-02: a pulsed-MT rounding ran for minutes); now at most 100 passes of 2D steps,
+    # after the 2^D ways down or up
+    xf, sf, nf = EQUIP._rounded(rs.design, [2e3, 3.3, 0.045], 0.001)
+    @test nf <= 1 + 2^3 + 100 * 2 * 3 && sf[2] < bowl([2e3, 3.3, 0.045])
     # an objective of your own has no points: no rearrangement step, no evaluations for it
     @test EQUIP._rearrange(rs.design, rs.x, (0.0, 0.0)) == (rs.x, (0.0, 0.0), 0)
     # the error paths, each naming what it is about

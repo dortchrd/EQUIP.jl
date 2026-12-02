@@ -1256,7 +1256,7 @@ d = ProtocolDesign(QMTSIR(; SIR_4POINT..., magnitude = false), ss; snr = 200,
 d(QMTSIR(; SIR_4POINT..., magnitude = false))   # Eq. 5 of a protocol: 0.243395 (Table 2)
 r = design(d; starts = 8, rng = MersenneTwister(1))
 r.protocol, r.value             # 0.243255 (the paper's optimum before rounding: 0.2433)
-r.rounded, r.rounded_value      # to the ms: 0.243311
+r.rounded, r.rounded_value      # to the ms: 0.243309
 ```
 
 - `d(x)`, x the varied values (the TIs, then the TDs), takes 11 µs here and allocates nothing:
@@ -1305,7 +1305,8 @@ r.rounded, r.rounded_value      # to the ms: 0.243311
   search can end with the right settings but the wrong number of points on each), from 8
   independent starts (`starts`; run on Julia's threads, which change the speed, never the answer;
   repeatable with `rng`); the result rounded to the ms by a search of its own (rounding each
-  value to the nearest ms can raise one of the tissues that tie at the optimum). It finds both
+  value to the nearest ms can raise one of the tissues that tie at the optimum), of every start
+  that reached the best the one that rounds best (their protocols differ in the last digits). It finds both
   Table 2 optima (4-point 0.2433, 5-point 1.6020) in seconds, every start. The hardest of the
   twelve test problems, an 8-point SIR, is found by about nine starts in ten
   (bench/design/ablation2.jl).

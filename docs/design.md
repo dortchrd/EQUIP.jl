@@ -3123,6 +3123,18 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   `maxrounds`; jDE's own rules not among them (the published method's). Checked: the defaults
   give the same values, evaluations and `design(f, lower, upper)` x as before on the twelve
   problems (8 starts, 3 seeds); tests of each new path; Pkg.test 3752, the command line's 189.
+  The rounding from every start at the best (the owner: "yes add the rounding fix"; on
+  `design-rounding`): the 4-point SIR rounded to 0.243311 with 8 starts and to 0.243314 with 50,
+  the same optimum, because the best start's protocol, a little off another's in the last
+  digits, rounded to another grid point. Now each start within 0.01% of the best is rounded and
+  the best rounding kept (the best start first, so the result is unchanged where none rounds
+  better): 8 starts 0.243309, 50 starts 0.243286 (0.013% above the unrounded optimum). On the
+  twelve problems (8 starts, 3 seeds) never worse, better on the 4-point SIR by 0.004-0.012% and
+  slightly on the 8-point. Found on the way, the rounding's single steps crawled where a step is
+  fine for its value (0.001 Hz on a pulsed-MT offset of kHz): each "improved" by about 1e-12,
+  400 000 evaluations for one start, longer than ten minutes from an unconverged protocol. Now a
+  step counts when it improves by 1e-9 (relative) or more, at most 100 passes: the twelve
+  problems' rounded values unchanged by it, pulsed MT's `design` 3.8 s. Tests of both.
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
