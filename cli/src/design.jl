@@ -76,7 +76,7 @@ function cmd_design(words; io::IO = stdout, err::IO = stderr)
     d = ProtocolDesign(m, set; lvl..., acquisition, scantime, constraints, shared,
                        weights = pweights, budget, aggregate, cov)
     start = d(m)
-    starts = round(Int, _number(value(a, "starts", string(2 * Threads.nthreads())), "starts"))
+    starts = round(Int, _number(value(a, "starts", "8"), "starts"))
     generations = round(Int, _number(value(a, "generations", "1000"), "generations"))
     rng = has(a, "seed") ? Xoshiro(round(Int, _number(value(a, "seed"), "seed"))) : Xoshiro()
     res = design(d; starts, generations, rng)

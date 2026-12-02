@@ -11,6 +11,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 | branch | what it is |
 |---|---|
 | `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since); `bbo-why`, merged on 2026-12-02 (a fast-forward, the owner: "yes merge and build it"; Pkg.test 3743 and the command line's 189 locally, CI passed on the branch, 0a7e962): the protocol search's random bound repair and 1000 generations again, the benchmarks that found it (history.md); `design-search`, merged on 2026-12-02 (a fast-forward, the owner: "yes remove the copy move then merge"; Pkg.test 3741 and the command line's 189 locally, CI passed on 22c4f8d): the protocol search's rearrangement step, 5000 generations by default, the copy move removed (history.md); `mt-audit` and `mamt-speed`, merged on 2026-12-01 (a fast-forward, the owner: "run the full local suite then merge mamt-speed"; Pkg.test 3738 and validation 78 locally, CI passed, 87d6d94): the MT code audit, QMTMAMT fast enough to fit, src/numerics/, the crlb fix, and the protocol search's local mating, Optim's Nelder–Mead and learned copy move (history.md); and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
+| `design-tuning` | from `main` (2026-12-02): `design`'s `tuning` keyword, 8 starts by default, each start's protocol, the rule-of-three printout (below) |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -52,10 +53,12 @@ generations not (at 1000 every problem's best of 8 at 100%, at a third to a half
 evaluations). Built on `bbo-why` (the owner: "Do it"): random bound repair (`_repair`,
 search.jl) and `generations = 1000` again; checked (design.md's entry): the twelve problems'
 best on every seed, faster (the 8-point SIR 44 → 38 s), Pkg.test 3743, the command line's 189,
-CI passed (0a7e962); merged into `main` (the owner: "yes merge and build it"). In progress on
-`design-tuning` (the owner's questions, 2026-12-02): a fixed default number of starts (8, not 2 per thread, so the answer is
-the same on every machine); each start's protocol in the result; the printout's agreement at
-0.01% and the rule of three ("a better optimum, if any, is found by fewer than 3/n of starts").
+CI passed (0a7e962); merged into `main` (the owner: "yes merge and build it"). Built on
+`design-tuning` (the owner's questions, 2026-12-02; design.md's entry): 8 starts by default (not
+2 per thread: the same answer on every machine); each start's protocol in the result; the
+printout counts the starts at the best (0.01%) and states the rule of three; the internals by
+name (`tuning = (...)`). The defaults give the same results as before. **Waits on the owner**:
+the merge (after the full suite and CI: the command line's default starts changed).
 
 ## In progress: MT protocol optimization
 

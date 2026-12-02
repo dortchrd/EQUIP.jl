@@ -36,8 +36,10 @@ What [`design`](@ref) returns:
   ways to round each value down or up, the best, since rounding each to the nearest step can
   raise one of the scenarios that tie at the optimum
 - `x`: the best values as the search saw them (the varied fields one after the other)
-- `starts`: every start's best value, in order, so their spread shows how reliable the search
-  is; `evaluations` (all starts together) and `time` (s)
+- `starts`: every start's best value, in order, and `startprotocols`, each start's protocol
+  (sorted as `protocol`), so their spread shows how reliable the search is: the printed result
+  counts the starts at the best and says how rare a better optimum would have to be
+- `evaluations` (all starts together) and `time` (s)
 """
 struct DesignResult{M,D}
     protocol::M
@@ -46,14 +48,15 @@ struct DesignResult{M,D}
     rounded_value::Float64
     x::Vector{Float64}
     starts::Vector{Float64}
+    startprotocols::Vector{M}
     evaluations::Int
     time::Float64
     design::D
 end
 
 """
-    design(d::ProtocolDesign; starts = 2 * Threads.nthreads(), rng, popsize,
-           generations = 1000, polish = true, round = 0.001) -> DesignResult
+    design(d::ProtocolDesign; starts = 8, rng, popsize, generations = 1000, polish = true,
+           round = 0.001, tuning) -> DesignResult
     design(m, scenarios; snr, acquisition, scantime, ..., starts, rng, ...) -> DesignResult
 
 Search the protocol that minimizes the objective `d` ([`ProtocolDesign`](@ref)) within its
@@ -65,6 +68,9 @@ together, as `fit(m, data)` is `init` then `fit!`. (Named `optimize_protocol` un
 2026-11-09: the main functions are short, `fit`, `crlb`, `montecarlo`, `design`, as the command
 line's `equip design`.)
 
+- `starts`: independent starts, run on Julia's threads (more threads: sooner, the same answer).
+  If none of n starts found a better optimum than the best, a better one (if any) is one that
+  fewer than 3 in n starts find (95% confidence, the rule of three): more starts, more certainty.
 - `rng`: the random number generator; one number is drawn from it per start (that start's
   seed), so `MersenneTwister(1)` (from Random) repeats a search exactly, threads or not.
 - `popsize`: the population of each start (default 10 per variable); `generations`: at most
@@ -74,6 +80,15 @@ line's `equip design`.)
   Optimal protocols repeat a few settings, and a search can end with the right settings but the
   wrong number of points on each (docs/design.md, "The plan: ProtocolDesign").
 - `round`: the step the result is rounded to (s), or `nothing`.
+- `tuning`: the search's internals, by name, for a problem the defaults do not suit (rarely
+  needed): `tuning = (outofbounds = :clamp,)`. `outofbounds`, a trial value past a bound put
+  back at random inside (`:random`) or on the bound (`:clamp`); `neighbors` (8), how many of a
+  member's neighbors on the population ring its trial is built from; `convergence` (1e-6), the
+  relative spread at which a start's population counts as converged; `polishiterations` (200),
+  Nelder–Mead's iterations per value searched; `rearrange` (true), the rearrangement step; its
+  `shortpolish` (20), the quick polish of each one-point move, iterations per value searched;
+  `movespolished` (5), how many of the moves, sorted after the quick polish, get the full one;
+  `maxrounds` (10), the most rounds of the step (it stops as soon as a round finds nothing better).
 
 ```julia
 r = design(d; starts = 24, rng = MersenneTwister(1))
@@ -81,48 +96,87 @@ r.protocol, r.value            # the best protocol and its Eq. 5
 r.rounded, r.rounded_value     # rounded to the ms
 ```
 """
-function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 2 * Threads.nthreads(),
+function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 8,
                 rng::AbstractRNG = Random.default_rng(),
                 popsize::Integer = 10 * length(d.lower), generations::Integer = 1000,
-                polish::Bool = true, round = _defaultround(d))
+                polish::Bool = true, round = _defaultround(d), tuning = (;))
     starts >= 1 || throw(ArgumentError("`starts` must be at least 1"))
     popsize >= 4 || throw(ArgumentError("`popsize` must be at least 4 (a trial uses three others)"))
+    tn = _tuning(tuning)
     t0 = time()
     seeds = [rand(rng, UInt64) for _ in 1:starts]
     x0 = _start(d)
     # One task per start, each with its own copy of the design (buffers) and random stream.
     tasks = [Threads.@spawn _onestart(copy(d), Xoshiro(seeds[i]), i == 1 ? x0 : nothing,
-                                      popsize, generations, polish) for i in 1:starts]
+                                      popsize, generations, polish, tn) for i in 1:starts]
     results = fetch.(tasks)
     best = argmin(r -> r.score, results)
     x = best.x
     xr, sr, nr = round === nothing ? (copy(x), best.score, 0) : _rounded(d, x, round)
     p, pr = _sortedprotocol(d, x), _sortedprotocol(d, xr)
     return DesignResult(p, _objective(best.score), pr, _objective(sr), x,
-                        [_objective(r.score) for r in results], sum(r.evaluations for r in results) + nr,
-                        time() - t0, d)
+                        [_objective(r.score) for r in results], [_sortedprotocol(d, r.x) for r in results],
+                        sum(r.evaluations for r in results) + nr, time() - t0, d)
 end
 
 # In one call: the objective (ProtocolDesign's keywords), then the search (its own).
-function design(m::MRIModel, scenarios; starts::Integer = 2 * Threads.nthreads(),
+function design(m::MRIModel, scenarios; starts::Integer = 8,
                 rng::AbstractRNG = Random.default_rng(), popsize = nothing,
-                generations::Integer = 1000, polish::Bool = true, round = 0.001, kwargs...)
+                generations::Integer = 1000, polish::Bool = true, round = 0.001, tuning = (;), kwargs...)
     d = ProtocolDesign(m, scenarios; kwargs...)
     return design(d; starts, rng, popsize = something(popsize, 10 * length(d.lower)),
-                  generations, polish, round)
+                  generations, polish, round, tuning)
 end
 
 # One start: differential evolution, then (optionally) Nelder–Mead from its best point and the
 # rearrangement step.
-function _onestart(d, rng, x0, popsize, generations, polish)
-    x, s, n = _differential_evolution(d, rng, x0, popsize, generations)
+function _onestart(d, rng, x0, popsize, generations, polish, tn = _TUNING)
+    x, s, n = _differential_evolution(d, rng, x0, popsize, generations, tn)
     if polish
-        x, s, m = _polish(d, x, s)
+        x, s, m = _polish(d, x, s; iterations = tn.polishiterations * length(x))
         n += m
-        x, s, m = _rearrange(d, x, s)
-        n += m
+        if tn.rearrange
+            x, s, m = _rearrange(d, x, s, tn)
+            n += m
+        end
     end
     return (x = x, score = s, evaluations = n)
+end
+
+# The search's internals, each default the measured one (the benchmark beside it), changed by name
+# with `design(...; tuning = (name = value, ...))` for a problem none of them anticipated (the
+# owner, 2026-12-02: "Problems come up that we can't anticipate, and being able to tweak some of
+# those easily, is a nice feature"). jDE's own rules (F and CR renewed with probability 0.1, F
+# from 0.1 to 1) are the published method's and stay fixed.
+const _TUNING = (
+    outofbounds = :random,   # a trial value past a bound: at random between the bound and the member's
+                             # own value, or :clamp, on the bound (`_repair`; bench/design/why8.jl, repair12.jl)
+    neighbors = 8,           # local mating: a trial from the member's 8 nearest on the ring (mating.jl, ablation2.jl)
+    convergence = 1e-6,      # a start stops when its population's values agree to this, relative (`_converged`)
+    polishiterations = 200,  # Nelder–Mead's iterations per value searched (`_polish`; polish8.jl)
+    rearrange = true,        # the rearrangement step after the polish (`_rearrange`; rearrange.jl, ablation2.jl)
+    shortpolish = 20,        # the step: iterations of each one-point move's quick polish, per value searched
+    movespolished = 5,       # the step: how many of the moves, sorted after the quick polish, get the full one
+    maxrounds = 10,          # the step: at most this many rounds (it stops when a round finds nothing better)
+)
+
+# `tuning` as given: names checked against `_TUNING`, the values checked, the rest the defaults.
+function _tuning(tuning)
+    t = _byname(tuning, "tuning", "(outofbounds = :clamp,)")
+    for k in keys(t)
+        k in keys(_TUNING) || throw(ArgumentError("`tuning`: no setting named `$k`; the settings are " *
+                                                  join(("`$n`" for n in keys(_TUNING)), ", ")))
+    end
+    t = merge(_TUNING, t)
+    bad(k, what) = throw(ArgumentError("`tuning`: `$k` must be $what, got $(repr(getfield(t, k)))"))
+    t.outofbounds in (:random, :clamp) || bad(:outofbounds, ":random or :clamp")
+    t.neighbors isa Integer && t.neighbors >= 4 && iseven(t.neighbors) || bad(:neighbors, "an even whole number ≥ 4")
+    t.convergence isa Real && t.convergence >= 0 || bad(:convergence, "a number ≥ 0")
+    t.rearrange isa Bool || bad(:rearrange, "true or false")
+    for k in (:polishiterations, :shortpolish, :movespolished, :maxrounds)
+        getfield(t, k) isa Integer && getfield(t, k) >= 1 || bad(k, "a whole number ≥ 1")
+    end
+    return t
 end
 
 # -------------------------------------------------------------------------------------------------
@@ -135,9 +189,10 @@ end
 # the rest from xᵢ. The trial replaces xᵢ when it scores no worse. Each member has its own F and
 # CR, renewed at random with probability 0.1 and kept when they gave a better trial: the search
 # tunes itself. A trial value outside the bounds is put back inside (`_repair`, below).
-function _differential_evolution(d, rng, x0, NP, generations)
+function _differential_evolution(d, rng, x0, NP, generations, tn = _TUNING)
     lo, hi = d.lower, d.upper
     D = length(lo)
+    random = tn.outofbounds === :random
     pop = [lo .+ rand(rng, D) .* (hi .- lo) for _ in 1:NP]
     x0 === nothing || (pop[1] = copy(x0))
     score = [_rank(d, x) for x in pop]
@@ -148,11 +203,11 @@ function _differential_evolution(d, rng, x0, NP, generations)
         for i in 1:NP
             Fi = rand(rng) < 0.1 ? 0.1 + 0.9 * rand(rng) : F[i]
             CRi = rand(rng) < 0.1 ? rand(rng) : CR[i]
-            a, b, c = _three_neighbors(rng, NP, i)
+            a, b, c = _three_neighbors(rng, NP, i, tn.neighbors)
             jr = rand(rng, 1:D)
             @inbounds for j in 1:D
                 t = rand(rng) < CRi || j == jr ? pop[a][j] + Fi * (pop[b][j] - pop[c][j]) : pop[i][j]
-                trial[j] = _repair(t, lo[j], hi[j], pop[i][j], rng)
+                trial[j] = random ? _repair(t, lo[j], hi[j], pop[i][j], rng) : clamp(t, lo[j], hi[j])
             end
             st = _rank(d, trial)
             n += 1
@@ -161,7 +216,7 @@ function _differential_evolution(d, rng, x0, NP, generations)
                 score[i], F[i], CR[i] = st, Fi, CRi
             end
         end
-        _converged(score) && break
+        _converged(score, tn.convergence) && break
     end
     i = argmin(score)
     return pop[i], score[i], n
@@ -177,17 +232,18 @@ end
 # (bench/design/repair12.jl: every one of the twelve problems' best in 48-50 runs of 50).
 _repair(t, l, u, ref, rng) = t < l ? l + rand(rng) * (ref - l) : t > u ? u + rand(rng) * (ref - u) : t
 
-# Three distinct members among i's 8 neighbors on the population ring, i − 4 … i + 4 (local mating,
+# Three distinct members among i's k neighbors on the population ring, by default 8, i − 4 … i + 4 (local mating,
 # BlackBoxOptim's radius-limited sampling): mixing travels slowly round the ring, so the population
 # keeps several basins longer. Measured (bench/design/mating.jl, six design problems, 50 runs each):
 # the runs reaching each problem's best known value, 58% → 74% on average (pulsed MT 38% → 100%,
 # T1 with TD at 6 points 12% → 42%, the others at 100% as before), the 8-point SIR's best of 50
 # 3.4% → 1.9% above its best known, at the same speed; BlackBoxOptim's other change, a crossover
-# rate from two peaks, adds nothing to it. A population of 9 or fewer has every member within
+# rate from two peaks, adds nothing to it. A population of k + 1 or fewer has every member within
 # reach: any three others.
-function _three_neighbors(rng, NP, i)
-    NP <= 9 && return _three_others(rng, NP, i)
-    off() = (k = rand(rng, 1:8); k <= 4 ? k - 5 : k - 4)      # −4 … −1, 1 … 4
+function _three_neighbors(rng, NP, i, k = 8)
+    NP <= k + 1 && return _three_others(rng, NP, i)
+    h = k ÷ 2
+    off() = (r = rand(rng, 1:k); r <= h ? r - h - 1 : r - h)  # −h … −1, 1 … h
     a = off(); b = off(); while b == a; b = off(); end
     c = off(); while c == a || c == b; c = off(); end
     return mod1(i + a, NP), mod1(i + b, NP), mod1(i + c, NP)
@@ -210,11 +266,11 @@ end
 _points(d::ProtocolDesign{N}) where {N} = (N, [d.offsets[k] for k in eachindex(d.offsets) if !d.shared[k]])
 _points(::VectorObjective) = (1, Int[])
 
-# Converged: every member feasible and their values within 1e-6 of the best (relative).
-function _converged(score)
+# Converged: every member feasible and their values within `tol` of the best (relative; 1e-6).
+function _converged(score, tol = 1e-6)
     all(s -> s[1] == 0 && isfinite(s[2]), score) || return false
     lo, hi = extrema(s -> s[2], score)
-    return hi - lo <= 1e-6 * abs(lo)
+    return hi - lo <= tol * abs(lo)
 end
 
 # -------------------------------------------------------------------------------------------------
@@ -269,12 +325,12 @@ end
 # runs of 50 and the 6-point T1 48 → 10; the step is what finishes those runs. A copy that makes the protocol singular scores Inf and
 # is passed over at once (`_polish`: on the 4- and 5-point SIR every copy is), and an objective
 # of your own (`design(f, lower, upper)`) has no points, and no step.
-function _rearrange(d, x, s)
+function _rearrange(d, x, s, tn = _TUNING)
     N, fields = _points(d)
     n = 0
     (N > 1 && !isempty(fields) && s[1] == 0) || return x, s, n
     D = length(x)
-    for _ in 1:10
+    for _ in 1:tn.maxrounds
         candidates = Tuple{Vector{Float64},typeof(s)}[]
         for k in 1:N, j in 1:N
             j == k && continue
@@ -283,14 +339,14 @@ function _rearrange(d, x, s)
             for off in fields                  # field blocks: point i of the field at x[off + i]
                 y[off + j] = x[off + k]
             end
-            y, sy, m = _polish(d, y, _rank(d, y); iterations = 20D)
+            y, sy, m = _polish(d, y, _rank(d, y); iterations = tn.shortpolish * D)
             n += m + 1
             push!(candidates, (y, sy))
         end
         sort!(candidates, by = last)           # feasibility first, then the value (`_rank`)
         xb, sb = x, s
-        for (y, sy) in Iterators.take(candidates, 5)
-            yp, sp, m = _polish(d, y, sy)
+        for (y, sy) in Iterators.take(candidates, tn.movespolished)
+            yp, sp, m = _polish(d, y, sy; iterations = tn.polishiterations * D)
             n += m
             if isless(sp, sb)
                 xb, sb = yp, sp
@@ -376,14 +432,24 @@ function _sortedprotocol(d::ProtocolDesign{N,V,W}, x) where {N,V,W}
     return W(map(sorted, _fields(p))...)
 end
 
+# The printed result: the best and its rounding, then how many starts reached it (within 0.01%:
+# the same optimum, not a neighboring one, 1% being wider than the 8-point SIR's other
+# arrangements) and, by the rule of three, how rare a better optimum would have to be: none of n
+# independent starts found one, so a start finds it with probability below 3/n (95%); stated from
+# 4 starts on, below which the bound says nothing.
 function Base.show(io::IO, ::MIME"text/plain", r::DesignResult)
     f(x) = string(round(x; sigdigits = 6))
-    good = count(v -> v - r.value <= 0.01 * abs(r.value), r.starts)    # (a negative value too: a maximum, negated)
+    n = length(r.starts)
+    atbest = count(v -> v - r.value <= 1e-4 * abs(r.value), r.starts)  # (a negative value too: a maximum, negated)
     model = r.protocol isa MRIModel
     print(io, "DesignResult for ", model ? "$(nameof(typeof(r.protocol))), $(nobs(r.protocol)) points" :
           "an objective of $(length(r.x)) values", ": value ", f(r.value), " (rounded: ", f(r.rounded_value), "); ",
-          length(r.starts), " starts, ", good, " within 1% of the best; ", r.evaluations, " evaluations, ",
-          string(round(r.time; sigdigits = 3)), " s")
+          n, " starts, ", r.evaluations, " evaluations, ", string(round(r.time; sigdigits = 3)), " s")
+    pct = 300 / n
+    print(io, "\n  starts:   ", atbest, " of ", n, " at the best (within 0.01%)",
+          n >= 4 ? "; a better optimum, if any, is found by fewer than " *
+                   (pct >= 10 ? string(round(Int, pct)) : string(round(pct; digits = 1))) *
+                   "% of starts (95% confidence)" : "")
     if model
         names = [n for n in fieldnames(typeof(r.rounded)) if getfield(r.rounded, n) isa AbstractVector{<:Real}]
         print(io, "\n  rounded:  ", join(("$n = " * _acqvalue(getfield(r.rounded, n)) for n in names), ", "))

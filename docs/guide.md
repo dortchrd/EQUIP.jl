@@ -1302,13 +1302,26 @@ r.rounded, r.rounded_value      # to the ms: 0.243311
   converged), then Nelder–Mead
   (Optim.jl's), then a rearrangement step (one point moved onto another's settings and the
   protocol polished again, kept when better: optimal protocols repeat a few settings, and a
-  search can end with the right settings but the wrong number of points on each), from several
-  starts on threads (repeatable with `rng`); the result rounded to the ms by a search of its own
-  (rounding each value to the nearest ms can raise one of the tissues that tie at the optimum).
-  It finds both Table 2 optima (4-point 0.2433, 5-point 1.6020) in seconds, every start. The
-  hardest of the twelve test problems, an 8-point SIR, is found by about nine starts in ten
-  (bench/design/ablation2.jl): the printed result says how many starts came within 1% of the best, and when
-  they disagree, more starts (`starts = 24`) settle it. docs/design.md has the comparisons: with
+  search can end with the right settings but the wrong number of points on each), from 8
+  independent starts (`starts`; run on Julia's threads, which change the speed, never the answer;
+  repeatable with `rng`); the result rounded to the ms by a search of its own (rounding each
+  value to the nearest ms can raise one of the tissues that tie at the optimum). It finds both
+  Table 2 optima (4-point 0.2433, 5-point 1.6020) in seconds, every start. The hardest of the
+  twelve test problems, an 8-point SIR, is found by about nine starts in ten
+  (bench/design/ablation2.jl).
+- How sure the answer is: the printed result says how many starts reached the best (within
+  0.01%) and how rare a better optimum would have to be. If none of n independent starts found a
+  better one, a start finds it (if it exists) with probability below 3/n, with 95% confidence
+  (the rule of three): 8 starts, below 38%; 50 starts, below 6%; 500, below 0.6%. So more starts,
+  not repeated runs, buy certainty: 10 starts run 50 times are 500 starts, and `design(d; starts
+  = 500)` says the same in one call. Each start's value and protocol are in the result
+  (`r.starts`, `r.startprotocols`), to see whether starts that agree in value agree in protocol.
+- The search's internals, for a problem the defaults do not suit (rarely needed), by name:
+  `design(d; tuning = (outofbounds = :clamp,))`. `outofbounds` (`:random`, or `:clamp` to place a
+  value past a bound on it), `neighbors` (8, local mating's window), `convergence` (1e-6),
+  `polishiterations` (200 per value searched), `rearrange` (true), and the step's `shortpolish`
+  (20), `movespolished` (5) and `maxrounds` (10); `?design` says what each does, and a misspelled
+  name is an error that lists them. docs/design.md has the comparisons: with
   simulated annealing and a genetic algorithm, with 22 configurations of Julia's optimization
   packages on six design problems (bench/design/suite.jl), and with BlackBoxOptim on twelve
   (bench/design/bbostep.jl; its bound repair, taken into this search, is what made it better on

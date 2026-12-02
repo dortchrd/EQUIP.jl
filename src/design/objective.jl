@@ -48,7 +48,7 @@ _defaultround(::VectorObjective) = nothing
 
 """
     design(f, lower, upper; start = nothing, constraints = nothing, round = nothing,
-           starts = 2 * Threads.nthreads(), rng, popsize, generations = 1000, polish = true) -> DesignResult
+           starts = 8, rng, popsize, generations = 1000, polish = true, tuning) -> DesignResult
 
 Search the values x within `lower` and `upper` (one bound each) that minimize an objective of
 your own, `f(x)` (a number; `Inf` or `NaN` where a protocol is no good), with the same search
@@ -62,6 +62,9 @@ builds its candidate protocol from x, with the model's keyword constructor.
   that value as found); `nothing` by default
 - the result's `protocol` and `rounded` are the values x (`r.rounded`, `-r.rounded_value` for a
   maximum searched as a negative minimum)
+- `starts`, `rng`, `popsize`, `generations`, `polish`, `tuning`: the search's, as for
+  [`design`](@ref) with a `ProtocolDesign` (an objective of your own has no points, so no
+  rearrangement step)
 
 `f` is called from several threads at once (a start each): it must not share buffers between
 calls.
@@ -83,9 +86,9 @@ protocol(r.rounded), -r.rounded_value
 ```
 """
 function design(f, lower::AbstractVector{<:Real}, upper::AbstractVector{<:Real}; start = nothing,
-                constraints = nothing, round = nothing, starts::Integer = 2 * Threads.nthreads(),
+                constraints = nothing, round = nothing, starts::Integer = 8,
                 rng::AbstractRNG = Random.default_rng(), popsize = nothing,
-                generations::Integer = 1000, polish::Bool = true)
+                generations::Integer = 1000, polish::Bool = true, tuning = (;))
     D = length(lower)
     D >= 1 && length(upper) == D ||
         throw(DimensionMismatch("design: `lower` and `upper` have $D and $(length(upper)) values"))
@@ -99,5 +102,5 @@ function design(f, lower::AbstractVector{<:Real}, upper::AbstractVector{<:Real};
     s = start === nothing ? nothing : clamp.(Float64.(collect(start)), lo, hi)
     d = VectorObjective(f, lo, hi, s, constraints)
     _rank(d, something(s, (lo .+ hi) ./ 2))         # once, so a mistake in f or the constraints shows here
-    return design(d; starts, rng, popsize = something(popsize, 10 * D), generations, polish, round)
+    return design(d; starts, rng, popsize = something(popsize, 10 * D), generations, polish, round, tuning)
 end

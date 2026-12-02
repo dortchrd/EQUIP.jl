@@ -88,6 +88,18 @@
     @test r5.value <= 1.6021 && r5.rounded_value <= 1.6021
     @test design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x ==
           design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x   # repeatable
+    # each start's protocol kept, in the order of its value: the best of them is the result
+    @test length(r4.startprotocols) == 2
+    @test d4(r4.startprotocols[argmin(r4.starts)]) ≈ r4.value rtol = 1e-12
+    # `tuning` reaches the search: without the rearrangement step the same protocol here (on the
+    # 4-point SIR every one-point move leaves 3 settings for 4 parameters, singular), for fewer
+    # evaluations (the step's 12 moves, each scored once)
+    ra = design(d4; starts = 1, generations = 50, rng = MersenneTwister(3))
+    rb = design(d4; starts = 1, generations = 50, rng = MersenneTwister(3), tuning = (rearrange = false,))
+    @test rb.x == ra.x && rb.evaluations == ra.evaluations - 12
+    # local mating's window (`tuning`'s `neighbors`): with 4, a trial's three others within ±2
+    nb = [EQUIP._three_neighbors(MersenneTwister(k), 100, 50, 4) for k in 1:50]
+    @test all(t -> allunique(t) && all(j -> 1 <= abs(j - 50) <= 2, t), nb)
     # in one call, ProtocolDesign's keywords and the search's together: the same search
     x3 = design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x
     @test design(m4, s4; snr = 200, acquisition = space, scantime = st, constraints = g,
@@ -138,10 +150,21 @@ end
     @test r.rounded[1] == 7e3 && r.rounded[2] ≈ 3.3 && r.rounded[3] == r.protocol[3]   # the third kept
     @test r.value ≈ bowl(r.protocol) && r.rounded_value ≈ bowl(r.rounded)
     @test startswith(sprint(show, MIME("text/plain"), r), "DesignResult for an objective of 3 values")
-    # a maximum searched as a negative minimum: the starts near the best are counted (the count
+    # a maximum searched as a negative minimum: the starts at the best are counted (the count
     # was written for Eq. 5's positive values, `v ≤ 1.01·value`, and gave 0 here)
     rn = design(x -> bowl(x) - 10, lo, hi; starts = 2, rng = MersenneTwister(1))
-    @test occursin("2 starts, 2 within 1% of the best", sprint(show, MIME("text/plain"), rn))
+    @test occursin("2 of 2 at the best (within 0.01%)\n", sprint(show, MIME("text/plain"), rn))
+    # 8 starts by default, whatever the threads; from 4 starts on, the rule of three: none of 8
+    # found a better optimum, so a start would find one with probability below 3/8 (95%)
+    r8 = design(bowl, lo, hi; rng = MersenneTwister(5), generations = 30)
+    @test length(r8.starts) == 8
+    @test occursin("fewer than 38% of starts (95% confidence)", sprint(show, MIME("text/plain"), r8))
+    # `tuning`: a value past a bound placed on it (`:clamp`, the search's before 2026-12-02) finds the
+    # bowl's minimum too; a name not among the settings, or a value a setting does not take: errors
+    rcl = design(bowl, lo, hi; starts = 2, rng = MersenneTwister(1), tuning = (outofbounds = :clamp,))
+    @test rcl.protocol ≈ [7e3, 3.3, 0.045] rtol = 1e-6
+    @test occursin("no setting named `keep`", msg(() -> design(bowl, lo, hi; tuning = (keep = 5,))))
+    @test occursin("`outofbounds` must be", msg(() -> design(bowl, lo, hi; tuning = (outofbounds = :reflect,))))
     # a constraint moves the optimum onto it, offset ≤ 5 kHz; it is checked first, so f is never
     # called where it is broken (this f would throw there: a rule f's protocol's constructor
     # refuses, as pulsed MT's TR ≥ tm + ts, is safe as a constraint)

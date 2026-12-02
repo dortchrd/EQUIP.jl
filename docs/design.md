@@ -3107,6 +3107,22 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   0.3 s); `design(f, lower, upper)` the same optimum (x within 3e-6: its draws differ where a
   trial crosses a bound); examples/protocol_design.jl 0.243255 as before, rounded 0.243311
   (0.243312 before), 14 s; mtr_design.jl the same, 11 s. A test of `_repair`'s rule.
+  Then the user's side of the search (the owner, 2026-12-02: the default starts "different on a
+  different machine. So can we set that somehow?", "Does it return all the values or just the
+  best value?", "you might say run it with 10 starts and then repeat the whole process 50 times
+  to try to get some confidence", "access to these more advanced internal parameters ... I don't
+  want to overcomplicate"; on `design-tuning`): `starts = 8` by default, not 2 per thread (the
+  answer the same on every machine; threads only change the speed); each start's protocol kept
+  (`r.startprotocols`); the printout counts the starts at the best within 0.01% (1% took in the
+  8-point SIR's other arrangements) and states the rule of three (none of n independent starts
+  found better, so a better optimum is one a start finds with probability below 3/n, 95%):
+  certainty is bought with starts, and 10 starts run 50 times are 500 starts; the internals by
+  name, `tuning = (...)`, one named tuple of defaults (`_TUNING`, each the measured value beside
+  its benchmark), a name not among them an error listing them, the values checked: `outofbounds`,
+  `neighbors`, `convergence`, `polishiterations`, `rearrange`, `shortpolish`, `movespolished`,
+  `maxrounds`; jDE's own rules not among them (the published method's). Checked: the defaults
+  give the same values, evaluations and `design(f, lower, upper)` x as before on the twelve
+  problems (8 starts, 3 seeds); tests of each new path.
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
