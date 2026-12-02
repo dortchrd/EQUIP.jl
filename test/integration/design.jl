@@ -60,6 +60,21 @@
     @test count(pts(y8) .!= pts(x8)) == 1 && length(unique(pts(y8))) == 3
     y5 = EQUIP._copypoint!(collect(1.0:5.0), MersenneTwister(1), EQUIP._points(dsh)...)
     @test y5[5] == 5 && length(unique(y5[1:4])) == 3
+    # the rearrangement step (search.jl): T1 by inversion recovery with a TD per point (Li et al.,
+    # MRM 2010), 6 points, T1 0.6-2 s. This protocol, polished, has 3 points at the shortest TI
+    # (0.01 s) and 2 near 0.9 s (TD 5 s), 0.1% above the best known, which has 4 and 1 (0.0012618875:
+    # the best of 600 runs, bench/design/rearrange.jl, a regression value). Nelder–Mead keeps the
+    # arrangement; the step moves one point (run 6 of that benchmark, its values rounded to the ms)
+    d6 = ProtocolDesign(T1IRTD(TI = collect(range(0.05, 2.0, 6)), TD = fill(1.0, 6)),
+                        scenarios(T1IRTD, nominal(T1IRTD; T1 = 1.0); vary = (T1 = [0.6, 1.0, 1.5, 2.0],));
+                        snr = 200, acquisition = (TI = (0.01, 5.0), TD = (0.01, 5.0)),
+                        scantime = m -> sum(m.TI .+ m.TD .+ 0.3), weights = (M0 = 0, Sf = 0, T1 = 1))
+    x6 = [0.01, 0.974, 0.01, 0.837, 5.0, 0.01, 1.256, 5.0, 1.25, 5.0, 0.01, 1.251]   # the TIs, then the TDs
+    xp, sp, _ = EQUIP._polish(d6, x6, EQUIP._rank(d6, x6))
+    xr, sr, _ = EQUIP._rearrange(d6, xp, sp)
+    @test count(<(0.02), xp[1:6]) == 3 && count(<(0.02), xr[1:6]) == 4
+    @test sp[2] > 1.0009 * 0.0012618875
+    @test sr[2] ≈ 0.0012618875 rtol = 1e-5
     # the search reaches the paper's optima (Fopt4 0.2433, Fopt5 1.6020, the GA's before
     # rounding), and the rounded protocols are no worse than Table 2's own
     r4 = design(d4; starts = 2, generations = 400, rng = MersenneTwister(1))
@@ -138,6 +153,8 @@ end
                 generations = 1, polish = false, rng = MersenneTwister(3))
     @test rs.value == 0
     @test EQUIP._rank(rs.design, [7e3, 11.0, 0.045]) == (0.0, Inf)
+    # an objective of your own has no points: no rearrangement step, no evaluations for it
+    @test EQUIP._rearrange(rs.design, rs.x, (0.0, 0.0)) == (rs.x, (0.0, 0.0), 0)
     # the error paths, each naming what it is about
     @test occursin("value 2's bounds", msg(() -> design(bowl, [1e3, 5.0], [2e3, 1.0])))
     @test occursin("have 2 and 3 values", msg(() -> design(bowl, [1e3, 1.0], hi)))

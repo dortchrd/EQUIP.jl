@@ -57,7 +57,7 @@ errors/   scenario.jl: Scenario (a truth + the fit judged against it)
           propagate.jl: propagate(c, g)      sweep.jl: over SNR and true values; scenarios
           images.jl (unmerged): propagate(m, θ, g), a quantity calculated from the images (MTR)
   │
-design/   design.jl: ProtocolDesign (Eq. 5)      search.jl: design (DE, then Optim's Nelder–Mead)
+design/   design.jl: ProtocolDesign (Eq. 5)      search.jl: design (DE, Optim's Nelder–Mead, rearrangement)
           objective.jl (unmerged): design(f, lower, upper), a search for an objective of your own
   │
 io/       encoding.jl: .bval/.bvec      data.jl: readdata, readmap      maps.jl: writemaps      tables.jl
@@ -126,7 +126,7 @@ the "tried and not adopted" table):
 | `_exp2x2` | numerics/matrixexp.jl | StaticArrays' 2×2 `exp` | accurate near equal eigenvalues (StaticArrays': 3e-3 in Float32 where a fit can go) | bench/magnetizationtransfer/exp2x2_staticarrays.jl |
 | `_expaffine`, `_Affine` | numerics/matrixexp.jl | StaticArrays' 5×5 `exp`, ExponentialUtilities | 1.7-2× faster with duals; no allocations | bench/magnetizationtransfer/mamt_expu.jl |
 | the Levenberg–Marquardt solver | fit/levmar.jl | LsqFit, NonlinearSolve, FastLevenbergMarquardt | EQUIP's core (small fits, allocation-free, both precisions) | bench/solvers.jl |
-| `design`'s global step (jDE with local mating and a learned copy move) | design/search.jl | 24 configurations (BlackBoxOptim, Metaheuristics, NLopt, Optim, TikTak, QuadDIRECT) on 6 problems, 6 held out | its bound handling (a value past a bound placed on it): the most reliable on 11 of 12 problems (bench/design/walk.jl, heldrun.jl); not the 8-point SIR's interior optimum, which BlackBoxOptim's own code reaches more often (sir8.jl). Its polish is Optim's Nelder–Mead (2026-12-01: measured as good as EQUIP's own, which it replaced). The copy move (a trial's point made a replicate of another, with a probability each member learns) for optima that repeat measurements: 6-point T1 48% → 76% of runs (copystrategies.jl) | bench/design/suite.jl, mating.jl, walk.jl, heldrun.jl, sir8.jl, polish8.jl, copymove.jl, copystrategies.jl |
+| `design`'s global step (jDE with local mating and a learned copy move) | design/search.jl | 24 configurations (BlackBoxOptim, Metaheuristics, NLopt, Optim, TikTak, QuadDIRECT) on 6 problems, 6 held out | its bound handling (a value past a bound placed on it): the most reliable on 11 of 12 problems (bench/design/walk.jl, heldrun.jl); not the 8-point SIR's interior optimum, which BlackBoxOptim's own code reaches more often (sir8.jl). Its polish is Optim's Nelder–Mead (2026-12-01: measured as good as EQUIP's own, which it replaced). The copy move (a trial's point made a replicate of another, with a probability each member learns) for optima that repeat measurements: 6-point T1 48% → 76% of runs (copystrategies.jl). After the polish, the rearrangement step (every single-point copy given a short polish, the 5 best polished fully, the best kept if better, repeated), with 5000 generations: the 8-point SIR's runs reaching its best 1 → 15 of 50, the 6-point T1 90% → 98% (rearrange.jl) | bench/design/suite.jl, mating.jl, walk.jl, heldrun.jl, sir8.jl, polish8.jl, copymove.jl, copystrategies.jl, sir8_families.jl, rearrange.jl |
 
 ## Built-in models
 

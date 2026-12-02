@@ -48,7 +48,7 @@ _defaultround(::VectorObjective) = nothing
 
 """
     design(f, lower, upper; start = nothing, constraints = nothing, round = nothing,
-           starts = 2 * Threads.nthreads(), rng, popsize, generations = 1000, polish = true) -> DesignResult
+           starts = 2 * Threads.nthreads(), rng, popsize, generations = 5000, polish = true) -> DesignResult
 
 Search the values x within `lower` and `upper` (one bound each) that minimize an objective of
 your own, `f(x)` (a number; `Inf` or `NaN` where a protocol is no good), with the same search
@@ -85,7 +85,7 @@ protocol(r.rounded), -r.rounded_value
 function design(f, lower::AbstractVector{<:Real}, upper::AbstractVector{<:Real}; start = nothing,
                 constraints = nothing, round = nothing, starts::Integer = 2 * Threads.nthreads(),
                 rng::AbstractRNG = Random.default_rng(), popsize = nothing,
-                generations::Integer = 1000, polish::Bool = true)
+                generations::Integer = 5000, polish::Bool = true)
     D = length(lower)
     D >= 1 && length(upper) == D ||
         throw(DimensionMismatch("design: `lower` and `upper` have $D and $(length(upper)) values"))

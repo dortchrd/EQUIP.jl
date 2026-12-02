@@ -5,6 +5,9 @@
 #       for each start (a task, with its own copy of the design and its own random stream):
 #         1. differential evolution over the bounds (global: finds the right basin)
 #         2. Nelder–Mead from its best point (local: the last digits; Optim.jl's)
+#         3. the rearrangement step: one point moved onto another's settings and the protocol
+#            polished again, kept when better (how many points sit on each setting, which steps
+#            1 and 2 do not change once the population has settled)
 #       the best start's protocol, sorted by TI; the same rounded to the ms, evaluated again
 #
 # Why these two (docs/design.md, "The plan: ProtocolDesign"): the variables are a handful of
@@ -51,7 +54,7 @@ end
 
 """
     design(d::ProtocolDesign; starts = 2 * Threads.nthreads(), rng, popsize,
-           generations = 1000, polish = true, round = 0.001) -> DesignResult
+           generations = 5000, polish = true, round = 0.001) -> DesignResult
     design(m, scenarios; snr, acquisition, scantime, ..., starts, rng, ...) -> DesignResult
 
 Search the protocol that minimizes the objective `d` ([`ProtocolDesign`](@ref)) within its
@@ -66,8 +69,12 @@ line's `equip design`.)
 - `rng`: the random number generator; one number is drawn from it per start (that start's
   seed), so `MersenneTwister(1)` (from Random) repeats a search exactly, threads or not.
 - `popsize`: the population of each start (default 10 per variable); `generations`: at most
-  this many, fewer when the population has converged (its values within 1e-6 of each other).
-- `polish`: Nelder–Mead after differential evolution.
+  this many, fewer when the population has converged (its values within 1e-6 of each other;
+  most problems converge within 1000 or 2000, the 8-point SIR not by 5000).
+- `polish`: Nelder–Mead after differential evolution, then the rearrangement step: one point
+  moved onto another point's settings, the protocol polished again and kept when better.
+  Optimal protocols repeat a few settings, and a search can end with the right settings but the
+  wrong number of points on each (docs/design.md, "The plan: ProtocolDesign").
 - `round`: the step the result is rounded to (s), or `nothing`.
 
 ```julia
@@ -78,7 +85,7 @@ r.rounded, r.rounded_value     # rounded to the ms
 """
 function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 2 * Threads.nthreads(),
                 rng::AbstractRNG = Random.default_rng(),
-                popsize::Integer = 10 * length(d.lower), generations::Integer = 1000,
+                popsize::Integer = 10 * length(d.lower), generations::Integer = 5000,
                 polish::Bool = true, round = _defaultround(d))
     starts >= 1 || throw(ArgumentError("`starts` must be at least 1"))
     popsize >= 4 || throw(ArgumentError("`popsize` must be at least 4 (a trial uses three others)"))
@@ -101,17 +108,20 @@ end
 # In one call: the objective (ProtocolDesign's keywords), then the search (its own).
 function design(m::MRIModel, scenarios; starts::Integer = 2 * Threads.nthreads(),
                 rng::AbstractRNG = Random.default_rng(), popsize = nothing,
-                generations::Integer = 1000, polish::Bool = true, round = 0.001, kwargs...)
+                generations::Integer = 5000, polish::Bool = true, round = 0.001, kwargs...)
     d = ProtocolDesign(m, scenarios; kwargs...)
     return design(d; starts, rng, popsize = something(popsize, 10 * length(d.lower)),
                   generations, polish, round)
 end
 
-# One start: differential evolution, then (optionally) Nelder–Mead from its best point.
+# One start: differential evolution, then (optionally) Nelder–Mead from its best point and the
+# rearrangement step.
 function _onestart(d, rng, x0, popsize, generations, polish)
     x, s, n = _differential_evolution(d, rng, x0, popsize, generations)
     if polish
         x, s, m = _polish(d, x, s)
+        n += m
+        x, s, m = _rearrange(d, x, s)
         n += m
     end
     return (x = x, score = s, evaluations = n)
@@ -226,27 +236,83 @@ end
 # -------------------------------------------------------------------------------------------------
 
 # Optim.jl's Nelder–Mead (its defaults: adaptive coefficients, Gao & Han, Comput Optim Appl
-# 2012;51:259) from the search's best point, at most 200·D iterations, stopping when the simplex's
-# values agree to 1e-10 of the start's. An established implementation in place of EQUIP's own (the
+# 2012;51:259) from the search's best point, at most 200·D iterations (20·D for the rearrangement
+# step's short polish, below), stopping when the simplex's values agree to 1e-10 of the start's. An established implementation in place of EQUIP's own (the
 # owner, 2026-12-01: "use an established Nelder Mead ... I dont want to maintain an algo if it
 # doesnt have a real benefit"): measured as good (bench/design/polish8.jl). The bounds: a point
 # past one is scored at the bound (clamped), and the answer clamped. The constraints without a
 # weight, as `_rank` ranks: from a feasible start an infeasible point scores Inf, so the polish
 # stays feasible; from an infeasible one (no feasible point found) it lowers the violation. The
 # start is kept unless the polish ranks better.
-function _polish(d, x, sx)
+function _polish(d, x, sx; iterations = 200 * length(x))
     lo, hi = d.lower, d.upper
-    D = length(x)
     feasible = sx[1] == 0
     feasible && !isfinite(sx[2]) && return x, sx, 0       # nothing determined to improve on
     inbox(y) = clamp.(y, lo, hi)
     f(y) = (r = _rank(d, inbox(y)); feasible ? (r[1] > 0 ? Inf : Float64(r[2])) : Float64(r[1]))
     tol = 1e-10 * abs(feasible ? sx[2] : sx[1])
-    o = Optim.optimize(f, collect(Float64, x), Optim.NelderMead(), Optim.Options(iterations = 200D, g_tol = tol))
+    o = Optim.optimize(f, collect(Float64, x), Optim.NelderMead(), Optim.Options(; iterations, g_tol = tol))
     xb = inbox(Optim.minimizer(o))
     sb = _rank(d, xb)
     n = Optim.f_calls(o) + 1
     return isless(sb, sx) ? (xb, sb, n) : (x, sx, n)
+end
+
+# -------------------------------------------------------------------------------------------------
+# The rearrangement step: one point moved onto another's settings, the protocol polished again
+# -------------------------------------------------------------------------------------------------
+
+# A search can end with the right settings but the wrong number of points on each. The 8-point
+# SIR's runs end in arrangements of the same settings (bench/design/sir8_families.jl): the best
+# with 3 points at (TI 0.31, TD 1.0) and 2 at (1.01, 0.01), the next, 1.8% above, with 2 at
+# (0.33, 1.1) and 3 at (0.76, 0.01). From the second, moving one point to the other setting is
+# worse until the other settings shift (its 56 single-point copies: median 37% above, none
+# better), so differential evolution, which keeps only a better trial, does not make the move once
+# its population has settled, and Nelder–Mead cannot (it moves values, not points). The step makes
+# it: every single-point copy (point k's settings onto point j, as the copy move does), each given
+# a short polish (20·D iterations, about 600 evaluations at D = 16) so the other settings can
+# start to shift; the 5 best of them polished fully (200·D, about 5000); the best kept if it
+# improves (relative 1e-9), and again from there, at most 10 rounds. Why the short polish first:
+# ranked as copied, the copy that leads to the best was 8th-13th of 56 (three runs), after the
+# short polish 1st-5th; polishing all 56 fully cost twice as much in all and, at 5000
+# generations, reached the best in no more runs.
+# Measured (bench/design/rearrange.jl, 12 problems × 50 runs, 5000 generations): the 8-point
+# SIR's runs reaching its best 1 → 15 of 50 (best of 8 starts 15% → 94%; the other 35 end in an
+# arrangement more than one point away); the 6-point T1 with TD 90% → 98%; the others at 100%,
+# the step adding at most 0.13 s a start. A copy that makes the protocol singular scores Inf and
+# is passed over at once (`_polish`: on the 4- and 5-point SIR every copy is), and an objective
+# of your own (`design(f, lower, upper)`) has no points, and no step.
+function _rearrange(d, x, s)
+    N, fields = _points(d)
+    n = 0
+    (N > 1 && !isempty(fields) && s[1] == 0) || return x, s, n
+    D = length(x)
+    for _ in 1:10
+        candidates = Tuple{Vector{Float64},typeof(s)}[]
+        for k in 1:N, j in 1:N
+            j == k && continue
+            all(off -> x[off + j] == x[off + k], fields) && continue    # already a replicate
+            y = copy(x)
+            for off in fields                  # field blocks: point i of the field at x[off + i]
+                y[off + j] = x[off + k]
+            end
+            y, sy, m = _polish(d, y, _rank(d, y); iterations = 20D)
+            n += m + 1
+            push!(candidates, (y, sy))
+        end
+        sort!(candidates, by = last)           # feasibility first, then the value (`_rank`)
+        xb, sb = x, s
+        for (y, sy) in Iterators.take(candidates, 5)
+            yp, sp, m = _polish(d, y, sy)
+            n += m
+            if isless(sp, sb)
+                xb, sb = yp, sp
+            end
+        end
+        sb[1] == 0 && sb[2] < s[2] * (1 - 1e-9) || break
+        x, s = xb, sb
+    end
+    return x, s, n
 end
 
 # The values rounded to `step` (the ms): of the ways to round each one down or up, the one that
