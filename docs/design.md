@@ -3148,6 +3148,10 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   problems 3.26 times faster on 4 threads, 4.39 on 8, 4.41 on 12 (the 8-point SIR 89 → 21 s,
   Table 2's 5.8 → 1.1 s); 8 threads use every core, the time then the slowest start's (about twice
   the mean); the 4-point SIR's 32 starts 23 → 4.6 s, the same on 12 threads.
+  And on the owner's Mac Studio (M2 Max: 12 cores, 8 performance, 4 efficiency): every result
+  identical; the twelve problems 3.12 times faster on 4 threads, 5.70 on 8, 5.68 on 12 (the
+  8-point SIR 97 → 17 s, Table 2's 6.3 → 0.94 s); with 32 starts 12 threads beat 8 (3.9 → 3.3 s).
+  So: `julia -t auto`; the default 8 starts gain nothing past 8 threads; more starts use the rest.
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the

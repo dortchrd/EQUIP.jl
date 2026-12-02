@@ -44,7 +44,19 @@
 #     results identical to 1's       yes        yes         yes          yes
 # 8 threads use every core; 12 add none (the same times, with 8 starts and with 32). 4.4 times on
 # 8 cores of which 4 are efficiency cores, and with a start per thread the time is the slowest
-# start's, about twice the mean on the 8-point SIR (89.3 s / 8 = 11.2 s, the run 20.8 s). Measured here: every result identical at every
+# start's, about twice the mean on the 8-point SIR (89.3 s / 8 = 11.2 s, the run 20.8 s).
+# And on the owner's Mac Studio, M2 Max: 12 cores, 8 performance and 4 efficiency:
+#                                1 thread   4 threads   8 threads   12 threads
+#     SIR 8-point                   96.7       31.5        17.2         17.2
+#     SIR 4-point (Table 2)          6.3        1.8         0.94         0.94
+#     pulsed MT                      3.4        1.0         0.60         0.62
+#     all twelve                   115.5       37.0        20.3         20.3
+#     speed-up against 1 thread     1.00       3.12        5.70         5.68
+#     4-point SIR, 32 starts        25.2        7.0         3.9          3.3
+#     results identical to 1's       yes        yes         yes          yes
+# With 8 performance cores, 8 starts on 8 threads 5.7 times (the first computer 4.4): the slowest
+# start sets the time (the 8-point SIR's mean start 12.1 s, the run 17.2 s). 12 threads no faster
+# with 8 starts; with 32, 3.9 → 3.3 s, the efficiency cores taking a share. Measured here: every result identical at every
 # thread count (values, protocols, rounded values); on 4 cores, 4 threads give 3.0 times and more
 # threads than cores 3.75 (8 starts on 4 threads run in two waves, cores idle while the second
 # waits for the first's slowest start).
