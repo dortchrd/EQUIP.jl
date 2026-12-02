@@ -29,12 +29,11 @@
 #     speed-up against 1 thread     1.00       3.00        3.75         3.70
 #     4-point SIR, 32 starts        29.1        8.1         7.5          7.5
 #     results identical to 1's       yes        yes         yes          yes
-# Every result identical at every thread count (values, protocols, rounded values). On 4 cores,
-# 4 threads give 3.0 times and 12 or 32 give 3.75: with 8 starts on 4 threads the starts run in
-# two waves, and the second waits for the first's slowest start; with a thread per start all 8 run
-# at once and the system shares the cores until the last ends. So on a machine with more cores,
-# 8 starts use at most 8 of them, and more threads than starts change nothing: there, more starts
-# cost no more time (up to the cores) and tighten the rule of three's bound.
+# The 12- and 32-thread columns are 12 and 32 threads sharing 4 cores: they say nothing about a
+# 12- or 32-core machine (run this file there). Measured here: every result identical at every
+# thread count (values, protocols, rounded values); on 4 cores, 4 threads give 3.0 times and more
+# threads than cores 3.75 (8 starts on 4 threads run in two waves, cores idle while the second
+# waits for the first's slowest start).
 # =================================================================================================
 using EQUIP, Random, Printf, Serialization
 const DIR = get(ENV, "OUT", @__DIR__)
