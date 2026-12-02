@@ -9,6 +9,13 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (fast-forward, 2026-12-02, the owner: "yes merge it"): `design-rounding`: the
+rounded protocol from every start at the best (`_bestrounded`: each start within 0.01% of the best
+rounded, the best rounding kept; the 4-point SIR with 50 starts 0.243314 → 0.243286), and the
+rounding's single steps bounded (a step counts when it improves by 1e-9 or more, at most 100
+passes: they crawled on pulsed MT's offsets). Checked: Pkg.test (3755 tests) locally; the twelve
+problems' rounded values never worse. To delete then, the owner's to do: `design-rounding`.
+
 Merged into `main` (fast-forward, 2026-12-02, the owner: "merge when CI passes"): `design-tuning`:
 `design`'s `tuning` keyword (the search's internals by name, defaults in `_TUNING`, search.jl),
 `starts = 8` by default (not 2 per thread: the same answer on every machine), each start's
