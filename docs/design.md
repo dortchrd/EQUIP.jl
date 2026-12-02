@@ -3012,8 +3012,25 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   the 6-point T1 per run 84% → 98% screened (100% full); every other problem at 100% already,
   the step adding at most 0.13 s per start (on the 4- and 5-point SIR every copy is singular and
   costs nothing); the 5000-generation budget doubles or triples the work where a population has
-  not converged by 1000 (4-point SIR, pulsed MT) without gain. Not built: the owner chooses the
-  version. The 35 runs in C need another start or a move between arrangements of more than one
+  not converged by 1000 (4-point SIR, pulsed MT) without gain. Built (the owner, 2026-12-02:
+  "build the screened step with 5000 generations", on `design-search`): `_rearrange` after
+  `_polish` in each start (with `polish = true`), `_polish` taking the short polish's
+  `iterations`; `generations = 5000` by default in `design`, `design(f, lower, upper)` and the
+  command line's `--generations`. Why 5000 and not more starts (the owner asked whether 94% means
+  fewer starts: no, the 94% is the best of 8, a start alone 30%): a 1000-generation start with the
+  step costs half as much and reaches the best 14% of the time, so 16 of them (91%) match 8 at
+  5000 (94%) in time; the longer budget is spent only where a population has not converged, and
+  settled runs are what make the screened step as good as the full one. Checked: the built start
+  against the benchmark's (rearrange.jl's strategy 8), runs 1-12 of each of the twelve problems:
+  every value identical (the evaluations differ only through copies that score Inf, which
+  `_polish` passes over at once and the benchmark's short polish spent a few on); `design` end to
+  end, 8 starts, 3 seeds: the 8-point SIR's best reached by all three (before: 1.9%, 2.7%, 3.2%
+  above), the best known on the other eleven as before; its time 4.7 → 40 s on the 8-point SIR,
+  elsewhere at most 2.9 → 6.7 s (pulsed MT), the 4-point SIR 1.7 → 3.2 s; `design(f, lower,
+  upper)` the same x; examples/protocol_design.jl and mtr_design.jl the same results, 15 s and 11
+  s. A regression test (test/integration/design.jl): a 6-point T1 protocol that the polish leaves
+  0.1% above the best with 3 points at the shortest TI, and the step moves to the best with 4.
+  The 35 runs in C need another start or a move between arrangements of more than one
   point. Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the

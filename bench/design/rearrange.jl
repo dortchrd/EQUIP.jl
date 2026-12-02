@@ -46,6 +46,9 @@
 # polish 0.1-1.4 s, the screened step 3-7 s, the full step 55-61 s; `design` runs two starts per
 # thread (8 on 4), so about 5 s now, 20-25 s with the screened step, 40 s with 5000 generations
 # and the screened step, 2 minutes with the full step.
+# Built into design (the owner, 2026-12-02: "build the screened step with 5000 generations"):
+# src/design/search.jl's `_rearrange`, the screened step here (`rearrange(...; mode = :screen)`),
+# its values identical run for run to strategy 8 (docs/design.md, the 8-point SIR's entry).
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics, Serialization
 import Optim
