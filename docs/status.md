@@ -16,12 +16,13 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
 | `claude-oneshot` | the first version (VoxelFit, 2026-10-14); in `experiments`; kept (the owner, 2026-11-29) |
 
-To delete, by the owner (a session cannot: GitHub refused this session's delete, 403), every
-commit of each in `main` since the merge (the owner chose these six): `qmtode-proto`,
+Deleted by the owner (by 2026-12-02; every commit of each in `main`): `qmtode-proto`,
 `mtr-trim`, `qmt-names`, `mamt-proto`, `mtr` (also archived in `experiments`),
-`claude/peaceful-lovelace-lybjbl`: `git push origin --delete qmtode-proto mtr-trim qmt-names
-mamt-proto mtr claude/peaceful-lovelace-lybjbl` (history.md). Since 2026-12-01 also `mt-audit`
-and `mamt-speed`, since 2026-12-02 `design-search` (every commit in `main`): `git push origin --delete mt-audit mamt-speed design-search`. The owner holds every merge
+`claude/peaceful-lovelace-lybjbl`, `mt-audit`, `mamt-speed`. To delete, by the owner (a session
+cannot: GitHub refused this session's delete, 403): `design-search`, merged 2026-12-02:
+`git push origin --delete design-search` (naming a branch already deleted in the same command
+makes git refuse the whole push, "failed to push some refs", so delete only what exists:
+`git ls-remote --heads origin` lists it). The owner holds every merge
 (2026-11-27: "Hold all merges until I say so"). The remote moved from dortchrd/voxelfit.jl to
 dortchrd/EQUIP.jl: old clones need `git remote set-url origin
 https://github.com/dortchrd/EQUIP.jl.git`.
