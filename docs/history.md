@@ -9,6 +9,15 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (fast-forward, 2026-12-02, the owner: "yes merge and build it"): `bbo-why`:
+why BlackBoxOptim's search reached the 8-point SIR's best where design's did not, and the fix:
+its random bound repair (a value past a bound put back at random inside, `_repair`), found by
+bench/design/bbo_knobs.jl and why8.jl and checked on the twelve problems (repair12.jl,
+ablation2.jl), with `generations = 1000` again (`design`, `design(f, lower, upper)`, the command
+line). Every problem's best in 45-50 runs of 50, `design` faster than before. Checked: Pkg.test
+(3743 tests) and the command line's (189) locally, CI on the branch (0a7e962). To delete then,
+the owner's to do: `bbo-why`.
+
 Merged into `main` (fast-forward, 2026-12-02, the owner: "yes remove the copy move then merge"):
 `design-search`: the protocol search's rearrangement step after the polish (`_rearrange`, the
 screened version: every single-point copy given a short polish, the 5 best polished fully),
