@@ -18,7 +18,23 @@
 #   6. without the polish (the step still runs, its own polishes included).
 # Population 10·D throughout.
 #
-# Measured: (see the summary printed at the end; recorded in docs/design.md)
+# Measured 2026-12-02 (3600 runs, 37 minutes on 4 threads; recorded in docs/design.md). Runs
+# reaching the best known, of 50 (mean evaluations), random bound repair throughout:
+#                          1. all      2. 1000 gen.  3. no step   4. no mating  5. no jDE    6. no polish
+#     SIR 4-point          49 (212k)   47  (81k)     49 (212k)    48 (123k)     20  (43k)    49 (211k)
+#     SIR 8-point          50 (1380k)  45 (715k)      8 (814k)    24 (1297k)    50 (749k)    50 (1349k)
+#     T1 IR with TD, 6     48 (685k)   48 (231k)     10 (601k)    41 (544k)     46 (229k)    47 (691k)
+#     pulsed MT            50 (482k)   50 (120k)     50 (482k)    50 (562k)     45  (71k)    50 (482k)
+#     SIR 5-point          50 (315k)   50 (101k)     50 (315k)    50 (418k)     27  (45k)    50 (314k)
+#     the other seven      50 each     50 each       50 each      50 each       50 each      50 each
+# Best of 8 starts, the worst problem: all 100%; 1000 generations 100% (the 8-point SIR, 45 of
+# 50 a run); no step 75%; no local mating 99.5%; no jDE 98.3% (the 4-point SIR); no polish 100%.
+# Still needed: the rearrangement step (the 8-point SIR 50 → 8, the 6-point T1 48 → 10), local
+# mating (50 → 24, 48 → 41), jDE (the 4-point SIR 49 → 20, the 5-point 50 → 27, MT 50 → 45).
+# No longer needed: 5000 generations (with random repair 1000 do nearly as well a run, every
+# problem's best of 8 at 100%, at a third to a half of the evaluations: the 8-point SIR 1380k →
+# 715k, pulsed MT 482k → 120k). The polish adds nothing here with the step after it, but it is
+# the only local search for an objective of your own (no points, no step) and costs about 5k.
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics, Serialization
 include(joinpath(@__DIR__, "problems.jl")); include(joinpath(@__DIR__, "heldout.jl"))

@@ -46,9 +46,12 @@ Step 1 (bench/design/bbo_knobs.jl): not its population, its F and CR adaptation 
 its window a little. Step 2 (bench/design/why8.jl): its random bound repair alone takes design's
 search to the 8-point SIR's best in 50 of 50 runs (design's own 22); the cause found. Then the
 twelve problems (bench/design/repair12.jl): at random, every problem's best in 48-50 runs of 50,
-at 1.1-2.3 times the evaluations; half and half does not fix the 8-point SIR. **Waits on the
-owner**: whether to make design's bound repair random (one line; then tests, the twelve problems
-through `design`, the full suite, a merge on the owner's word).
+at 1.1-2.3 times the evaluations; half and half does not fix the 8-point SIR. The ablation again
+with random repair (bench/design/ablation2.jl): the step, local mating and jDE still needed; 5000
+generations not (at 1000 every problem's best of 8 at 100%, at a third to a half of the
+evaluations). **Waits on the owner**: random repair and back to 1000 generations in `design`
+(two lines; then tests, the twelve problems through `design`, the full suite, a merge on the
+owner's word).
 
 ## In progress: MT protocol optimization
 

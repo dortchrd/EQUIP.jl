@@ -3087,6 +3087,17 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   pinned to the bounds still settles on the edge). Proposed: design's bound repair at random
   (one line of `_differential_evolution`), for every problem at its best in nearly every run,
   at up to 2.3 times the evaluations (seconds: pulsed MT about 6 → 11 s with 8 starts).
+  The ablation again with random repair (the owner: "can we redo the ablation test again with all
+  the feature we added just to make sure. like to we still need 5000 gens"; bench/design/
+  ablation2.jl, each feature removed alone, 50 runs on each problem): still needed, the step (the
+  8-point SIR 50 → 8 runs, the 6-point T1 48 → 10), local mating (50 → 24, 48 → 41) and jDE (the
+  4-point SIR 49 → 20, the 5-point 50 → 27, pulsed MT 50 → 45); not needed, 5000 generations: at
+  1000 every problem reaches its best in 45-50 runs of 50 (the 8-point SIR 45, the 4-point 47;
+  best of 8 starts 100% on every problem) at a third to a half of the evaluations (the 8-point
+  SIR 1380k → 715k a run, pulsed MT 482k → 120k), fewer than `design` uses now (on the bound,
+  5000: 1213k and 272k). The polish adds nothing with the step after it here, but it is the only
+  local search for an objective of your own and costs about 5k evaluations: kept. Proposed:
+  random repair and `generations = 1000` again.
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
