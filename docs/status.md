@@ -11,6 +11,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 | branch | what it is |
 |---|---|
 | `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since); `design-search`, merged on 2026-12-02 (a fast-forward, the owner: "yes remove the copy move then merge"; Pkg.test 3741 and the command line's 189 locally, CI passed on 22c4f8d): the protocol search's rearrangement step, 5000 generations by default, the copy move removed (history.md); `mt-audit` and `mamt-speed`, merged on 2026-12-01 (a fast-forward, the owner: "run the full local suite then merge mamt-speed"; Pkg.test 3738 and validation 78 locally, CI passed, 87d6d94): the MT code audit, QMTMAMT fast enough to fit, src/numerics/, the crlb fix, and the protocol search's local mating, Optim's Nelder–Mead and learned copy move (history.md); and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
+| `bbo-why` | from `main` (2026-12-02): bench/design/bbo_knobs.jl, why BlackBoxOptim avoids the 8-point SIR's other arrangement (below) |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -39,6 +40,12 @@ against 5 s, the other problems at most 6 s. Decided: design's own search, not B
 SIR's best in 17 of 50 runs). Open, not urgent: the starts that still end in another arrangement
 of the 8-point SIR (half of them), which BlackBoxOptim's search avoids for reasons not found;
 BlackBoxOptim as an option, design.md item 32 (estimated 2-4 hours).
+
+On `bbo-why` (from `main`, 2026-12-02): why BlackBoxOptim's search avoids that arrangement.
+Step 1 done (bench/design/bbo_knobs.jl; design.md, after the copy move's removal): not its
+population, its F and CR adaptation or its budget; its window a little. Step 2, if the owner
+wants it: design's search with BlackBoxOptim's bound repair, constraint penalty, random choice of
+the member challenged, and F and CR, each alone, on the 8-point SIR (about 30 minutes).
 
 ## In progress: MT protocol optimization
 

@@ -3062,6 +3062,16 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   configuration 2, runs 1-12 of each problem: values and evaluations identical; `design` end to
   end (8 starts, 3 seeds): the best known on all twelve, the 8-point SIR on every seed, times
   within 10% (pulsed MT 6.7 → 6.1 s, the 8-point SIR 40 → 44 s); `design(f, lower, upper)` the same x.
+  Why BlackBoxOptim's search avoids the other arrangement (the owner: "how would we find out why
+  blackboxoptim does better for the 8 point", "yes run step 1"; bench/design/bbo_knobs.jl, its own
+  options one at a time, 50 runs each, then design's polish and step): its default 49 of 50 at the
+  best; a population of 160 50 (and 50 again run to convergence, 576k calls: not that its runs
+  are unsettled); fixed F and CR (0.6, 0.7) 50; without its window (the whole population, or its
+  unwindowed method) 42-43. So not its population, not its F and CR adaptation; its window a
+  little; the rest in what no option switches: its random bound repair, its constraint penalty,
+  its choice of the member challenged (at random; design's every member in turn), its F and CR
+  values. The other arrangement puts four points on the constraint TI + TD = 0.5 s. Next, if
+  wanted: design's search with each of those switched to BlackBoxOptim's, the same measure.
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the

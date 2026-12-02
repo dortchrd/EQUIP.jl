@@ -26,7 +26,24 @@
 # Counted: runs reaching the best known after the step, runs in the other arrangement (3.1-3.2%
 # above), and before the step (polished) the runs within 2%.
 #
-# Measured: (see the summary printed at the end; recorded in docs/design.md)
+# Measured 2026-12-02 (300 runs, 17 minutes on 4 threads; recorded in docs/design.md), of 50 runs:
+#                                                within 2%    after the step:    other        its
+#                                               (polished)    at the best      arrangement   calls
+#     1. its default                                 15             49               1         80k
+#     2. population 160                               5             50               0         80k
+#     3. population 160, 800k                        34             50               0        576k
+#     4. window = the whole population               12             43               6         80k
+#     5. no window (adaptive_de_rand_1_bin)          12             42               7         80k
+#     6. window, fixed F and CR                       8             50               0         80k
+# Not the population size, not its F and CR adaptation, and not that its runs are unsettled at
+# 80k (with 160 members run to convergence, 576k calls, all 50 reach the best). Its window helps a
+# little (49-50 → 42-43 without it), but without it BlackBoxOptim still avoids the other
+# arrangement far more often than design (42 against 22; design without its local mating 0). So
+# the cause is in what no option switches: its bound repair (random), its constraint handling (a
+# penalty, here 1e3 + the violation), its choice of the member challenged (at random, design's
+# every member in turn), its F and CR values. The other arrangement puts four points on the
+# constraint TI + TD = 0.5 s, where design ranks every infeasible trial below every feasible one.
+# Within 2% before the step says little about the outcome after it (configuration 2: 5 and 50).
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics, Serialization
 import BlackBoxOptim
