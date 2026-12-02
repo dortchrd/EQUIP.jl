@@ -2978,7 +2978,7 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   learns (0 or 25%, kept with a better trial) takes most of the gain (6-point T1 76% of runs) and
   almost none of the loss (MT 96%); half the starts copying gives the mean per run. With 8 starts
   every strategy reaches the best on 11 of 12 problems; the 8-point SIR is reached by none. Built
-  (the owner, 2026-12-01: "yes build the learned copy probability"): `_copypoint!` and a PC per
+  (the owner, 2026-12-01: "yes build the learned copy probability"; removed 2026-12-02, below): `_copypoint!` and a PC per
   member in `_differential_evolution`, for ProtocolDesign only (an objective of your own has no
   points and draws nothing for it: `design(f, lower, upper)` returns the same x as before).
   Checked: the built search identical draw for draw to the benchmarked one (36 runs); `design`
@@ -3052,6 +3052,16 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   Best of 8 starts: design's worst 94% (the 8-point SIR), BlackBoxOptim's 96% (the 4-point SIR).
   BlackBoxOptim is cheaper (23-70k evaluations a run on the easy problems against design's
   10-340k), but fails on the common kind of problem, optima on bounds, where design never does.
+  Decided (the owner, 2026-12-02: "I'd rather either use ours or blackbox not both"): design's own
+  search, BlackBoxOptim not on its path (item 32 stays an option for later). And the copy move
+  removed (the owner: "yes remove the copy move then merge"): with the step it no longer helped
+  (the ablation above: within chance on every problem, the 8-point SIR better without it), and
+  without it most problems take 10-30% fewer evaluations. `_drawpc`, `_copypoint!` and the PC
+  draws gone from search.jl, the differential evolution as before 2026-12-01; the benches that
+  measured it keep it (bench/design/copymove_fns.jl). Checked: the built start against ablation.jl's
+  configuration 2, runs 1-12 of each problem: values and evaluations identical; `design` end to
+  end (8 starts, 3 seeds): the best known on all twelve, the 8-point SIR on every seed, times
+  within 10% (pulsed MT 6.7 → 6.1 s, the 8-point SIR 40 → 44 s); `design(f, lower, upper)` the same x.
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
