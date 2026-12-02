@@ -27,7 +27,23 @@
 #   6. all four.
 # A run: up to 5000 generations of 10·D trials, fewer once converged (design's test).
 #
-# Measured: (see the summary printed at the end; recorded in docs/design.md)
+# Measured 2026-12-02 (300 runs, 26 minutes on 4 threads; recorded in docs/design.md), of 50 runs:
+#                                          at the best    other         within 2%    generations
+#                                          after step     arrangement   (polished)   (mean)
+#     1. design's search                       22            26             22         5001
+#     2. + its bound repair (random)           50             0             50         5001
+#     3. + its constraint penalty              20            30             20         5001
+#     4. + its trials (random window of 8)     24            26             24         4486
+#     5. + its fixed F and CR (0.6, 0.7)       37            13             37         4927
+#     6. all four                              50             0             31         4703
+# The bound repair is the cause: alone it takes every run to the best (all within 2% already
+# after the polish, before the step). Placing a value past a bound on the bound piles points onto
+# the bounds' values, and the population settles into the arrangement on the constraint's edge;
+# placed at random inside, they keep their spread. The fixed F and CR help a part; the penalty and
+# the choice of trials nothing. But placing on the bound is what wins the problems whose optima
+# sit on bounds (walk.jl, popbound.jl: random repair alone lost them, the 4-point SIR 56-78% of
+# runs; BlackBoxOptim with the step 17 of 50, bbostep.jl). Not run here: the twelve problems with
+# random repair, or with each repair at random half the time, both with the step.
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics, Serialization
 include(joinpath(@__DIR__, "problems.jl"))

@@ -3070,8 +3070,16 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   unwindowed method) 42-43. So not its population, not its F and CR adaptation; its window a
   little; the rest in what no option switches: its random bound repair, its constraint penalty,
   its choice of the member challenged (at random; design's every member in turn), its F and CR
-  values. The other arrangement puts four points on the constraint TI + TD = 0.5 s. Next, if
-  wanted: design's search with each of those switched to BlackBoxOptim's, the same measure.
+  values. The other arrangement puts four points on the constraint TI + TD = 0.5 s. Step 2 (the
+  owner: "yes run step 2"; bench/design/why8.jl, each put into design's search alone, 50 runs,
+  then the polish and step): its random bound repair 50 of 50 (design's 22), its fixed F and CR
+  37, its constraint penalty 20, its random window of trials 24, all four 50. The bound repair is
+  the cause: placed on the bound, values past it pile onto the bounds and the population settles
+  on the constraint's edge; placed at random inside, they keep their spread. But placing on the
+  bound is what wins where optima sit on bounds (popbound.jl: random repair alone lost the 4-point
+  SIR in 22-44% of runs). Not yet run: the twelve problems with random repair, and with each
+  repair at random half the time (popbound.jl's middle way, then 70-72% against 74%), both with
+  the step and 5000 generations.
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
