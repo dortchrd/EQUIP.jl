@@ -63,7 +63,7 @@ command line's 189; CI passed on the branch (d1d99bc); merged into `main` (the o
 CI passes"). CI passed on `main` after `bbo-why`'s merge (40f623b) and `design-tuning`'s (872bb22).
 On `design-rounding` (from `main`, 2026-12-02; design.md's entry): the rounded protocol from every
 start at the best, and the rounding's single steps bounded (they crawled on pulsed MT); Pkg.test
-3754. **Waits on the owner**: the merge.
+3755. **Waits on the owner**: the merge.
 
 ## In progress: MT protocol optimization
 
