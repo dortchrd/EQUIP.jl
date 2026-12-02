@@ -44,9 +44,11 @@ BlackBoxOptim as an option, design.md item 32 (estimated 2-4 hours).
 On `bbo-why` (from `main`, 2026-12-02): why BlackBoxOptim's search avoids that arrangement.
 Step 1 (bench/design/bbo_knobs.jl): not its population, its F and CR adaptation or its budget;
 its window a little. Step 2 (bench/design/why8.jl): its random bound repair alone takes design's
-search to the 8-point SIR's best in 50 of 50 runs (design's own 22); the cause found. **Next, the
-owner's choice**: the twelve problems with random repair and with each repair half the time, with
-the step (about 20 minutes), since placing on the bound is what wins where optima sit on bounds.
+search to the 8-point SIR's best in 50 of 50 runs (design's own 22); the cause found. Then the
+twelve problems (bench/design/repair12.jl): at random, every problem's best in 48-50 runs of 50,
+at 1.1-2.3 times the evaluations; half and half does not fix the 8-point SIR. **Waits on the
+owner**: whether to make design's bound repair random (one line; then tests, the twelve problems
+through `design`, the full suite, a merge on the owner's word).
 
 ## In progress: MT protocol optimization
 

@@ -18,7 +18,21 @@
 # Design's own (on the bound) from ablation.jl's configuration 2, the search as built now (its
 # values identical run for run, checked 2026-12-02): printed alongside.
 #
-# Measured: (see the summary printed at the end; recorded in docs/design.md)
+# Measured 2026-12-02 (1200 runs, 15 minutes on 4 threads; recorded in docs/design.md). Runs
+# reaching the best known after the step, of 50 (mean evaluations), a value past a bound placed:
+#                                  on it (design)     at random        either, 1/2 each
+#     SIR 4-point (Table 2)        50  (143k)         49  (212k)       50  (177k)
+#     SIR 8-point                  22 (1213k)         50 (1380k)       29 (1298k)
+#     T1 IR with TD, 6-point       45  (501k)         48  (685k)       42  (590k)
+#     the other nine               50 each            50 each          50 each
+# At random: every problem's best in 48-50 runs of 50 (the 4-point SIR's one miss the local
+# minimum 20% above, 0.292, that a GA's starts found a third of the time; the 6-point T1's two
+# misses 0.1% above, an arrangement one point away); at 1.1-2.3 times design's evaluations (the
+# populations converge more slowly: pulsed MT 272k → 482k, IVIM 86k → 198k, CW qMT 240k → 425k;
+# VFA T1 and T2 about the same). What lost the problems with optima on bounds before (popbound.jl,
+# 500 generations, no step: the 4-point SIR 56-78% of runs) is gone: the longer search and the
+# polish, which places a value past a bound on it, reach the bound. The middle way does not fix
+# the 8-point SIR (29 of 50): a population half pinned to the bounds still settles on the edge.
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics, Serialization
 include(joinpath(@__DIR__, "problems.jl")); include(joinpath(@__DIR__, "heldout.jl"))

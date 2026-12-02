@@ -3077,9 +3077,16 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   the cause: placed on the bound, values past it pile onto the bounds and the population settles
   on the constraint's edge; placed at random inside, they keep their spread. But placing on the
   bound is what wins where optima sit on bounds (popbound.jl: random repair alone lost the 4-point
-  SIR in 22-44% of runs). Not yet run: the twelve problems with random repair, and with each
-  repair at random half the time (popbound.jl's middle way, then 70-72% against 74%), both with
-  the step and 5000 generations.
+  SIR in 22-44% of runs). Then on the twelve problems (the owner: "yes run it";
+  bench/design/repair12.jl, 50 runs each, with the step and 5000 generations): at random, every
+  problem's best in 48-50 runs of 50 (the 8-point SIR 50, the 4-point SIR 49, its one miss the
+  0.292 local minimum; the 6-point T1 48, design's 45), at 1.1-2.3 times design's evaluations
+  (pulsed MT 272k → 482k, IVIM 86k → 198k, the 8-point SIR 1213k → 1380k). The longer search and
+  the polish, which places a value past a bound on it, now reach the optima on bounds that random
+  repair lost before. Either way at random half the time: the 8-point SIR 29 (a population half
+  pinned to the bounds still settles on the edge). Proposed: design's bound repair at random
+  (one line of `_differential_evolution`), for every problem at its best in nearly every run,
+  at up to 2.3 times the evaluations (seconds: pulsed MT about 6 → 11 s with 8 starts).
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
