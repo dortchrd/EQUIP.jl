@@ -31,7 +31,9 @@
 #     results identical to 1's       yes        yes         yes          yes
 # The 12- and 32-thread columns are 12 and 32 threads sharing 4 cores: they say nothing about a
 # 12- or 32-core machine (run this file there).
-# Measured 2026-12-02 on the owner's computer, 12 threads (`julia -t 1, 4, 8, 12`):
+# Measured 2026-12-02 on the owner's computer, an Apple-silicon Mac with 8 cores, 4 performance
+# and 4 efficiency (sysctl hw.perflevel0/1.physicalcpu: 4 and 4), one thread each (`julia -t 1, 4,
+# 8, 12`: 12 threads share the 8 cores):
 #                                1 thread   4 threads   8 threads   12 threads
 #     SIR 8-point                   89.3       27.9        20.8         20.6
 #     SIR 4-point (Table 2)          5.8        1.6         1.1          1.1
@@ -40,10 +42,9 @@
 #     speed-up against 1 thread     1.00       3.26        4.39         4.41
 #     4-point SIR, 32 starts        23.0        6.4         4.6          4.6
 #     results identical to 1's       yes        yes         yes          yes
-# 8 threads give all the gain for 8 starts (12 the same). Not 8 times: with a start per thread the
-# time is the slowest start's, about twice the mean on the 8-point SIR (89.3 s / 8 = 11.2 s, the
-# run 20.8 s). The 32 starts, 4.6 s on 8 threads and on 12: the four threads past 8 add nothing
-# here, perhaps slower (efficiency) cores, not checked. Measured here: every result identical at every
+# 8 threads use every core; 12 add none (the same times, with 8 starts and with 32). 4.4 times on
+# 8 cores of which 4 are efficiency cores, and with a start per thread the time is the slowest
+# start's, about twice the mean on the 8-point SIR (89.3 s / 8 = 11.2 s, the run 20.8 s). Measured here: every result identical at every
 # thread count (values, protocols, rounded values); on 4 cores, 4 threads give 3.0 times and more
 # threads than cores 3.75 (8 starts on 4 threads run in two waves, cores idle while the second
 # waits for the first's slowest start).
