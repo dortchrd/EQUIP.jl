@@ -6,7 +6,8 @@
 #      (bias² + SD², from crlb) times the scan time, over the four SIR tissue classes of Table 1,
 #      the fit assuming kmf = 12.5 s⁻¹ (so a wrong kmf counts as the bias it causes).
 #   2. Table 2's 4-point scheme evaluated: 0.243395 (the paper: 0.2434).
-#   3. The search (differential evolution, then Nelder–Mead, from several starts on threads):
+#   3. The search (differential evolution, then Nelder–Mead and the rearrangement step, from
+#      several starts on threads):
 #      the paper's optimum before rounding is 0.2433; the result rounded to the millisecond.
 #
 # Run from the repository folder (about 40 s on 4 threads, most of it compiling):
