@@ -1303,8 +1303,9 @@ r.rounded, r.rounded_value      # to the ms: 0.243309
   (Optim.jl's), then a rearrangement step (one point moved onto another's settings and the
   protocol polished again, kept when better: optimal protocols repeat a few settings, and a
   search can end with the right settings but the wrong number of points on each), from 8
-  independent starts (`starts`; run on Julia's threads, which change the speed, never the answer;
-  repeatable with `rng`); the result rounded to the ms by a search of its own (rounding each
+  independent starts (`starts`; run on Julia's threads, which change the speed, never the answer:
+  start Julia with `-t auto`; a start per thread at once, so up to the number of cores more
+  starts cost no more time, and more threads than starts change nothing; repeatable with `rng`); the result rounded to the ms by a search of its own (rounding each
   value to the nearest ms can raise one of the tissues that tie at the optimum), of every start
   that reached the best the one that rounds best (their protocols differ in the last digits). It finds both
   Table 2 optima (4-point 0.2433, 5-point 1.6020) in seconds, every start. The hardest of the

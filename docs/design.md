@@ -3135,6 +3135,11 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   400 000 evaluations for one start, longer than ten minutes from an unconverged protocol. Now a
   step counts when it improves by 1e-9 (relative) or more, at most 100 passes: the twelve
   problems' rounded values unchanged by it, pulsed MT's `design` 3.8 s. Tests of both.
+  On threads (the owner: "run each on 1 4 12 and 32 threads and benchmark"; bench/design/threads.jl,
+  a 4-core container): every result identical on 1, 4, 12 and 32 threads; the twelve problems'
+  8 starts 3.0 times faster on 4 threads than on 1, 3.75 times on 12 or 32 (a thread per start: no
+  second wave waiting on the first's slowest start); the 4-point SIR's 32 starts 29 → 8 s. With
+  more cores, 8 starts use at most 8, and more starts cost no more time up to the cores.
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the

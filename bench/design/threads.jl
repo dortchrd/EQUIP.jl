@@ -19,7 +19,22 @@
 #
 # Threads beyond the machine's cores share them: no faster (Julia's threads are the OS's).
 #
-# Measured: (see the summary; recorded in docs/design.md)
+# Measured 2026-12-02, a cloud container with 4 cores (so 12 and 32 threads share 4; recorded in
+# docs/design.md). Wall time of `design` (s), the default 8 starts:
+#                                1 thread   4 threads   12 threads   32 threads
+#     SIR 8-point                  112.2       37.6        29.6         30.0
+#     SIR 4-point (Table 2)          7.1        1.9         1.8          1.9
+#     pulsed MT                      6.7        2.4         1.9          1.9
+#     all twelve                   137.6       45.9        36.7         37.2
+#     speed-up against 1 thread     1.00       3.00        3.75         3.70
+#     4-point SIR, 32 starts        29.1        8.1         7.5          7.5
+#     results identical to 1's       yes        yes         yes          yes
+# Every result identical at every thread count (values, protocols, rounded values). On 4 cores,
+# 4 threads give 3.0 times and 12 or 32 give 3.75: with 8 starts on 4 threads the starts run in
+# two waves, and the second waits for the first's slowest start; with a thread per start all 8 run
+# at once and the system shares the cores until the last ends. So on a machine with more cores,
+# 8 starts use at most 8 of them, and more threads than starts change nothing: there, more starts
+# cost no more time (up to the cores) and tighten the rule of three's bound.
 # =================================================================================================
 using EQUIP, Random, Printf, Serialization
 const DIR = get(ENV, "OUT", @__DIR__)
