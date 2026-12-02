@@ -3044,9 +3044,14 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   of design's end; the step does the rest. So the 35 runs in C are the differential evolution's:
   something in BlackBoxOptim's search (its population of 50, its random bound repair, its window
   of targets, its F and CR: walk.jl and sir8.jl could not say which) keeps its runs out of C.
-  Not yet run: BlackBoxOptim with the step on the other eleven problems (alone it was weaker
-  where optima sit on bounds: the 4-point SIR's best in 36% of runs, suite.jl), which decides
-  between an option (item 32), a portfolio of starts, or neither.
+  Then on all twelve (the owner: "I'd rather either use ours or blackbox not both";
+  bench/design/bbostep.jl, 50 runs each, then the polish and step): BlackBoxOptim at 10·D·500
+  evaluations reaches the best in every run on seven problems and 49 of 50 on the 8-point SIR,
+  but misses where optima sit on bounds (the 4-point SIR, Table 2's own problem, 17 of 50; pulsed
+  MT 33; the 5-point SIR 43; the 6-point T1 44), and ten times the budget changes none of these.
+  Best of 8 starts: design's worst 94% (the 8-point SIR), BlackBoxOptim's 96% (the 4-point SIR).
+  BlackBoxOptim is cheaper (23-70k evaluations a run on the easy problems against design's
+  10-340k), but fails on the common kind of problem, optima on bounds, where design never does.
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the

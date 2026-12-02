@@ -16,7 +16,21 @@
 # Evaluations counted as calls (BlackBoxOptim's, the polish's, the step's). design's own (as
 # built, ablation.jl's configuration 1, the same twelve problems and 50 runs) for comparison.
 #
-# Measured: (see the summary printed at the end; recorded in docs/design.md)
+# Measured 2026-12-02 (1200 runs, 12 minutes on 4 threads; recorded in docs/design.md). Runs
+# reaching the best known, of 50, after the polish and the step (mean evaluations a run), against
+# design's own as built (ablation.jl, configuration 1):
+#                                  BlackBoxOptim 10·D·500   BlackBoxOptim 10·D·5000   design
+#     SIR 4-point (Table 2)          17   (41k)                17  (334k)              50  (164k)
+#     SIR 8-point                    49  (618k)                49 (1051k)              15 (1218k)
+#     T1 IR with TD, 6-point         44  (151k)                39  (680k)              49  (474k)
+#     pulsed MT (Yarnykh)            33   (60k)                33  (592k)              50  (339k)
+#     SIR 5-point (Table 2)          43   (51k)                43  (501k)              50  (204k)
+#     the other seven                50 each (23-70k)          50 each                 50 each
+# BlackBoxOptim misses where optima sit on bounds (its random bound repair, walk.jl), and ten
+# times the budget does not help (it converges to the same protocols; it seldom stops before
+# the budget). Best of 8 starts: design's worst 94% (the 8-point SIR), BlackBoxOptim's 96% (the
+# 4-point SIR: a start reaches Table 2's optimum one time in three). The step helps
+# BlackBoxOptim's runs too (the 6-point T1 2 → 44, IVIM 45 → 50, CW qMT 48 → 50).
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics, Serialization
 import BlackBoxOptim

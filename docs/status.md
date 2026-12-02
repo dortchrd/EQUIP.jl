@@ -43,10 +43,10 @@ change touches the command line's default, so CI before merging). The ablation (
 2026-12-02): local mating still needed; the copy move unclear (without it the 8-point SIR 15 → 22
 runs of 50, the 6-point T1 49 → 45, both within chance); BlackBoxOptim's default in place of the
 differential evolution, with the polish and step, reaches the 8-point SIR's best in 49 of 50 runs
-at half the evaluations (none of its runs ends in C). **Next, the owner's choice**: BlackBoxOptim
-with the step on the other eleven problems (about 10 minutes), which decides between the option
-of design.md item 32 (estimated 2-4 hours to build), a portfolio of starts, or neither; and
-whether to drop the copy move.
+at half the evaluations (none of its runs ends in C). On all twelve (bench/design/bbostep.jl):
+BlackBoxOptim with the step misses where optima sit on bounds (the 4-point SIR 17 of 50 runs,
+pulsed MT 33), where design never does. The owner wants one engine, not both. **Waits on the
+owner**: which engine (recommended: design's own), whether to drop the copy move, then the merge.
 
 ## In progress: MT protocol optimization
 
