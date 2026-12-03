@@ -121,7 +121,8 @@ end
     end
     @test ricianmean(3.0f0, 1.0f0) isa Float32                     # a Float32 fit stays Float32
     # R(s) from its table, against the quadrature it is made from, between the table's points
-    @test maximum(s -> abs(EQUIP._ricianRtable(s) - EQUIP._ricianR(s)), range(0, 40; length = 4999)) < 2e-8
+    # (the quintic table: 5.1e-12 measured, 2026-12-03; the Lagrange table it replaced, 1e-8)
+    @test maximum(s -> abs(EQUIP._ricianRtable(s) - EQUIP._ricianR(s)), range(0, 40; length = 4999)) < 1e-11
     # The information R(s)/σ²: the variance of the score against Monte Carlo; 0 at A = 0, and
     # its quadrature and its expansion agree at the switch (s = 40)
     for a in (1.0, 3.0)

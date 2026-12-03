@@ -10416,6 +10416,34 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
      numerics: "I'd prefer to leverage established numerical libraries wherever possible unless
      our own implementation provides a meaningful performance or functionality advantage"
      (CLAUDE.md, Style).
+   - **The one-variable tables against the interpolation packages; R(s) onto the quintic table**
+     (2026-12-03, branch `tables-packages`; the owner, asking why Chebyshev in one place and
+     Lagrange in another, then "Yes to both": compare the packages under the rule "established
+     numerical libraries wherever possible", and move the Rician table onto the shared one).
+     Which interpolation where, and why: integrals by Gauss–Legendre (the most accurate rule per
+     point for ∫ f dx with no weight); smooth functions of two or three variables by Chebyshev
+     series (near-best for a given number of terms, compact in several variables, the map
+     variables summed in plain numbers); one variable over a wide range, read with smooth
+     derivatives, by quintic Hermite (G spans down to 1e-237: no one polynomial follows it;
+     quintic, not cubic, for crlb's second derivatives, item 29's measurements); and R(s), read
+     for values alone, had been four-point Lagrange. bench/tables_interpolations.jl measured
+     EQUIP's quintic table against DataInterpolations' QuinticHermiteSpline (the same method) and
+     Interpolations' cubic spline, on G, the stick's 21 kₗ and R. Kept for G and the stick:
+     DataInterpolations' is as accurate (8.9e-15 / 1.2e-11 / 1.0e-8 for G's value, f′, f″) but
+     2.5-4.6× slower with a fit's dual numbers (60 against 24 ns for G, 392 against 85 for the
+     stick), running them through the basis where EQUIP's chain rule stays in plain numbers;
+     Interpolations' is fast but misses the second derivatives (6.9e-4 for G, 0.78 for the stick).
+     R: the packages' cubic splines, from the values, reach 2e-10 above s = 0.5 but 1e-5 near 0
+     (zero curvature at the end against R″(0) = 2), worse there than the Lagrange's 1e-8; so R
+     moved onto the quintic table, its derivatives by dual numbers through the quadrature and at
+     s = 0 its limits (R ≈ s² − s⁴: 0, 0, 2; the quadrature returns 0 early there, and a node
+     just above 0 left 4e-9 in the first cell). At h = 0.02 (2001 points, built in 0.56 s at
+     precompilation): within 5e-12 of the quadrature everywhere (1.2e-12 near 0), its own level (h =
+     0.01: 2e-14 near 0, 1.5 s; h = 0.05: 2.9e-10, 0.16 s). Read: 17 ns plain against the
+     Lagrange's 11 (once per image an iteration of a Rician fit: under 1%), 23 against 45 with a
+     fit's dual numbers. Results against main: Rician crlb (ML) within 2.8e-10 relative, a Rician
+     fit within 6e-16, least squares on Rician data unchanged. Licenses: both packages MIT, as
+     their dependencies (Interpolations' SparseArrays already EQUIP's, through Optim).
    - **EQUIP's own dot product, `inner(a, b)`** (the owner: "I just don't like the inconsistency.
      Maybe create our own dot product function", then "Name suggestion? Inner product?", "Yes";
      src/inner.jl, exported). The ordered loop of the matrix above: `s = a[1]·b[1]; for j in 2:N;
