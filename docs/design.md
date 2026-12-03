@@ -3152,6 +3152,17 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   identical; the twelve problems 3.12 times faster on 4 threads, 5.70 on 8, 5.68 on 12 (the
   8-point SIR 97 → 17 s, Table 2's 6.3 → 0.94 s); with 32 starts 12 threads beat 8 (3.9 → 3.3 s).
   So: `julia -t auto`; the default 8 starts gain nothing past 8 threads; more starts use the rest.
+  Allocations and garbage collection (the owner: "Did our old Nelder Mead allocate? ... are we
+  allocating throughout?"; a scratch measurement, one start on one thread, and `design` on 4
+  threads): the differential evolution allocates nothing (0 bytes per evaluation); the polish and
+  the rearrangement step, Optim's Nelder–Mead, 170-780 bytes per evaluation (the 8-point SIR's
+  step 189 MB a start); garbage collection 0.5% of `design`'s time on 4 threads (the 8-point SIR,
+  2.2 GB allocated), the same per-evaluation time in every phase (18-19 µs). Not why it scales as
+  it does: that is the slowest start, on the 8-point SIR mostly its step (10.2 s of 13.2). EQUIP's
+  own Nelder–Mead, deleted 2026-12-01, allocated too (it re-sorted and copied its simplex and made
+  a new vector for each trial point). The lever, if wanted: the step's polishes as tasks of their
+  own, so the threads that have finished help the last start (results unchanged: no random
+  numbers in the step).
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
