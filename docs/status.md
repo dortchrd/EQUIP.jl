@@ -19,8 +19,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 Deleted by the owner (by 2026-12-02; every commit of each in `main`): `qmtode-proto`,
 `mtr-trim`, `qmt-names`, `mamt-proto`, `mtr` (also archived in `experiments`),
 `claude/peaceful-lovelace-lybjbl`, `mt-audit`, `mamt-speed`, `design-search`, `bbo-why`,
-`design-tuning`, `design-rounding`. To delete, by the owner: `bench-threads` and `parallel-step`, merged
-2026-12-03 (`git push origin --delete bench-threads parallel-step`). Otherwise nothing waits to be deleted (a session cannot delete a
+`design-tuning`, `design-rounding`, `bench-threads`, `parallel-step`. Nothing waits to be deleted (a session cannot delete a
 branch: GitHub refused this session's delete, 403; naming a branch already deleted makes git
 refuse the whole push, so `git ls-remote --heads origin` first). The owner holds every merge
 (2026-11-27: "Hold all merges until I say so"). The remote moved from dortchrd/voxelfit.jl to
