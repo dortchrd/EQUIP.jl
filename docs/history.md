@@ -9,6 +9,17 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (fast-forward, 2026-12-03, the owner: "merge when it passes"): `mt-layout`:
+the MT folder's layout. blochmcconnell.jl holds the two-pool Bloch–McConnell equations and their
+solutions (longitudinal.jl, the generator and pulse map, and numerics/matrixexp.jl merged), QMTMAMT
+and `mamtsegments` in mamt.jl, pulses.jl renamed rfpulses.jl, mtnames.jl derived.jl; the operators
+named for the physics (`_recovery`, `_saturation`, `_instantpulse`, `_playedpulse`, `_spoil`,
+`_blochmcconnell`, `_symmetricpulse`); QMTMAMT's `solver = MatrixExponential() | Tsit5()` became
+`rf = :piecewise | :continuous`, the extension EQUIPOrdinaryDiffEqTsit5Ext. Checked: every MT
+model's results bit-identical (92 arrays), speed unchanged side by side, Pkg.test (3765 tests)
+locally, CI on the branch (21a4dcc) (design.md item 6, "The MT folder's layout"). To delete then,
+the owner's to do: `mt-layout`.
+
 Merged into `main` (fast-forward, 2026-12-03, the owner: "merge when it passes"): `sir-sm-map`:
 QMTSIR and QMTSIREqualR1 with their inversion pulse report Sm beside MPF (`derived`), made from
 T2m, B1 and B0 as the signal makes it, so a fit with a B1 map gives the Sm map (`writemaps` writes
