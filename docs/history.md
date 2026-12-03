@@ -9,6 +9,14 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (fast-forward, 2026-12-03, the owner: "merge when it passes"): `sir-sm-map`:
+QMTSIR and QMTSIREqualR1 with their inversion pulse report Sm beside MPF (`derived`), made from
+T2m, B1 and B0 as the signal makes it, so a fit with a B1 map gives the Sm map (`writemaps` writes
+it); crlb's derived quantities take an uncertain input's direct effect as well as its effect
+through the fit (Sm's SD from B1's: |dSm/dB1|·SD, 0 before; MPF's unchanged); `_withinputs`
+became `_inputleakage`. Checked: Pkg.test (3764 tests) locally (design.md item 6, "Sm reported").
+To delete then, the owner's to do: `sir-sm-map`.
+
 Merged into `main` (fast-forward, 2026-12-03, the owner: "keep the protocol, merge random-starts"):
 `random-starts`: `design` starts every population at random; the protocol given to
 `ProtocolDesign` sets the number of points and the fields not optimized, and its optimized values

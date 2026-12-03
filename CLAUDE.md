@@ -29,8 +29,8 @@ place and point to it from the others.
 
 ## Commands
 
-- Tests, in groups (test/runtests.jl; about 3750 tests in unit + integration at the last full
-  run, 2026-12-02):
+- Tests, in groups (test/runtests.jl; about 3760 tests in unit + integration at the last full
+  run, 2026-12-03):
   - while developing, directly, without Pkg.test's setup: `julia -t auto --project=test
     test/runtests.jl unit` (about 5 minutes in a cloud container, 2026-11-28: the models file
     about 3 of them), or a file by name (`... runtests.jl crlb`), or `integration`,
