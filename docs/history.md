@@ -9,6 +9,16 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (fast-forward, 2026-12-03, the owner: "keep the protocol, merge random-starts"):
+`random-starts`: `design` starts every population at random; the protocol given to
+`ProtocolDesign` sets the number of points and the fields not optimized, and its optimized values
+enter start 1 only with `includeprotocol = true` (until then start 1 always included them: for
+the 4- and 5-point SIR, Table 2's own schemes). `SIR_4POINT`'s and `SIR_5POINT`'s documentation
+says what they are optimal for (Table 1's tissues at 3 T, SNR 200, TR ≥ 0.8 s). The protocol stays
+required (the owner: "keep the protocol"). Checked: Pkg.test (3757 tests) and the command line's
+(189) locally, CI on the branch (602826a); the twelve problems' best known on every seed from
+random starts. To delete then, the owner's to do: `random-starts`.
+
 Merged into `main` (fast-forward, 2026-12-03, the owner: "merge when it passes"): `serial-step`:
 the rearrangement step serial again, `parallel-step`'s tasks removed (0-8% on the owner's Macs, not
 worth the tasks within tasks; docs/design.md says how to bring it back). Checked: Pkg.test (3755
