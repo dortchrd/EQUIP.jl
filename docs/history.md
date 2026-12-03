@@ -9,6 +9,13 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (fast-forward, 2026-12-03, the owner: "Yes"): `parallel-step`: the
+rearrangement step's quick and full polishes each a task with its own copy of the design, so the
+threads whose starts have finished help the last start (results identical to before on the twelve
+problems; the 8-point SIR 13% faster on 4 cores); bench/design/polishcmp.jl, Nelder–Mead against
+BOBYQA and SLSQP on the minimax form as the polish, Nelder–Mead kept (docs/design.md). Checked:
+Pkg.test (3755 tests) locally. To delete then, the owner's to do: `parallel-step`.
+
 Merged into `main` (fast-forward, 2026-12-03, the owner: "merge bench-threads"): `bench-threads`:
 bench/design/threads.jl, `design` on 1, 4, 8 and 12 threads on the owner's two Macs (8 cores, 4+4:
 4.4 times faster on 8 threads than on 1; M2 Max, 12 cores, 8+4: 5.7 times) and in a 4-core
