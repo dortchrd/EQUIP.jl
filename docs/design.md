@@ -3170,6 +3170,16 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   rounded value and the evaluations identical; on 4 cores the 8-point SIR 37.7 → 32.7 s, the
   twelve 45.9 → 41.1 s, the small problems within noise. Where the cores outnumber the starts'
   work at the end (8 starts on 8 cores) the gain should be larger: to measure on the owner's Macs.
+  The polish's method revisited (the owner: "is Nelder Mead the right approach? ... fmincon";
+  bench/design/polishcmp.jl, with what MATLAB's documentation says of ga's hybrid functions,
+  fmincon and fminimax): BOBYQA about 10 times fewer evaluations but stops early at the maximum's
+  corner (the 8-point SIR 2.1% worse); SLSQP on the minimax rewritten as fminimax does, with
+  finite-difference gradients, best on the 6-point T1 but far off at times; Nelder–Mead the one
+  that reaches the best on the minimax problems: kept. A faster polish would need the minimax form
+  with exact gradients (through the crlb's dual numbers), a larger piece with an uncertain gain.
+  Seen on the way: from a moved protocol near the SAR constraint (pulsed MT, CW qMT) Nelder–Mead
+  stopped after 15 evaluations; harmless in `design` today, a follow-up if a constrained problem's
+  optimum repeats settings.
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
