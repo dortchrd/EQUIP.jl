@@ -9,6 +9,16 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (fast-forward, 2026-12-03, the owner: "merge when it passes"): `quadrature`:
+the Gauss–Legendre rule moved from diffusion/dispersion.jl to numerics/quadrature.jl, its nodes from
+FastGaussQuadrature's `gausslegendre`, and the Chebyshev tables' nodes from its `gausschebyshevt`
+(a new dependency, MIT, with no new transitive ones); results moved at rounding only, speed
+unchanged side by side, the package's nodes as accurate or more (one weight set, 40 nodes, 1.2e-13
+against ours 2.0e-14). The owner's rule recorded (CLAUDE.md, Style): established numerical
+libraries wherever possible, EQUIP's own code only for a meaningful speed or functionality
+advantage. Checked: Pkg.test (3765 tests) locally, CI on the branch (f608c5d) (design.md item 30,
+"The Gauss–Legendre rule"). To delete then, the owner's to do: `quadrature`.
+
 Merged into `main` (fast-forward, 2026-12-03, the owner: "merge when it passes"): `mt-layout`:
 the MT folder's layout. blochmcconnell.jl holds the two-pool Bloch–McConnell equations and their
 solutions (longitudinal.jl, the generator and pulse map, and numerics/matrixexp.jl merged), QMTMAMT

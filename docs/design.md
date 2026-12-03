@@ -10399,7 +10399,9 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
      order"): `_chebnodes(n) = reverse(first(gausschebyshevt(n + 1)))` (tables.jl), reversed because
      the package's ascend and the coefficient sum takes them descending; the reversed set within
      2.8e-16 to 4.4e-16 of the cosines (degrees 8, 10, 16), the weights all π/(n + 1), as the sum
-     assumes. Licenses: EQUIP MIT; FastGaussQuadrature MIT; its dependencies EQUIP's already
+     assumes; against the nodes in 256-bit arithmetic (the owner: "and just as accurate?") the
+     package's within 1.4e-16 to 1.5e-16, ours 2.4e-16 to 3.6e-16 (ours rounds the angle first:
+     its middle node 6e-17 for an exact 0). Licenses: EQUIP MIT; FastGaussQuadrature MIT; its dependencies EQUIP's already
      (SpecialFunctions MIT, its OpenSpecFun binary Faddeeva MIT-style and AMOS public domain;
      StaticArrays MIT); no GPL. Speed: making the nodes, Chebyshev 184 against 156 ns (9 nodes) and
      319 against 259 (17), Gauss–Legendre 2.5 against 406 µs (128), once per table or at
