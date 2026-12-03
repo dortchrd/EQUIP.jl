@@ -3173,8 +3173,11 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   the same (the twelve 31.1 and 31.0 s, the 8-point SIR 26.5 and 26.5 s), 4 and 12 threads 5-8%
   faster (the 8-point SIR 34.0 → 32.3 s, 26.6 → 24.4 s), results identical; the efficiency cores
   limit it more than the last start's step. That day both versions ran slower than the first run
-  (24.3 s on 8 threads): the machine's state, which only a back-to-back run separates. Kept: never
-  slower, the same results.
+  (24.3 s on 8 threads): the machine's state, which only a back-to-back run separates. Removed
+  (the owner, 2026-12-03: "i wonder if we dont keep?", "yes remove it"): a gain of 0-8% on the
+  owner's Macs does not pay for tasks within tasks and a design copy per polish to keep
+  thread-safe. To bring back if a many-core machine or protocols of many points make the last
+  start's step long (its work grows as N(N − 1)): the 17 lines are in commit 5efb750.
   The polish's method revisited (the owner: "is Nelder Mead the right approach? ... fmincon";
   bench/design/polishcmp.jl, with what MATLAB's documentation says of ga's hybrid functions,
   fmincon and fminimax): BOBYQA about 10 times fewer evaluations but stops early at the maximum's

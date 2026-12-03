@@ -332,13 +332,8 @@ function _rearrange(d, x, s, tn = _TUNING)
     n = 0
     (N > 1 && !isempty(fields) && s[1] == 0) || return x, s, n
     D = length(x)
-    R = Tuple{typeof(x),typeof(s),Int}                 # what `_polish` returns
     for _ in 1:tn.maxrounds
-        # every one-point move given its quick polish, each a task of its own with its own copy of the
-        # design (its buffers; 1 µs, a few kB): the threads that are free, other starts' finished
-        # ones included, take them, so the last start's step does not run on one thread alone. The
-        # results kept in the moves' order, as one after another: the same protocol, no random numbers.
-        tasks = Task[]
+        candidates = Tuple{Vector{Float64},typeof(s)}[]
         for k in 1:N, j in 1:N
             j == k && continue
             all(off -> x[off + j] == x[off + k], fields) && continue    # already a replicate
@@ -346,22 +341,14 @@ function _rearrange(d, x, s, tn = _TUNING)
             for off in fields                  # field blocks: point i of the field at x[off + i]
                 y[off + j] = x[off + k]
             end
-            dd = copy(d)
-            push!(tasks, Threads.@spawn _polish(dd, y, _rank(dd, y); iterations = tn.shortpolish * D))
-        end
-        candidates = Tuple{typeof(x),typeof(s)}[]
-        for t in tasks
-            y, sy, m = fetch(t)::R
+            y, sy, m = _polish(d, y, _rank(d, y); iterations = tn.shortpolish * D)
             n += m + 1
             push!(candidates, (y, sy))
         end
         sort!(candidates, by = last)           # feasibility first, then the value (`_rank`)
-        # the full polishes of the best moves likewise, in parallel; the first that improves most kept
-        full = [(dd = copy(d); Threads.@spawn _polish(dd, y, sy; iterations = tn.polishiterations * D))
-                for (y, sy) in Iterators.take(candidates, tn.movespolished)]
         xb, sb = x, s
-        for t in full
-            yp, sp, m = fetch(t)::R
+        for (y, sy) in Iterators.take(candidates, tn.movespolished)
+            yp, sp, m = _polish(d, y, sy; iterations = tn.polishiterations * D)
             n += m
             if isless(sp, sb)
                 xb, sb = yp, sp
