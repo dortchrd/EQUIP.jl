@@ -110,9 +110,10 @@ parameters(::Type{<:QMTSIR{<:AbstractVector,<:AbstractVector,RFPulse}}) = (
 )
 # ... and Sm, made from them as the signal makes it (below), reported with the fit: a map where B1
 # is one (the owner, 2026-12-03: "Would we get the sm map from the b1 option?"), with its error
-# from B1's, B0's and T2m's in crlb (`uncertain`) and montecarlo; MPF as for every MT model
+# from B1's, B0's and T2m's in crlb (`uncertain`) and montecarlo; merged into what every MT model
+# derives, MPF (`_mpfderived`, mpf.jl, its formula written once)
 derived(m::QMTSIR{<:AbstractVector,<:AbstractVector,RFPulse}, p) =
-    (MPF = p.PSR / (1 + p.PSR), Sm = saturationefficiency(m.pulse, p.T2m; B1 = p.B1, Δ = p.B0))
+    merge(_mpfderived(p), (Sm = saturationefficiency(m.pulse, p.T2m; B1 = p.B1, Δ = p.B0),))
 
 # How the code computes the signal (Li et al. 2010, without matrices).
 #
@@ -287,7 +288,7 @@ parameters(::Type{<:QMTSIREqualR1{<:AbstractVector,<:AbstractVector,RFPulse}}) =
     B0 = Fixed(0.0),
 )
 derived(m::QMTSIREqualR1{<:AbstractVector,<:AbstractVector,RFPulse}, p) =       # as QMTSIR's
-    (MPF = p.PSR / (1 + p.PSR), Sm = saturationefficiency(m.pulse, p.T2m; B1 = p.B1, Δ = p.B0))
+    merge(_mpfderived(p), (Sm = saturationefficiency(m.pulse, p.T2m; B1 = p.B1, Δ = p.B0),))
 
 
 # Where the one line comes from (Li et al. 2010, in its notation; derived 2026-11-20).

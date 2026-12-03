@@ -161,7 +161,7 @@ place and point to it from the others.
   values (compare fields); arrays with NaN compare with `isequal`; EQUIP does not export
   `sidecarpath` (`EQUIP.MRImages.sidecarpath`); every vector field of a model must have one value
   per image (a pulse shape is held as an `RFPulse`, as QMTSIR's pulse); a new qMT model joins the
-  union `_MTMODELS` (derived.jl); a model whose keyword constructor checks a rule between
+  union `_MTMODELS` (mpf.jl); a model whose keyword constructor checks a rule between
   acquisition fields (pulsed MT's TR ≥ tm + ts) adds an `_acquisitionviolation` method, which the
   protocol search keeps (design.jl); central differences on a signal made
   by large matrix exponentials (QMTMAMT's) need steps of about 1e-4 of the value, not

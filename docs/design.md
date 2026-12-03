@@ -7838,6 +7838,13 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
          |dSm/dB1|·0.03 by central differences (1e-8; 0 before the change); MPF's SD unchanged;
          montecarlo 0.00918 ± 0.00010 over 4000 copies; with B1 assumed 1.05, Sm's bias
          Sm(1.05) − Sm(1).
+         Then MPF's formula once (the owner, 2026-12-03, of the SIR methods repeating it: "how
+         about _mpfderived 1 place with the merge", and "maybe change the file from derived to
+         mpf.jl since that is all it does"): Julia calls the most specific method alone, so the
+         pulse models' `derived` had copied MPF beside Sm; now `_mpfderived(p)` in mpf.jl (was
+         derived.jl, all of it MPF's: the formula, `fromderived`, the `_MTMODELS` union) and
+         `merge(_mpfderived(p), (Sm = ...,))` in sir.jl. Not a hook for each model's own quantities
+         (`_ownderived`): one model needs it, and the merge reads as what SIR reports.
        - **(2) Correlated inputs**: an input may move with others, `R1obs = (sd = 0.02, B1 =
          2.2)`, δR1obs = ε + 2.2·δB1; crlb adds D·V·Dᵀ, V = L·diag(sd²)·Lᵀ; montecarlo draws each
          copy's own errors in the order given (the same draws as before for independent inputs)

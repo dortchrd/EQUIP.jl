@@ -1,5 +1,6 @@
 # =================================================================================================
-# What every MT model derives: MPF, and back from it for `nominal`; and the qMT models' one set of names
+# MPF: what every MT model derives (written once, `_mpfderived`), and back from it for `nominal`;
+# and the qMT models' one set of names
 #
 # The field writes the same few quantities under many names. EQUIP's MT models all use one set,
 # QMTSIR's: the free pool f and the macromolecular pool m,
@@ -24,8 +25,10 @@
 
 const _MTMODELS = Union{QMTSIR,QMTSIREqualR1,QMTYarnykh,QMTRamani,QMTMAMT,QMTSledPike,QMTCW}
 
-# MPF, from the parameters (`derived`'s rules: no allocation, any number type)
-derived(::_MTMODELS, p) = (MPF = p.PSR / (1 + p.PSR),)
+# MPF, from the parameters (`derived`'s rules: no allocation, any number type): written once, here;
+# a model that derives more of its own merges it in (SIR with its pulse, Sm: sir.jl)
+_mpfderived(p) = (MPF = p.PSR / (1 + p.PSR),)
+derived(::_MTMODELS, p) = _mpfderived(p)
 
 # ... and back, for `nominal(m; MPF = 0.12)`: PSR = MPF/(1 − MPF)
 fromderived(::Type{<:_MTMODELS}) = (:MPF,)

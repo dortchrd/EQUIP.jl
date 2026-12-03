@@ -115,5 +115,5 @@ include("magnetizationtransfer/sir.jl")             # QMTSIR, QMTSIREqualR1: sel
 include("magnetizationtransfer/cw.jl")              # QMTCW: two pools under CW saturation; the family's parameters
 include("magnetizationtransfer/spgr.jl")            # QMTYarnykh, QMTRamani, QMTSledPike: pulsed MT with SPGR, approximations
 include("magnetizationtransfer/mamt.jl")            # QMTMAMT: pulsed MT with SPGR, the pulses played (MAMT); mamtsegments
-include("magnetizationtransfer/derived.jl")         # what every MT model derives: MPF, and back for nominal
+include("magnetizationtransfer/mpf.jl")             # MPF, what every MT model derives, and back for nominal
 include("magnetizationtransfer/mtr.jl")             # MTR, calculated from images (not a model)
