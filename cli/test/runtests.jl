@@ -433,7 +433,7 @@ end
         cnf = path("design.cnf")
         r = run("design", sir..., "--tissue", "SIR_WM_I,SIR_lesion", "--acquisition", "TI=0.01..10,TD=0.01..10",
                 "--readout", "0.3", "--starts", "1", "--generations", "20", "--seed", "3", "--out", cnf)
-        @test r.code == 0 && occursin("DesignResult for QMTSIR", r.out) && occursin("below the start's", r.out)
+        @test r.code == 0 && occursin("DesignResult for QMTSIR", r.out) && occursin("below the given protocol's", r.out)
         d = ProtocolDesign(m4, scenarios(QMTSIR, [:SIR_WM_I, :SIR_lesion]; kmf = 12.5); snr = 200,
                            acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)), scantime = m -> sum(m.TI .+ m.TD .+ 0.3))
         dr = design(d; starts = 1, generations = 20, rng = Xoshiro(3))

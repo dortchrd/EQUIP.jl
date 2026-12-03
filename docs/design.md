@@ -3178,6 +3178,21 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   owner's Macs does not pay for tasks within tasks and a design copy per polish to keep
   thread-safe. To bring back if a many-core machine or protocols of many points make the last
   start's step long (its work grows as N(N − 1)): the 17 lines are in commit 5efb750.
+  Random starts only (the owner, 2026-12-03: "that feels like an unfair start. i want to now
+  performace of naive methods where we dont know the true opt", "this is a mistake ... its very
+  tissue specific and field dependent"): until then start 1's population included the protocol
+  given to `ProtocolDesign`, and for the 4- and 5-point SIR that is Table 2's own scheme, 0.06%
+  above the optimum, which handed start 1 the answer and made it no independent random start (the
+  rule of three assumes one). The benchmarks were not affected: every one started our search
+  from random populations (`x0 = nothing`) and every package's optimizer from a random point;
+  affected were the end-to-end `design` checks and timings and the test that `design` finds
+  Table 2's optima. Now the protocol given sets the number of points and the fields not
+  optimized, and its optimized values are used only with `design(d; includeprotocol = true)`
+  (the result then no worse than it; the printout says start 1 was not random). `SIR_4POINT`'s
+  and `SIR_5POINT`'s documentation says what they are optimal for (Table 1's tissues at 3 T, SNR
+  200, TR ≥ 0.8 s). Checked from random starts: the Table 2 tests (2 and 4 starts, 1000
+  generations) find Fopt4 and Fopt5; the twelve problems' best known on every seed (8 starts, 3
+  seeds); examples/protocol_design.jl the same optimum, 0.243255, rounded 0.243309.
   The polish's method revisited (the owner: "is Nelder Mead the right approach? ... fmincon";
   bench/design/polishcmp.jl, with what MATLAB's documentation says of ga's hybrid functions,
   fmincon and fminimax): BOBYQA about 10 times fewer evaluations but stops early at the maximum's

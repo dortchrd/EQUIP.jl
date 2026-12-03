@@ -981,6 +981,8 @@ Parameters:
 - `compare(res, truth; labels, mask)`: per parameter, overall and per label: bias, relative
   bias, SD, RMSE, relative RMSE, median relative error and % converged. `c.rows` is a table.
 - `SIR_5POINT`, `SIR_4POINT`: the optimized schemes of Dortch et al., MRM 2018, Table 2;
+  optimal only for its four tissue classes at 3 T, SNR 200 and TR ≥ 0.8 s: other tissues, field
+  strengths, noise or constraints need their own design (`design`);
   `SIR_16POINT`: the earlier 16-point scheme they were compared with (15 TIs log-spaced from
   10 ms to 2 s, rounded to the ms, then 10 s; TD = 2.5 s).
 
@@ -1303,7 +1305,9 @@ r.rounded, r.rounded_value      # to the ms: 0.243309
   (Optim.jl's), then a rearrangement step (one point moved onto another's settings and the
   protocol polished again, kept when better: optimal protocols repeat a few settings, and a
   search can end with the right settings but the wrong number of points on each), from 8
-  independent starts (`starts`; run on Julia's threads, which change the speed, never the answer:
+  independent starts, each from random protocols within the bounds (the model given sets the
+  number of points and the fields not optimized; its optimized values are not used, unless
+  `includeprotocol = true` puts them into one start) (`starts`; run on Julia's threads, which change the speed, never the answer:
   start Julia with `-t auto`; the starts run in parallel, at most one per thread, so more threads
   than starts cannot help; repeatable with `rng`); the result rounded to the ms by a search of its own (rounding each
   value to the nearest ms can raise one of the tissues that tie at the optimum), of every start

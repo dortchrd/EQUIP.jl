@@ -49,8 +49,9 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
 (bias, SD and true value of free parameter j in scenario l, from [`crlb`](@ref)'s kernel).
 [`design`](@ref) searches it.
 
-- `m`: the protocol to start from, a model with its acquisition: it sets the number of points
-  and every field that is not varied (`magnitude`, ...).
+- `m`: the protocol's template, a model with its acquisition: it sets the number of points and
+  every field that is not varied (`magnitude`, ...); `design` starts from random values of the
+  varied ones (`includeprotocol = true` adds `m`'s own to one start). `d(m)` evaluates it.
 - `scenarios`: a [`Scenario`](@ref) or several (a vector, or a set from [`scenarios`](@ref)),
   each a truth and the fit judged against it (a tissue, and what the fit assumes):
   `scenarios(QMTSIR, tissues; kmf = 12.5)`. A wrong assumption counts as the bias it causes;

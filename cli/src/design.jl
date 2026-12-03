@@ -31,7 +31,8 @@ function cmd_design(words; io::IO = stdout, err::IO = stderr)
         modelhelp(io, M, "design")
         println(io, """
 
-        The starting protocol: the acquisition flags or --protocol (it sets the number of points).
+        The protocol to compare with: the acquisition flags or --protocol (it sets the number of points;
+        the search starts from random values, not from it).
         The scenarios: --tissue NAME,NAME,..., --truth NAME=value,..., --vary NAME=values, the fit's flags.
         The noise: --snr or --sigma, --averages. To optimize: --acquisition NAME=lower..upper,...,
         --shared NAME. The scan time: --readout SECONDS (Σ(TI + TD + readout)) or --scantime EXPR
@@ -81,10 +82,10 @@ function cmd_design(words; io::IO = stdout, err::IO = stderr)
     rng = has(a, "seed") ? Xoshiro(round(Int, _number(value(a, "seed"), "seed"))) : Xoshiro()
     res = design(d; starts, generations, rng)
     show(io, MIME"text/plain"(), res)
-    println(io, "\n  start:    ", join(("$k = $(getfield(m, k))" for k in keys(acquisition)), ", "),
+    println(io, "\n  given:    ", join(("$k = $(getfield(m, k))" for k in keys(acquisition)), ", "),
             ": value ", round(start; sigdigits = 6))
     println(io, "  the rounded protocol's value is ", round(100 * (1 - res.rounded_value / start); digits = 2),
-            "% below the start's")
+            "% below the given protocol's")
     if has(a, "out")
         flags = [["model" => model]; [String(k) => _valuestring(getfield(res.rounded, k)) for k in _flagfields(M)]]
         saveconfig(value(a, "out"), flags, "equip design: $model optimized, Eq. 5 value " *

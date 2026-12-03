@@ -188,6 +188,11 @@ SIR-FSE sampling schemes (TI and TD in s), e.g. `QMTSIR(; SIR_5POINT...)`:
   (`fit(...; kmf = Free())`); Dortch et al., Magn Reson Med 2018;80:1824, Table 2
 - `SIR_4POINT`: optimized for the constrained model, kmf fixed at 12.5 s⁻¹ (QMTSIR's default);
   same source
+
+Both are optimal only for what they were optimized for: the four SIR tissue classes of Dortch et
+al. 2018, Table 1, at 3 T (the presets `SIR_WM_I`, `SIR_WM_II`, `SIR_GM`, `SIR_lesion`), SNR 200,
+TR ≥ 0.8 s (TI + TD ≥ 0.5 s with a 0.3 s readout) and Eq. 5. Other tissues, another field
+strength, noise level or constraint: design a protocol for them ([`design`](@ref)).
 - `SIR_16POINT`: the earlier, longer scheme those were compared with: 15 TIs log-spaced from
   10 ms to 2 s and rounded to the ms (0.010, 0.015, 0.021, 0.031, 0.045, 0.066, 0.097, 0.141,
   0.206, 0.301, 0.440, 0.643, 0.938, 1.370, 2.000 s), then TI = 10 s, all with TD = 2.5 s;

@@ -40,6 +40,9 @@ What [`design`](@ref) returns:
 - `starts`: every start's best value, in order, and `startprotocols`, each start's protocol
   (sorted as `protocol`), so their spread shows how reliable the search is: the printed result
   counts the starts at the best and says how rare a better optimum would have to be
+- `startincluded`: whether start 1's population included the protocol given (`includeprotocol =
+  true`, or `start` for an objective of your own); then start 1 is not an independent random
+  start, and the printout says so
 - `evaluations` (all starts together) and `time` (s)
 """
 struct DesignResult{M,D}
@@ -50,6 +53,7 @@ struct DesignResult{M,D}
     x::Vector{Float64}
     starts::Vector{Float64}
     startprotocols::Vector{M}
+    startincluded::Bool
     evaluations::Int
     time::Float64
     design::D
@@ -57,13 +61,14 @@ end
 
 """
     design(d::ProtocolDesign; starts = 8, rng, popsize, generations = 1000, polish = true,
-           round = 0.001, tuning) -> DesignResult
+           round = 0.001, includeprotocol = false, tuning) -> DesignResult
     design(m, scenarios; snr, acquisition, scantime, ..., starts, rng, ...) -> DesignResult
 
 Search the protocol that minimizes the objective `d` ([`ProtocolDesign`](@ref)) within its
 bounds and constraints: differential evolution, then Nelder–Mead from its best point, from
-`starts` independent starts on Julia's threads (start Julia with `-t auto`). The protocol given
-to `d` is one member of the first start's population. In one call, `design(m, scenarios;
+`starts` independent starts on Julia's threads (start Julia with `-t auto`), each from random
+protocols within the bounds: the protocol given to `d` sets the number of points and the fields
+not optimized, and its optimized values are not used (unless `includeprotocol`). In one call, `design(m, scenarios;
 ...)` makes the objective first: the keywords of [`ProtocolDesign`](@ref) and the search's
 together, as `fit(m, data)` is `init` then `fit!`. (Named `optimize_protocol` until
 2026-11-09: the main functions are short, `fit`, `crlb`, `montecarlo`, `design`, as the command
@@ -81,6 +86,11 @@ line's `equip design`.)
   Optimal protocols repeat a few settings, and a search can end with the right settings but the
   wrong number of points on each (docs/design.md, "The plan: ProtocolDesign").
 - `round`: the step the result is rounded to (s), or `nothing`.
+- `includeprotocol`: `true` puts the protocol given to `d` into start 1's population, so the
+  result is no worse than it; start 1 is then not an independent random start, and the printed
+  confidence (the rule of three) is optimistic. `false` by default: a published protocol is
+  optimal only for its own tissues, field and constraints (`SIR_4POINT`'s), and as a start it
+  can hand the search its answer.
 - `tuning`: the search's internals, by name, for a problem the defaults do not suit (rarely
   needed): `tuning = (outofbounds = :clamp,)`. `outofbounds`, a trial value past a bound put
   back at random inside (`:random`) or on the bound (`:clamp`); `neighbors` (8), how many of a
@@ -100,13 +110,14 @@ r.rounded, r.rounded_value     # rounded to the ms
 function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 8,
                 rng::AbstractRNG = Random.default_rng(),
                 popsize::Integer = 10 * length(d.lower), generations::Integer = 1000,
-                polish::Bool = true, round = _defaultround(d), tuning = (;))
+                polish::Bool = true, round = _defaultround(d), includeprotocol::Bool = false, tuning = (;))
     starts >= 1 || throw(ArgumentError("`starts` must be at least 1"))
     popsize >= 4 || throw(ArgumentError("`popsize` must be at least 4 (a trial uses three others)"))
     tn = _tuning(tuning)
     t0 = time()
     seeds = [rand(rng, UInt64) for _ in 1:starts]
-    x0 = _start(d)
+    # the protocol given, in start 1 only when asked (an objective of your own: when `start` is given)
+    x0 = d isa VectorObjective || includeprotocol ? _start(d) : nothing
     # One task per start, each with its own copy of the design (buffers) and random stream.
     tasks = [Threads.@spawn _onestart(copy(d), Xoshiro(seeds[i]), i == 1 ? x0 : nothing,
                                       popsize, generations, polish, tn) for i in 1:starts]
@@ -118,16 +129,17 @@ function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 8,
     p, pr = _sortedprotocol(d, x), _sortedprotocol(d, xr)
     return DesignResult(p, _objective(best.score), pr, _objective(sr), x,
                         [_objective(r.score) for r in results], [_sortedprotocol(d, r.x) for r in results],
-                        sum(r.evaluations for r in results) + nr, time() - t0, d)
+                        x0 !== nothing, sum(r.evaluations for r in results) + nr, time() - t0, d)
 end
 
 # In one call: the objective (ProtocolDesign's keywords), then the search (its own).
 function design(m::MRIModel, scenarios; starts::Integer = 8,
                 rng::AbstractRNG = Random.default_rng(), popsize = nothing,
-                generations::Integer = 1000, polish::Bool = true, round = 0.001, tuning = (;), kwargs...)
+                generations::Integer = 1000, polish::Bool = true, round = 0.001, includeprotocol::Bool = false,
+                tuning = (;), kwargs...)
     d = ProtocolDesign(m, scenarios; kwargs...)
     return design(d; starts, rng, popsize = something(popsize, 10 * length(d.lower)),
-                  generations, polish, round, tuning)
+                  generations, polish, round, includeprotocol, tuning)
 end
 
 # One start: differential evolution, then (optionally) Nelder–Mead from its best point and the
@@ -479,7 +491,8 @@ function Base.show(io::IO, ::MIME"text/plain", r::DesignResult)
     print(io, "\n  starts:   ", atbest, " of ", n, " at the best (within 0.01%)",
           n >= 4 ? "; a better optimum, if any, is found by fewer than " *
                    (pct >= 10 ? string(round(Int, pct)) : string(round(pct; digits = 1))) *
-                   "% of starts (95% confidence)" : "")
+                   "% of starts (95% confidence)" : "",
+          r.startincluded ? "; start 1 included the protocol given, not an independent random start" : "")
     if model
         names = [n for n in fieldnames(typeof(r.rounded)) if getfield(r.rounded, n) isa AbstractVector{<:Real}]
         print(io, "\n  rounded:  ", join(("$n = " * _acqvalue(getfield(r.rounded, n)) for n in names), ", "))

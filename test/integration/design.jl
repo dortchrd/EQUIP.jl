@@ -78,13 +78,15 @@
     @test sp[2] > 1.0009 * 0.0012618875
     @test sr[2] ≈ 0.0012618875 rtol = 1e-5
     # the search reaches the paper's optima (Fopt4 0.2433, Fopt5 1.6020, the GA's before
-    # rounding), and the rounded protocols are no worse than Table 2's own
-    r4 = design(d4; starts = 2, generations = 400, rng = MersenneTwister(1))
+    # rounding) from random protocols only (the templates, Table 2's own schemes, are not in the
+    # search: until 2026-12-03 start 1 included them, which handed it the answer), and the rounded
+    # protocols are no worse than Table 2's own
+    r4 = design(d4; starts = 2, rng = MersenneTwister(1))
     @test r4.value <= 0.2433 && r4.rounded_value <= d4(m4)
     @test all(g(r4.rounded) .>= 0) && issorted(r4.protocol.TI)
     @test r4.rounded_value ≈ d4(r4.rounded) rtol = 1e-12   # the order of the points aside
     @test all(x -> isinteger(round(1000x; digits = 9)), [r4.rounded.TI; r4.rounded.TD])  # the ms
-    r5 = design(d5; starts = 4, generations = 400, rng = MersenneTwister(2))
+    r5 = design(d5; starts = 4, rng = MersenneTwister(2))
     @test r5.value <= 1.6021 && r5.rounded_value <= 1.6021
     @test design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x ==
           design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x   # repeatable
@@ -100,6 +102,13 @@
     # each start's protocol kept, in the order of its value: the best of them is the result
     @test length(r4.startprotocols) == 2
     @test d4(r4.startprotocols[argmin(r4.starts)]) ≈ r4.value rtol = 1e-12
+    # the protocol given in start 1 only when asked: one generation, no polish, so the result is
+    # the start's best member; with Table 2's scheme among them it is no worse than Table 2's
+    # value, and the printout says start 1 was not random
+    r0 = design(d4; starts = 1, generations = 1, polish = false, round = nothing, rng = MersenneTwister(4))
+    ri = design(d4; starts = 1, generations = 1, polish = false, round = nothing, rng = MersenneTwister(4), includeprotocol = true)
+    @test !r0.startincluded && ri.startincluded && ri.value <= d4(m4) < r0.value
+    @test occursin("start 1 included the protocol given", sprint(show, MIME"text/plain"(), ri))
     # `tuning` reaches the search: without the rearrangement step the same protocol here (on the
     # 4-point SIR every one-point move leaves 3 settings for 4 parameters, singular), for fewer
     # evaluations (the step's 12 moves, each scored once)
