@@ -8,7 +8,7 @@
 # Yarnykh's, Ramani's): its parameters, their roles and the R1f tie are defined here, and those
 # models take them as theirs.
 #
-# The steady state under constant saturation W = diag(Wf, Wm), (W − A)·Mss = R1·M0 (A longitudinal.jl's
+# The steady state under constant saturation W = diag(Wf, Wm), (W − A)·Mss = R1·M0 (A blochmcconnell.jl's
 # relaxation and exchange; Mss in units of M0f), with each pool's saturation rate W = π·ω1²·g(Δ),
 # g the free pool's Lorentzian (T2f) or the macromolecular pool's lineshape (T2m). Only the free
 # pool's Mz is needed, so the code writes it as Henkelman's closed form, with his R = kmf
@@ -35,7 +35,7 @@ Two-pool qMT under continuous-wave (CW) off-resonance saturation, at the steady 
 saturated by the irradiation at the rates π·ω1²·g(Δ) (the free pool's Lorentzian, the
 macromolecular pool's `lineshape`), the signal the free pool's Mz:
 
-    S = M0f·Mzf,   (W − A)·Mss = R1·M0   (longitudinal.jl: the steady state under constant saturation)
+    S = M0f·Mzf,   (W − A)·Mss = R1·M0   (blochmcconnell.jl: the steady state under constant saturation)
 
 equal to Henkelman's closed form (the free pool's Lorentzian in full, not only far from
 resonance). The two-pool model under saturation: the pulsed-MT models, [`QMTYarnykh`](@ref)

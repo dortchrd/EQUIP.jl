@@ -88,7 +88,7 @@ fixedof(θ) = (R1obs = θ.R1obs, B1 = θ.B1, B0 = θ.B0)
 # from that alone; the candidates share the reference's excitation, so it cancels in δS)
 ref = QMTMAMT(; lab(2.5e-6)...)
 refi = QMTMAMT(; lab(2.5e-6)..., instant = true)
-odei = QMTMAMT(; lab(2.5e-6)..., instant = true, solver = Tsit5())
+odei = QMTMAMT(; lab(2.5e-6)..., instant = true, rf = :continuous)
 dref = maximum(maximum(abs.(signal(odei, θ) .- signal(refi, θ))) / σ for θ in θs[1:3])
 @printf("== %d tissues, %d threads; the reference (MT pulse at 2.5 µs, 10,000 segments) against the ODE solver: %.1e σ\n",
         NT, Threads.nthreads(), dref)

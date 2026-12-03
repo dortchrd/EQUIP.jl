@@ -76,16 +76,18 @@ place and point to it from the others.
   2026-11-29: "minimize helper functions - but not if they are shared across multiple models and
   make code more readable"); not for one model's own equations. Genuinely shared: pieces several models use and their derived quantities too
   (DTI's and DKI's tensor weights and `_tensorvector`), a mathematical tool (src/numerics/: `inner`,
-  the tables, the matrix exponentials `_exp2x2` and `_expaffine`), a tie's function, or the acquisition's construction (`_pulsedspgr`).
-  For qMT, the physics operators are shared, once (the owner, 2026-11-29: "I'd like to avoid
-  duplicating the underlying physics across models"): between pulses, the 2×2 recovery `_exp2x2`
-  and the TR's operations as 3×3 matrices on (Mzf, Mzm, 1), `_relax`, `_saturate`, `_scale`,
-  `_spoiled` and their product's `_steadystate` (longitudinal.jl); through pulses, the
-  Bloch–McConnell generator `_twopoolgenerator` and a pulse's map `_pulsemap` (blochmcconnell.jl;
-  by the pulse's samples as segments, each `_expaffine` on the same (E, c) pairs, a symmetric
-  pulse's mirror pairs sharing it, or an ODE solver); Graham's rate (pulses.jl); Chebyshev
-  tables in a few variables (src/numerics/tables.jl). Each model's sequence (the
-  order of the operators, its approximations, its steady state) stays in its own `signal!`,
+  the tables), a tie's function, or the acquisition's construction (`_pulsedspgr`).
+  For qMT, the physics is shared, once (the owner, 2026-11-29: "I'd like to avoid duplicating
+  the underlying physics across models"), in magnetizationtransfer/blochmcconnell.jl: the two-pool
+  Bloch–McConnell equations and their solutions, named for the physics (the owner, 2026-12-03:
+  the names should make the physics obvious): the operators on (Mzf, Mzm) `_recovery` (no RF),
+  `_saturation` (RF as a rate on each pool), `_instantpulse(Sf, Sm)` (an instantaneous pulse) and
+  `_instantexcitation`, `_blochmcconnell` (the equations' matrix), `_playedpulse` (a pulse played
+  through them, `rf` piecewise or continuous) and `_spoil`, a TR's `_steadystate`; the matrix
+  exponentials `_exp2x2` and `_expaffine` on `_Affine` pairs beside them. The pulses in
+  rfpulses.jl (`RFPulse`, Sf and Sm, Graham's rate, `_symmetricpulse`); Chebyshev tables in a few
+  variables (src/numerics/tables.jl). Each model's sequence (the order of the operators, its
+  approximations, its steady state) stays in its own `signal!`,
   readable as the sequence; a model's own approximation (Yarnykh's rates, QMTSIR's closed form)
   stays written out in it.
 - Units: times in seconds, rates in 1/s, b-values in s/mm², diffusivities in mm²/s, flip angles
@@ -93,8 +95,8 @@ place and point to it from the others.
 - Fractions as fractions, 0 to 1, never percent (the owner, 2026-11-27: "fraction for all MTR,
   PSR, BPF, f in diffusion ... the standard across all of equip"): MTR, MPF, volume fractions
   (f, fiso, vax, ...); PSR, a ratio, likewise. Percent only in printed summaries.
-- Hand-written numerical tools (src/numerics/: `_plain`, `inner`, the tables, the matrix
-  exponentials) only where a package was measured and failed a requirement inside the signal
+- Hand-written numerical tools (src/numerics/: `_plain`, `inner`, the tables; the matrix
+  exponentials in magnetizationtransfer/blochmcconnell.jl, MT's alone) only where a package was measured and failed a requirement inside the signal
   (dual numbers, allocations, speed, accuracy); each file says which package and points to the
   benchmark (docs/architecture.md, "Hand-written numerical tools"). Otherwise use the package.
 - Dot products as `inner(a, b)` (EQUIP's, src/numerics/inner.jl: in order, inlined; LinearAlgebra's `⋅` is
@@ -154,7 +156,7 @@ place and point to it from the others.
   values (compare fields); arrays with NaN compare with `isequal`; EQUIP does not export
   `sidecarpath` (`EQUIP.MRImages.sidecarpath`); every vector field of a model must have one value
   per image (a pulse shape is held as an `RFPulse`, as QMTSIR's pulse); a new qMT model joins the
-  union `_MTMODELS` (mtnames.jl); a model whose keyword constructor checks a rule between
+  union `_MTMODELS` (derived.jl); a model whose keyword constructor checks a rule between
   acquisition fields (pulsed MT's TR ≥ tm + ts) adds an `_acquisitionviolation` method, which the
   protocol search keeps (design.jl); central differences on a signal made
   by large matrix exponentials (QMTMAMT's) need steps of about 1e-4 of the value, not

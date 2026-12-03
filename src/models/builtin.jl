@@ -109,11 +109,11 @@ include("diffusion/noddi.jl")           # NODDI, NODDIConvolved, BinghamNODDI, B
                                         #   sticks and a zeppelin dispersed (Watson, Bingham), a ball
 include("diffusion/ivim.jl")            # IVIM: perfusion and diffusion, the segmented start
 include("magnetizationtransfer/lineshapes.jl")      # absorption lineshapes: lorentzian, gaussian, superlorentzian
-include("magnetizationtransfer/pulses.jl")          # RFPulse and stock shapes; inversionefficiency (Sf), saturationefficiency (Sm); Graham's rate
-include("magnetizationtransfer/longitudinal.jl")    # between pulses: the 2×2 recovery and saturation in closed form
+include("magnetizationtransfer/rfpulses.jl")        # RFPulse and stock shapes; inversionefficiency (Sf), saturationefficiency (Sm); Graham's rate
+include("magnetizationtransfer/blochmcconnell.jl")  # the two-pool equations and their solutions: the operators the pulsed models' sequences use
 include("magnetizationtransfer/sir.jl")             # QMTSIR, QMTSIREqualR1: selective inversion recovery
 include("magnetizationtransfer/cw.jl")              # QMTCW: two pools under CW saturation; the family's parameters
 include("magnetizationtransfer/spgr.jl")            # QMTYarnykh, QMTRamani, QMTSledPike: pulsed MT with SPGR, approximations
-include("magnetizationtransfer/blochmcconnell.jl")  # the RF pulses (generator, segments or ODE) and QMTMAMT, the exact model
-include("magnetizationtransfer/mtnames.jl")         # the MT models' names: MPF derived
+include("magnetizationtransfer/mamt.jl")            # QMTMAMT: pulsed MT with SPGR, the pulses played (MAMT); mamtsegments
+include("magnetizationtransfer/derived.jl")         # what every MT model derives: MPF, and back for nominal
 include("magnetizationtransfer/mtr.jl")             # MTR, calculated from images (not a model)

@@ -84,7 +84,7 @@ cases = (("QMTYarnykh", () -> QMTYarnykh(; lab(5e-6)...), NM),
          ("QMTMAMT, played, MT pulse at 25 µs", () -> QMTMAMT(; lab(25e-6)...), 64),
          ("QMTMAMT, instant + Sm, MT pulse at 5 µs", () -> QMTMAMT(; lab(5e-6)..., instant = true), 16),
          ("QMTMAMT, played, MT pulse at 5 µs", () -> QMTMAMT(; lab(5e-6)...), 16),
-         ("QMTMAMT, played, the ODE solver", () -> QMTMAMT(; lab(5e-6)..., solver = Tsit5()), 4))
+         ("QMTMAMT, played, the ODE solver", () -> QMTMAMT(; lab(5e-6)..., rf = :continuous), 4))
 for (name, mk, n) in cases
     tb = @elapsed (m = mk())
     t, it = brainfit(m, n)

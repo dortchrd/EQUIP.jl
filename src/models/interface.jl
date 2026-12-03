@@ -760,6 +760,7 @@ function _acqvalue(x::AbstractVector{<:StaticVector})
     return "$(length(x)) directions"
 end
 _acqvalue(x::Function) = string(nameof(x))         # a lineshape, by its name
+_acqvalue(::Val{S}) where {S} = repr(S)            # an option held as a type (QMTMAMT's rf): :piecewise
 _acqvalue(x) = _showvalue(x)
 
 # The parameter table, for the model's display and for `nominal`'s error: one row per parameter

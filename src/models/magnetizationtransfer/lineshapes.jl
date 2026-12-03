@@ -17,7 +17,7 @@
 #                                                              Henkelman, Magn Reson Med 1995)
 #
 # The pulse that inverts the free pool in SIR is on resonance, so SIR's Sm needs the lineshape at
-# Δ = 0 (pulses.jl): the Gaussian there, as Dortch et al. 2018 (g(0) = T2m/√(2π); Sm = 0.83 for a
+# Δ = 0 (rfpulses.jl): the Gaussian there, as Dortch et al. 2018 (g(0) = T2m/√(2π); Sm = 0.83 for a
 # 1-ms block at T2m = 15 µs). The super-Lorentzian diverges on resonance (at the magic angle,
 # |3u² − 1| → 0, as ln(1/Δ)); it is for the MT pulses of pulsed MT, kHz off resonance. Its value
 # near resonance by a cutoff (Gloor et al., Magn Reson Med 2008: extrapolated inside 1.5 kHz) is

@@ -105,7 +105,7 @@
 # =================================================================================================
 
 using EQUIP, MRIgeneralizedBloch, DelayDiffEq, OrdinaryDiffEq, QuadGK, StaticArrays, Printf, Statistics, LinearAlgebra
-using EQUIP: _pulsemap, _PowerSpectrum, _grahamrate, _twopoolgenerator
+using EQUIP: _playedpulse, _PowerSpectrum, _grahamrate, _blochmcconnell
 
 const WM = (PSR = 0.15, kmf = 20.0, T2f = 0.04, R1f = 1.0, R1m = 1.0, T2m = 12e-6)
 const T2M = WM.T2m
@@ -134,7 +134,7 @@ function equipmap(rf, Δ, how; tis = WM)
     W = how === :single ? (w -> π * w^2 * superlorentzian(T2M, Δ)) :
         how === :graham ? (_ -> Wbar) :
         (w -> π * w^2 * Wbar / (π * mean(abs2, rf.a)))       # :hybrid
-    G = _pulsemap(MatrixExponential(), 0.0, k -> rf.a[k], W, rf.K, rf.τ, 2π * Δ, rates(tis), true)
+    G = _playedpulse(Val(:piecewise), 0.0, k -> rf.a[k], W, rf.K, rf.τ, 2π * Δ, rates(tis), true)
     return SMatrix{2,3}(G[3, 1], G[4, 1], G[3, 2], G[4, 2], G[3, 3], G[4, 3])
 end
 const GREENS = Dict{Float64,Any}()
@@ -214,9 +214,9 @@ function steadysignals(m, q, maps; xmap = nothing, Te = sum(m.excitation.duratio
     W̄ = m.graham(T2m, -B0)
     return map(eachindex(m.offset)) do j
         X = xmap === nothing ? EQUIP._excitationmap(m.excitation, m, m.FA[j], B1, B0, W̄, r) : xmap
-        Er, Es = EQUIP._relax(A, M0, m.TR[j] - Te - m.tm[j] - m.ts[j]), EQUIP._relax(A, M0, m.ts[j])
+        Er, Es = EQUIP._recovery(A, M0, m.TR[j] - Te - m.tm[j] - m.ts[j]), EQUIP._recovery(A, M0, m.ts[j])
         G = EQUIP._affine(maps[j][:, SVector(1, 2)], maps[j][:, 3])
-        z = EQUIP._steadystate(Es * G * Er * EQUIP._spoiled(X))
+        z = EQUIP._steadystate(Es * G * Er * EQUIP._spoil(X))
         M0f * EQUIP._transverse(X * SVector(z[1], z[2], 1.0))
     end
 end
@@ -279,7 +279,7 @@ if occursin('4', PARTS)
     Wsingle = w -> π * w^2 * superlorentzian(T2M, 1e3)
     seg(K) = (a = EQUIP._resegmented(RFPulse(rad2deg.(rf.a .* rf.τ), zeros(rf.K), rf.T), K);
               ω = deg2rad.(a.flip .* cosd.(a.phase)) ./ a.duration[1];
-              () -> _pulsemap(MatrixExponential(), 0.0, k -> ω[k], Wsingle, K, rf.T / K, 2π * 1e3, rates(WM), true))
+              () -> _playedpulse(Val(:piecewise), 0.0, k -> ω[k], Wsingle, K, rf.T / K, 2π * 1e3, rates(WM), true))
     t5, t71 = best(seg(5000)), best(seg(71))
     tg = best(() -> grahamW(rf, 1e3), 2)
     tb = best(() -> gblochmap(rf, 1e3), 1)
@@ -289,7 +289,7 @@ if occursin('4', PARTS)
 end
 
 # --- 5: the excitation. QMTMAMT saturates the macromolecular pool through its played excitation at
-# Graham's constant rate s²·⟨W⟩ (pulses.jl: the excitation's power spectrum against the lineshape,
+# Graham's constant rate s²·⟨W⟩ (rfpulses.jl: the excitation's power spectrum against the lineshape,
 # its singularity subtracted, tabulated in T2m and −B0); is that right? The default 1-ms Hann sinc
 # (tbw 4), at 5-30°, B0 0-300 Hz (its offset −B0: on resonance at 0), its macromolecular pool:
 #   graham    QMTMAMT's: the free pool played, the macromolecular pool at s²·⟨W⟩ throughout
@@ -317,9 +317,9 @@ if occursin('5', PARTS)
         maps[:graham] = EQUIP._excitationmap(ex, mm, fa, 1.0, B0, W̄, r)
         maps[:instant] = EQUIP._excitationmap(EQUIP._InstantPulse(ex), mm, fa, 1.0, B0, W̄, r)
         maps[:none] = EQUIP._excitationmap(nothing, mm, fa, 1.0, B0, W̄, r)
-        maps[:hybrid] = _pulsemap(MatrixExponential(), 0.0, k -> ω[k], w -> π * w^2 * geff, K, τ, -2π * B0, r, true)
+        maps[:hybrid] = _playedpulse(Val(:piecewise), 0.0, k -> ω[k], w -> π * w^2 * geff, K, τ, -2π * B0, r, true)
         maps[:single] = iszero(B0) ? nothing :
-                        _pulsemap(MatrixExponential(), 0.0, k -> ω[k], w -> π * w^2 * superlorentzian(q.T2m, -B0), K, τ, -2π * B0, r, true)
+                        _playedpulse(Val(:piecewise), 0.0, k -> ω[k], w -> π * w^2 * superlorentzian(q.T2m, -B0), K, τ, -2π * B0, r, true)
         # gBloch, three solves (affine in the starting state), the package's units to EQUIP's
         A = deg2rad(fa) / quadgk(envx, 0, Te)[1]
         G = get!(() -> interpolate_greens_function(greens_superlorentzian, 0, Te / T2M), GREENS, Te)

@@ -52,7 +52,7 @@ W = d(50.0, 4)
 println("\n== the pieces, one 5×5 at a time, dual numbers with five partials (the fit's), the pulse's peak amplitude")
 println("   step     offset   ‖H·τ‖₁   exp(H·τ)  _expaffine   its Padé                5×5 product  plain-number exp")
 for τ in (25e-6, 200e-6), Δ in off
-    H = EQUIP._twopoolgenerator(1500.0, 0.0, 2π * Δ, W, r) * τ
+    H = EQUIP._blochmcconnell(1500.0, 0.0, 2π * Δ, W, r) * τ
     Hp = map(ForwardDiff.value, H)
     nA = maximum(sum(abs.(ForwardDiff.value.(H)); dims = 1))
     padé = nA <= 0.015 ? "3" : nA <= 0.25 ? "5" : nA <= 0.95 ? "7" : nA <= 2.1 ? "9" : @sprintf("13, %d squarings", max(0, ceil(Int, log2(nA / 5.4))))
@@ -92,12 +92,12 @@ function shares(names)
     end
     return counts, ns
 end
-c, ns = shares(("_pulsemap", "_expaffine", "_twopoolgenerator", "\\", "_solve", "_lu", "lu"))
+c, ns = shares(("_playedpulse", "_expaffine", "_blochmcconnell", "\\", "_solve", "_lu", "lu"))
 solve = max(c["\\"], c["_solve"], c["_lu"], c["lu"])
 println("\n== the profiler, the Jacobian at 25 µs (40 evaluations, $ns samples): the share of samples, inclusive")
-@printf("   the pulses' maps (_pulsemap)                         %5.1f%%\n", 100c["_pulsemap"] / ns)
+@printf("   the pulses' maps (_playedpulse)                      %5.1f%%\n", 100c["_playedpulse"] / ns)
 @printf("     their exponentials (_expaffine)                    %5.1f%%\n", 100c["_expaffine"] / ns)
 @printf("       of which the Padé's solve, (V − U) \\ (V + U)    %5.1f%%\n", 100solve / ns)
-@printf("     the generators (_twopoolgenerator)                 %5.1f%%\n", 100c["_twopoolgenerator"] / ns)
-@printf("     the rest of the maps, mostly the segments' product %5.1f%%\n", 100(c["_pulsemap"] - c["_expaffine"] - c["_twopoolgenerator"]) / ns)
-@printf("   outside the maps (the sequence, steady state, fit's sums) %5.1f%%\n", 100(ns - c["_pulsemap"]) / ns)
+@printf("     the generators (_blochmcconnell)                   %5.1f%%\n", 100c["_blochmcconnell"] / ns)
+@printf("     the rest of the maps, mostly the segments' product %5.1f%%\n", 100(c["_playedpulse"] - c["_expaffine"] - c["_blochmcconnell"]) / ns)
+@printf("   outside the maps (the sequence, steady state, fit's sums) %5.1f%%\n", 100(ns - c["_playedpulse"]) / ns)

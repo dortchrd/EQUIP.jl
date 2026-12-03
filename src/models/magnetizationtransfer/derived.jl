@@ -1,5 +1,5 @@
 # =================================================================================================
-# The qMT models' names: one set for every model, and MPF derived
+# What every MT model derives: MPF, and back from it for `nominal`; and the qMT models' one set of names
 #
 # The field writes the same few quantities under many names. EQUIP's MT models all use one set,
 # QMTSIR's: the free pool f and the macromolecular pool m,

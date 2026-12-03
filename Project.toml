@@ -18,6 +18,7 @@ StatsAPI = "82ae8749-77ed-4fe6-ae5f-f523153014b0"
 
 [weakdeps]
 MAT = "23992714-dd62-5051-b70f-ba57cb901cac"
+OrdinaryDiffEqTsit5 = "b1df2697-797e-41e3-8120-5422d3b24e4a"
 SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
 
 [sources]
@@ -25,7 +26,7 @@ MRImages = {path = "MRImages"}
 
 [extensions]
 EQUIPMATExt = ["MAT", "MRImages"]
-EQUIPSciMLBaseExt = "SciMLBase"
+EQUIPOrdinaryDiffEqTsit5Ext = ["OrdinaryDiffEqTsit5", "SciMLBase"]
 
 [compat]
 CommonSolve = "0.2"
@@ -34,6 +35,7 @@ LinearAlgebra = "1"
 MAT = "0.12"
 MRImages = "0.1"
 Optim = "2.3.2"
+OrdinaryDiffEqTsit5 = "1, 2"
 PrecompileTools = "1"
 Random = "1"
 SciMLBase = "2, 3"

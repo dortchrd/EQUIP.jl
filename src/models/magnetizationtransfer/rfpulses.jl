@@ -123,7 +123,7 @@ end
 # each segment's flip its |amplitude|, its phase 0 or 180° by the amplitude's sign. Both stock
 # envelopes are symmetric about T/2, so the second half is the first's mirror image, exactly (its
 # own samples differ from it only by rounding): a symmetric pulse's mirror segments then share
-# their exponential in QMTMAMT (`_pulsemap`, blochmcconnell.jl)
+# their exponential in QMTMAMT (`_playedpulse`, blochmcconnell.jl)
 function _stockpulse(envelope, flip, T, raster, name)
     T > 0 && raster > 0 || throw(ArgumentError("$name: duration and raster must be > 0 (s); got $T, $raster"))
     K = max(1, round(Int, T / raster))
@@ -302,6 +302,11 @@ function (g::_GrahamTable)(T2, Δ)
     # sum, 17 terms, in dual numbers (T2m fitted)
     return _chebeval(g.c, (x, y))
 end
+
+# Whether a pulse is symmetric in time, its samples the same backwards (its segments' durations
+# equal: `_checkpulse`, below): its mirror segments then share their exponential when it is played
+# (`_playedpulse`, blochmcconnell.jl), half the work
+_symmetricpulse(p::RFPulse) = all(k -> p.flip[k] == p.flip[end+1-k] && p.phase[k] == p.phase[end+1-k], 1:length(p.flip)÷2)
 
 # A pulse played as its samples (QMTMAMT's pulses, QMTSledPike's MT pulse and excitation): an
 # RFPulse of equal segments with real amplitudes (phases 0 or 180°)

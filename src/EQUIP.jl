@@ -70,7 +70,7 @@ export ADCDecay, ADCKurtosis, DTI, DKI, SMT, SMTFreeWater, SMTT2, SMT_PROTOCOLS 
 export StickZeppelin, StickZeppelinBall, BallStick, NODDI, NODDIConvolved, BinghamNODDI, BinghamNODDIConvolved, IVIM
 export sphericalmean, directionset
 export QMTSIR, QMTSIREqualR1, SIR_5POINT, SIR_4POINT, SIR_16POINT           # qMT models
-export QMTYarnykh, QMTRamani, QMTMAMT, QMTSledPike, QMTCW, MatrixExponential, mamtsegments
+export QMTYarnykh, QMTRamani, QMTMAMT, QMTSledPike, QMTCW, mamtsegments
 export mtr                                                                  # MTR from images (its errors: propagate)
 export lorentzian, gaussian, superlorentzian, superlorentzianextrapolated                                # absorption lineshapes
 export RFPulse, blockpulse, gaussianpulse, sincpulse                            # pulses: shapes
@@ -96,7 +96,6 @@ export MRImage, readimage, writeimage, readvalues, readbvec                 # (f
 include("numerics/duals.jl")           # _plain: a number's value through its dual numbers
 include("numerics/inner.jl")           # inner: EQUIP's dot product, ordered and inlined
 include("numerics/tables.jl")          # tables: quintic Hermite (one variable), Chebyshev (a few)
-include("numerics/matrixexp.jl")       # _Affine pairs, _exp2x2, _expaffine: the MT operators' exponentials
 include("models/interface.jl")         # MRIModel, Free, Fixed, parameters, signal!, signal, nobs
 include("models/macro.jl")             # @mrimodel: a model from a function of one observation
 include("models/template.jl")          # newmodel: a model file to edit, blank or from @mrimodel

@@ -381,7 +381,7 @@ end
 
 @testset "QMTMAMT's played excitation and its two RF solvers (segments, ODE): against RK4, each other, the limits" begin
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 0.95, B0 = 30.0)
-    # Graham's spectral rate (pulses.jl): a long block's is its CW rate, π·ω1²·g(Δ), the spectrum
+    # Graham's spectral rate (rfpulses.jl): a long block's is its CW rate, π·ω1²·g(Δ), the spectrum
     # narrow against the lineshape (a 50-ms block, the Gaussian at T2 = 12 µs, 5 kHz off); a
     # lineshape broad against the spectrum gives π·g(0)·∫ω1²dt/T (Parseval), which is
     # saturationefficiency's exponent (its own code: SIR's Sm)
@@ -392,7 +392,7 @@ end
     @test EQUIP._grahamrate(EQUIP._PowerSpectrum(sp), gaussian, 1e-7, 0.0) * 1e-3 ≈
           -log(saturationefficiency(sp, 1e-7; lineshape = gaussian)) rtol = 1e-3   # 9.8e-5 measured: the held
     # segments' power past the grid's ±101 kHz (their spectral copies); the CW limit's, 1.8e-4
-    # its table (a Chebyshev series in log T2m and the offset, pulses.jl): within the sum's own
+    # its table (a Chebyshev series in log T2m and the offset, rfpulses.jl): within the sum's own
     # accuracy inside its range (1.6e-6 measured; the sum within 1e-6 of a grid 8× finer), the sum
     # itself outside; its derivative in T2m (dual numbers through the polynomial) as the sum's
     gt = EQUIP._GrahamTable(EQUIP._PowerSpectrum(sincpulse(1, 1e-3; tbw = 4, hann = true)), superlorentzian)
@@ -407,8 +407,8 @@ end
     # solver interpolates nothing); the 4×3 maps agree to the solver's tolerance
     r = (R2f = 25.0, R1f = 1.2, kfm = 3.0, kmf = 20.0, R1m = 1.0, PSR = 0.15)
     ω1e, gm = 2π * 42.577478518 * 6.0, superlorentzian(12e-6, 5e3)
-    Gs = EQUIP._pulsemap(MatrixExponential(), 0.0, k -> ω1e, w -> π * w^2 * gm, 1, 0.012, 2π * 5e3, r)
-    Go = EQUIP._pulsemap(Tsit5(), 1e-12, k -> ω1e, w -> π * w^2 * gm, 1, 0.012, 2π * 5e3, r)
+    Gs = EQUIP._playedpulse(Val(:piecewise), 0.0, k -> ω1e, w -> π * w^2 * gm, 1, 0.012, 2π * 5e3, r)
+    Go = EQUIP._playedpulse(Val(:continuous), 1e-12, k -> ω1e, w -> π * w^2 * gm, 1, 0.012, 2π * 5e3, r)
     @test Go ≈ Gs atol = 1e-10
     # a symmetric pulse's map built from the middle out (each mirror pair of segments sharing its
     # exponential) against the plain product of its segments in order, an even and an odd number
@@ -416,24 +416,24 @@ end
     # that is not symmetric takes the plain product
     for K in (64, 65)
         p = gaussianpulse(500, 0.012; raster = 0.012 / K)
-        @test EQUIP._palindromic(p) && p.flip == reverse(p.flip)
+        @test EQUIP._symmetricpulse(p) && p.flip == reverse(p.flip)
         amp = k -> ω1e * p.flip[k] / sqrt(sum(abs2, p.flip) / K)
-        Gm = EQUIP._pulsemap(MatrixExponential(), 0.0, amp, w -> π * w^2 * gm, K, 0.012 / K, 2π * 5e3, r, true)
-        Gp = EQUIP._pulsemap(MatrixExponential(), 0.0, amp, w -> π * w^2 * gm, K, 0.012 / K, 2π * 5e3, r, false)
+        Gm = EQUIP._playedpulse(Val(:piecewise), 0.0, amp, w -> π * w^2 * gm, K, 0.012 / K, 2π * 5e3, r, true)
+        Gp = EQUIP._playedpulse(Val(:piecewise), 0.0, amp, w -> π * w^2 * gm, K, 0.012 / K, 2π * 5e3, r, false)
         @test Gm ≈ Gp rtol = 1e-13
     end
-    @test EQUIP._palindromic(sincpulse(1, 1e-3; tbw = 4, hann = true))
-    @test !EQUIP._palindromic(RFPulse([1.0, 2.0, 3.0], zeros(3), 1e-3))
+    @test EQUIP._symmetricpulse(sincpulse(1, 1e-3; tbw = 4, hann = true))
+    @test !EQUIP._symmetricpulse(RFPulse([1.0, 2.0, 3.0], zeros(3), 1e-3))
     # a segment's exponential on the pair (4×4 block, vector) against StaticArrays' exp of the 5×5
     # [A b; 0 0], at a norm in each Padé degree (3, 5, 7, 9, 13) and with squarings (45: three),
     # a generator's shape (the precession dominant); and a derivative through it
-    H0 = EQUIP._twopoolgenerator(1500.0, 0.0, 2π * 5e3, 50.0, r)
+    H0 = EQUIP._blochmcconnell(1500.0, 0.0, 2π * 5e3, 50.0, r)
     toH(G) = vcat(hcat(G.E, G.c), SMatrix{1,5}(0.0, 0, 0, 0, 1))
     for n in (0.005, 0.1, 0.6, 1.5, 3.0, 45.0)
         H = H0 * (n / maximum(sum(abs.(H0); dims = Val(1))))
         @test toH(EQUIP._expaffine(H[SOneTo(4), SOneTo(4)], H[SOneTo(4), 5])) ≈ exp(H) rtol = 1e-14
     end
-    dexp(e) = ForwardDiff.derivative(x -> e(EQUIP._twopoolgenerator(1500.0, 0.0, 2π * 5e3, x, r) * 25e-6), 50.0)
+    dexp(e) = ForwardDiff.derivative(x -> e(EQUIP._blochmcconnell(1500.0, 0.0, 2π * 5e3, x, r) * 25e-6), 50.0)
     @test dexp(H -> toH(EQUIP._expaffine(H[SOneTo(4), SOneTo(4)], H[SOneTo(4), 5]))) ≈ dexp(exp) rtol = 1e-12
     # the model by either method against RK4 (test/setup.jl: its own integrator, the excitation
     # held segment by segment at the rate QMTMAMT uses), a block excitation (200 µs) and a block MT
@@ -442,14 +442,14 @@ end
     acq = (offset = [1e3, 2e3, 5e3, 0.0], B1e = [6.0, 6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
     ex = blockpulse(1, 200e-6)
     mx = QMTMAMT(; acq..., excitation = ex)                                 # the segments
-    mo = QMTMAMT(; acq..., excitation = ex, solver = Tsit5(), tol = 1e-12)   # the ODE
+    mo = QMTMAMT(; acq..., excitation = ex, rf = :continuous, tol = 1e-12)   # the ODE
     W = mx.graham(θ.T2m, -θ.B0)                                            # the model's rate (its table)
     @test signal(mx, θ) ≈ mamt_rk4(mx, θ; excitation = ex, Wexc = W) rtol = 1e-8
     @test signal(mo, θ) ≈ signal(mx, θ) rtol = 1e-9
     # the default sinc: the segments merge its 5-µs samples to 20 µs (their mean), the ODE
     # interpolates between the samples (1.75e-6 apart measured at 10°, 7.6e-6 at 30°; unmerged,
     # 9.9e-8; the ODE's own error at its default tolerance, 1e-10, about 2e-9)
-    @test signal(QMTMAMT(; acq...), θ) ≈ signal(QMTMAMT(; acq..., solver = Tsit5(), tol = 1e-12), θ) rtol = 1e-5
+    @test signal(QMTMAMT(; acq...), θ) ≈ signal(QMTMAMT(; acq..., rf = :continuous, tol = 1e-12), θ) rtol = 1e-5
     # the limit of a short excitation, no macromolecular pool: the Ernst equation, the difference
     # the free pool's relaxation during the pulse, so proportional to its duration (about
     # −R2f·Te/2 to first order: −2.05e-5 measured for 2 µs, against −2.5e-5)
@@ -497,13 +497,14 @@ end
             @test J[:, k] ≈ (up .- dn) ./ 2h rtol = tol
         end
     end
-    # the error paths: a solver that is not one (the message says what is); TR holds the
+    # the error paths: an rf that is not one (the message names it); rf shown by name; TR holds the
     # excitation too, the keyword constructor's check and the protocol search's rule
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
-    @test occursin("`solver`", msg(() -> signal(QMTMAMT(; acq..., solver = :ode), θ)))
+    @test occursin("got :ode", msg(() -> QMTMAMT(; acq..., rf = :ode)))
+    @test occursin("rf = :continuous", sprint(show, MIME"text/plain"(), mo)) && EQUIP._jsonvalue(mo.rf) == "continuous"
     @test occursin("Te + tm + ts", msg(() -> QMTMAMT(; acq..., excitation = blockpulse(10, 16.2e-3))))
     @test EQUIP._acquisitionviolation(QMTMAMT(acq.offset, acq.B1e, fill(0.012, 4), fill(0.002, 4), fill(0.0135, 4), fill(10.0, 4),
-                                              mx.mtpulse, mx.lineshape, ex, mx.graham, MatrixExponential(), 1e-10)) ≈ 4 * 0.0007
+                                              mx.mtpulse, mx.lineshape, ex, mx.graham, Val(:piecewise), 1e-10)) ≈ 4 * 0.0007
 end
 
 @testset "mamtsegments: the MT pulse's coarsest safe segments; an MT pulse on resonance" begin
@@ -526,9 +527,9 @@ end
     p = fine.mtpulse
     q = EQUIP._resegmented(p, 37)
     @test sum(q.flip .* cosd.(q.phase)) ≈ sum(p.flip .* cosd.(p.phase)) rtol = 1e-12
-    @test EQUIP._palindromic(q) && sum(q.duration) ≈ sum(p.duration)
+    @test EQUIP._symmetricpulse(q) && sum(q.duration) ≈ sum(p.duration)
     @test EQUIP._resegmented(p, length(p.flip)) === p
-    @test_throws "MatrixExponential" mamtsegments(QMTMAMT(; acq..., mtpulse = p, solver = Tsit5()))
+    @test_throws "rf = :piecewise" mamtsegments(QMTMAMT(; acq..., mtpulse = p, rf = :continuous))
     # Regression: an MT pulse exactly on resonance (a voxel's B0 at its offset) made the
     # super-Lorentzian, and so the macromolecular pool's rate, infinite, and the exponential's
     # scaling threw, stopping the whole dataset's fit; now that voxel fails alone

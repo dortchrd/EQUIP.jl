@@ -68,7 +68,7 @@
 using EQUIP, BenchmarkTools, Printf, StaticArrays
 using OrdinaryDiffEqTsit5: Tsit5
 using LinearAlgebra: eigvals
-using EQUIP: _pulsemap, _grahamrate, _PowerSpectrum, _exp2x2
+using EQUIP: _playedpulse, _grahamrate, _PowerSpectrum, _exp2x2
 
 ms(f) = (b = @benchmark $f() samples = 20 evals = 1 seconds = 10; minimum(b).time / 1e6)
 
@@ -80,7 +80,7 @@ acqg = (offset = [1e3, 2e3, 5e3, 0.0], mtpulse = gp, mtflip = [500, 500, 500, 0]
 for (name, acq) in (("a block MT pulse", acqb), ("a Gaussian MT pulse, 2400 samples", acqg))
     println("== 1. 4 images, ", name)
     for (lab, m) in (("QMTYarnykh", QMTYarnykh(; acq...)), ("QMTMAMT, instant excitation", QMTMAMT(; acq..., excitation = nothing)),
-                     ("QMTMAMT, played, segments", QMTMAMT(; acq...)), ("QMTMAMT, played, ODE (1e-10)", QMTMAMT(; acq..., solver = Tsit5())))
+                     ("QMTMAMT, played, segments", QMTMAMT(; acq...)), ("QMTMAMT, played, ODE (1e-10)", QMTMAMT(; acq..., rf = :continuous)))
         @printf("   %-29s signal %8.3f ms   jacobian %8.3f ms\n", lab, ms(() -> signal(m, θ)), ms(() -> jacobian(m, θ)))
     end
 end
@@ -122,9 +122,9 @@ function partstimes(ex, gp)
               ("the MT pulse, a 12-ms block (5 kHz)", k -> ω1e, w -> π * w^2 * gm, 1, 0.012, 2π * 4970.0),
               ("the MT pulse, the 2400-sample Gaussian", k -> ω1e * ag[k], w -> π * w^2 * gm, 2400, 5e-6, 2π * 4970.0))
     for (lab, f, W, K, τ, Δω) in pulses
-        Gs, Go = _pulsemap(MatrixExponential(), 0.0, f, W, K, τ, Δω, rates), _pulsemap(Tsit5(), 1e-10, f, W, K, τ, Δω, rates)
-        @printf("   %-40s segments %7.3f ms   ODE %7.3f ms   apart %.0e\n", lab, ms(() -> _pulsemap(MatrixExponential(), 0.0, f, W, K, τ, Δω, rates)),
-                ms(() -> _pulsemap(Tsit5(), 1e-10, f, W, K, τ, Δω, rates)), maximum(abs, Go - Gs))
+        Gs, Go = _playedpulse(Val(:piecewise), 0.0, f, W, K, τ, Δω, rates), _playedpulse(Val(:continuous), 1e-10, f, W, K, τ, Δω, rates)
+        @printf("   %-40s segments %7.3f ms   ODE %7.3f ms   apart %.0e\n", lab, ms(() -> _playedpulse(Val(:piecewise), 0.0, f, W, K, τ, Δω, rates)),
+                ms(() -> _playedpulse(Val(:continuous), 1e-10, f, W, K, τ, Δω, rates)), maximum(abs, Go - Gs))
     end
     A = SMatrix{2,2}(-(1.2 + 3.0), 3.0, 20.0, -(1.0 + 20.0))
     b = @benchmark _exp2x2($A * 0.016)
@@ -140,9 +140,9 @@ mi = QMTMAMT(; acq..., excitation = nothing)                     # the excitatio
 mp = QMTMAMT(; acq...)                                           # played (the default), the segments
 sp0 = mp.graham.sp
 nosat = EQUIP._GrahamTable(_PowerSpectrum(sp0.f, zero(sp0.S), sp0.h, sp0.T, zero(sp0.a), sp0.τ), superlorentzian)
-m0 = QMTMAMT(mp.offset, mp.B1e, mp.tm, mp.ts, mp.TR, mp.FA, mp.mtpulse, mp.lineshape, mp.excitation, nosat, MatrixExponential(), 1e-10)
+m0 = QMTMAMT(mp.offset, mp.B1e, mp.tm, mp.ts, mp.TR, mp.FA, mp.mtpulse, mp.lineshape, mp.excitation, nosat, Val(:piecewise), 1e-10)
 yi, yp, y0 = signal(mi, θw), signal(mp, θw), signal(m0, θw)
-yo, yo12 = signal(QMTMAMT(; acq..., solver = Tsit5()), θw), signal(QMTMAMT(; acq..., solver = Tsit5(), tol = 1e-12), θw)
+yo, yo12 = signal(QMTMAMT(; acq..., rf = :continuous), θw), signal(QMTMAMT(; acq..., rf = :continuous, tol = 1e-12), θw)
 @printf("== 3. played/instant − 1 (%%); Graham's rate at 10°: %.2f /s\n", 100 * mp.graham(12e-6, 0.0))
 @printf("   the RF solvers: the ODE against the segments, %.1e at its tolerance 1e-10, %.1e at 1e-12 (held samples against interpolated)\n",
         maximum(abs, yo ./ yp .- 1), maximum(abs, yo12 ./ yp .- 1))
@@ -177,7 +177,7 @@ for τ in (2.5e-6, 5e-6, 10e-6, 25e-6, 50e-6)
     mτ = QMTMAMT(; acq..., excitation = sincat(τ))
     Wτ = _grahamrate(mτ.graham.sp, superlorentzian, 12e-6, 0.0)
     # the free pool's part: the τ segments with 1 µs's spectrum (both shapes' net flip 1°, so one scale)
-    mfree = QMTMAMT(mτ.offset, mτ.B1e, mτ.tm, mτ.ts, mτ.TR, mτ.FA, mτ.mtpulse, mτ.lineshape, mτ.excitation, mref.graham, MatrixExponential(), 1e-10)
+    mfree = QMTMAMT(mτ.offset, mτ.B1e, mτ.tm, mτ.ts, mτ.TR, mτ.FA, mτ.mtpulse, mτ.lineshape, mτ.excitation, mref.graham, Val(:piecewise), 1e-10)
     @printf("   τ = %4.1f µs (%4d segments): signal %.1e   Graham's rate %+.1e   the free pool's part %.1e   %.3f ms a signal\n",
             1e6τ, length(mτ.excitation.flip), maximum(abs, signal(mτ, θw) ./ yref .- 1), Wτ / Wref - 1,
             maximum(abs, signal(mfree, θw) ./ yref .- 1), ms(() -> signal(mτ, θw)))

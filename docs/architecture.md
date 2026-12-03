@@ -39,7 +39,6 @@ The choices everything else follows from (reasons in design.md, "Fitting pipelin
 
 ```
 numerics/ duals.jl: _plain      inner.jl: inner      tables.jl: quintic Hermite and Chebyshev tables
-          matrixexp.jl: _Affine pairs, _exp2x2, _expaffine (the MT operators' exponentials)
   │
 models/   a model: its acquisition (a struct), parameters(m) (roles, starts, bounds), signal!(out, m, p)
   │
@@ -95,16 +94,21 @@ dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directio
 `DiffusionDirections`, `checkencoding` (directions.jl); for qMT the lineshapes `lorentzian`,
 `gaussian`, `superlorentzian` (lineshapes.jl), `RFPulse`, `blockpulse`, the stock shapes
 `gaussianpulse` and `sincpulse` (qMRLab's; on 25-µs and 20-µs rasters by default, the segments
-a model plays), `inversionefficiency`, `saturationefficiency` (pulses.jl); between pulses,
-`_exp2x2`, the 2×2 matrix exponential in closed form (src/numerics/matrixexp.jl), and the TR's operations as 3×3 matrices on
-(Mzf, Mzm, 1), `_relax`, `_saturate`, `_scale`, `_spoiled`, with their product's `_steadystate`
-(longitudinal.jl), so each pulsed model's TR is one product (each held as the pair (E, c) of
-[E c; 0 1], `_Affine` (src/numerics/matrixexp.jl), its `*` the matrices' product without their constant row); through pulses, the
-Bloch–McConnell generator and a pulse's map, `_twopoolgenerator` and `_pulsemap`
-(blochmcconnell.jl): each segment's exponential `_expaffine` (src/numerics/matrixexp.jl) on the same pairs, 4-D (Padé with
-Higham's shared powers, the generator's zero row never multiplied), and a symmetric pulse's map
-built from the middle out, one exponential for each mirror pair of segments (`_palindromic`; the
-stock pulses exactly symmetric). `mamtsegments(m; B0, tol)` (blochmcconnell.jl): QMTMAMT's MT
+a model plays), `inversionefficiency`, `saturationefficiency`, `_symmetricpulse` (rfpulses.jl);
+and the two-pool Bloch–McConnell equations with their solutions, the operators each pulsed
+model's TR is written with (blochmcconnell.jl, in four sections: the equations; the tools that
+solve them; the operators on the spoiled state (Mzf, Mzm), from the least of the equations kept to
+the most; a TR). The operators: `_recovery` (no RF: relaxation and exchange), `_saturation` (RF as
+a rate on each pool), `_instantpulse(Sf, Sm)` (an instantaneous pulse) and `_instantexcitation`
+(the same with My kept, for the signal), and a pulse played through the equations,
+`_blochmcconnell` (their 5×5 matrix) and `_playedpulse` (piecewise, each segment's exact
+exponential, or continuous, an ODE solver), then `_spoil`; a TR is their product and its
+`_steadystate`. Each is an affine map held as its pair (E, c) of [E c; 0 1], `_Affine`, its `*` the
+matrices' product without their constant row; the exponentials beside them, `_exp2x2` (2×2, in
+closed form) and `_expaffine` (a segment's, 4-D pairs: Padé with Higham's shared powers, the
+generator's zero row never multiplied); a symmetric pulse's map built from the middle out, one
+exponential for each mirror pair of segments (`_symmetricpulse`; the stock pulses exactly
+symmetric). `mamtsegments(m; B0, tol)` (mamt.jl): QMTMAMT's MT
 pulse on the fewest segments within `tol` of the pulse as given (the samples averaged,
 `_resegmented`; the model rebuilt, `_withmtpulse`), for fitting. A generator that is not finite
 (an MT pulse on resonance) gives NaN, not an error.
@@ -115,7 +119,8 @@ pulse on the fewest segments within `tol` of the pulse as given (the samples ave
 EQUIP writes its own numerical code only where a package was measured and failed a requirement
 inside the signal (dual numbers, allocations, speed, accuracy); otherwise it uses the package
 (CLAUDE.md, Style). The general tools are in src/numerics/, each file saying which package and
-why; the algorithms stay with their pipelines. Each was compared on 2026-12-01 (docs/design.md,
+why; the matrix exponentials, MT's alone, beside the equations they solve
+(magnetizationtransfer/blochmcconnell.jl, since 2026-12-03); the algorithms stay with their pipelines. Each was compared on 2026-12-01 (docs/design.md,
 the "tried and not adopted" table):
 
 | Tool | Where | Package measured | Why ours | Benchmark |
@@ -123,8 +128,8 @@ the "tried and not adopted" table):
 | `_plain` | numerics/duals.jl | ForwardDiff's `value` | peels every layer of nested duals, not one | none needed |
 | `inner` | numerics/inner.jl | LinearAlgebra's `⋅` (StaticArrays' method) | 3× faster on duals of many partials (`⋅` calls a scalar `dot` per term and reorders with `@simd`) | bench/dot/dot.jl, bench/dot/inline.jl |
 | `_QuinticTable`, `_chebeval` | numerics/tables.jl | FastChebInterp | 8.7× faster in a fit (fixed variables kept plain); no FFTW (GPL) | bench/tables_fastchebinterp.jl |
-| `_exp2x2` | numerics/matrixexp.jl | StaticArrays' 2×2 `exp` | accurate near equal eigenvalues (StaticArrays': 3e-3 in Float32 where a fit can go) | bench/magnetizationtransfer/exp2x2_staticarrays.jl |
-| `_expaffine`, `_Affine` | numerics/matrixexp.jl | StaticArrays' 5×5 `exp`, ExponentialUtilities | 1.7-2× faster with duals; no allocations | bench/magnetizationtransfer/mamt_expu.jl |
+| `_exp2x2` | magnetizationtransfer/blochmcconnell.jl | StaticArrays' 2×2 `exp` | accurate near equal eigenvalues (StaticArrays': 3e-3 in Float32 where a fit can go) | bench/magnetizationtransfer/exp2x2_staticarrays.jl |
+| `_expaffine`, `_Affine` | magnetizationtransfer/blochmcconnell.jl | StaticArrays' 5×5 `exp`, ExponentialUtilities | 1.7-2× faster with duals; no allocations | bench/magnetizationtransfer/mamt_expu.jl |
 | the Levenberg–Marquardt solver | fit/levmar.jl | LsqFit, NonlinearSolve, FastLevenbergMarquardt | EQUIP's core (small fits, allocation-free, both precisions) | bench/solvers.jl |
 | `design`'s global step (jDE with local mating and random bound repair) | design/search.jl | 24 configurations (BlackBoxOptim, Metaheuristics, NLopt, Optim, TikTak, QuadDIRECT) on 6 problems, 6 held out | its bound handling (a value past a bound placed on it): the most reliable on 11 of 12 problems (bench/design/walk.jl, heldrun.jl); not the 8-point SIR's interior optimum, which BlackBoxOptim's own code reaches more often (sir8.jl). Its polish is Optim's Nelder–Mead (2026-12-01: measured as good as EQUIP's own, which it replaced). After the polish, the rearrangement step (every single-point copy given a short polish, the 5 best polished fully, the best kept if better, repeated); the copy move it replaced (a trial's point made a replicate, copystrategies.jl) removed 2026-12-02. A value past a bound put back at random inside, not on the bound (BlackBoxOptim's repair, the cause of its edge on the 8-point SIR: why8.jl), with 1000 generations: every one of the twelve problems' best in 45-50 runs of 50 (ablation2.jl; the 8-point SIR 0 → 45). Its internals, each default the measured one, in one named tuple, `_TUNING` (search.jl), changed by name with `design(...; tuning = (...))`; 8 starts by default, not per thread, each a task (the step's polishes as tasks too, tried and removed 2026-12-03: design.md) | bench/design/suite.jl, mating.jl, walk.jl, heldrun.jl, sir8.jl, polish8.jl, copymove.jl, copystrategies.jl, sir8_families.jl, rearrange.jl, ablation.jl, bbostep.jl, bbo_knobs.jl, why8.jl, repair12.jl, ablation2.jl |
 
@@ -146,7 +151,7 @@ the "tried and not adopted" table):
 | | `QMTCW` (CW saturation; holds the family's parameters and R1f tie) | magnetizationtransfer/cw.jl | main |
 | | `QMTYarnykh`, `QMTRamani` (pulsed MT with SPGR) | magnetizationtransfer/spgr.jl | main |
 | | `QMTSledPike` (Sled & Pike: the free pool's instantaneous saturation Sf, from per-image tables for a shaped pulse; the macromolecular pool's rectangular pulse) | magnetizationtransfer/spgr.jl | main |
-| | `QMTMAMT` (MAMT: the two-pool Bloch equations through the MT pulse; the excitation played by default, or instant with `excitation = nothing`; two RF solvers, `solver = MatrixExponential()` the pulses' segments, or SciML's ODE solvers; its RF operators beside it (the generator, `_pulsemap`), the recoveries in magnetizationtransfer/longitudinal.jl, the excitation's spectrum and Graham's rate in magnetizationtransfer/pulses.jl) | magnetizationtransfer/blochmcconnell.jl | main |
+| | `QMTMAMT` (MAMT: the two-pool Bloch–McConnell equations through the MT pulse; the excitation played by default, or instant with `excitation = nothing`; the RF `rf = :piecewise`, the pulses' segments, or `:continuous`, an ODE solver; its operators in magnetizationtransfer/blochmcconnell.jl, the excitation's spectrum and Graham's rate in magnetizationtransfer/rfpulses.jl); `mamtsegments` | magnetizationtransfer/mamt.jl | main |
 | noise | `RicianMean(m)` (any model's Rician mean) | rician.jl | main |
 
 Time and rate forms are separate types (`T2Decay` calls `R2Decay`'s signal). The pulsed-MT models
@@ -165,9 +170,9 @@ not the CW or pulsed-MT ones, nor MTR (cli/src/models.jl).
   EQUIP reads data through it (src/io/). DICOM is converted with dcm2niix, not read.
 - **ext/EQUIPMATExt.jl**: only a precompile workload for .mat files (StaticArrays invalidates
   MRImages' own; design.md, "MRImages").
-- **ext/EQUIPSciMLBaseExt.jl**: the ODE solve, `_odesolve`, for QMTMAMT's
-  `solver = Tsit5()` (the physics in magnetizationtransfer/blochmcconnell.jl); loaded with any of SciML's solvers
-  (`using OrdinaryDiffEqTsit5`), so EQUIP does not depend on SciML.
+- **ext/EQUIPOrdinaryDiffEqTsit5Ext.jl**: the ODE solve, `_odesolve` by Tsit5, for QMTMAMT's
+  `rf = :continuous` (the physics in magnetizationtransfer/blochmcconnell.jl); loaded with
+  `using OrdinaryDiffEqTsit5`, so EQUIP does not depend on SciML.
 - **cli/**: the `equip` command (package EQUIPCLI, cli/bin/equip): `fit`, `crlb`, `montecarlo`,
   `design`, `info`; MAT loaded only when a command names a .mat file.
 - **matlab/**: MATLAB functions over the command line for users without Julia (`equip_fit`,

@@ -17,7 +17,7 @@ using Statistics: mean, std, var, cov, median
 using Test
 import NIfTI, JSON                  # io tests: NIfTI files with a chosen geometry; sidecars
 import SpecialFunctions, ForwardDiff   # SMT: erf, and derivatives of the stick's spherical mean
-using OrdinaryDiffEqTsit5: Tsit5       # QMTMAMT's ODE solver for its pulses (EQUIP's extension for SciMLBase)
+using OrdinaryDiffEqTsit5: Tsit5       # loads EQUIP's extension: QMTMAMT's rf = :continuous
 using MAT                           # io tests: MATLAB files (MRImages' extension)
 using EQUIP.MRImages: samegeometry, readmat, writemat
 

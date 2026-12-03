@@ -11,6 +11,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 | branch | what it is |
 |---|---|
 | `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since); `sir-sm-map`, merged on 2026-12-03 (a fast-forward, the owner: "merge when it passes"; Pkg.test 3764 locally): SIR with its pulse reports Sm beside MPF (a map with a B1 map), crlb's derived quantities take an uncertain input's direct effect (history.md); `random-starts`, merged on 2026-12-03 (a fast-forward, the owner: "keep the protocol, merge random-starts"; Pkg.test 3757 and the command line's 189 locally, CI passed on the branch, 602826a, and on `main`, 485f0c8): `design` from random starts only, the protocol given only with `includeprotocol = true`; SIR_4POINT's documentation (history.md); `serial-step`, merged on 2026-12-03 (a fast-forward, the owner: "merge when it passes"; Pkg.test 3755 locally, CI passed on ad51ae8): the rearrangement step serial again, the parallel step removed (history.md); `parallel-step`, merged on 2026-12-03 (a fast-forward, the owner: "Yes"; Pkg.test 3755 locally, CI passed on 11240c8): the rearrangement step's polishes as tasks (results identical), bench/design/polishcmp.jl (Nelder–Mead kept as the polish) (history.md); `bench-threads`, merged on 2026-12-03 (a fast-forward, the owner: "merge bench-threads"; a benchmark and documents only): bench/design/threads.jl, `design` on 1-12 threads on the owner's two Macs, results identical at every thread count (history.md); `design-rounding`, merged on 2026-12-02 (a fast-forward, the owner: "yes merge it"; Pkg.test 3755 locally, CI passed on 2853bfe): the rounded protocol from every start at the best, the rounding's single steps bounded (history.md); `design-tuning`, merged on 2026-12-02 (a fast-forward, the owner: "merge when CI passes"; Pkg.test 3752 and the command line's 189 locally, CI passed on the branch, d1d99bc): `design`'s `tuning` keyword, 8 starts by default, each start's protocol, the rule-of-three printout (history.md); `bbo-why`, merged on 2026-12-02 (a fast-forward, the owner: "yes merge and build it"; Pkg.test 3743 and the command line's 189 locally, CI passed on the branch, 0a7e962): the protocol search's random bound repair and 1000 generations again, the benchmarks that found it (history.md); `design-search`, merged on 2026-12-02 (a fast-forward, the owner: "yes remove the copy move then merge"; Pkg.test 3741 and the command line's 189 locally, CI passed on 22c4f8d): the protocol search's rearrangement step, 5000 generations by default, the copy move removed (history.md); `mt-audit` and `mamt-speed`, merged on 2026-12-01 (a fast-forward, the owner: "run the full local suite then merge mamt-speed"; Pkg.test 3738 and validation 78 locally, CI passed, 87d6d94): the MT code audit, QMTMAMT fast enough to fit, src/numerics/, the crlb fix, and the protocol search's local mating, Optim's Nelder–Mead and learned copy move (history.md); and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
+| `mt-layout` | **Waits on the owner to merge** (from `main`, 2026-12-03): the MT folder's layout, the operators named for the physics, QMTMAMT's `rf` (below) |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -26,20 +27,18 @@ refuse the whole push, so `git ls-remote --heads origin` first). The owner holds
 dortchrd/EQUIP.jl: old clones need `git remote set-url origin
 https://github.com/dortchrd/EQUIP.jl.git`.
 
-## Proposed, waiting on the owner: the MT folder's layout (2026-12-03)
+## Built, on `mt-layout`: the MT folder's layout (2026-12-03)
 
-The owner: "not sure i love the organization of the mt section ... pulses should be rfpulses?
-... the longitudinal, blochmcconnell overlap and are hard to follow ... do we need the
-MatrixExponential type maybe we just use that switch", and "mtnames is not a good name".
-Proposed (not started): shared physics in lineshapes.jl, rfpulses.jl (was pulses.jl) and one
-blochmcconnell.jl, the two-pool equations and how they are solved (longitudinal.jl, the
-generator and `_pulsemap`, and numerics/matrixexp.jl, used by MT alone); models one sequence a
-file, QMTMAMT and `mamtsegments` moved to mamt.jl; mtnames.jl renamed derived.jl. QMTMAMT's
-`solver = MatrixExponential() | Tsit5()` becomes `rf = :piecewise | :continuous` (no exported
-type; no clash with `fit`'s `solver`; the ODE algorithm EQUIP's choice, Tsit5, the extension
-triggered by OrdinaryDiffEqTsit5: Project.toml, so CI before merging). Pure moves checked bit
-for bit (every MT model's signals and Jacobians, both precisions, both RF modes), on a branch
-`mt-layout`.
+The owner asked for it ("not sure i love the organization of the mt section ...", "scale has no
+physics meaning"), agreed the layout, then "yes those names, keep rf on the model, build it".
+Built (design.md item 6, "The MT folder's layout"): blochmcconnell.jl holds the two-pool
+equations and their solutions (longitudinal.jl, the generator and pulse map, and
+numerics/matrixexp.jl merged), QMTMAMT in mamt.jl, rfpulses.jl (was pulses.jl), derived.jl (was
+mtnames.jl); the operators named for the physics (`_recovery`, `_saturation`, `_instantpulse`,
+`_playedpulse`, `_spoil`, `_blochmcconnell`, `_symmetricpulse`); QMTMAMT's `rf = :piecewise |
+:continuous` in place of `solver = MatrixExponential() | Tsit5()`, the extension now on
+OrdinaryDiffEqTsit5. Every MT model's results bit-identical (92 arrays), speed unchanged. Waits
+on: the tests, then CI on the branch (Project.toml changed), then the owner's word to merge.
 
 ## Done: the protocol search's 8-point SIR (merged 2026-12-02)
 

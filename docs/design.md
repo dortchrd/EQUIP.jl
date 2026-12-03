@@ -47,7 +47,7 @@ adopted** (tried, measured, and left out), **undone** (built, then removed).
 | 3 | uncertainty: crlb, its objective, design | built; IRWLS, sensitivity–efficiency plots, the worst case in a box planned |
 | 4 | starting values and outliers | the baseline built; the dictionary start on hold (`bestof-proto`); plausible ranges per model planned (priority 6) |
 | 5 | MTR, MTsat, B1 and B0 maps | MTR unmerged, trimmed (`mtr-trim`; the fuller version on `mtr`); MTsat, B1, B0 planned; `equip mtr` planned |
-| 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built (renamed `QMTYarnykh`, `QMTRamani`, `QMTCW` on `qmt-names`); MAMT (`QMTMAMT`) with the excitation played and two RF solvers, its pulses' segments or an ODE solver (the ODE model, first `QMTODE`, merged into it), and Sled & Pike's (`QMTSledPike`), all merged into `main` (2026-11-29); next, in the owner's order (2026-11-28): MAMT merged, an ODE model (the whole sequence, the excitation's bound-pool saturation included), perhaps Sled & Pike's; single-point MPF, bSSFP planned; spoiling as played (isochromats or EPG) later, not immediate |
+| 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built (renamed `QMTYarnykh`, `QMTRamani`, `QMTCW` on `qmt-names`); MAMT (`QMTMAMT`) with the excitation played and the RF two ways, its pulses' segments or an ODE solver (the ODE model, first `QMTODE`, merged into it; `rf = :piecewise | :continuous` and the folder's layout, 2026-12-03), and Sled & Pike's (`QMTSledPike`), all merged into `main` (2026-11-29); next, in the owner's order (2026-11-28): MAMT merged, an ODE model (the whole sequence, the excitation's bound-pool saturation included), perhaps Sled & Pike's; single-point MPF, bSSFP planned; spoiling as played (isochromats or EPG) later, not immediate |
 | 7 | NODDI and SMT | built (four NODDIs, three SMTs); Bingham–NODDI faster planned |
 | 8 | custom models, coming from other fitters | `@mrimodel`, `newmodel` built; the LsqFit bridge and a "coming from" page planned |
 | 9 | data I/O | built; protocol files, more formats, MRImages' own repository planned |
@@ -7671,6 +7671,49 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
           with Sm 0.45 and R1m 4 /s, fits as PSR 0.12-0.14 with apparent R1f 1.1-1.5: standard SIR
           values. So the agreement does not decide the lineshape; a measurement moving Sm alone
           (two inversion durations) or R1m alone would.
+     - **The MT folder's layout, the operators named for the physics, and the RF as a switch**
+       (2026-12-03, branch `mt-layout`; the owner: "not sure i love the organization of the mt
+       section ... i know we moved numerics but now they are hard to find. pulses should be
+       rfpulses? and the longitudinal, blochmcconnell overlap and are hard to follow ... do we
+       need the MatrixExponential type maybe we just use that switch", "mtnames is not a good
+       name", "scale has no physics meaning", then "yes those names, keep rf on the model, build
+       it"). Why the old split confused: longitudinal.jl was read as "between pulses", but its
+       `_saturate` (an MT pulse as a rate) and `_scale` (an instant pulse) are pulses too; the
+       real difference was how much of the Bloch–McConnell equations an operator keeps, and the
+       two files wrote the same equations twice. Now:
+       - blochmcconnell.jl, the two-pool equations and their solutions, top to bottom: 1. the
+         equations, once (the full system and its longitudinal part); 2. the tools that solve
+         them (the `_Affine` pairs, `_exp2x2`, `_expaffine`: numerics/matrixexp.jl moved here,
+         MT's alone, where a reader of the physics looks; numerics/ keeps the shared `_plain`,
+         `inner` and the tables); 3. the operators on the spoiled state (Mzf, Mzm), from the
+         least of the equations kept to the most: no RF, RF as a rate, RF instantaneous, RF
+         played; 4. a TR. QMTMAMT moved out to mamt.jl (the model half of the old
+         blochmcconnell.jl, with `mamtsegments`); pulses.jl renamed rfpulses.jl (with
+         `_symmetricpulse`); mtnames.jl renamed derived.jl (MPF for every MT model, and back).
+       - The names, for the physics: `_relax` → `_recovery`, `_saturate` → `_saturation`,
+         `_scale(a, b)` → `_instantpulse(Sf, Sm)` (SIR's notation; Sf = cos α for an excitation),
+         `_pulsemap` → `_playedpulse`, `_spoiled` → `_spoil`, `_twopoolgenerator` →
+         `_blochmcconnell` (the equations' matrix), `_palindromic` → `_symmetricpulse`;
+         `_instantexcitation` and `_steadystate` kept. Written side by side: `_spoil(_instantexcitation(α,
+         Sm)) == _instantpulse(cos α, Sm)`. The math tools keep math names.
+       - QMTMAMT's `solver = MatrixExponential() | Tsit5()` became `rf = :piecewise | :continuous`
+         (no exported type; no clash with `fit`'s `solver`), held as `Val(rf)` so each compiles
+         alone, shown and written to sidecars by name. Continuous is Tsit5, EQUIP's choice (the
+         choice of algorithm dropped: the tight check against Vern9 is bench/magnetizationtransfer/
+         mamt_ode.jl's, direct); the extension is EQUIPOrdinaryDiffEqTsit5Ext, triggered by
+         OrdinaryDiffEqTsit5 and SciMLBase, and the constructor says `using OrdinaryDiffEqTsit5`
+         when it is not loaded. Kept on the model rather than in the tests alone (the owner): the
+         same assumptions either way, MAMT's (the macromolecular pool's saturation as a rate, the
+         excitation's at Graham's constant rate, ideal spoiling), the modes differing only in how
+         the waveform between samples is read (held, as a scanner plays it, or interpolated);
+         so `QMTMAMT` and mamt.jl keep their names for both, and mamt.jl's header now lists the
+         assumptions and where they hold (the old header's "no approximation but the two pools"
+         was wrong: the rate is the approximation).
+       - Checked: every MT model's signals, Jacobians and fits (a noisy voxel each), both
+         precisions, every excitation mode, both RF modes, SIR's pulse options, Sm and Sf: 92
+         arrays bit-identical before and after. Speed side by side (main's worktree and the
+         branch, interleaved, the best of two runs each): signals 0.92-1.03 of main's, Jacobians
+         0.90-1.12, inside main's own run-to-run spread (0.67-1.75).
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR
@@ -10317,7 +10360,8 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
      DimensionMismatch covers static vectors of different lengths, so that method went too; an
      empty vector is a BoundsError, not a zero). Every CASES model's signal (both precisions),
      Jacobian and fits (both precisions) bit-identical before and after.
-   - **src/numerics/: the hand-written numerical tools in one folder** (the owner, 2026-12-01:
+   - **src/numerics/: the hand-written numerical tools in one folder** (matrixexp.jl moved back beside
+     the MT equations on 2026-12-03, item 6, "The MT folder's layout"; the owner, 2026-12-01:
      "shuold we organize all of these specailzed functions into one file?", then "folder", and of
      the names "_exp2x2" and `inner` exported "yes"). The general tools with no physics in them,
      each file saying which package it was measured against and why ours: duals.jl (`_plain`,

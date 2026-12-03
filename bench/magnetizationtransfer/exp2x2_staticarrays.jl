@@ -15,7 +15,7 @@
 #   - a fit's corner: free recovery (tr 16 ms) with PSR → 0 (its lower bound, a voxel without MT),
 #     R1f → R1obs = 1.2, R1m = 1 and kmf = 0.2 + ε, where the diagonals meet: Float64 1.0e-13 at
 #     ε = 1e-4, 1.1e-11 at 1e-6; Float32 4.1e-5 and 3.2e-3, against ours' rounding (≤ 6e-8)
-# Kept: _expm2, since renamed _exp2x2 (src/numerics/matrixexp.jl). Its 3 ns are nothing in a signal; 3e-3 of a Float32 fit's recovery is not.
+# Kept: _expm2, since renamed _exp2x2 (src/models/magnetizationtransfer/blochmcconnell.jl). Its 3 ns are nothing in a signal; 3e-3 of a Float32 fit's recovery is not.
 # =================================================================================================
 
 using EQUIP, StaticArrays, Printf

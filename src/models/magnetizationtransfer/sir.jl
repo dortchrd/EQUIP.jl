@@ -87,7 +87,7 @@ parameters(::Type{<:QMTSIR}) = (
 
 # With the inversion pulse given (`pulse = blockpulse(180, 1e-3)`), Sm is not a parameter: it is
 # the pulse's saturation of the macromolecular pool, `saturationefficiency(pulse, T2m; B1, Δ = B0)`
-# (pulses.jl: exp(−π·g(Δ)·B1²·∫ω1²dt), the Gaussian lineshape on resonance), and T2m, B1 and B0
+# (rfpulses.jl: exp(−π·g(Δ)·B1²·∫ω1²dt), the Gaussian lineshape on resonance), and T2m, B1 and B0
 # take its place, fixed: maps, whose errors then reach the fit by name (`leakage`, crlb's
 # `uncertain = (B1 = 0.03,)`). Sf stays fitted: it takes the free pool's part of a B1 or B0 error.
 # T2m = 15 µs gives Sm = 0.831 for the 1-ms block, Dortch et al. 2018's 0.83. (A model type's

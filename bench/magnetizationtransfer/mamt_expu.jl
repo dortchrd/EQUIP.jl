@@ -30,7 +30,7 @@
 
 using EQUIP, StaticArrays, ForwardDiff, ExponentialUtilities, BenchmarkTools, LinearAlgebra, Printf
 using ForwardDiff: Dual, value
-const gen = EQUIP._twopoolgenerator
+const gen = EQUIP._blochmcconnell
 D(v, i) = Dual{:t}(v, ntuple(j -> float(j == i), 6))           # a rate as a dual number, 6 partials (a Jacobian's)
 rates(T) = T === Float64 ? (R2f = 25.0, R1f = 1.0, kfm = 3.0, kmf = 20.0, R1m = 1.0, PSR = 0.15) :
            (R2f = D(25.0, 1), R1f = D(1.0, 2), kfm = D(3.0, 3), kmf = D(20.0, 4), R1m = D(1.0, 5), PSR = D(0.15, 6))
