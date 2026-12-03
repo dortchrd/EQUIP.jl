@@ -9,6 +9,13 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (fast-forward, 2026-12-03, the owner: "merge bench-threads"): `bench-threads`:
+bench/design/threads.jl, `design` on 1, 4, 8 and 12 threads on the owner's two Macs (8 cores, 4+4:
+4.4 times faster on 8 threads than on 1; M2 Max, 12 cores, 8+4: 5.7 times) and in a 4-core
+container, every result identical at every thread count; where the search allocates (only Optim's
+Nelder–Mead), garbage collection 0.5% of the time (docs/design.md). A benchmark and documents
+only. To delete then, the owner's to do: `bench-threads`.
+
 Merged into `main` (fast-forward, 2026-12-02, the owner: "yes merge it"): `design-rounding`: the
 rounded protocol from every start at the best (`_bestrounded`: each start within 0.01% of the best
 rounded, the best rounding kept; the 4-point SIR with 50 starts 0.243314 → 0.243286), and the
