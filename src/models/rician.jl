@@ -139,8 +139,8 @@ with R(s) = E[u²·(I₁(us)/I₀(us))²] − s² over u, the magnitude in units
 Devan et al., Magn Reson Imaging 2020;74:56, Appendix, in units of σ; Karlsen et al., Magn Reson
 Med 1999). R is 0 at A = 0 (no information), about 0.52 at s = 1, 0.94 at s = 3, and
 1 − 1/(2s²) − 1/(4s⁴) at high SNR (Gaussian: 1/σ²). From a table of R made once by quadrature
-over u (`_ricianR`: s from 0 to 40 in steps of 0.01, cubic interpolation, within 1e-8 of the
-quadrature, 2e-9 above s = 0.5), the expansion above s = 40.
+over u (`_ricianR`: s from 0 to 40 in steps of 0.02, with its first two derivatives, quintic
+Hermite interpolation, within 5e-12 of the quadrature), the expansion above s = 40.
 """
 ricianinformation(A::Real, σ::Real) = _ricianRtable(abs(A) / σ) / σ^2
 
@@ -165,21 +165,28 @@ function _ricianR(s::Real)
     return total * h / 3 - s^2
 end
 
-# R(s) tabulated at s = 0, 0.01, ..., 40 (made while EQUIP is precompiled, about 0.3 s), and read
-# by cubic (four-point Lagrange) interpolation: fast enough for a solver or a design's kernel,
-# where the quadrature (1201 points) is not.
-const _RSTEP = 0.01
-const _RTABLE = [_ricianR(k * _RSTEP) for k in 0:4000]
+# R(s) tabulated at s = 0, 0.02, ..., 40 with its first two derivatives, read by quintic Hermite
+# interpolation, the shared table (src/numerics/tables.jl, as the super-Lorentzian's and the
+# Watson stick's), made while EQUIP is precompiled (about 0.6 s): within 5e-12 of the quadrature
+# everywhere (1.2e-12 below s = 0.5), the quadrature's own level; the expansion above s = 40.
+# The derivatives by dual numbers through the quadrature; at s = 0, where the quadrature returns
+# 0 early, its limits, R ≈ s² − s⁴: 0, 0 and 2. Until 2026-12-03 a four-point Lagrange table at
+# s = 0, 0.01, …, 40, within 1e-8; the packages' cubic splines from the values alone, 2e-10 above
+# s = 0.5 but 1e-5 near 0, their end condition (zero curvature) against R″(0) = 2
+# (bench/tables_interpolations.jl).
+function _ricianRnode(s)
+    s == 0 && return (0.0, 0.0, 2.0)
+    d1(s) = ForwardDiff.derivative(_ricianR, s)
+    return (_ricianR(s), d1(s), ForwardDiff.derivative(d1, s))
+end
+# One point past s = 40 (40.02), so that 40 itself is read from the table: the expansion only
+# above 40, where `_ricianR` switches to it too (at 40 the expansion is 1.2e-10 off)
+const _RTABLE = _QuinticTable(_ricianRnode, 0.0, 0.02, 2002)
 
 function _ricianRtable(s::Real)
     s <= 0 && return zero(float(s))
     s > 40 && return 1 - 1 / (2s^2) - 1 / (4s^4)
-    u = s / _RSTEP
-    k = clamp(floor(Int, u), 1, length(_RTABLE) - 3)      # nodes k-1, k, k+1, k+2 (from 0)
-    t = u - k                                             # where s lies, from node k
-    @inbounds y0, y1, y2, y3 = _RTABLE[k], _RTABLE[k+1], _RTABLE[k+2], _RTABLE[k+3]
-    return (-t * (t - 1) * (t - 2) / 6) * y0 + ((t + 1) * (t - 1) * (t - 2) / 2) * y1 +
-           (-(t + 1) * t * (t - 2) / 2) * y2 + ((t + 1) * t * (t - 1) / 6) * y3
+    return _interp(_RTABLE, s)
 end
 
 # ρ = I₁(z)/I₀(z) and its first two derivatives, ρ′ = 1 − ρ/z − ρ², ρ″ = −ρ′/z + ρ/z² − 2ρρ′,

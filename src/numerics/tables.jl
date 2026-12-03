@@ -8,9 +8,15 @@
 # across the points (a fit's Jacobian and crlb's Hessians are smooth there), with an error of
 # order h⁶·f⁽⁶⁾. For functions EQUIP needs often and cannot write in closed form, made once (when
 # EQUIP is precompiled) from their exact values and two derivatives, and only read after: the
-# Watson stick's kₗ(β) (models/diffusion/dispersion.jl) and the super-Lorentzian lineshape's
-# G(x) (models/magnetizationtransfer/lineshapes.jl). Each user checks its argument is inside the table and computes
-# the function exactly outside it.
+# Watson stick's kₗ(β) (models/diffusion/dispersion.jl), the super-Lorentzian lineshape's
+# G(x) (models/magnetizationtransfer/lineshapes.jl) and the Rician factor R(s) (models/rician.jl).
+# Each user checks its argument is inside the table and computes the function exactly outside it.
+#
+# EQUIP's own, not a package's (bench/tables_interpolations.jl, 2026-12-03): DataInterpolations'
+# QuinticHermiteSpline is the same method, as accurate, but 2.5-4.6× slower with a fit's dual
+# numbers (it runs them through the basis; this file's chain rule, below, keeps the interpolation
+# in plain numbers); Interpolations' cubic spline, from the values alone, misses the second
+# derivatives crlb uses (6.9e-4 for G, 0.78 for the stick, at these spacings).
 #
 # Dual numbers (a fit's derivatives; crlb's nested ones) take the table's own chain rule: the
 # value and the derivative at the plain value, then the partials, so the interpolation's

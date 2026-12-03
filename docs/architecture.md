@@ -87,7 +87,7 @@ function of one observation); as a file to edit: `newmodel` (src/models/template
 
 Shared pieces a model may use: `inner(a, b)` (src/numerics/inner.jl, every dot product); `_QuinticTable`
 (src/numerics/tables.jl, a function of one variable tabulated with its first two derivatives, with its
-own dual-number rule: the super-Lorentzian's G, the Watson stick's kₗ) and Chebyshev series in a
+own dual-number rule: the super-Lorentzian's G, the Watson stick's kₗ, the Rician factor R) and Chebyshev series in a
 few variables (src/numerics/tables.jl, `_chebcoefficients`, `_chebeval`: the Graham rate's and Sled &
 Pike's Sf tables); the Gauss–Legendre rule on [0, 1], `_gausslegendre01` (src/numerics/quadrature.jl,
 FastGaussQuadrature's nodes, made once: the dispersed stick's, the super-Lorentzian's, Graham's rate); the diffusion
@@ -130,7 +130,8 @@ the "tried and not adopted" table):
 |---|---|---|---|---|
 | `_plain` | numerics/duals.jl | ForwardDiff's `value` | peels every layer of nested duals, not one | none needed |
 | `inner` | numerics/inner.jl | LinearAlgebra's `⋅` (StaticArrays' method) | 3× faster on duals of many partials (`⋅` calls a scalar `dot` per term and reorders with `@simd`) | bench/dot/dot.jl, bench/dot/inline.jl |
-| `_QuinticTable`, `_chebeval` | numerics/tables.jl | FastChebInterp | 8.7× faster in a fit (fixed variables kept plain); no FFTW (GPL) | bench/tables_fastchebinterp.jl |
+| `_QuinticTable` | numerics/tables.jl | DataInterpolations (QuinticHermiteSpline, the same method), Interpolations (cubic spline) | 2.5-4.6× faster with a fit's dual numbers than DataInterpolations' (as accurate); Interpolations' misses the second derivatives crlb uses (6.9e-4, 0.78) | bench/tables_interpolations.jl |
+| `_chebeval` | numerics/tables.jl | FastChebInterp | 8.7× faster in a fit (fixed variables kept plain); no FFTW (GPL) | bench/tables_fastchebinterp.jl |
 | `_exp2x2` | magnetizationtransfer/blochmcconnell.jl | StaticArrays' 2×2 `exp` | accurate near equal eigenvalues (StaticArrays': 3e-3 in Float32 where a fit can go) | bench/magnetizationtransfer/exp2x2_staticarrays.jl |
 | `_expaffine`, `_Affine` | magnetizationtransfer/blochmcconnell.jl | StaticArrays' 5×5 `exp`, ExponentialUtilities | 1.7-2× faster with duals; no allocations | bench/magnetizationtransfer/mamt_expu.jl |
 | the Levenberg–Marquardt solver | fit/levmar.jl | LsqFit, NonlinearSolve, FastLevenbergMarquardt | EQUIP's core (small fits, allocation-free, both precisions) | bench/solvers.jl |

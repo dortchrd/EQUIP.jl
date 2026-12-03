@@ -9,6 +9,18 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (2026-12-03, the owner: "merge both"): `mpf-once` (a fast-forward): MPF's
+formula written once, `_mpfderived(p)`, and the SIR pulse models' `derived` as
+`merge(_mpfderived(p), (Sm = ...,))`; derived.jl renamed mpf.jl, all of it MPF's. And
+`tables-packages` (a merge commit: both from the same `main`): bench/tables_interpolations.jl,
+EQUIP's quintic Hermite table against DataInterpolations and Interpolations (kept: as accurate as
+DataInterpolations' and 2.5-4.6× faster with a fit's dual numbers; Interpolations' cubic spline
+misses crlb's second derivatives); the Rician R(s) moved from its four-point Lagrange table onto
+the quintic table, within 5e-12 of the quadrature (was 1e-8). Checked: Pkg.test (3765 tests)
+locally on each branch, and the files they touch tested together after merging (design.md item
+6, "Then MPF's formula once"; item 30, "The one-variable tables"). To delete then, the owner's to
+do: `mpf-once`, `tables-packages`.
+
 Merged into `main` (fast-forward, 2026-12-03, the owner: "merge when it passes"): `quadrature`:
 the Gauss–Legendre rule moved from diffusion/dispersion.jl to numerics/quadrature.jl, its nodes from
 FastGaussQuadrature's `gausslegendre`, and the Chebyshev tables' nodes from its `gausschebyshevt`
