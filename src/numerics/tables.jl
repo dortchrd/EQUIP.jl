@@ -87,15 +87,19 @@ end
 #
 #   f(u₁, u₂, ...) ≈ Σ c_ij... · T_i(u₁)·T_j(u₂)···,   each variable mapped to [−1, 1]
 #
-# the coefficients from f at the Chebyshev nodes (u = cos(π(k + ½)/(n + 1)), k = 0..n), one
-# discrete cosine sum per variable (the series then interpolates f at the nodes), read by
+# the coefficients from f at the Chebyshev nodes (u = cos(π(k + ½)/(n + 1)), k = 0..n, the
+# Gauss–Chebyshev rule's of the first kind), one discrete cosine sum per variable (Gauss–Chebyshev
+# quadrature of f·Tᵢ, its weights π/(n + 1); the series then interpolates f at the nodes), read by
 # Clenshaw's recurrence, one variable inside another, the first outermost: put the variables a fit
 # holds fixed (maps, plain numbers) last, so the inner sums run in plain numbers and only the
 # outermost in dual numbers. Each user keeps its own ranges and what to do outside them. Not
 # FastChebInterp's: as accurate, but it makes every coordinate a dual number, 8.7× slower in a
 # fit, and it depends on FFTW, a GPL library (bench/tables_fastchebinterp.jl).
 
-_chebnodes(n) = [cos(π * (k + 0.5) / (n + 1)) for k in 0:n]
+# the n + 1 nodes from FastGaussQuadrature (as the Gauss–Legendre rule, numerics/quadrature.jl; the
+# owner, 2026-12-03: "use it consistently"), reversed: the package's ascend, the coefficient sum
+# below takes them descending, k = 0 first (u₀ = cos(π/(2(n + 1))) ≈ 1)
+_chebnodes(n) = reverse(first(gausschebyshevt(n + 1)))
 _tounit(x, lo, hi) = (2 * x - lo - hi) / (hi - lo)          # [lo, hi] → [−1, 1]
 _fromunit(u, lo, hi) = (lo + hi) / 2 + (hi - lo) / 2 * u    # and back
 

@@ -36,7 +36,7 @@ import Statistics: cor                     # cor(c), cor(mc): correlations of th
 using Random: AbstractRNG, randn, Xoshiro   # simulate: noise; montecarlo: one stream per seed
 import Random                               # Random.default_rng()
 import Optim                               # design: the polish, Optim's Nelder–Mead
-using FastGaussQuadrature: gausslegendre     # the Gauss–Legendre rule, made once (numerics/quadrature.jl)
+using FastGaussQuadrature: gausslegendre, gausschebyshevt   # quadrature nodes, made once (numerics/)
 import CommonSolve                         # owner of `init` (the SciML convention)
 using CommonSolve: init
 import StatsAPI: fit, fit!, nobs, fitted, residuals   # owner of these names (StatsBase, GLM, ...)

@@ -10392,6 +10392,28 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
      7e-14 (one element 23% of itself: ∂S/∂B0 of an image without the MT pulse, −1.6e-17,
      analytically 0 by symmetry, moved by 3.6e-18). The tests keep their own Newton iteration
      (test/setup.jl's `gausslegendre01`), now independent of EQUIP's code.
+     Then the Chebyshev tables' nodes too (the owner: "Now that EQUIP already depends on
+     FastGaussQuadrature, there are several reasons to use it consistently": one source for every
+     rule, `gausschebyshevt(n)` saying what it is, no duplication, room for Gauss–Hermite or
+     Jacobi; then "test first for speed and make sure our license is not an issue", "and check node
+     order"): `_chebnodes(n) = reverse(first(gausschebyshevt(n + 1)))` (tables.jl), reversed because
+     the package's ascend and the coefficient sum takes them descending; the reversed set within
+     2.8e-16 to 4.4e-16 of the cosines (degrees 8, 10, 16), the weights all π/(n + 1), as the sum
+     assumes. Licenses: EQUIP MIT; FastGaussQuadrature MIT; its dependencies EQUIP's already
+     (SpecialFunctions MIT, its OpenSpecFun binary Faddeeva MIT-style and AMOS public domain;
+     StaticArrays MIT); no GPL. Speed: making the nodes, Chebyshev 184 against 156 ns (9 nodes) and
+     319 against 259 (17), Gauss–Legendre 2.5 against 406 µs (128), once per table or at
+     precompilation; inside a signal nothing changes (the same code over constants of the same
+     types). Side by side with main (worktrees, interleaved, the best of two runs each): every
+     affected model's signal and Jacobian within run-to-run noise (0.97-1.03 for the MT models; a
+     NODDI signal 14% slower in one pair of runs was noise: 5.26-5.30 µs for both versions in four
+     more runs, 8.47 in a fifth of the same code), making QMTMAMT 40 ms either way and QMTSledPike
+     with a shaped pulse 155-160 ms. Results with both rules: 46 of 67 arrays identical to main, the
+     rest at rounding (the Chebyshev change alone: QMTMAMT's and QMTSledPike's Jacobians, 5.9e-16
+     of their largest value; their signals identical). With it, the owner's rule for EQUIP's own
+     numerics: "I'd prefer to leverage established numerical libraries wherever possible unless
+     our own implementation provides a meaningful performance or functionality advantage"
+     (CLAUDE.md, Style).
    - **EQUIP's own dot product, `inner(a, b)`** (the owner: "I just don't like the inconsistency.
      Maybe create our own dot product function", then "Name suggestion? Inner product?", "Yes";
      src/inner.jl, exported). The ordered loop of the matrix above: `s = a[1]·b[1]; for j in 2:N;

@@ -95,10 +95,15 @@ place and point to it from the others.
 - Fractions as fractions, 0 to 1, never percent (the owner, 2026-11-27: "fraction for all MTR,
   PSR, BPF, f in diffusion ... the standard across all of equip"): MTR, MPF, volume fractions
   (f, fiso, vax, ...); PSR, a ratio, likewise. Percent only in printed summaries.
-- Hand-written numerical tools (src/numerics/: `_plain`, `inner`, the tables; the matrix
-  exponentials in magnetizationtransfer/blochmcconnell.jl, MT's alone) only where a package was measured and failed a requirement inside the signal
-  (dual numbers, allocations, speed, accuracy); each file says which package and points to the
-  benchmark (docs/architecture.md, "Hand-written numerical tools"). Otherwise use the package.
+- Established numerical libraries wherever possible (the owner, 2026-12-03: "I'd prefer to
+  leverage established numerical libraries wherever possible unless our own implementation
+  provides a meaningful performance or functionality advantage"). EQUIP's own numerical code
+  (src/numerics/: `_plain`, `inner`, the tables; the matrix exponentials in
+  magnetizationtransfer/blochmcconnell.jl, MT's alone) only where a package was measured and
+  ours is meaningfully faster or does what the package cannot (dual numbers, allocations,
+  accuracy); each file says which package and points to the benchmark (docs/architecture.md,
+  "Hand-written numerical tools"). Quadrature nodes from FastGaussQuadrature (`gausslegendre`,
+  `gausschebyshevt`). Before adding a package: its license (EQUIP is MIT; no GPL) and its speed.
 - Dot products as `inner(a, b)` (EQUIP's, src/numerics/inner.jl: in order, inlined; LinearAlgebra's `⋅` is
   1.75–3× slower on dual numbers of many partials, docs/design.md item 30), never `⋅` or
   `dot(a, b)` in EQUIP's code; tests may use LinearAlgebra's `⋅` as an independent reference.

@@ -118,10 +118,11 @@ pulse on the fewest segments within `tol` of the pulse as given (the samples ave
 
 ## Hand-written numerical tools
 
-EQUIP writes its own numerical code only where a package was measured and failed a requirement
-inside the signal (dual numbers, allocations, speed, accuracy); otherwise it uses the package
-(CLAUDE.md, Style). The general tools are in src/numerics/, each file saying which package and
-why (the Gauss–Legendre rule, made once and not inside a signal, a package's: FastGaussQuadrature); the matrix exponentials, MT's alone, beside the equations they solve
+EQUIP uses established numerical libraries wherever possible, and its own code only where a package
+was measured and ours is meaningfully faster or does what the package cannot (dual numbers,
+allocations, accuracy; the owner, 2026-12-03; CLAUDE.md, Style). The general tools are in src/numerics/, each file saying which package and
+why (the quadrature nodes, made once and not inside a signal, a package's: FastGaussQuadrature's
+Gauss–Legendre and Gauss–Chebyshev rules); the matrix exponentials, MT's alone, beside the equations they solve
 (magnetizationtransfer/blochmcconnell.jl, since 2026-12-03); the algorithms stay with their pipelines. Each was compared on 2026-12-01 (docs/design.md,
 the "tried and not adopted" table):
 
