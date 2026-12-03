@@ -260,7 +260,7 @@ function _spectrumandslope(sp::_PowerSpectrum, f)
     return A * (C^2 + D^2), Ap * (C^2 + D^2) + 2A * (C * Cp + D * Dp)
 end
 
-const _GL64_Z, _GL64_W = _gausslegendre01(64)
+const _GL64_Z, _GL64_W = _gausslegendre01(64)                  # (src/numerics/quadrature.jl)
 
 # Graham's spectral rate ⟨W⟩ of the pulse as given, for a pool of lineshape g and T2 at the offset
 # Δ (Hz), the singularity subtracted (above); a pulse scaled by s saturates at s²·⟨W⟩

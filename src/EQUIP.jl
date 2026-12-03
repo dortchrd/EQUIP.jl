@@ -36,6 +36,7 @@ import Statistics: cor                     # cor(c), cor(mc): correlations of th
 using Random: AbstractRNG, randn, Xoshiro   # simulate: noise; montecarlo: one stream per seed
 import Random                               # Random.default_rng()
 import Optim                               # design: the polish, Optim's Nelder–Mead
+using FastGaussQuadrature: gausslegendre     # the Gauss–Legendre rule, made once (numerics/quadrature.jl)
 import CommonSolve                         # owner of `init` (the SciML convention)
 using CommonSolve: init
 import StatsAPI: fit, fit!, nobs, fitted, residuals   # owner of these names (StatsBase, GLM, ...)
@@ -96,6 +97,7 @@ export MRImage, readimage, writeimage, readvalues, readbvec                 # (f
 include("numerics/duals.jl")           # _plain: a number's value through its dual numbers
 include("numerics/inner.jl")           # inner: EQUIP's dot product, ordered and inlined
 include("numerics/tables.jl")          # tables: quintic Hermite (one variable), Chebyshev (a few)
+include("numerics/quadrature.jl")      # _gausslegendre01: the Gauss–Legendre rule on [0, 1] (FastGaussQuadrature's)
 include("models/interface.jl")         # MRIModel, Free, Fixed, parameters, signal!, signal, nobs
 include("models/macro.jl")             # @mrimodel: a model from a function of one observation
 include("models/template.jl")          # newmodel: a model file to edit, blank or from @mrimodel

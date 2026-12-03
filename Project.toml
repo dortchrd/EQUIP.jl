@@ -5,6 +5,7 @@ authors = ["Richard Dortch <richard.d.dortch@gmail.com>"]
 
 [deps]
 CommonSolve = "38540f10-b2f7-11e9-35d8-d573e4eb0ff2"
+FastGaussQuadrature = "442a2c76-b920-505d-bb47-c5924d526838"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 MRImages = "889fd23c-731f-445e-b8b3-e0c26d28f9b5"
@@ -30,6 +31,7 @@ EQUIPOrdinaryDiffEqTsit5Ext = ["OrdinaryDiffEqTsit5", "SciMLBase"]
 
 [compat]
 CommonSolve = "0.2"
+FastGaussQuadrature = "1.3.0"
 ForwardDiff = "0.10, 1"
 LinearAlgebra = "1"
 MAT = "0.12"

@@ -39,6 +39,7 @@ The choices everything else follows from (reasons in design.md, "Fitting pipelin
 
 ```
 numerics/ duals.jl: _plain      inner.jl: inner      tables.jl: quintic Hermite and Chebyshev tables
+          quadrature.jl: _gausslegendre01 (the Gauss–Legendre rule, FastGaussQuadrature's)
   │
 models/   a model: its acquisition (a struct), parameters(m) (roles, starts, bounds), signal!(out, m, p)
   │
@@ -88,7 +89,8 @@ Shared pieces a model may use: `inner(a, b)` (src/numerics/inner.jl, every dot p
 (src/numerics/tables.jl, a function of one variable tabulated with its first two derivatives, with its
 own dual-number rule: the super-Lorentzian's G, the Watson stick's kₗ) and Chebyshev series in a
 few variables (src/numerics/tables.jl, `_chebcoefficients`, `_chebeval`: the Graham rate's and Sled &
-Pike's Sf tables); the diffusion
+Pike's Sf tables); the Gauss–Legendre rule on [0, 1], `_gausslegendre01` (src/numerics/quadrature.jl,
+FastGaussQuadrature's nodes, made once: the dispersed stick's, the super-Lorentzian's, Graham's rate); the diffusion
 compartments `iso`, `stick`, `zeppelin`, `powder` (src/models/diffusion/compartments.jl), their
 dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directionset`,
 `DiffusionDirections`, `checkencoding` (directions.jl); for qMT the lineshapes `lorentzian`,
@@ -119,7 +121,7 @@ pulse on the fewest segments within `tol` of the pulse as given (the samples ave
 EQUIP writes its own numerical code only where a package was measured and failed a requirement
 inside the signal (dual numbers, allocations, speed, accuracy); otherwise it uses the package
 (CLAUDE.md, Style). The general tools are in src/numerics/, each file saying which package and
-why; the matrix exponentials, MT's alone, beside the equations they solve
+why (the Gauss–Legendre rule, made once and not inside a signal, a package's: FastGaussQuadrature); the matrix exponentials, MT's alone, beside the equations they solve
 (magnetizationtransfer/blochmcconnell.jl, since 2026-12-03); the algorithms stay with their pipelines. Each was compared on 2026-12-01 (docs/design.md,
 the "tried and not adopted" table):
 

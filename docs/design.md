@@ -10374,6 +10374,24 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
      exponential `exp`, which ours cannot be (StaticArrays' 2×2 method). `inner` stays exported:
      the documented way to write a directional model's cosine, the same in built-in and users'
      models. The code moved unchanged: every CASES model's results bit-identical.
+   - **The Gauss–Legendre rule: numerics/quadrature.jl, from FastGaussQuadrature** (2026-12-03,
+     branch `quadrature`; the owner, asked whether it should be EQUIP's at all: "move and use the
+     package after mt-layout merges"). `_gausslegendre01` was EQUIP's own Newton iteration on Pₙ,
+     in diffusion/dispersion.jl, where MT's lineshapes.jl (128 nodes, the super-Lorentzian's G)
+     and rfpulses.jl (64, Graham's rate) used it too without saying where it was. Moved to
+     numerics/quadrature.jl, its nodes from FastGaussQuadrature's `gausslegendre`: by CLAUDE.md's
+     rule a package's, since the nodes are made once, at precompilation, not inside a signal.
+     FastGaussQuadrature 1.3.0 depends on LinearAlgebra, SpecialFunctions and StaticArrays alone,
+     all EQUIP's already. Against the same rule in 256-bit arithmetic: the nodes the same in both
+     (relative 5.6e-16 to 2.6e-13 near 0, the mapping from [−1, 1]); the weights the package's
+     1.4e-15, 1.2e-13, 1.1e-15, 4.2e-16 at n = 16, 40, 64, 128, ours 1.9e-15, 2.0e-14, 9.3e-14,
+     3.4e-13 (better at 40, worse at 64 and 128). The results it changed, every built-in model's
+     signal and Jacobian (CASES, Float64) and the pieces themselves: 46 of 67 arrays identical;
+     the super-Lorentzian MT models (QMTYarnykh, QMTRamani, QMTCW, QMTSledPike, QMTMAMT) and the
+     NODDI family moved at rounding, signals at most 2.1e-15 of their largest value, Jacobians
+     7e-14 (one element 23% of itself: ∂S/∂B0 of an image without the MT pulse, −1.6e-17,
+     analytically 0 by symmetry, moved by 3.6e-18). The tests keep their own Newton iteration
+     (test/setup.jl's `gausslegendre01`), now independent of EQUIP's code.
    - **EQUIP's own dot product, `inner(a, b)`** (the owner: "I just don't like the inconsistency.
      Maybe create our own dot product function", then "Name suggestion? Inner product?", "Yes";
      src/inner.jl, exported). The ordered loop of the matrix above: `s = a[1]·b[1]; for j in 2:N;

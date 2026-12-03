@@ -87,35 +87,11 @@ function _watsoncos2(κ)
     return 1 / (2s * dawson(s)) - 1 / (2κ)
 end
 
-# The Gauss–Legendre rule on [0, 1] for the stick's z integral (Watson's and Bingham's), by Newton's method on Pₙ from the
-# Chebyshev guesses, made once when EQUIP is precompiled. 16 nodes: the largest relative error
+# The Gauss–Legendre rule on [0, 1] for the stick's z integral (Watson's and Bingham's;
+# `_gausslegendre01`, src/numerics/quadrature.jl). 16 nodes: the largest relative error
 # 2e-8 over κ from 0 to 64, b·D∥ from 0.5 to 10 (b to 5900 s/mm² at D∥ = 1.7e-3) and every
 # angle, against 24 nodes, which agree with a 2-D quadrature over the sphere to 1e-14 (measured
 # 2026-11-23: 12 nodes 6e-6, 14 8e-8, 20 8e-12): far below any noise, at two thirds of 24's cost.
-function _gausslegendre01(n)
-    x, w = zeros(n), zeros(n)
-    for i in 1:n
-        z = cos(π * (i - 0.25) / (n + 0.5))
-        for _ in 1:100
-            p0, p1 = 1.0, z
-            for k in 2:n
-                p0, p1 = p1, ((2k - 1) * z * p1 - (k - 1) * p0) / k
-            end
-            dp = n * (z * p1 - p0) / (z^2 - 1)
-            dz = p1 / dp
-            z -= dz
-            abs(dz) < 1e-15 && break
-        end
-        p0, p1 = 1.0, z
-        for k in 2:n
-            p0, p1 = p1, ((2k - 1) * z * p1 - (k - 1) * p0) / k
-        end
-        dp = n * (z * p1 - p0) / (z^2 - 1)
-        x[i] = (1 - z) / 2
-        w[i] = 1 / ((1 - z^2) * dp^2)                 # 2/((1 − z²)·P′²), halved for [0, 1]
-    end
-    return Tuple(x), Tuple(w)
-end
 const _WATSON_Z, _WATSON_W = _gausslegendre01(16)
 
 # --- Watson: the dispersed stick by its series (the header) ---------------------------------------

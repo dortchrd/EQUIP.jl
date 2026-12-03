@@ -98,7 +98,7 @@ end
 
 # --- G(x) by quadrature -------------------------------------------------------------------------
 const _MAGIC_U = 1 / sqrt(3)                                    # cos of the magic angle, u₀
-const _SL_Z, _SL_W = _gausslegendre01(128)
+const _SL_Z, _SL_W = _gausslegendre01(128)                     # (src/numerics/quadrature.jl)
 # G(x)·e^(x²/2) = √(2/π)·Σ over the two sides of u₀ of ∫ e^(−2x²(1/s² − 1/4))·d/s dw, d = |u − u₀| = e^w,
 # with s = 3d(2u₀ − d) below u₀ (to u = 0, d = u₀, s = 1) and 3d(2u₀ + d) above (to u = 1, s = 2);
 # d/s = 1/(3(2u₀ ± d)), written so. Scaled by e^(x²/2), G's fall at large x (s = 2, u = 1), so
