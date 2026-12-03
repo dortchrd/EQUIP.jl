@@ -3168,8 +3168,13 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   of the design (1 µs, a few kB), the results taken in the moves' order. Checked against `main`,
   the twelve problems, 8 starts, 3 seeds, rounding on: every start's value, the best protocol, the
   rounded value and the evaluations identical; on 4 cores the 8-point SIR 37.7 → 32.7 s, the
-  twelve 45.9 → 41.1 s, the small problems within noise. Where the cores outnumber the starts'
-  work at the end (8 starts on 8 cores) the gain should be larger: to measure on the owner's Macs.
+  twelve 45.9 → 41.1 s, the small problems within noise. On the owner's laptop (8 cores, 4
+  performance and 4 efficiency), the two versions back to back (the owner, 2026-12-03): 8 threads
+  the same (the twelve 31.1 and 31.0 s, the 8-point SIR 26.5 and 26.5 s), 4 and 12 threads 5-8%
+  faster (the 8-point SIR 34.0 → 32.3 s, 26.6 → 24.4 s), results identical; the efficiency cores
+  limit it more than the last start's step. That day both versions ran slower than the first run
+  (24.3 s on 8 threads): the machine's state, which only a back-to-back run separates. Kept: never
+  slower, the same results.
   The polish's method revisited (the owner: "is Nelder Mead the right approach? ... fmincon";
   bench/design/polishcmp.jl, with what MATLAB's documentation says of ga's hybrid functions,
   fmincon and fminimax): BOBYQA about 10 times fewer evaluations but stops early at the maximum's
