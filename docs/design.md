@@ -5927,7 +5927,7 @@ values), from a stream of its own seeded from the noise's seed (a sweep's settin
 draws, as they share the noise); crlb alongside adds the same.
 
 - **Where**: the helpers beside leakage (diagnostics.jl: `_Uncertain`, the scenario's leakage
-  cache made once per scenario and reused at every truth of a sweep; `_withinputs`;
+  cache made once per scenario and reused at every truth of a sweep; `_withinputs` (now `_inputleakage`, D alone, 2026-12-03: the derived quantities use it too);
   `_inputdraws`); in crlb, the inner `_crlbresult`, so the one call, sweeps, fits side by side
   and sets of scenarios all take it. `CRLBResult` keeps the SDs given (`c.uncertain`), and
   crlb's and montecarlo's displays name them ("uncertain fixed values ... B1 ± 0.03").
@@ -7774,6 +7774,27 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
          a test case (noise-free recovery, both precisions, no allocation). White matter, the
          5-point scheme: PSR 0.18% per 1% of B1, 0.09% per 1% of T2m; B0's slope 0 on resonance
          (the Gaussian is even).
+         **Sm reported, 2026-12-03** (branch `sir-sm-map`; the owner: "i would also like the Sm
+         map in case where B1 varies per voxel. In our matlab code we calc the sm map from B1
+         using a sat eff function and pass the sm map", then "Would we get the sm map from the b1
+         option?"). With a pulse, `derived` gives Sm beside MPF, `saturationefficiency(pulse,
+         T2m; B1, Δ = B0)` as the signal makes it, so `fit(m, data; B1 = b1map)` reports the Sm
+         map (`derived(r).Sm`, `writemaps` writes it) and crlb and montecarlo its error. The
+         MATLAB way (an Sm map made first and given to the model without the pulse) still works
+         and fits the same; the pulse option was kept because only it carries B1's error into
+         PSR's (`uncertain = (B1 = ...)`, by leakage) and into Sm's. Not a compile-time constant
+         either way: a map varies by voxel, so Sm is computed per voxel in both (one exp).
+         crlb needed one change: a derived quantity's error from an uncertain input went through
+         the fitted parameters only (∇g·cov·∇gᵀ, cov with D·V·Dᵀ added), and Sm depends on B1
+         directly with nothing fitted between, so its SD came out 0. Now q(θ̂, c): Cov q =
+         ∇g·C0·∇gᵀ + A·V·Aᵀ, A = ∇g·D + ∇c q (C0 the image noise's covariance, D = dθ̂/dc the
+         leakage, ∇c q by dual numbers through `derived`); with no direct part (MPF) the same as
+         before. montecarlo was right already (each copy's derived quantities from its own drawn
+         inputs). Checked (white matter, the 5-point scheme, SNR 200, B1 SD 0.03): the fit's Sm
+         map equal to `saturationefficiency` at each voxel's B1 (1e-12); crlb's Sm SD 0.00925 =
+         |dSm/dB1|·0.03 by central differences (1e-8; 0 before the change); MPF's SD unchanged;
+         montecarlo 0.00918 ± 0.00010 over 4000 copies; with B1 assumed 1.05, Sm's bias
+         Sm(1.05) − Sm(1).
        - **(2) Correlated inputs**: an input may move with others, `R1obs = (sd = 0.02, B1 =
          2.2)`, δR1obs = ε + 2.2·δB1; crlb adds D·V·Dᵀ, V = L·diag(sd²)·Lᵀ; montecarlo draws each
          copy's own errors in the order given (the same draws as before for independent inputs)

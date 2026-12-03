@@ -464,7 +464,8 @@ function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dmT, dtt, Σn, Σk, σ2, Σ,
     # assigned once: `rel` below captures it, and a captured variable that is reassigned is
     # boxed (measured: 12.1 µs and 18 kB a crlb! call, against 4.6 µs and 4.2 kB).
     k0 = _crlb!(c, c.mT, t, σ2, dmT, dtt)
-    k = unc === nothing ? k0 : merge(k0, (cov = _withinputs(unc, t, k0.cov),))
+    D = unc === nothing ? nothing : _inputleakage(unc, t, k0.cov)    # dθ̂/dc, P × K (nothing if Inf)
+    k = D === nothing ? k0 : merge(k0, (cov = k0.cov + D * unc.V * D',))
     # The noise's own bias to second order (`secondorder = true`, below), from the image noise's
     # covariance alone (k0's), added to the noise-free fit's: Box's for a least-squares fit
     # (`:mean`'s too, on the Rician mean with the Rician variance), Cox and Snell's for the
@@ -493,7 +494,7 @@ function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dmT, dtt, Σn, Σk, σ2, Σ,
     # parameters alone for a model that derives none.
     q = (fit = nt(k.fit), bias = nt(bias), sd = nt(sd), rmse = nt(rmse),
          relbias = nt(rel(bias)), relsd = nt(rel(sd)), relrmse = nt(rel(rmse)))
-    g = _derivedcrlb(c, k, truth, b2, k0.cov)
+    g = _derivedcrlb(c, k, truth, b2, k0.cov, D === nothing ? nothing : (unc, D))
     q = g === nothing ? q : map(merge, q, Base.structdiff(g, NamedTuple{(:noisebias,)}))
     nb = b2 === nothing ? nothing : g === nothing ? nt(b2) : merge(nt(b2), g.noisebias)
     return CRLBResult(q.fit, q.bias, q.sd, q.rmse, q.relbias, q.relsd, q.relrmse,
@@ -592,7 +593,8 @@ end
 # bound have C's rows 0, so they add nothing; when the data cannot determine the parameters
 # (C is Inf), neither the derived quantities (SD Inf). `nothing` for a model that derives none:
 # known from the model's type, so the branch costs nothing when compiling for it.
-function _derivedcrlb(c::CRLBCache{F,P,T}, k, truth, b2 = nothing, C0 = nothing) where {F,P,T}
+function _derivedcrlb(c::CRLBCache{F,P,T}, k, truth, b2 = nothing, C0 = nothing,
+                      inputs = nothing) where {F,P,T}
     g(θ) = derived(c.mT, _params(Val(F), θ, c.fixed))
     ĝ = g(k.fit)
     ĝ === nothing && return nothing
@@ -600,8 +602,22 @@ function _derivedcrlb(c::CRLBCache{F,P,T}, k, truth, b2 = nothing, C0 = nothing)
     G = keys(ĝ)
     gt = map(Float64, derived(c.mT, map(float, resolve(c.model, truth))))   # at the truth
     ∇g = ForwardDiff.jacobian(θ -> SVector(values(g(θ))), k.fit)          # length(G) × P
-    sd = all(isfinite, k.cov) ? sqrt.(max.(diag(∇g * k.cov * ∇g'), 0)) :
-                                fill(Inf, SVector{length(G),Float64})
+    sd = if !all(isfinite, k.cov)
+        fill(Inf, SVector{length(G),Float64})
+    elseif inputs === nothing
+        sqrt.(max.(diag(∇g * k.cov * ∇g'), 0))
+    else
+        # Uncertain inputs (`uncertain`): an input's error c moves a derived quantity q(θ̂, c)
+        # through the fit, ∇g·D (D = dθ̂/dc, the leakage), and directly, ∇c q, as Sm moves with
+        # B1 with nothing fitted between: Cov q = ∇g C0 ∇gᵀ + A V Aᵀ, A = ∇g·D + ∇c q. Without
+        # a direct part (MPF, from PSR alone) the same as ∇g·cov·∇gᵀ, cov = C0 + D V Dᵀ.
+        unc, D = inputs
+        C = _fixednames(unc.lc)
+        q(cv) = SVector(values(derived(c.mT, _params(Val(F), k.fit, merge(c.fixed, NamedTuple{C}(Tuple(cv)))))))
+        ∇c = ForwardDiff.jacobian(q, SVector(map(n -> Float64(c.fixed[n]), C)))   # length(G) × K
+        A = ∇g * D + ∇c
+        sqrt.(max.(diag(∇g * C0 * ∇g' + A * unc.V * A'), 0))
+    end
     ĝ = map(Float64, ĝ)
     # With `secondorder = true` (b2: the parameters' second-order noise bias; C0: the image
     # noise's covariance), each derived quantity's own: ∇q·b2 + ½ tr(∇²q C0) (below)

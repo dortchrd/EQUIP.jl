@@ -376,6 +376,10 @@ pulse = blockpulse(180, 1e-3))` (also `QMTSIREqualR1`). Sm is then not a paramet
 B1 = b1map)`) and their errors reach crlb, montecarlo and `leakage` by name too (`crlb(m, θ;
 snr, uncertain = (B1 = 0.03,))`). Sf stays fitted, and takes the free pool's part of a B1 or B0
 error: PSR moves about 0.18% per 1% of B1 (white matter, the 5-point scheme), through Sm alone.
+Sm is reported with the fit, beside MPF: with a B1 map, an Sm map, the one the lines above make
+by hand (`derived(r).Sm`; `writemaps` writes it), and crlb and montecarlo give its error from
+the inputs' (`crlb(m, θ; snr, uncertain = (B1 = 0.03,)).sd.Sm`: 0.0093 for white matter,
+|dSm/dB1|·0.03).
 
 The lineshapes, g(Δ) in s for an offset Δ in Hz, normalized (∫ g d(2πΔ) = 1): `gaussian(T2, Δ)`
 (Sm's default: finite on resonance), `lorentzian(T2, Δ)` (a liquid), `superlorentzian(T2, Δ)`
@@ -1157,7 +1161,8 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   = (B1 = 0.03,))` predicts a fit with a B1 map 5% high (the bias, as without `uncertain`) whose
   values scatter with an SD of 0.03 (in B1's units; independent of the image noise, another
   scan): the covariance adds D·s²·Dᵀ, D = leakage's slope at the value the fit assumes, so the
-  SD, RMSE and derived quantities include it, to first order in both errors. `montecarlo` takes
+  SD, RMSE and derived quantities include it, to first order in both errors (a derived quantity
+  made from the input itself, as SIR's Sm from B1, takes that part too). `montecarlo` takes
   the same keyword and fits each copy with its own value, drawn from N(value, s²). Measured
   (T1MFA, flip angles 2–30°, T1 = 1 s, SNR 1000): T1's SD 0.0572 s predicted, 0.0577 ± 0.0003
   measured over 20,000 copies; the image noise alone gives 0.0223. Several at once, each

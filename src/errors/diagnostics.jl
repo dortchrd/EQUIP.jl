@@ -352,12 +352,13 @@ function _uncertain(m::MRIModel, s::Scenario, u; noise = :gaussian, simulate_wit
     return _Uncertain(lc, V, given)
 end
 
-# crlb's covariance with the inputs' added, D·diag(s²)·Dᵀ, D at the noise-free fit for truth `t`
-# (the kernel's form). Left as it is when the data cannot determine the parameters (Inf already).
-function _withinputs(u::_Uncertain, t, cov::SMatrix{P,P,Float64}) where {P}
-    all(isfinite, cov) || return cov
-    D = _leakage!(u.lc, u.lc.crlb.mT, t).D
-    return cov + D * u.V * D'
+# The inputs' leakage D = dθ̂/dc (P × K, the leakage at the noise-free fit for truth `t`, the
+# kernel's form), for crlb's covariance with the inputs' added, D·V·Dᵀ, and its derived
+# quantities' (`_derivedcrlb`); `nothing` when the data cannot determine the parameters (Inf
+# already, left as it is).
+function _inputleakage(u::_Uncertain, t, cov::SMatrix{P,P,Float64}) where {P}
+    all(isfinite, cov) || return nothing
+    return _leakage!(u.lc, u.lc.crlb.mT, t).D
 end
 
 # Each copy's own value of each uncertain input, for montecarlo: the fit's value plus a Gaussian

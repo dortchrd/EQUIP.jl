@@ -326,6 +326,29 @@ end
     c = crlb(m, θ; snr = 200, kmf = Free())
     @test keys(c.sd)[end] === :MPF && c.fit.MPF ≈ θ.PSR / (1 + θ.PSR)
     @test c.sd.MPF ≈ c.sd.PSR / (1 + θ.PSR)^2 rtol = 1e-10
+    # SIR with its inversion pulse: Sm reported too, made from T2m, B1 and B0 as the signal
+    # makes it. A fit with a B1 map gives an Sm map, saturationefficiency at each voxel's B1
+    blk = blockpulse(180, 1e-3)
+    mp = QMTSIR(; SIR_5POINT..., pulse = blk)
+    θp = nominal(mp, :SIR_WM_I)
+    Sm(b1) = saturationefficiency(blk, θp.T2m; B1 = b1, Δ = θp.B0)
+    b1 = [0.85, 1.0, 1.1]
+    res = fit(mp, permutedims(reduce(hcat, [signal(mp, merge(θp, (B1 = b,))) for b in b1])); B1 = b1, kmf = θp.kmf)
+    @test derived(res).Sm ≈ Sm.(b1) rtol = 1e-12
+    @test derived(res).MPF ≈ fill(θp.PSR / (1 + θp.PSR), 3) rtol = 1e-8
+    # crlb: Sm's error from B1's (`uncertain`), |dSm/dB1|·SD(B1) with dSm/dB1 by central
+    # differences: B1 moves Sm directly, nothing fitted between (a regression: crlb took a
+    # derived quantity's error through the fitted parameters only, Sm's SD 0). MPF's as before,
+    # from PSR's alone. B1 assumed 5% high: Sm's bias Sm(1.05) − Sm(1)
+    cu = crlb(mp, θp; snr = 200, uncertain = (B1 = 0.03,))
+    @test cu.sd.Sm ≈ abs(Sm(1 + 1e-6) - Sm(1 - 1e-6)) / 2e-6 * 0.03 rtol = 1e-8
+    @test crlb(mp, θp; snr = 200).sd.Sm == 0
+    @test cu.sd.MPF ≈ cu.sd.PSR / (1 + θp.PSR)^2 rtol = 1e-10
+    @test crlb(mp, θp; snr = 200, B1 = 1.05).bias.Sm ≈ Sm(1.05) - Sm(1.0) rtol = 1e-10
+    # montecarlo, each copy's Sm from its own B1: its SD as crlb's within 3 standard errors
+    # (0.00918 measured at n = 4000 against 0.00925)
+    mc = montecarlo(mp, θp; snr = 200, noise = :gaussian, uncertain = (B1 = 0.03,), n = 2000, rng = MersenneTwister(1))
+    @test abs(mc.sd.Sm - cu.sd.Sm) < 3 * mc.se_sd.Sm
     # nominal takes it, back to PSR, for every MT model (QMTYarnykh's here)
     ms = QMTYarnykh(; SPGR_ACQ...)
     q = nominal(ms; MPF = 0.13)
