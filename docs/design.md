@@ -3163,6 +3163,13 @@ r.rounded, r.rounded_value        # the same rounded to the ms, evaluated again
   a new vector for each trial point). The lever, if wanted: the step's polishes as tasks of their
   own, so the threads that have finished help the last start (results unchanged: no random
   numbers in the step).
+  Built (the owner, 2026-12-03: "build version 2", on `parallel-step`): in `_rearrange`, each
+  move's quick polish and each full polish a task of its own (`Threads.@spawn`), with its own copy
+  of the design (1 µs, a few kB), the results taken in the moves' order. Checked against `main`,
+  the twelve problems, 8 starts, 3 seeds, rounding on: every start's value, the best protocol, the
+  rounded value and the evaluations identical; on 4 cores the 8-point SIR 37.7 → 32.7 s, the
+  twelve 45.9 → 41.1 s, the small problems within noise. Where the cores outnumber the starts'
+  work at the end (8 starts on 8 cores) the gain should be larger: to measure on the owner's Macs.
   Further: settings plus weights
   (an approximate design, Pukelsheim & Rieder's efficient rounding to counts), which makes the
   formulation any optimizer can search; its first step, checking that `averages` weights the
