@@ -63,6 +63,11 @@ On `design-rounding` (from `main`, 2026-12-02; design.md's entry): the rounded p
 start at the best, and the rounding's single steps bounded (they crawled on pulsed MT); Pkg.test
 3755; merged into `main` (the owner: "yes merge it").
 
+Optional, when the owner is at the Mac Studio (12 cores, 8 performance): the parallel step's
+gain there, back to back (on the laptop the same on 8 threads, 5-8% faster on 4 and 12; design.md):
+`git checkout d548e22; OUT=~/ab-before julia -t 8 --project=. bench/design/threads.jl; git
+checkout main; OUT=~/ab-after julia -t 8 --project=. bench/design/threads.jl`.
+
 ## In progress: MT protocol optimization
 
 **The goal** (the owner): optimize conventional MT acquisitions (TR, excitation flip angle, MT
