@@ -9,6 +9,11 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (fast-forward, 2026-12-03, the owner: "merge when it passes"): `serial-step`:
+the rearrangement step serial again, `parallel-step`'s tasks removed (0-8% on the owner's Macs, not
+worth the tasks within tasks; docs/design.md says how to bring it back). Checked: Pkg.test (3755
+tests) locally. To delete then, the owner's to do: `serial-step`.
+
 Merged into `main` (fast-forward, 2026-12-03, the owner: "Yes"): `parallel-step`: the
 rearrangement step's quick and full polishes each a task with its own copy of the design, so the
 threads whose starts have finished help the last start (results identical to before on the twelve
