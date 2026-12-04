@@ -11,7 +11,7 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 | branch | what it is |
 |---|---|
 | `main` | **Start a session here.** Everything: the released work (EQUIP 0.3.0 and since); `mtsat-simple`, merged on 2026-12-04 (a fast-forward, the owner: "merge when it passes, then start item 2"; Pkg.test 3804 locally): mtr.jl and mtsat.jl simplified alike, `b1correctedmtsat` (history.md); `mtsat`, merged on 2026-12-04 (a fast-forward, the owner: "merge then start on item 2"; Pkg.test 3799 locally): MTsat and the B1 corrections of MTsat and MTR (history.md); `mpf-once` and `tables-packages`, merged on 2026-12-03 (the owner: "merge both"; `mpf-once` a fast-forward, `tables-packages` by a merge commit, both from the same `main`; Pkg.test 3765 locally on each, and the files they touch tested together after merging): MPF's formula once (`_mpfderived`, mpf.jl); the one-variable tables measured against the interpolation packages, the Rician R(s) on the quintic table (history.md); `quadrature`, merged on 2026-12-03 (a fast-forward, the owner: "merge when it passes"; Pkg.test 3765 locally, CI passed on the branch, f608c5d): quadrature nodes from FastGaussQuadrature, and the owner's rule for EQUIP's own numerics (history.md); `mt-layout`, merged on 2026-12-03 (a fast-forward, the owner: "merge when it passes"; Pkg.test 3765 locally, CI passed on the branch, 21a4dcc): the MT folder's layout, the operators named for the physics, QMTMAMT's `rf = :piecewise | :continuous` (history.md); `sir-sm-map`, merged on 2026-12-03 (a fast-forward, the owner: "merge when it passes"; Pkg.test 3764 locally): SIR with its pulse reports Sm beside MPF (a map with a B1 map), crlb's derived quantities take an uncertain input's direct effect (history.md); `random-starts`, merged on 2026-12-03 (a fast-forward, the owner: "keep the protocol, merge random-starts"; Pkg.test 3757 and the command line's 189 locally, CI passed on the branch, 602826a, and on `main`, 485f0c8): `design` from random starts only, the protocol given only with `includeprotocol = true`; SIR_4POINT's documentation (history.md); `serial-step`, merged on 2026-12-03 (a fast-forward, the owner: "merge when it passes"; Pkg.test 3755 locally, CI passed on ad51ae8): the rearrangement step serial again, the parallel step removed (history.md); `parallel-step`, merged on 2026-12-03 (a fast-forward, the owner: "Yes"; Pkg.test 3755 locally, CI passed on 11240c8): the rearrangement step's polishes as tasks (results identical), bench/design/polishcmp.jl (Nelder–Mead kept as the polish) (history.md); `bench-threads`, merged on 2026-12-03 (a fast-forward, the owner: "merge bench-threads"; a benchmark and documents only): bench/design/threads.jl, `design` on 1-12 threads on the owner's two Macs, results identical at every thread count (history.md); `design-rounding`, merged on 2026-12-02 (a fast-forward, the owner: "yes merge it"; Pkg.test 3755 locally, CI passed on 2853bfe): the rounded protocol from every start at the best, the rounding's single steps bounded (history.md); `design-tuning`, merged on 2026-12-02 (a fast-forward, the owner: "merge when CI passes"; Pkg.test 3752 and the command line's 189 locally, CI passed on the branch, d1d99bc): `design`'s `tuning` keyword, 8 starts by default, each start's protocol, the rule-of-three printout (history.md); `bbo-why`, merged on 2026-12-02 (a fast-forward, the owner: "yes merge and build it"; Pkg.test 3743 and the command line's 189 locally, CI passed on the branch, 0a7e962): the protocol search's random bound repair and 1000 generations again, the benchmarks that found it (history.md); `design-search`, merged on 2026-12-02 (a fast-forward, the owner: "yes remove the copy move then merge"; Pkg.test 3741 and the command line's 189 locally, CI passed on 22c4f8d): the protocol search's rearrangement step, 5000 generations by default, the copy move removed (history.md); `mt-audit` and `mamt-speed`, merged on 2026-12-01 (a fast-forward, the owner: "run the full local suite then merge mamt-speed"; Pkg.test 3738 and validation 78 locally, CI passed, 87d6d94): the MT code audit, QMTMAMT fast enough to fit, src/numerics/, the crlb fix, and the protocol search's local mating, Optim's Nelder–Mead and learned copy move (history.md); and the MT work merged on 2026-11-29 (a fast-forward, the owner: "push into main"): the shorter qMT names (`QMTCW`, `QMTYarnykh`, `QMTRamani`), the design fix (`ProtocolDesign` ranks a pulsed-MT candidate with TR < tm + ts infeasible), the MTR trim (`mtr(y; reference)`, `propagate` on images, `design(f, lower, upper)`), `QMTMAMT` (the excitation played by default, two RF solvers: `MatrixExponential()` or SciML's ODE solvers through an extension), `QMTSledPike` (Sf from per-image tables), the shared two-pool operators (longitudinal.jl), Graham's rate, `superlorentzianextrapolated`, the stock pulses. CI passed on it (a4bb7e0) |
-| `mamt-check` | item 2, QMTMAMT's simulation and fitting checked and cleaned up: in progress (from `main`, 2026-12-04; below) |
+| `mamt-check` | **Waits on the owner to merge** (from `main`, 2026-12-04): item 2, QMTMAMT's simulation and fitting checked: stale statements fixed, the fitting recipe against crlb, a validation test (agreement, 16 tests, passed) (below) |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -36,23 +36,18 @@ broadcast by the method for arrays; `mtsat`, `b1correctedmtsat(MTsat, B1; C)` an
 corrections NaN; invalid acquisitions an error. The tests, the example and the guide moved to it.
 Pkg.test 3804 locally; merged into `main` on 2026-12-04 (history.md).
 
-## Item 2, on `mamt-check`: QMTMAMT's simulation and fitting checked (started 2026-12-04)
+## Item 2, on `mamt-check`: QMTMAMT's simulation and fitting checked (2026-12-04)
 
 The owner's second MT item before the audit session: "double check and clean up some of this
-MAMT simulation stuff and data fitting". Found so far (nothing changed yet): the simulation's
-code and tests sound (RK4, the CW limit, Yarnykh far off resonance, the ODE against the
-segments, the derivatives); the bench scripts' references to EQUIP's internals all current; two
-stale statements, mamt.jl's "the stock pulses' 5 µs" (25 µs Gaussian, 20 µs sinc) and its
-docstring's "the reference for QMTYarnykh and QMTRamani" (QMTSledPike too), and this file's
-`solver = MatrixExponential()` / `Tsit5()` (now `rf = :piecewise | :continuous`). An end-to-end
-check of the guide's fitting recipe (mamtsegments, Sled & Pike's start, ftol 1e-5) on 2000 noisy
-copies of white matter (the lab's protocol, snr 800 on M0f, Gaussian noise): the recipe and the
-default fit agree (0.06 crlb SD at most), every copy converged; PSR, T2m and M0f's SDs within 2%
-of crlb's and their bias under 6% of the SD; kmf's SD 11% above crlb's (bias 15% of SD), T2f's
-2.8× (bias 22% of SD): T2f's crlb SD is 33% of its value, past where the first-order bound holds.
-Next (the run was stopped there by the owner): the same at higher SNR, to see T2f and kmf
-converge to crlb (the code's check, apart from the nonlinearity); then the fixes and the bench
-files' tidy, then status.md's open QMTMAMT items.
+MAMT simulation stuff and data fitting" (design.md item 6, "Fitted end to end, and checked
+again"). Done: the simulation's code and tests read again, nothing wrong; three stale statements
+fixed; the guide's fitting recipe on 2000 noisy copies against crlb at three SNRs: the fits reach
+crlb where first order holds, but at the lab's SNR crlb understates T2f's SD 2.8 times and kmf's
+1.1 times (the guide says so); a new test of it in test/validation/agreement.jl; crlb's second
+order on QMTMAMT found to compile for 171 s on its first call (noted, not changed). Not done,
+for the owner: the ten mamt_*.jl bench scripts are the record of their measurements (each header
+dated), so left as they are; their EQUIP references are current, but running them all again is a
+long run (minutes to tens of minutes each), the owner's to ask for.
 
 ## Done: MTsat and the B1 corrections of MTsat and MTR (merged 2026-12-04)
 
@@ -147,8 +142,8 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    "`QMTODE`: the excitation played" to "One model, two RF solvers"): QMTMAMT plays the excitation
    by default (a 1-ms Hann sinc, tbw 4; `excitation = nothing` the instant one), the bound pool
    saturated by it at Graham's spectral rate (its singularity subtracted); two RF solvers, one
-   model: `solver = MatrixExponential()` the pulses' segments (exact 5×5 exponentials), `solver = Tsit5()` an
-   ODE solver (SciML's, the extension; tolerance 1e-10, stepping on the samples), the
+   model: `rf = :piecewise` the pulses' segments (exact 5×5 exponentials), `rf = :continuous` an
+   ODE solver (SciML's Tsit5, the extension; tolerance 1e-10, stepping on the samples), the
    independent check (they agree to 1e-7). The physics once, in blochmcconnell.jl (the generator, a
    pulse's map); the ODE model, first `QMTODE`, merged into it. What the excitation changes, at
    10°: MTR lower by up to 0.006, and the PSR fitted with the instant excitation 2.5% low
@@ -160,8 +155,8 @@ two-pool Bloch equations through the shaped MT pulse, the reference Yarnykh's mo
    played 7.2 ms, instant + Sm 2.4 ms, a brain on 32 threads 15 and 5 min; shaped MT pulses as
    segments 0.6 s a voxel, the ODE 4 s (not for whole brains). Next (the owner, 2026-11-29):
    Sled & Pike's model for shaped MT pulses, **built** (`QMTSledPike`; design.md item 6, "Sled &
-   Pike's model ..."): PSR within 0.3% of QMTMAMT played for a Gaussian MT pulse; the RF solver
-   `MatrixExponential()`. The lab's protocol (design.md item 6, "The lab's protocol, a whole
+   Pike's model ..."): PSR within 0.3% of QMTMAMT played for a Gaussian MT pulse; its RF played
+   as segments. The lab's protocol (design.md item 6, "The lab's protocol, a whole
    brain"; bench/magnetizationtransfer/brain_pulsed.jl): a brain of 262,000 voxels in 24 s with QMTSledPike on 4
    threads, QMTMAMT 7.5-9.3 h. Next: the lab's protocol's crlb with the maps' errors; the
    protocol optimisation; QMTMAMT's shaped-pulse speed (open); the scanner's pulses as samples;
@@ -223,7 +218,8 @@ lab acquires. Testing on the owner's computer is still blocked (no Remote Contro
 
 The owner: "lets do a code audit of the new qMT stuff", then "i agree do 1-10", with the files
 laid out first (src/models/qmt/ → src/models/magnetizationtransfer/: spgr.jl Yarnykh, Ramani
-and Sled & Pike under one header; longitudinal.jl, was twopool.jl, between pulses;
+and Sled & Pike under one header; longitudinal.jl, was twopool.jl, between pulses (merged into
+blochmcconnell.jl by `mt-layout`, 2026-12-03);
 blochmcconnell.jl the RF pulses, both solvers and QMTMAMT; bench/qmt/ →
 bench/magnetizationtransfer/). Each item, its measurements and what was not changed:
 design.md item 6, "The MT code audit". In short:

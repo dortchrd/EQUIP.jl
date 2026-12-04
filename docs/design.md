@@ -7842,6 +7842,33 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
          arrays bit-identical before and after. Speed side by side (main's worktree and the
          branch, interleaved, the best of two runs each): signals 0.92-1.03 of main's, Jacobians
          0.90-1.12, inside main's own run-to-run spread (0.67-1.75).
+     - **Fitted end to end, and checked again** (2026-12-04, branch `mamt-check`; the owner's
+       item 2 before the audit session: "double check and clean up some of this MAMT simulation
+       stuff and data fitting"). The simulation: its code and tests read again (RK4, Henkelman's
+       CW limit, Yarnykh far off resonance, the ODE against the segments, the derivatives against
+       central differences, the exponential against StaticArrays'), nothing wrong; three stale
+       statements fixed (the stock pulses' rasters, the models QMTMAMT is the reference for, the RF
+       solvers' old names in status.md); the bench scripts' references to EQUIP's internals all
+       current. The fitting, new: the guide's recipe (`mamtsegments`, 71 segments of the stock
+       25-ms Gaussian; Sled & Pike's maps as the start; `ftol = 1e-5`) on 2000 noisy copies of
+       white matter (the lab's protocol, Gaussian noise; every copy converged), against crlb:
+
+       | snr on M0f (reference image) | SD / crlb's | bias / SD |
+       |---|---|---|
+       | 800 (110, the lab's) | PSR 1.02, T2m 1.01, M0f 1.01, kmf 1.11, **T2f 2.83** | kmf +0.15, T2f +0.22, the rest under 0.07 |
+       | 3200 (441) | 1.00-1.04 | within 2.5 Monte Carlo SE |
+       | 12,800 (1763) | 1.00-1.01 | within 1.5 Monte Carlo SE |
+
+       So the fits reach crlb where first order holds (the model, its derivatives and the solver
+       agree), and the recipe and the default fit give the same answer (0.06 crlb SD at most). At
+       the lab's SNR, crlb understates T2f's errors 2.8 times and kmf's 1.1 times (T2f's crlb SD is
+       33% of its value; crlb's second-order bias, T2f +0.12 SD against +0.22 measured, does not
+       close it): a protocol judged by T2f or kmf there needs `montecarlo`, not `crlb`; PSR, T2m
+       and M0f are fine. Kept as a test (test/validation/agreement.jl, item 5: agreement at snr
+       12,800, T2f's SD over twice crlb's at 800; 2000 copies, first order). Found on the way:
+       crlb's second order (`secondorder = true`) on QMTMAMT compiles for 171 s on its first call
+       (nested dual numbers through `_expaffine`'s Padé code; 0.02 s after), so the test uses
+       first order; worth a note, not a change.
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

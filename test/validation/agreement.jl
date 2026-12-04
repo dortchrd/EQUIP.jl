@@ -24,9 +24,15 @@
 #   4. A quantity calculated from the images, not fitted (MTR, `propagate(m, θ, g)` against the
 #      same calculated on simulated copies): the SDs and the covariance, at a reference SNR of 25,
 #      100,000 copies.
+#   5. A pulsed-MT fit, QMTMAMT with a shaped MT pulse (the lab's protocol, the pulse's segments
+#      from `mamtsegments`, five parameters fitted): agrees at a reference SNR of 1760 (snr 12,800
+#      on M0f); at the lab's 110 (snr 800), T2f's SD is 2.8 times crlb's (its crlb SD 33% of its
+#      value) and kmf's 1.1 times, while PSR's, T2m's and M0f's are within 2% (measured 2026-12-04
+#      with the guide's fitting recipe, 2000 copies; docs/design.md item 6, "Fitted end to end").
+#      2000 copies, first order (its testset says why).
 #
 # Moved from bench/agreement.jl (its printout, made assertions). Part of EQUIP's validation group,
-# run apart (about a minute):
+# run apart (about two minutes):
 #     julia -t auto --project=test test/runtests.jl agreement
 # =================================================================================================
 
@@ -70,6 +76,20 @@ end
     @test all(mc -> _zmax(mc) < 4, five.results[3:4])                   # SNR 800 and 1600
     r200 = five.results[1]
     @test r200.sd.PSR / r200.crlb.sd.PSR > 1.15                         # SNR 200: PSR's SD
+end
+
+@testset "agreement: QMTMAMT with a shaped MT pulse (the lab's protocol), where first order holds and where it ends" begin
+    off = [1e3, 2e3, 4e3, 8e3, 16e3]
+    m = mamtsegments(QMTMAMT(; offset = [off; off; 0.0], mtflip = [fill(500, 5); fill(1000, 5); 0], ts = 0.003, TR = 0.050,
+                             FA = 10, mtpulse = gaussianpulse(500, 25e-3; raster = 5e-6)))
+    θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1obs = 1.1, B1 = 1.0, B0 = 0.0))
+    # 2000 copies and first order: crlb's second order compiles for 3 minutes through the matrix
+    # exponentials, and at snr 12,800 its bias, at most 0.02 SD, is below the standard error here
+    # (|z| at most 2.6 measured)
+    s = montecarlo(m, θ; noise = :gaussian, snr = [800, 12800], n = 2000, rng = MersenneTwister(2026))
+    @test s.results[2].converged == 1 && _zmax(s.results[2]) < 4        # snr 12,800
+    r = s.results[1]                                                     # snr 800
+    @test r.sd.T2f / r.crlb.sd.T2f > 2 && r.sd.PSR / r.crlb.sd.PSR < 1.05
 end
 
 @testset "agreement: a quantity calculated from the images (MTR), the delta method" begin

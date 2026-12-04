@@ -45,8 +45,9 @@
 # The pulses, played by either of two numerical methods for the one physical model (design.md
 # item 6), `rf`, held as a type parameter (`Val(rf)`) so that each compiles alone:
 #   - :piecewise (the default): each pulse as its constant-amplitude segments, each an exact 5×5
-#     exponential (the paper's method, its 50-µs segments; the stock pulses' 5 µs), exact for the
-#     pulse as its samples; allocation-free, either precision
+#     exponential (the paper's method, its 50-µs segments; the stock pulses' 25 µs for the
+#     Gaussian, 20 µs for the sinc), exact for the pulse as its samples; allocation-free, either
+#     precision
 #   - :continuous (an ODE solver, Tsit5, the extension: `using OrdinaryDiffEqTsit5`): the
 #     pulse as a continuous function, its samples interpolated linearly, at tolerance `tol` (1e-10:
 #     the signals within about 2e-9; the steady state amplifies a pulse's error by 1/(1 − λ), about
@@ -80,8 +81,8 @@ transverse magnetization is not followed, its Mz saturated at the rate π·ω1²
 longitudinal; ideal spoiling. The rate holds for MT pulses of 10 ms or more beyond about 250 Hz
 from resonance (after B0) and excitations up to 30° (within 0.1 σ of the generalized Bloch
 model's signals); not for strong pulses within about 100 Hz of resonance, or short intense ones
-(2 ms or less at about 8 µT or more). The reference for
-[`QMTYarnykh`](@ref) and [`QMTRamani`](@ref), whose acquisition it takes, the MT pulse given
+(2 ms or less at about 8 µT or more). The reference for [`QMTYarnykh`](@ref), [`QMTRamani`](@ref)
+and [`QMTSledPike`](@ref), whose acquisition it takes, the MT pulse given
 either way: a block, by its power-equivalent amplitude `B1e` and duration `tm`; or its shape,
 `mtpulse`, an [`RFPulse`](@ref) of equal segments with real amplitudes (phases 0 or 180°), and its
 nominal flip angle per image, `mtflip`, as the scanner gives them. The parameters: `QMTCW`'s.

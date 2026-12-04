@@ -493,6 +493,12 @@ start = (; (n => Free(start = sp.params[n]) for n in keys(sp.params))...)
 res = fit(m, data; fixed..., start..., solver = LM(ftol = 1e-5))
 ```
 
+**`QMTMAMT`'s errors at low SNR.** Checked end to end (the recipe on 2000 noisy copies of white
+matter), the fits reach `crlb` where its first order holds, but at the lab's SNR (a reference
+image SNR of 110) T2f's SD is 2.8 times crlb's and kmf's 1.1 times (PSR, T2m and M0f within 2%):
+judge a protocol by T2f or kmf there with `montecarlo`. `crlb(...; secondorder = true)` on
+`QMTMAMT` compiles for about 3 minutes on its first call (0.02 s after).
+
 An MT pulse exactly on resonance (a voxel whose B0 equals an offset) makes the super-Lorentzian,
 and so the macromolecular pool's rate in `QMTMAMT`, infinite: that voxel's fit fails (status
 `Failed`) and the others go on.
