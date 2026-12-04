@@ -162,9 +162,9 @@ left):
    quantities, an angular error for the principal direction, derived quantities for the
    other models.
 5. **Models**: stick–zeppelin, ball–stick, IVIM, NODDI and pulsed qMT (Yarnykh, Ramani,
-   Henkelman's CW) built; MTR, the exact pulsed model (Portnoy & Stanisz's MAMT, every pulse
-   played, by matrix exponentials or an ODE solver) and Sled & Pike's (fast for shaped MT
-   pulses) on branches; then MTsat, B1 and B0 maps,
+   Henkelman's CW), the exact pulsed model (Portnoy & Stanisz's MAMT) and Sled & Pike's (fast
+   for shaped MT pulses) built; MTR and MTsat with their B1 corrections built; then B1 and B0
+   maps,
    free-water DTI, DKI with its constraints imposed.
 6. **Starts, tested across all models**: plausible ranges per model, every start tested over
    them, a dictionary start (`BestOf` over several parameters, the signals made once per fit),

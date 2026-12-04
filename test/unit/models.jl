@@ -685,6 +685,97 @@ end
     @test occursin("1 to 5; got 6", msg(() -> mtr(S; reference = 6)))
 end
 
+@testset "mtrb1: MTR's B1 corrections, Yarnykh's analytical and Ropele's regression" begin
+    msg(f) = try f(); "" catch e; sprint(showerror, e) end
+    # Yarnykh's (Proc ISMRM 2009): his example's bound-pool rate, ω1rms/2π = 167.1 Hz at 2 kHz and
+    # T2B = 11 µs, 35.85 s⁻¹ in the paper, from EQUIP's super-Lorentzian (the W of the correction)
+    @test π * (2π * 167.1)^2 * superlorentzian(11e-6, 2000.0) ≈ 35.85 rtol = 1e-3
+    yacq = (offset = 2e3, B1e = 2π * 167.1 / EQUIP._GAMMA_H, tm = 0.019, TR = 0.043, FA = 10)
+    @test mtrb1(0.45, 1.0; method = :yarnykh, yacq...) == 0.45           # nominal B1: unchanged
+    # against MTR from the pulsed-MT models on his protocol (an MT image and an MT-off reference),
+    # white matter, B1 from 0.8 to 1.2: uncorrected −11% to +6%; corrected within 0.2% (measured
+    # 0.1% with QMTYarnykh; QMTMAMT, whose free pool sees the MT pulse near resonance, 2.0%, and grey
+    # matter 2.4%: his constants, R = 30 s⁻¹ and R1 = 1 s⁻¹, are white matter's)
+    m = QMTYarnykh(offset = [2e3, 0.0], B1e = [yacq.B1e, 0.0], tm = 0.019, ts = 0.001, TR = 0.043, FA = 10)
+    θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1obs = 1.1, B0 = 0.0))
+    cs = [0.8, 0.9, 1.0, 1.1, 1.2]
+    M = [mtr(signal(m, merge(θ, (B1 = c,))); reference = 2)[1] for c in cs]
+    Mc = mtrb1(M, cs; method = :yarnykh, yacq...)
+    @test maximum(abs.(M ./ M[3] .- 1)) > 0.05
+    @test maximum(abs.(Mc ./ Mc[3] .- 1)) < 0.002
+    # Ropele's (Magn Reson Med 2005): the slope regressed in the mask, MTR − slope·(B1 − 1). Maps whose
+    # MTR moves with B1 at a known slope, and with the tissue (independent of B1): the slope found,
+    # the corrected map's own slope 0; outside the mask, corrected with the mask's slope
+    rng = MersenneTwister(3)
+    b1 = 0.8 .+ 0.4 .* rand(rng, 40, 50)
+    tissue = 0.45 .+ 0.02 .* randn(rng, 40, 50)
+    Mr = tissue .+ 0.3 .* (b1 .- 1)
+    wm = trues(40, 50); wm[1:5, :] .= false
+    Mrc = mtrb1(Mr, b1; method = :ropele, mask = wm)
+    s(y) = (x = vec(b1[wm]) .- 1; sum((x .- mean(x)) .* (vec(y[wm]) .- mean(y[wm]))) / sum(abs2, x .- mean(x)))
+    @test s(Mr) ≈ 0.3 atol = 0.01                       # the regression's own sampling error, 0.003
+    @test abs(s(Mrc)) < 1e-12
+    @test Mrc == mtrb1(Mr, b1; method = :ropele, slope = s(Mr))          # a slope given: the same
+    @test isnan(mtrb1(NaN, 1.1; method = :ropele, slope = 0.3)) && isnan(mtrb1(0.4, -1.0; method = :yarnykh, yacq...))
+    # the error paths
+    @test occursin(":yarnykh", msg(() -> mtrb1(M, cs; method = :helms)))
+    @test occursin("B1e (µT)", msg(() -> mtrb1(M, cs; method = :yarnykh, offset = 2e3)))
+    @test occursin("give `mask`", msg(() -> mtrb1(Mr, b1; method = :ropele)))
+    @test occursin("two B1 values", msg(() -> mtrb1(Mr, ones(40, 50); method = :ropele, mask = wm)))
+end
+
+@testset "mtsat: MT saturation from three FLASH images (Helms 2008), B1 by Helms' pipeline" begin
+    msg(f) = try f(); "" catch e; sprint(showerror, e) end
+    FA = (MT = 6, PD = 6, T1 = 20); TR = (MT = 0.0237, PD = 0.0237, T1 = 0.0187)
+    # The closed forms solve the small-angle FLASH equations exactly: images made from the equations,
+    # S = A·α·R1·TR/(R1·TR + α²/2 + δ), give back δ, R1 and A. With a flip-angle error b and the MT
+    # pulse's saturation growing as its flip angle squared (δ = b²·δ0), MTsat at the nominal angles
+    # is δ0 (Helms' inherent correction), and R1 and A are corrected for B1
+    S(A, R1, α, tr, δ = 0.0) = A * α * R1 * tr / (R1 * tr + α^2 / 2 + δ)
+    for b in (1.0, 0.85, 1.2)
+        a(x) = b * deg2rad(x)
+        r = mtsat(S(1000.0, 1.1, a(FA.MT), TR.MT, b^2 * 0.017), S(1000.0, 1.1, a(FA.PD), TR.PD), S(1000.0, 1.1, a(FA.T1), TR.T1);
+                  FA, TR, B1 = b, C = 0.0)
+        @test r.MTsat ≈ 0.017 rtol = 1e-12
+        @test r.R1 ≈ 1.1 rtol = 1e-12
+        @test r.A ≈ 1000 rtol = 1e-12
+    end
+    # B1 by Helms' pipeline against the pulsed-MT models (independent of MTsat's algebra), the MPM
+    # protocol (Weiskopf et al. 2013: PDw and MTw 6°, TR 23.7 ms; T1w 20°, 18.7 ms; a 4-ms Gaussian
+    # MT pulse of 220° at 2 kHz), white matter, B1 from 0.8 to 1.2: MTsat at the nominal angles moves
+    # 12% (+12.7% to −12.1% measured), corrected with C = 0.4 within 2% (−0.6% to +1.5%); and the C
+    # EQUIP's model gives for the protocol, mtsatC, as Helms 2021 measured in vivo (0.402 ± 0.023
+    # in white matter; 0.383 here)
+    m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtflip = [0, 0, 220], ts = 0.5e-3,
+                   TR = [0.0237, 0.0187, 0.0237], FA = [6, 20, 6])
+    θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1obs = 1.1, B0 = 0.0))
+    raw, cor = Float64[], Float64[]
+    for b in (0.8, 0.9, 1.0, 1.1, 1.2)
+        y = signal(m, merge(θ, (B1 = b,)))
+        push!(raw, mtsat(y[3], y[1], y[2]; FA, TR).MTsat)
+        push!(cor, mtsat(y[3], y[1], y[2]; FA, TR, B1 = b, C = 0.4).MTsat)
+    end
+    @test maximum(abs.(raw ./ raw[3] .- 1)) > 0.1
+    @test maximum(abs.(cor ./ cor[3] .- 1)) < 0.02
+    @test mtsatC(m, θ) ≈ 0.40 atol = 0.03
+    # images: voxel by voxel as for numbers, NaN where there is no answer (an image 0, negative or
+    # not finite, B1 not positive) and outside the mask; Float32 stays Float32
+    mt, pd, t1 = [500.0 0.0; 480.0 470.0], [600.0 600.0; -1.0 590.0], [400.0 400.0; 390.0 Inf]
+    r = mtsat(mt, pd, t1; FA, TR, B1 = [1.0 1.0; 1.0 1.1], C = 0.4)
+    @test r.MTsat[1, 1] == mtsat(500.0, 600.0, 400.0; FA, TR, B1 = 1.0, C = 0.4).MTsat
+    @test all(isnan, (r.MTsat[1, 2], r.R1[2, 1], r.A[2, 2])) && isnan(mtsat(500.0, 600.0, 400.0; FA, TR, B1 = 0.0, C = 0.4).MTsat)
+    @test all(isnan, mtsat(mt, pd, t1; FA, TR, mask = [0 1; 1 1]).MTsat[1, 1])
+    @test mtsat(500.0f0, 600.0f0, 400.0f0; FA, TR).MTsat isa Float32
+    # the error paths: C needs B1, and B1 needs C (the constant depends on the MT pulse); FA and TR
+    # by image; mtsatC's acquisition
+    @test occursin("give `B1`", msg(() -> mtsat(500.0, 600.0, 400.0; FA, TR, C = 0.4)))
+    @test occursin("0.4 for the MPM", msg(() -> mtsat(500.0, 600.0, 400.0; FA, TR, B1 = 1.1)))
+    @test occursin("`FA` by image", msg(() -> mtsat(500.0, 600.0, 400.0; FA = (MT = 6, PD = 6), TR)))
+    @test_throws DimensionMismatch mtsat(mt, pd, t1; FA, TR, mask = trues(3, 2))
+    @test occursin("pulsed-MT SPGR model", msg(() -> mtsatC(T1MFA(FA = [6, 20], TR = 0.02), (M0 = 1.0, T1 = 1.0, B1 = 1.0))))
+    @test occursin("must be off", msg(() -> mtsatC(m, θ; images = (PD = 3, T1 = 2, MT = 1))))
+end
+
 @testset "signal needs every value; defaults(m) are merged in explicitly" begin
     m = QMTSIR(TI = [0.01, 0.1, 1.0], TD = 2.5)
     @test defaults(m) == (kmf = 12.5, R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, Mzm_td0 = 0.0)

@@ -591,6 +591,78 @@ e.sensitivity.PSR, e.sensitivity.B1               # ∂MTR/∂PSR, ∂MTR/∂B1:
   how MTR moves with PSR, or with B1. A B1 known only to within σ_B1 gives MTR an error of
   |∂MTR/∂B1|·σ_B1, which an objective adds to the SD in quadrature.
 
+**MTR's B1 correction.** MTR moves with B1 through the MT pulse's power (the bound pool's
+saturation rate goes as B1²) and the readout's flip angle: about −11% to +6% over B1 0.8–1.2 in
+white matter (a 19-ms pulse at 2 kHz). `mtrb1` corrects a map with a B1 map (the actual flip
+angle over the nominal), by one of two published methods:
+
+```julia
+M = mtr(mt, ref)
+Mc = mtrb1(M, b1map; method = :yarnykh, offset = 2e3, B1e = 3.92, tm = 0.019, TR = 0.043, FA = 10)
+Mc = mtrb1(M, b1map; method = :ropele, mask = whitematter)      # or a `slope` you give
+```
+
+- `:yarnykh` (Yarnykh, Proc ISMRM 2009): analytical, from the pulsed-MT SPGR equations and the
+  MT image's acquisition (the MT pulse's offset, power-equivalent amplitude B1e and duration tm;
+  TR; the readout's flip angle), with constants for brain at 3T (the bound pool's exchange rate
+  kmf = 30 s⁻¹ and T2m = 11 µs, R1 = 1 s⁻¹). Against MTR from `QMTYarnykh` and `QMTMAMT` over B1
+  0.8–1.2: within 0.1% (white matter, QMTYarnykh) to 2.4% (grey matter), where the uncorrected
+  MTR moves 10–12%; up to 8% at B1 0.6 or 1.4. No mask needed.
+- `:ropele` (Ropele et al., Magn Reson Med 2005): empirical, MTR − slope·(B1 − 1), MTR taken as
+  linear in B1 over ±20%; the slope by linear regression of MTR on B1 within a mask of the same
+  images (theirs, white matter eroded by a voxel, so that grey matter and CSF do not enter), or
+  one you give (it depends on the scanner's coil and the sequence: one per protocol). It
+  assumes B1 and the tissue's own MTR are not correlated within the mask.
+
+### MTsat
+
+The MT saturation (Helms et al., Magn Reson Med 2008) is calculated, not fitted: the additional
+saturation of the free pool by one MT pulse per TR, from three spoiled gradient echo (FLASH)
+images, MT-, PD- and T1-weighted (the last two without the MT pulse), by closed forms in the
+small-flip-angle approximation. Less dependent than MTR on T1 and on B1, which the dual-flip-angle
+R1 and amplitude A remove. A fraction (×100 for percent units, as the hMRI toolbox reports it);
+R1 and A come with it.
+
+```julia
+FA = (MT = 6, PD = 6, T1 = 21)                   # degrees, by image
+TR = (MT = 0.025, PD = 0.025, T1 = 0.011)        # s
+r = mtsat(mt, pd, t1; FA, TR, mask = brain)       # r.MTsat, r.R1 (1/s), r.A
+r = mtsat(mt, pd, t1; FA, TR, B1 = b1map, C = 0.4, mask = brain)
+```
+
+**B1.** MTsat is computed at the nominal flip angles, from the apparent R1 and A, whose B1
+dependence cancels the B1² of the MT pulse's saturation to first order (Helms' inherent
+correction); the residual, the bound pool's saturation growing more slowly than B1², is
+corrected by MTsat·(1 − C)/(1 − C·B1) (Helms, Weiskopf & Lutti 2021). So with a B1 map, `C` is
+required:
+
+- **0.4** for the MPM protocol's MT pulse (220°, 4 ms Gaussian, 2 kHz, 3T; Weiskopf et al. 2013,
+  and measured in vivo by Helms 2021: 0.402 in white matter, 0.385 in grey);
+- **for another MT pulse**, its own C, from EQUIP's qMT models: `mtsatC(m, θ)`, the C that makes
+  the corrected MTsat of the model's images least dependent on B1. For the MPM protocol it gives
+  0.383 (white matter) and 0.378 (grey), against Helms' 0.40 in vivo.
+
+```julia
+m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtflip = [0, 0, 220],
+               ts = 0.5e-3, TR = [0.0237, 0.0187, 0.0237], FA = [6, 20, 6])   # PDw, T1w, MTw
+θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, R1obs = 1.1))       # white matter
+C = mtsatC(m, θ)                                                              # 0.383
+```
+
+With C = 0.4, MTsat from the models' images moves −0.6% to +1.5% over B1 0.8–1.2 (white matter;
+grey −0.8% to +1.8%), where uncorrected it moves ±12%. R1 and A are returned corrected for B1
+(R1·B1², A/B1). Not as qMRLab and the Spinal Cord Toolbox compute it: they correct R1 and A for
+B1 but keep the MT image's nominal angle before the same correction, which leaves 5–6% at
+B1 = 1.2 (the hMRI toolbox's Helms pipeline is this one).
+
+**Its errors, from the images**, as MTR's: a pulsed-MT model whose acquisition holds the three
+images (the MT pulse off in the first two) and `propagate`:
+
+```julia
+g(y) = mtsat(y[3], y[1], y[2]; FA = (MT = 6, PD = 6, T1 = 20), TR = (MT = 0.0237, PD = 0.0237, T1 = 0.0187)).MTsat
+e = propagate(m, θ, g; snr = 800)                 # e.truth, e.sd; e.sensitivity.B1, .PSR
+```
+
 ## Writing a model
 
 ### In one step: `@mrimodel`

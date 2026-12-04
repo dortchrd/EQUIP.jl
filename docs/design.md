@@ -46,7 +46,7 @@ adopted** (tried, measured, and left out), **undone** (built, then removed).
 | 2 | simulation, phantoms, benchmarks | `simulate` built; phantoms and BrainWeb planned |
 | 3 | uncertainty: crlb, its objective, design | built; IRWLS, sensitivity–efficiency plots, the worst case in a box planned |
 | 4 | starting values and outliers | the baseline built; the dictionary start on hold (`bestof-proto`); plausible ranges per model planned (priority 6) |
-| 5 | MTR, MTsat, B1 and B0 maps | MTR unmerged, trimmed (`mtr-trim`; the fuller version on `mtr`); MTsat, B1, B0 planned; `equip mtr` planned |
+| 5 | MTR, MTsat, B1 and B0 maps | MTR built and trimmed; MTsat (Helms' pipeline, `mtsatC` from the qMT models) and MTR's B1 corrections (Yarnykh, Ropele) built (2026-12-04, `mtsat`); B1, B0 maps planned; `equip mtr` planned |
 | 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built (renamed `QMTYarnykh`, `QMTRamani`, `QMTCW` on `qmt-names`); MAMT (`QMTMAMT`) with the excitation played and the RF two ways, its pulses' segments or an ODE solver (the ODE model, first `QMTODE`, merged into it; `rf = :piecewise | :continuous` and the folder's layout, 2026-12-03), and Sled & Pike's (`QMTSledPike`), all merged into `main` (2026-11-29); next, in the owner's order (2026-11-28): MAMT merged, an ODE model (the whole sequence, the excitation's bound-pool saturation included), perhaps Sled & Pike's; single-point MPF, bSSFP planned; spoiling as played (isochromats or EPG) later, not immediate |
 | 7 | NODDI and SMT | built (four NODDIs, three SMTs); Bingham–NODDI faster planned |
 | 8 | custom models, coming from other fitters | `@mrimodel`, `newmodel` built; the LsqFit bridge and a "coming from" page planned |
@@ -6661,16 +6661,83 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        (the pairing is no longer redone per evaluation). In src/, about 800 lines to about 310, half
        of them comments and docstrings (mtr.jl 88, images.jl 69, objective.jl 103, search.jl's
        changes about 50).
-   - **MTsat** (Helms et al., MRM 2008), with the inputs of qMRLab's `mt_sat`: MT-, T1- and
-     PD-weighted SPGR images, a flip angle and TR per image, a B1 map and a mask. Parameters the
-     apparent amplitude A (`:scale`), R1 (or T1) and MTsat; signal the SPGR equation with the MT
-     image's extra saturation; data start Helms' closed form.
-     - B1 as a fixed map (`B1 = b1map`) scales every flip angle, as in T1MFA, which corrects A and
-       R1. MTsat keeps a residual B1 dependence, which qMRLab corrects empirically after the fit
-       (a factor of 0.4 by default; Weiskopf et al., Front Neurosci 2013; Helms, ISMRM 2015,
-       abstract 3360): not part of the signal model, so a derived output (below).
-     - Helms' formulas use the small-flip-angle approximation; `signal!` could use it or the exact
-       SPGR equation, with the closed form as the start. To decide.
+   - **MTsat, and MTR's B1 corrections: built** (2026-12-04, branch `mtsat`; the owner: "add
+     MT-SAT ... follow a similar path to what we did for MTR ... less is more ... the challenge
+     there is B1 correction ... start with just the simple published methods ... some more like
+     empirical approaches ... do a literature search", then "use QMR Lab's code and or the Spinal
+     Cord Toolbox ... check against those, or use those as templates against the paper", then "yes
+     go ahead"). Planned here first as a model (parameters A, R1, MTsat; the closed form its data
+     start); built instead as MTR is, a calculation, `mtsat(S_MT, S_PD, S_T1; FA, TR, B1, C,
+     mask)` → `(MTsat, R1, A)` (src/models/magnetizationtransfer/mtsat.jl): three images, as many
+     unknowns, no physics to fit.
+     - **The formulas**: Helms et al., Magn Reson Med 2008;60:1396 with the erratum (2010;64:1856),
+       the small-flip-angle FLASH equations, S = A·α·R1·TR/(R1·TR + α²/2 [+ δ]), solved exactly in
+       closed form. Written as qMRLab writes them (`MTSAT_exec.m`, MIT; the template), the same
+       algebra as the Spinal Cord Toolbox's (`qmri/mt.py`, LGPL-3.0: read, not copied) and the hMRI
+       toolbox's (`hmri_calc_A`, `hmri_calc_R1`, `hmri_calc_MTsat`, GPL-2.0: read, not copied);
+       MTsat's equation as Lipp et al. (Magn Reson Med 2023, Eq. 1) state it. The exact forms (each
+       α replaced by 2·tan(α/2), hMRI's option; exact for equal TRs) left for later.
+     - **B1, the pipelines compared.** The literature has two self-consistent ones (hMRI's
+       `hmri_correct_MTsat` names them): Helms' (Helms, Weiskopf & Lutti, arXiv:2104.14878, 2021;
+       Weiskopf et al., Front Neurosci 2013): MTsat at the nominal flip angles (the apparent A and
+       R1, whose fT and 1/fT² cancel the MT pulse's fT²), then δ·(1 − C)/(1 − C·fT), C = 0.4 for
+       the MPM MT pulse (220°, 2 kHz; measured 0.402 ± 0.023 in white matter, 0.385 ± 0.009 in
+       grey, no significant difference); and Lipp's (2023): every angle at its actual value, the
+       exact A and R1, then δ/(1 + C·(fT − 1)), C = 1.2 (7T, postmortem, a 700° pulse), C fitted
+       from a calibration experiment varying the MT flip angle. qMRLab and the Spinal Cord Toolbox
+       do neither: they correct A and R1 for B1 (A/fT, R1·fT²) but keep the MT image's nominal
+       angle, then apply Helms' correction. Measured on images from EQUIP's qMT models (the MPM
+       protocol: PDw and MTw 6°, TR 23.7 ms; T1w 20°, 18.7 ms; a 4-ms Gaussian of 220° at 2 kHz,
+       ts 0.5 ms; white matter PSR 0.15, kmf 20 s⁻¹, T2f 40 ms, R1obs 1.1 s⁻¹; grey PSR 0.07, T2f
+       60 ms, R1obs 0.7 s⁻¹), MTsat's change from B1 = 1 over B1 0.8–1.2:
+
+       | pipeline | white matter (QMTYarnykh) | grey matter (QMTYarnykh) | white matter (QMTMAMT) |
+       |---|---|---|---|
+       | nominal angles, uncorrected | +12.7% to −12.1% | +12.5% to −11.8% | +12.9% to −12.3% |
+       | **Helms: nominal angles, C = 0.4** | −0.6% to +1.5% | −0.8% to +1.8% | −0.4% to +1.2% |
+       | qMRLab and SCT, C = 0.4 | −0.6% to +5.3% | 0.0% to +5.8% | −0.5% to +5.0% |
+       | actual angles, uncorrected (Lipp's input) | −27.9% to +26.6% | −28.0% to +27.0% | −27.7% to +26.3% |
+
+       So `mtsat` is Helms' pipeline: MTsat from the apparent R1 and A, corrected by C when B1 is
+       given; R1 and A returned B1-corrected (R1·fT², A/fT), as every tool reports them. The
+       qMRLab and SCT mix leaves 5-6% at fT = 1.2: told to the owner, theirs to take to those
+       projects or not.
+     - **C, required with B1** (the owner agreed): uncorrected MTsat moves ±12% over ±20% B1, and
+       0.4 is right only for the MPM pulse. **`mtsatC(m, θ)`**: the C for a protocol from EQUIP's
+       qMT models, the least-squares C (closed form: δ(b)·(1 − C)/(1 − C·b) = δ(1) is linear in C)
+       over B1 0.8-1.2, for a pulsed-MT SPGR model whose acquisition holds the three images. For
+       the MPM protocol 0.383 (white matter) and 0.378 (grey) from QMTYarnykh, 0.39 from QMTMAMT,
+       against Helms' 0.40 in vivo: an independent check of the published constant and of EQUIP's
+       models, and the only practical source of C for another MT pulse (else a calibration
+       experiment varying the MT flip angle, as Helms and Lipp did). Rowley et al.'s model-based
+       correction (Magn Reson Med 2021;86:2192) in spirit, without its R1-dependent factor maps.
+     - **MTR's B1 corrections, `mtrb1(MTR, B1; method)`** (mtr.jl). `:yarnykh`: analytical
+       (Yarnykh, Proc ISMRM 2009;17:4482, Eq. 2, read from the abstract), from the pulsed-MT SPGR
+       equations, A(c)·B(c) on MTR/(1 − MTR), with W = π·ω1²·g(Δ) from EQUIP's super-Lorentzian
+       (his example, ω1rms/2π = 167.1 Hz, 2 kHz, T2B 11 µs: 35.85 s⁻¹ in the paper, 35.86 here)
+       and his constants (R = kmf = 30 s⁻¹, T2m 11 µs, R1 1 s⁻¹). Against MTR from the models on his
+       protocol (TR 43 ms, 10°, 19 ms at 2 kHz, B1e 3.92 µT) over B1 0.8-1.2: QMTYarnykh white
+       matter within 0.1% (uncorrected −11.0% to +6.1%), grey within 2.4%; QMTMAMT white 2.0%, grey
+       2.4%; at 0.6 and 1.4 up to 5-8%. The tissue's own R1 and kmf in place of his constants did
+       not help consistently (QMTYarnykh's grey matter 5.1% → 1.4% with R1 = 0.7, QMTMAMT's 7.6% →
+       10.9%), so his constants are kept. `:ropele`: empirical (Ropele et al., Proc ISMRM
+       2004;11:2329, read; Magn Reson Med 2005;53:134), MTR − slope·(B1 − 1), the slope by linear
+       regression in a mask of the same images (eroded white matter), or given (it depends on the
+       coil: one per scanner and sequence); it assumes B1 and the tissue's own MTR uncorrelated in
+       the mask.
+     - **Its errors**: no new code. A pulsed-MT model whose acquisition holds the three images (TR
+       and FA per image, the MT pulse off in two) and `propagate(m, θ, g)` with `g` calling
+       `mtsat` (dual numbers pass through it): the SD from the images' noise, and the sensitivity
+       to B1 or PSR.
+     - **Checked** (test/unit/models.jl): the closed forms against images from the small-angle
+       equations (MTsat, R1 and A within 1e-12, at fT 0.85-1.2 with δ ∝ fT²: Helms' inherent
+       correction exactly); the B1 table's white-matter row (uncorrected more than 10%, C = 0.4
+       within 2%); `mtsatC` within 0.03 of Helms' 0.40; Yarnykh's W against his 35.85 s⁻¹ and his
+       correction against QMTYarnykh's MTR (0.2%); Ropele's slope found on maps with a known one,
+       the corrected map's slope 0; NaN, Float32, masks and each error path.
+     - **Roadmap**: Lipp's pipeline (actual angles, the exact A and R1, 1/(1 + C·(fT − 1)): 7T
+       and high-power pulses), with `mtsatC` in its form; Rowley's full method (an R1-dependent
+       correction factor, M0B estimated from R1); the exact (non-small-angle) A and R1; ihMTsat.
    - **B1 maps**: the double-angle method (DAM: α and 2α, long TR) and actual flip-angle imaging
      (AFI: two TRs) are closed form from magnitude images, the same pattern. A multi-flip-angle B1
      fit is an ordinary model. Bloch–Siegert needs phase data: later.

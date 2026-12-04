@@ -160,12 +160,15 @@ the "tried and not adopted" table):
 
 Time and rate forms are separate types (`T2Decay` calls `R2Decay`'s signal). The pulsed-MT models
 share one acquisition constructor (`_pulsedspgr`) and take Henkelman's parameters by delegation
-(`parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`). MTR is a calculation, not a
-model: `mtr(S, Sref)` and `mtr(y; reference)` in magnetizationtransfer/mtr.jl (the fuller version archived in
-`experiments`). Tissue presets (`TISSUES`, e.g.
+(`parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`). MTR and MTsat are calculations,
+not models: `mtr(S, Sref)`, `mtr(y; reference)` and MTR's B1 corrections `mtrb1` (Yarnykh's
+analytical, Ropele's regression) in magnetizationtransfer/mtr.jl (the fuller MTR archived in
+`experiments`); `mtsat` (Helms' closed forms and pipeline: MTsat at the nominal flip angles, the
+residual B1 correction by C) and `mtsatC` (C for a protocol from the pulsed-MT models) in
+magnetizationtransfer/mtsat.jl. Tissue presets (`TISSUES`, e.g.
 `SIR_WM_I`, `DKI_WM`) and protocols (`SIR_5POINT`, `SMT_PROTOCOLS`) are in src/sim/tissues.jl and
 the model files. The command line (`equip fit`) covers the relaxometry, diffusion (not SMT) and SIR models,
-not the CW or pulsed-MT ones, nor MTR (cli/src/models.jl).
+not the CW or pulsed-MT ones, nor MTR or MTsat (cli/src/models.jl).
 
 ## Outside src/
 
