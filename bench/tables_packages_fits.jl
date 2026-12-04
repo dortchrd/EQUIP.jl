@@ -37,6 +37,43 @@
 #                 inputs
 # and crlb's nested dual numbers: EQUIP's `hessian` (what crlb's second order uses) for each
 # model, its time and its values against equip's.
+#
+# Measured 2026-12-04 (DataInterpolations 10.1.5, ChebyshevApprox 0.4.14, FastChebInterp 1.3; one
+# thread, a cloud container). Single runs varied by 30-70% (EQUIP's own QMTSledPike 549 µs in one
+# run, 315-317 in the three others), so each figure below is from at least two runs:
+#   µs a voxel                 equip      di_dual       di_chain      chebapprox      fastcheb
+#   QMTYarnykh (G)             49-50      49-50         46-48         —               —
+#   NODDI (stick)              96         94-96         93-94         —               —
+#   NODDIConvolved (stick)     161-167    268-269 1.66× 170-176 1.07× —               —
+#   T2 Rician (R)              20-22      22            22 (one 31)   —               —
+#   QMTSledPike (Chebyshev)    315-317    —             —             862-898 2.8×    735 2.3×
+#   (NODDIConvolved by a separate script, the same method, two runs each; "—": the variant does
+#   not touch that fit's tables, and measured the same as equip)
+#   allocations a voxel: the same in every variant (132-539 bytes) but chebapprox, 673 KB in
+#   QMTSledPike (EQUIP's 271 B): it builds each variable's polynomials as new arrays at every
+#   call, so EQUIP's zero-allocation `fit!` test fails, and threads would wait on the collector.
+#   crlb's Hessians (nested duals), µs: QMTSledPike equip 99-103, di_* 101, chebapprox 486
+#   (4.8×), fastcheb 766 (7.6×); QMTYarnykh equip 56-57, di_dual 60, di_chain 71 (one run).
+#   accuracy: DataInterpolations' spline is EQUIP's interpolant (values within 4e-16, first
+#   derivatives 2e-14 over 5001 points of the stick's table, second 1e-12); fitted maps within
+#   3e-4 of their SD (the solver's path), Hessians within 1.2e-12. ChebyshevApprox reads EQUIP's
+#   coefficients as they are (the same convention): maps within 6e-6 SD, Hessians 2.6e-14.
+#   FastChebInterp throws on a coordinate past ±1, which a table's edge reaches by rounding;
+#   clamped, a dual number there loses its derivative: 42 of 500 voxels' maps moved, by up to
+#   0.97 SD.
+#   mixed real and dual inputs: both Chebyshev packages take the point as one array of one type,
+#   so a fit's dual T2f makes the plain B1 and B0 maps dual too; ChebyshevApprox's Clenshaw path
+#   takes only AbstractFloat (no dual numbers at all), its polynomial path does.
+#   dependencies: DataInterpolations MIT, 20 packages more than EQUIP's (PrettyTables, Tables,
+#   REPL, ...), 0.35-0.39 s to load; ChebyshevApprox MIT (LinearAlgebra, GenericLinearAlgebra; no
+#   FFTW); FastChebInterp FFTW (GPL).
+# So: the Chebyshev tables stay EQUIP's (both packages 2.3-2.8× slower in the fit, 4.8-7.6× in
+# crlb's Hessians; ChebyshevApprox allocating, FastChebInterp GPL and failing at the edges). The
+# quintic tables: DataInterpolations with dual numbers passed in costs NODDIConvolved 66% (its
+# 21-valued stick through the basis), so not that; with EQUIP's chain rule it is the same
+# interpolant at 5-9% on NODDIConvolved and nothing measurable elsewhere, in place of about 25
+# lines of EQUIP's basis (its chain rule, table, ranges kept), for 20 more packages: the owner's
+# choice (docs/design.md item 30).
 # =================================================================================================
 using EQUIP, StaticArrays, Printf, Random, Serialization
 using ForwardDiff: Dual

@@ -71,7 +71,12 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
      function, a quadrature, the pulse's samples).
    The choices and the packages measured: design.md item 30, "The one-variable tables against
    the interpolation packages" (which method where, and why), and the "tried and not adopted"
-   table (FastChebInterp: 8.7× slower in a fit, FFTW a GPL dependency); architecture.md,
+   table (FastChebInterp: 8.7× slower in a fit, FFTW a GPL dependency); measured again in whole
+   fits on 2026-12-04 (design.md item 30, "The tables against the packages again, in fits";
+   branch `tables-packages-2`): the Chebyshev tables stay EQUIP's (ChebyshevApprox 2.8× slower
+   and allocating, FastChebInterp 2.3×); for the quintic tables DataInterpolations with EQUIP's
+   chain rule is viable (NODDIConvolved 5-9% slower, 20 more packages), the owner's choice;
+   architecture.md,
    "Hand-written numerical tools". Not measured: ApproxFun (its license, its dependencies, FFTW
    among them or not, and its speed with dual numbers, under the owner's rule for packages). For
    the audit: whether fewer methods would do (rician.jl's Chebyshev onto tables.jl's at least),

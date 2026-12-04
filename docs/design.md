@@ -102,7 +102,8 @@ Each was built or prototyped and measured; the code of most is kept on the `expe
 | DKI in the precompile workload | its fit 20–70% slower from the package image | Performance notes |
 | MRIgeneralizedBloch.jl for MAMT | rectangular pulses only, its own derivatives, heavy dependencies | item 6 |
 | a package optimizer for `design`'s global step (24 configurations, 12 problems) | not adopted (2026-12-01): `design`'s differential evolution, with BlackBoxOptim's local mating taken into it, the most reliable on 11 of 12 problems by its bound handling (reversed 2026-12-02: BlackBoxOptim's random bound repair taken in, with the rearrangement step and 1000 generations every problem's best in 45-50 runs of 50, bench/design/why8.jl, ablation2.jl); the polish is now Optim's Nelder–Mead | "The plan: ProtocolDesign"; bench/design/suite.jl, mating.jl |
-| FastChebInterp.jl for src/tables.jl's Chebyshev series | 8.7× slower in a fit (it makes every coordinate dual; EQUIP keeps the fixed ones plain); depends on FFTW, a GPL library | bench/tables_fastchebinterp.jl |
+| FastChebInterp.jl for src/tables.jl's Chebyshev series | 8.7× slower in a fit (it makes every coordinate dual; EQUIP keeps the fixed ones plain); depends on FFTW, a GPL library; in a whole QMTSledPike fit 2.3× slower, crlb's Hessian 7.6×, and it throws at a table's edge (2026-12-04) | bench/tables_fastchebinterp.jl, bench/tables_packages_fits.jl |
+| ChebyshevApprox.jl for src/tables.jl's Chebyshev series | MIT, no FFTW, EQUIP's coefficient convention; but in a QMTSledPike fit 2.8× slower and 673 KB allocated a voxel (EQUIP's `fit!` allocation test fails), crlb's Hessian 4.8×; every coordinate made dual; its Clenshaw path takes no dual numbers (2026-12-04) | bench/tables_packages_fits.jl |
 | StaticArrays' 2×2 `exp` for `_exp2x2` (was `_expm2`); ExponentialUtilities for `_expaffine` | the first loses precision near equal eigenvalues (3e-3 in Float32 at a fit's corner); the second no faster than StaticArrays' 5×5 `exp` and allocates with duals | item 6 |
 | mirroring qMRLab's core (parallel vectors, settings on the model) | its vocabulary taken, not its structure: unsafe across threads | item 8 |
 | preparing per-fit work once (`prepare-proto`) | NODDI 9%, DKI nothing; low priority | item 28 |
@@ -10661,6 +10662,32 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
      fit's dual numbers. Results against main: Rician crlb (ML) within 2.8e-10 relative, a Rician
      fit within 6e-16, least squares on Rician data unchanged. Licenses: both packages MIT, as
      their dependencies (Interpolations' SparseArrays already EQUIP's, through Optim).
+   - **The tables against the packages again, in fits** (2026-12-04, branch `tables-packages-2`;
+     the owner: "Before committing to maintaining our own interpolation routines, can we
+     investigate two additional options? 1. Use DataInterpolations' QuinticHermiteSpline with our
+     own specialized dual-number chain rule ... 2. Evaluate ChebyshevApprox.jl as an alternative to
+     FastChebInterp.jl ... benchmark actual model fitting times"). bench/tables_packages_fits.jl,
+     each variant in its own process, the tables' points and coefficients the same in all:
+     QMTYarnykh (G), NODDI and NODDIConvolved (the stick), the Rician T2 fit (R), QMTSledPike (the
+     Chebyshev Sf and Graham tables, B1 and B0 maps plain, T2f and T2m dual), and crlb's Hessians.
+     - **The Chebyshev tables stay EQUIP's.** In QMTSledPike's fit ChebyshevApprox is 2.8× slower
+       and allocates 673 KB a voxel (EQUIP's `fit!` allocation test fails), FastChebInterp 2.3×
+       slower; in crlb's Hessians 4.8× and 7.6×. Both take the point as one array of one type, so
+       the plain map coordinates become dual; ChebyshevApprox's Clenshaw path takes no dual
+       numbers; FastChebInterp throws past ±1, where a table's edge falls by rounding, and clamped
+       there loses the derivative (42 of 500 voxels' maps moved, up to 0.97 SD), and depends on
+       FFTW (GPL). ChebyshevApprox: MIT, no FFTW, the same coefficient convention as EQUIP's.
+     - **The quintic tables, the owner's choice.** DataInterpolations' QuinticHermiteSpline is
+       EQUIP's interpolant (values within 4e-16, first derivatives 2e-14, second 1e-12). With dual
+       numbers passed into it, NODDIConvolved's fit is 1.66× slower (its 21-valued stick table
+       through the basis; the effect this file's header recorded), so not that. With EQUIP's chain
+       rule, the spline read in plain numbers: no measurable difference in QMTYarnykh, NODDI, the
+       Rician fit or QMTSledPike, NODDIConvolved 5-9% slower, QMTYarnykh's Hessian 71 against 57
+       µs (one run); about 25 lines of EQUIP's basis replaced (the chain rule, the tables'
+       construction and ranges kept), for 20 more packages (PrettyTables, Tables, REPL, ...) and
+       0.35-0.39 s more to load. Recommended: keep EQUIP's basis (faster on its heaviest user, no
+       dependency), but either is defensible under the owner's rule; waits on the owner.
+     - Single runs varied 30-70% in this container; every figure is from two runs or more.
    - **EQUIP's own dot product, `inner(a, b)`** (the owner: "I just don't like the inconsistency.
      Maybe create our own dot product function", then "Name suggestion? Inner product?", "Yes";
      src/inner.jl, exported). The ordered loop of the matrix above: `s = a[1]·b[1]; for j in 2:N;
