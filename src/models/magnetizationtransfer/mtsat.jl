@@ -73,21 +73,21 @@ end
     b1correctedmtsat(MTsat, B1; C)
 
 MTsat at the nominal flip angles (from `mtsat`) corrected for B1, the actual flip angle over the
-nominal: MTsat·(1 − C)/(1 − C·B1) (Helms et al. 2021). `C`, from 0 to 1, depends on the MT
-pulse: 0.4 for the MPM protocol's (220°, 4 ms Gaussian, 2 kHz at 3T; Weiskopf et al. 2013); for
-another, [`mtsatcalibration`](@ref). Numbers or maps, in the precision of MTsat and B1; `NaN` where
-MTsat or B1 is not finite, B1 is not positive, or 1 − C·B1 is not.
+nominal: MTsat·(1 − C)/(1 − C·B1) (Helms et al. 2021). `C` depends on the MT pulse: 0.4 for the
+MPM protocol's (220°, 4 ms Gaussian, 2 kHz at 3T; Weiskopf et al. 2013); for another,
+[`mtsatcalibration`](@ref). Numbers or maps, in the precision of MTsat and B1; `NaN` where MTsat or
+B1 is not finite, B1 is not positive, or B1 lies past the correction's singularity at 1/C.
 
 ```julia
 M = b1correctedmtsat(r.MTsat, b1map; C = 0.4)
 ```
 """
 function b1correctedmtsat(MTsat::Real, B1::Real; C::Real)
-    0 <= C < 1 || throw(ArgumentError("b1correctedmtsat: C from 0 to 1 (0.4 for the MPM protocol's MT pulse); got $C"))
+    isfinite(C) && C != 1 || throw(ArgumentError("b1correctedmtsat: C finite, not 1 (0.4 for the MPM protocol's MT pulse); got $C"))
     δ, b = promote(float(MTsat), float(B1))
     c = oftype(δ, C)
-    d = 1 - c * b
-    return isfinite(δ) && isfinite(b) && b > 0 && d > 0 ? δ * (1 - c) / d : oftype(δ, NaN)
+    f = (1 - c) / (1 - c * b)          # singular at B1 = 1/C; positive on the side that holds B1 = 1
+    return isfinite(δ) && isfinite(b) && b > 0 && isfinite(f) && f > 0 ? δ * f : oftype(δ, NaN)
 end
 b1correctedmtsat(MTsat::AbstractArray{<:Real}, B1::Union{Real,AbstractArray{<:Real}}; C::Real) = b1correctedmtsat.(MTsat, B1; C)
 

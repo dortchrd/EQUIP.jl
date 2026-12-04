@@ -6774,7 +6774,9 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
          the user's one line); `b1correctedmtsat(MTsat, B1; C)`, C required, computed by
          `mtsatcalibration` when not MPM's, which simulates each B1 value once (B1 = 1 the
          reference);
-       - singular cases NaN, not errors or infinities: Helms' 1 − C·B1 ≤ 0 (B1 ≥ 2.5 for C = 0.4),
+       - singular cases NaN, not errors or infinities: Helms' correction past its singularity at
+         B1 = 1/C, from the side that holds B1 = 1 (the factor (1 − C)/(1 − C·B1) not positive: B1
+         ≥ 2.5 for C = 0.4; below 1/C for C > 1, which a weak MT pulse's calibration can give),
          Yarnykh's cos(c·α) ≤ 0 (the logarithm threw) and his denominator ≤ 0; a singular
          dual-flip-angle system (already NaN); `mtsatcalibration`'s least squares without a
          determined C, an error naming the values;
@@ -6783,7 +6785,8 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        - Then, from a review the owner relayed: invalid acquisitions an error, each with a test
          (`mtsat`: FA between 0 and 90°, TR > 0, and the PD- and T1-weighted images' FA²/TR
          different, since α/S = 1/A + (α²/TR)/(2·A·R1) leaves R1 and A undetermined otherwise;
-         Yarnykh's: offset ≠ 0, where W is infinite, and 0 < FA < 90; C from 0 to 1); Yarnykh's
+         Yarnykh's: offset ≠ 0, where W is infinite, and 0 < FA < 90; C finite and not 1: the review's 0 to 1 stopped the MTsat example's search,
+         where weak MT pulses' C from `mtsatcalibration` came out −0.001 and 2.0, both valid); Yarnykh's
          actual flip angle restricted to 0 < c·α < 90° (cos(c·α) > 0 let 300° through); MTsat's
          R1, A and δ each checked finite; Ropele's regression summed in Float64; and
          `mtsatcalibration`'s least squares stated as what it is, on the cross-multiplied

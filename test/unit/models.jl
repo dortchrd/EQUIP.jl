@@ -773,13 +773,17 @@ end
     @test all(isnan, (r.MTsat[1, 2], r.R1[2, 1], r.A[2, 2]))
     @test isnan(mtsat(cat(mt, mt; dims = 3), pd, t1; FA, TR, mask = [0 1; 1 1]).MTsat[1, 1, 2])
     @test mtsat(500.0f0, 600.0f0, 400.0f0; FA, TR).MTsat isa Float32 && b1correctedmtsat(0.017f0, 1.1f0; C = 0.4) isa Float32
-    # B1 not positive, and the correction singular at B1 = 1/C or past it: NaN
+    # B1 not positive, and B1 at the correction's singularity, 1/C, or past it from B1 = 1: NaN. Any
+    # C but 1, as mtsatcalibration can give (−0.001 and 2.0 for weak MT pulses in the example's
+    # search): for C > 1 the side that holds B1 = 1 is above 1/C
     @test b1correctedmtsat([0.017 0.017], [1.0 0.0]; C = 0.4)[1] ≈ 0.017
     @test all(isnan, (b1correctedmtsat(0.017, 0.0; C = 0.4), b1correctedmtsat(0.017, 2.5; C = 0.4), b1correctedmtsat(0.017, 3.0; C = 0.4)))
-    # the error paths: an acquisition that leaves R1 and A undetermined (equal FA²/TR); C outside
-    # 0 to 1; the mask's size; mtsatcalibration's images, and a C the values do not determine
+    @test b1correctedmtsat(0.017, 1.1; C = 2.0) ≈ 0.017 / 1.2 && isnan(b1correctedmtsat(0.017, 0.4; C = 2.0))
+    @test b1correctedmtsat(0.017, 1.1; C = -0.01) < 0.017
+    # the error paths: an acquisition that leaves R1 and A undetermined (equal FA²/TR); C = 1, which
+    # leaves no correction; the mask's size; mtsatcalibration's images, and a C the values do not determine
     @test occursin("FA²/TR", msg(() -> mtsat(500.0, 600.0, 400.0; FA = (MT = 6, PD = 6, T1 = 12), TR = (MT = 0.02, PD = 0.02, T1 = 0.08))))
-    @test occursin("C from 0 to 1", msg(() -> b1correctedmtsat(0.017, 1.1; C = 1.0)))
+    @test occursin("not 1", msg(() -> b1correctedmtsat(0.017, 1.1; C = 1.0)))
     @test_throws DimensionMismatch mtsat(mt, pd, t1; FA, TR, mask = trues(3, 2))
     @test occursin("must be off", msg(() -> mtsatcalibration(m, θ; images = (PD = 3, T1 = 2, MT = 1))))
     @test occursin("undetermined", msg(() -> mtsatcalibration(m, θ; B1 = [1.0])))
