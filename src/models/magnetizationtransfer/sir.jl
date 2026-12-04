@@ -5,6 +5,10 @@
 #   QMTSIREqualR1   its two default assumptions built in (R1m = R1f, both pools saturated at the
 #                   start of TD): the signal in one line
 #
+# Assumptions: the inversion pulse is instantaneous, scaling each pool's Mz by a factor (Sf, Sm);
+# between the pulse and the readout the pools only relax and exchange; the signal is the free
+# pool's Mz at TI.
+#
 # References (the equation numbers in the comments below refer to these):
 #   Li et al., Magn Reson Med 2010;64:491-500      closed-form solution, Eqs. 2-6 (used here)
 #   Dortch et al., Magn Reson Med 2018;80:1824-1835 the same model in matrix form, Eq. 1
@@ -41,8 +45,8 @@ default.
 - acquisition: `TI` (s), one per observation; `TD` (s), one number for all observations or
   one per observation
 - option: `magnitude` (true: fit |S| for magnitude images; false: signed S)
-- option: `pulse`, the inversion pulse (an [`RFPulse`](@ref), e.g. `blockpulse(180, 1e-3)`):
-  given, `Sm` is not a parameter but made from it, `saturationefficiency(pulse, T2m; B1, Δ = B0)`,
+- option: `pulse`, the inversion pulse (an [`RFPulse`](@ref), e.g. `blockpulse(180, 1e-3)`).
+  Given, `Sm` is not a parameter but made from it, `saturationefficiency(pulse, T2m; B1, Δ = B0)`,
   and `T2m` (15 µs), `B1` (1) and `B0` (0 Hz) take its place, fixed: give the maps
   (`fit(m, data; B1 = b1map)`), and their errors reach crlb, montecarlo and `leakage` by name
   (`uncertain = (B1 = 0.03,)`). Sf stays fitted. Sm is reported beside MPF (`derived`): with a
@@ -56,7 +60,8 @@ default.
 `kmf` must be > 0. With `kmf = 0` there is no exchange: PSR has no effect on the signal, and the
 two recovery rates are equal, so the closed-form solution divides by zero and the signal is NaN.
 To simulate no exchange, use a tiny value such as `kmf = 1e-12`: it gives single-pool inversion
-recovery (accurate down to at least `kmf = 1e-100`).
+recovery (accurate down to at least `kmf = 1e-100`), or use [`QMTSIREqualR1`](@ref), which is
+defined at `kmf = 0`.
 
 ```julia
 m = QMTSIR(TI = [0.010, 0.050, 0.056, 0.277, 0.843], TD = [3.270, 4.489, 1.652, 2.922, 0.010])
@@ -70,8 +75,10 @@ m = QMTSIR(TI = [0.010, 0.050, 0.277, 1.0], TD = 2.5)        # one TD for all
     pulse::P = nothing                  # the inversion pulse: given, Sm is made from it (below)
 end
 
-# One TD for every TI (the same pattern as the single-TR method of T1MFA).
-QMTSIR(TI, TD::Real, magnitude, pulse = nothing) = QMTSIR(TI, fill(TD, length(TI)), magnitude, pulse)
+# `TD = 2.5`: one TD for every TI. (The keyword constructor that `@kwdef` writes calls the
+# positional one, so a number for TD arrives here.)
+QMTSIR(TI, TD::Real, magnitude, pulse = nothing) =
+    QMTSIR(TI, fill(TD, length(TI)), magnitude, pulse)
 
 parameters(::Type{<:QMTSIR}) = (
     PSR = Free(start = 0.1, lower = 0, upper = 1),
@@ -87,14 +94,13 @@ parameters(::Type{<:QMTSIR}) = (
 
 # With the inversion pulse given (`pulse = blockpulse(180, 1e-3)`), Sm is not a parameter: it is
 # the pulse's saturation of the macromolecular pool, `saturationefficiency(pulse, T2m; B1, Δ = B0)`
-# (rfpulses.jl: exp(−π·g(Δ)·B1²·∫ω1²dt), the Gaussian lineshape on resonance), and T2m, B1 and B0
-# take its place, fixed: maps, whose errors then reach the fit by name (`leakage`, crlb's
-# `uncertain = (B1 = 0.03,)`). Sf stays fitted: it takes the free pool's part of a B1 or B0 error.
-# T2m = 15 µs gives Sm = 0.831 for the 1-ms block, Dortch et al. 2018's 0.83. (A model type's
-# parameters can depend on its type parameters: this method is the more specific one for a
-# QMTSIR whose third type parameter, the pulse's, is an RFPulse. Written with the other two's
-# bounds, `<:AbstractVector`: with `<:Any`, or as `QMTSIR{A,B,RFPulse} where {A,B}`, Julia ranks
-# the general method above it.)
+# (rfpulses.jl), and T2m, B1 and B0 take its place, fixed: maps, whose errors then reach crlb,
+# montecarlo and `leakage` by name. Sf stays fitted: it takes the free pool's part of a B1 or B0
+# error. T2m = 15 µs gives the 1-ms block Sm = 0.831, Dortch et al. 2018's 0.83.
+#
+# Julia picks this method for a QMTSIR whose third type parameter, the pulse's, is an RFPulse: it
+# is the more specific one. The other two keep their bounds, `<:AbstractVector`: written with
+# `<:Any`, or as `QMTSIR{A,B,RFPulse} where {A,B}`, Julia ranks the general method above it.
 parameters(::Type{<:QMTSIR{<:AbstractVector,<:AbstractVector,RFPulse}}) = (
     PSR = Free(start = 0.1, lower = 0, upper = 1),
     R1f = Free(start = 1.0, lower = 0.05, upper = 10),
@@ -108,10 +114,9 @@ parameters(::Type{<:QMTSIR{<:AbstractVector,<:AbstractVector,RFPulse}}) = (
     Mzf_td0 = Fixed(0.0),
     Mzm_td0 = Fixed(0.0),
 )
-# ... and Sm, made from them as the signal makes it (below), reported with the fit: a map where B1
-# is one (the owner, 2026-12-03: "Would we get the sm map from the b1 option?"), with its error
-# from B1's, B0's and T2m's in crlb (`uncertain`) and montecarlo; merged into what every MT model
-# derives, MPF (`_mpfderived`, mpf.jl, its formula written once)
+# ... and Sm, made from them as the signal makes it, is reported with the fit beside MPF, which
+# every MT model reports (`_mpfderived`, mpf.jl): with a B1 map, an Sm map, its error in crlb and
+# montecarlo
 derived(m::QMTSIR{<:AbstractVector,<:AbstractVector,RFPulse}, p) =
     merge(_mpfderived(p), (Sm = saturationefficiency(m.pulse, p.T2m; B1 = p.B1, Δ = p.B0),))
 
@@ -130,11 +135,11 @@ derived(m::QMTSIR{<:AbstractVector,<:AbstractVector,RFPulse}, p) =
 #
 # The macromolecular pool's are the same with f and m swapped. The signal applies these twice:
 # recovery over TD (from Mzf_td0, Mzm_td0), the inversion pulse (Li Eq. 6: Mf → Sf·Mf,
-# Mm → Sm·Mm), then recovery over TI.
+# Mm → Sm·Mm), then recovery over TI. (Li writes bf⁻ in full, like bf⁺: the form above is the
+# same value in fewer operations.)
 #
-# Li writes bf⁻ in full, like bf⁺; using bf⁺ + bf⁻ = Mf(0) - 1 gives the same value with fewer
-# operations (whole fits measured ~7% faster). Checked against the matrix form above, a numerical
-# solution of Li's Eq. 2, and finite-difference derivatives (see test/runtests.jl).
+# Checked against the matrix form above and in its limits (no exchange, no macromolecular pool),
+# in test/unit/models.jl.
 function signal!(out, m::QMTSIR, p)
     (; TI, TD, magnitude) = m
     (; PSR, R1f, Sf, M0f, kmf, R1m, Mzf_td0, Mzm_td0) = p
@@ -169,17 +174,17 @@ function signal!(out, m::QMTSIR, p)
         Mzf_inv = Sf * Mzf_td
         Mzm_inv = Sm * Mzm_td
 
-        # 3c. Amplitudes for the free pool's recovery over TI, starting from just after the pulse
-        #     (Li Eq. 4). Only the free pool is measured, so the macromolecular pool's are not needed.
+        # 3c. Amplitudes for the free pool's recovery over TI, from just after the pulse
+        #     (Li Eq. 4). Only the free pool is measured: the macromolecular pool's are not needed.
         bf_ti⁺ = ((Mzf_inv - 1) * (R1f - R1⁻) + (Mzf_inv - Mzm_inv) * kfm) * invΔR1
         bf_ti⁻ = (Mzf_inv - 1) - bf_ti⁺
 
         # 3d. The free pool at TI (Li Eq. 3), still as a fraction of its equilibrium value.
         Mzf_ti = bf_ti⁺ * E_ti⁺ + bf_ti⁻ * E_ti⁻ + 1
 
-        # 4. The signal: the free pool's Mz at TI in signal units. M0f is its equilibrium Mz and also
-        #    absorbs everything else that scales the signal (coil sensitivity, receiver gain, T2
-        #    decay during the readout), so it is in arbitrary units.
+        # 4. The signal: the free pool's Mz at TI in signal units. M0f is its equilibrium Mz and
+        #    also absorbs everything else that scales the signal (coil sensitivity, receiver gain,
+        #    T2 decay during the readout), so it is in arbitrary units.
         s = M0f * Mzf_ti
         out[j] = magnitude ? abs(s) : s                 # magnitude images lose the sign
     end
@@ -195,20 +200,25 @@ SIR-FSE sampling schemes (TI and TD in s), e.g. `QMTSIR(; SIR_5POINT...)`:
   (`fit(...; kmf = Free())`); Dortch et al., Magn Reson Med 2018;80:1824, Table 2
 - `SIR_4POINT`: optimized for the constrained model, kmf fixed at 12.5 s⁻¹ (QMTSIR's default);
   same source
-
-Both are optimal only for what they were optimized for: the four SIR tissue classes of Dortch et
-al. 2018, Table 1, at 3 T (the presets `SIR_WM_I`, `SIR_WM_II`, `SIR_GM`, `SIR_lesion`), SNR 200,
-TR ≥ 0.8 s (TI + TD ≥ 0.5 s with a 0.3 s readout) and Eq. 5. Other tissues, another field
-strength, noise level or constraint: design a protocol for them ([`design`](@ref)).
 - `SIR_16POINT`: the earlier, longer scheme those were compared with: 15 TIs log-spaced from
   10 ms to 2 s and rounded to the ms (0.010, 0.015, 0.021, 0.031, 0.045, 0.066, 0.097, 0.141,
   0.206, 0.301, 0.440, 0.643, 0.938, 1.370, 2.000 s), then TI = 10 s, all with TD = 2.5 s;
   kmf estimated. Described in Dortch et al. 2018, Methods
+
+The 5- and 4-point schemes are optimal only for what they were optimized for: the four SIR tissue
+classes of Dortch et al. 2018, Table 1, at 3 T (the presets `SIR_WM_I`, `SIR_WM_II`, `SIR_GM`,
+`SIR_lesion`), SNR 200, TR ≥ 0.8 s (TI + TD ≥ 0.5 s with a 0.3 s readout) and Eq. 5. Other
+tissues, another field strength, noise level or constraint: design a protocol for them
+([`design`](@ref)).
 """
-const SIR_5POINT = (TI = [0.010, 0.050, 0.056, 0.277, 0.843], TD = [3.270, 4.489, 1.652, 2.922, 0.010])
-const SIR_4POINT = (TI = [0.010, 0.010, 0.278, 1.007], TD = [0.684, 4.171, 2.730, 0.010])
-const SIR_16POINT = (TI = [round.(exp.(range(log(0.010), log(2.0); length = 15)); digits = 3); 10.0],
-                     TD = fill(2.5, 16))
+const SIR_5POINT = (TI = [0.010, 0.050, 0.056, 0.277, 0.843],
+                    TD = [3.270, 4.489, 1.652, 2.922, 0.010])
+const SIR_4POINT = (TI = [0.010, 0.010, 0.278, 1.007],
+                    TD = [0.684, 4.171, 2.730, 0.010])
+const SIR_16POINT = (
+    TI = [round.(exp.(range(log(0.010), log(2.0); length = 15)); digits = 3); 10.0],
+    TD = fill(2.5, 16),
+)
 # A docstring documents the one expression right after it, here SIR_5POINT; the other two take
 # the same text (`@doc` with the docstring of SIR_5POINT), so `?SIR_4POINT` shows it too.
 @doc (@doc SIR_5POINT) SIR_4POINT
@@ -234,19 +244,15 @@ together, at R1f, so exchange plays no part there: the magnetization transfer is
 through TI.
 
 The same signal as `QMTSIR` with its defaults, to rounding (checked against Dortch et al.'s
-matrix form), at half to two thirds of the cost per evaluation, and defined at kmf = 0
-(inversion recovery; `QMTSIR` divides by zero there). For data where those assumptions do not
-hold (R1m fitted or fixed apart from R1f, Mz left by the readout): `QMTSIR`.
+matrix form), faster to compute, and defined at kmf = 0 (inversion recovery; `QMTSIR` divides
+by zero there). For data where those assumptions do not hold (R1m fitted or fixed apart from
+R1f, Mz left by the readout): `QMTSIR`.
 
 - acquisition: `TI` (s), one per observation; `TD` (s), one number for all observations or
   one per observation; the SIR protocols apply (`QMTSIREqualR1(; SIR_5POINT...)`)
 - option: `magnitude` (true: fit |S| for magnitude images; false: signed S)
-- option: `pulse`, the inversion pulse (an [`RFPulse`](@ref), e.g. `blockpulse(180, 1e-3)`):
-  given, `Sm` is not a parameter but made from it, `saturationefficiency(pulse, T2m; B1, Δ = B0)`,
-  and `T2m` (15 µs), `B1` (1) and `B0` (0 Hz) take its place, fixed: give the maps
-  (`fit(m, data; B1 = b1map)`), and their errors reach crlb, montecarlo and `leakage` by name
-  (`uncertain = (B1 = 0.03,)`). Sf stays fitted. Sm is reported beside MPF (`derived`): with a
-  B1 map, an Sm map, and its error in crlb and montecarlo
+- option: `pulse`, the inversion pulse, as `QMTSIR`'s: given, `Sm` is made from it, and `T2m`,
+  `B1` and `B0` take its place
 - free by default: `PSR` (pool size ratio M0m/M0f), `R1f` (1/s), `Sf` (free-pool inversion
   efficiency, -1 = perfect inversion), `M0f`
 - fixed by default: `kmf = 12.5` 1/s (exchange rate m→f; estimate it with `kmf = Free()`, ≥ 0),
@@ -258,14 +264,16 @@ r = fit(m, data; mask)                                    # kmf fixed at 12.5
 r = fit(QMTSIREqualR1(; SIR_5POINT...), data; mask, kmf = Free())    # kmf estimated
 ```
 """
-@kwdef struct QMTSIREqualR1{A<:AbstractVector,B<:AbstractVector,P<:Union{Nothing,RFPulse}} <: MRIModel
+@kwdef struct QMTSIREqualR1{A<:AbstractVector,B<:AbstractVector,
+                            P<:Union{Nothing,RFPulse}} <: MRIModel
     TI::A                               # inversion times (s)
     TD::B                               # delays between readout and inversion (s)
     magnitude::Bool = true
-    pulse::P = nothing                  # the inversion pulse: given, Sm is made from it (as QMTSIR's)
+    pulse::P = nothing                  # the inversion pulse, as QMTSIR's
 end
 
-QMTSIREqualR1(TI, TD::Real, magnitude, pulse = nothing) = QMTSIREqualR1(TI, fill(TD, length(TI)), magnitude, pulse)
+QMTSIREqualR1(TI, TD::Real, magnitude, pulse = nothing) =       # one TD for every TI, as QMTSIR
+    QMTSIREqualR1(TI, fill(TD, length(TI)), magnitude, pulse)
 
 # QMTSIR's parameters without R1m (= R1f) and the start values of TD (0), with the same roles.
 parameters(::Type{<:QMTSIREqualR1}) = (
@@ -291,7 +299,7 @@ derived(m::QMTSIREqualR1{<:AbstractVector,<:AbstractVector,RFPulse}, p) =       
     merge(_mpfderived(p), (Sm = saturationefficiency(m.pulse, p.T2m; B1 = p.B1, Δ = p.B0),))
 
 
-# Where the one line comes from (Li et al. 2010, in its notation; derived 2026-11-20).
+# Where the one line comes from (Li et al. 2010, in its notation).
 #
 # 1. Li's Eq. 2 for each pool's departure from equilibrium, x = Mf/Mf∞ − 1 and y = Mm/Mm∞ − 1,
 #    with p = PSR (so kfm = p·kmf) and R1f = R1m = R1:
@@ -300,35 +308,36 @@ derived(m::QMTSIREqualR1{<:AbstractVector,<:AbstractVector,RFPulse}, p) =       
 #    relaxation and exchange separate: K's eigenvalues are 0 and k = kfm + kmf = kmf·(1 + p),
 #    and Li's Eq. 4 rates become R1⁻ = R1 and R1⁺ = R1 + k (its square root is kfm + kmf).
 # 2. In the coordinates that separate them:
-#        u = (x + p·y)/(1 + p), the pools' weighted mean: exchange conserves it, u(t) = u₀·e^(−R1·t)
-#        d = x − y, their difference:                                       d(t) = d₀·e^(−(R1 + k)·t)
+#        u = (x + p·y)/(1 + p), the pools' weighted mean, which exchange conserves:
+#            u(t) = u₀·e^(−R1·t)
+#        d = x − y, their difference:
+#            d(t) = d₀·e^(−(R1 + k)·t)
 #    and back, x = u + p/(1 + p)·d: Li's Eq. 3 with bf⁻ = u₀ and bf⁺ = p/(1 + p)·d₀.
 # 3. TD (Li's Eq. 5): both pools start saturated, x₀ = y₀ = −1, so d₀ = 0 and u₀ = −1: both
 #    recover as 1 − e^(−R1·TD), together, with no exchange.
 # 4. The inversion (Li's Eq. 6), with E_d = e^(−R1·TD): x₀ = Sf·(1 − E_d) − 1 and
-#    y₀ = Sm·(1 − E_d) − 1, so d₀ = (Sf − Sm)·(1 − E_d) and u₀ = (Sf + p·Sm)/(1 + p)·(1 − E_d) − 1.
-# 5. At TI, Mf/Mf∞ = 1 + u + p/(1 + p)·d. With a = (Sf + p·Sm)/(1 + p) and b = p·(Sf − Sm)/(1 + p),
-#    u = a·(1 − E_d) − 1 and p/(1 + p)·d = b·(1 − E_d), so Mf/Mf∞ = 1 + E_i·[(1 − E_d)·(a + b·E_k) − 1]
-#    (E_i·E_k = e^(−(R1 + k)·TI), the fast rate, needs no exponential of its own). The factored
-#    form is the owner's (2026-11-20), as are a and b.
+#    y₀ = Sm·(1 − E_d) − 1, so d₀ = (Sf − Sm)·(1 − E_d) and
+#    u₀ = (Sf + p·Sm)/(1 + p)·(1 − E_d) − 1.
+# 5. At TI, Mf/Mf∞ = 1 + u + p/(1 + p)·d. With a = (Sf + p·Sm)/(1 + p) and
+#    b = p·(Sf − Sm)/(1 + p), u = a·(1 − E_d) − 1 and p/(1 + p)·d = b·(1 − E_d), so
+#        Mf/Mf∞ = 1 + E_i·[(1 − E_d)·(a + b·E_k) − 1]
+#    (E_i·E_k = e^(−(R1 + k)·TI), the fast rate, needs no exponential of its own).
 #
 # Checked against the matrix form (Dortch et al. 2018, Eq. 1) and QMTSIR's closed form in
-# test/unit/models.jl. Measured 2026-11-20 (one signal, 4 and 16 points, plain and with the fit's
-# dual numbers): k, a and b computed once, before the loop, and each exponential once, as here,
-# about 0.55–0.7× QMTSIR's general form (4 points: 47 against 70 ns plain, 77 against 140 with
-# dual numbers); the same equation written out in one line, every exponential where it appears,
-# was up to 1.6× slower (the compiler does not merge the repeated e^(−R1f·TI) or move the
-# constants out). Other forms of the same arithmetic measured within the noise. `1 − E_d` is not
-# `-expm1(-R1f·TD)`: that keeps 1 − E_d's relative precision when R1f·TD is small, but the signal
-# adds it to terms of order 1, so its error is a rounding of M0f either way, and expm1 cost 5–15%
-# with dual numbers.
+# test/unit/models.jl.
+#
+# k, a, b and each exponential are computed once, before they are used: the compiler does not
+# merge repeated exponentials, so the same equation written out in one line is much slower.
+# `1 − E_d`, not `-expm1(-R1f·TD)`: the signal adds it to terms of order 1, so expm1's extra
+# precision when R1f·TD is small is lost there anyway, and it costs time with dual numbers.
 function signal!(out, m::QMTSIREqualR1, p)
     (; TI, TD, magnitude) = m
     (; PSR, R1f, Sf, M0f, kmf) = p
-    Sm = m.pulse === nothing ? p.Sm : saturationefficiency(m.pulse, p.T2m; B1 = p.B1, Δ = p.B0)   # as QMTSIR's
-    k = kmf * (1 + PSR)                     # kfm + kmf: the rate at which exchange evens out the pools
-    a = (Sf + PSR * Sm) / (1 + PSR)         # the pools' weighted mean inversion, where it relaxes to
-    b = PSR * (Sf - Sm) / (1 + PSR)         # the part that exchange takes away (a + b = Sf)
+    # Sm: the parameter, or made from the inversion pulse (as QMTSIR's)
+    Sm = m.pulse === nothing ? p.Sm : saturationefficiency(m.pulse, p.T2m; B1 = p.B1, Δ = p.B0)
+    k = kmf * (1 + PSR)                 # kfm + kmf: the rate at which exchange evens out the pools
+    a = (Sf + PSR * Sm) / (1 + PSR)     # the pools' weighted mean inversion, where it relaxes to
+    b = PSR * (Sf - Sm) / (1 + PSR)     # the part that exchange takes away (a + b = Sf)
     @inbounds for j in eachindex(out, TI, TD)
         Ei, Ed, Ek = exp(-R1f * TI[j]), exp(-R1f * TD[j]), exp(-k * TI[j])
         s = M0f * (1 + Ei * ((1 - Ed) * (a + b * Ek) - 1))

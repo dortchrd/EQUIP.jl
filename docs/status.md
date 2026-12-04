@@ -7,7 +7,18 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 each tier built: [history.md](history.md) (this page's own earlier sections, moved there on
 2026-12-04, at its end).
 
-## The audit: the plan proposed (2026-12-04), awaiting the owner's approval
+## The audit: the plan (2026-12-04): the code cleaned up first, then validation
+
+**The order** (the owner, 2026-12-04: "I really want to clean up code first. Then work on
+validation. Once code is set"): A, below, first; B once A is done. The SIR comparison's design
+(route (b), below) is agreed in outline and waits for A.
+
+**Started: A3 with sir.jl**, the worked example of the standard, for the owner to look at before
+the other files follow it: no dates, quotes, timings or history in the code; lines of at most 100
+characters; the text the two SIR docstrings repeated said once; the trap warnings kept, one or two
+lines each. Every such commit is checked to change no code: each file parsed before and after,
+comments, line numbers and docstrings dropped, the two compared (a 50-line script, run by hand;
+it caught a one-character change to the code in a trial).
 
 The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
 of named operators); the density is around it. src/ has 15,659 lines (7,245 of code), 261
@@ -24,7 +35,8 @@ The owner's question behind it (2026-12-04): a path toward sharing EQUIP and sta
 validation. The finding that matters most: no model has passed validation.md's stage 2 (no
 comparison with reference software run), while the work since 2026-11-28 went into more qMT
 variants; the repository is already public (MIT). So the cleanup is bounded to what testers touch
-and to the model files the owner reviews against the papers, and validation starts in parallel.
+and to the model files the owner reviews against the papers. (Proposed with validation in
+parallel; the owner chose the cleanup first, above.)
 
 **The owner's decisions (2026-12-04)**, which amend A–C below:
 - Readability counts as much as validation: "I really want to understand and defend my code ...
@@ -88,7 +100,7 @@ Deferred until validation is under way: the internals of crlb, derivatives and s
 Chebyshev implementation (the Rician fits' hot path, so with its benchmark); design.md frozen as
 an archive, its index kept.
 
-**B. Validation, from now, in parallel** (validation.md's stages; it needs only A2's interface).
+**B. Validation, once the code is set** (the owner's order, above; validation.md's stages).
 The flagship families, one per area and the lab's own: `QMTSIR`; pulsed qMT on the lab's
 11-image protocol with `T1MFA` (its R1); `T1IR`; `DTI` and `DKI`.
 1. Stage 2 on simulated data against reference software: DIPY (Python, can run in a cloud
