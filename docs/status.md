@@ -44,8 +44,9 @@ and to the model files the owner reviews against the papers, and validation star
   continuous 35 and 80 ms; the full-sample segments within 1.8e-7 and 1.4e-7 of M0f of it
   (`mamtsegments`' tolerance 1e-4). Its 701 reference signals: about 15-60 s on 4 threads, once
   per protocol.
-- `tuning`: the owner unsure what it does now (it is his request of 2026-12-02, design.md); to
-  explain and decide.
+- `tuning` kept "for now" (explained: eight internals of `design`'s search, defaults from
+  bench/design); `rf = :continuous` kept an optional extension (`using OrdinaryDiffEqTsit5`),
+  "for now"; `mamtsegments` to ask for it when checking against it.
 
 **A. On `audit-cleanup`, in order.** Every code change checked as CLAUDE.md says for refactoring
 (starts and fits of every model in both precisions, bench/speed.jl before and after; the suite's
@@ -61,8 +62,7 @@ names only, unless a change is measured.
    into named steps.
 2. The interface, before any polish: about 40 exports, the rest `public`; the keywords that only
    refuse removed; `mamtsegments` checked against `rf = :continuous` (the owner's decisions,
-   above); `tuning`, the owner's call; the exported names' docstrings (signature, units, an
-   example that runs).
+   above); the exported names' docstrings (signature, units, an example that runs).
 3. The model files to mtr.jl's standard: MT, then diffusion, then relaxometry. Comment-only
    commits checked by diffing the code with the comments stripped.
 4. Checks and conversions at the user's boundary (sim/noise.jl, fit/setup.jl, design/design.jl,
