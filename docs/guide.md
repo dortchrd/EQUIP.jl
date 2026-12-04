@@ -639,7 +639,7 @@ R1 and A come with it.
 FA = (MT = 6, PD = 6, T1 = 21)                   # degrees, by image
 TR = (MT = 0.025, PD = 0.025, T1 = 0.011)        # s
 r = mtsat(mt, pd, t1; FA, TR, mask = brain)       # r.MTsat, r.R1 (1/s), r.A, at the nominal flip angles
-M = b1correctedmtsat(r.MTsat, b1map; C = 0.4)     # MTsat corrected for B1 (below)
+M = b1correctedmtsat(r.MTsat, b1map, 0.4)        # MTsat corrected for B1, C = 0.4 (below)
 ```
 
 As `mtr`: numbers give numbers, arrays give maps (a stack of MT images against one PD- and
@@ -654,7 +654,7 @@ images' MTsat, `y = signal(m, θ)` then `mtsat(y[3], y[1], y[2]; FA, TR)`, and i
 **B1.** MTsat is computed at the nominal flip angles, from the apparent R1 and A, whose B1
 dependence cancels the B1² of the MT pulse's saturation to first order (Helms' inherent
 correction); the residual, the bound pool's saturation growing more slowly than B1², is
-corrected by `b1correctedmtsat(MTsat, B1; C)`, MTsat·(1 − C)/(1 − C·B1) (Helms, Weiskopf & Lutti
+corrected by `b1correctedmtsat(MTsat, B1, C)`, MTsat·(1 − C)/(1 − C·B1) (Helms, Weiskopf & Lutti
 2021), a step of its own as `b1correctedmtr` is for MTR. `C` is required:
 
 - **0.4** for the MPM protocol's MT pulse (220°, 4 ms Gaussian, 2 kHz, 3T; Weiskopf et al. 2013,
@@ -669,7 +669,7 @@ m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtf
                ts = 0.5e-3, TR = [0.0237, 0.0187, 0.0237], FA = [6, 20, 6])   # PDw, T1w, MTw
 θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, R1obs = 1.1))       # white matter
 C = mtsatcalibration(m, θ)                                                              # 0.383
-M = b1correctedmtsat(r.MTsat, b1map; C)
+M = b1correctedmtsat(r.MTsat, b1map, C)
 ```
 
 With C = 0.4, MTsat from the models' images moves −0.6% to +1.5% over B1 0.8–1.2 (white matter;

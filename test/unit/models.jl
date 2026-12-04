@@ -781,7 +781,7 @@ end
         y = signal(m, merge(θ, (B1 = b,)))
         mtsat(y[3], y[1], y[2]; FA, TR).MTsat
     end
-    cor = b1correctedmtsat(raw, bs; C = 0.4)
+    cor = b1correctedmtsat(raw, bs, 0.4)
     @test maximum(abs.(raw ./ raw[3] .- 1)) > 0.1
     @test maximum(abs.(cor ./ cor[3] .- 1)) < 0.02
     @test mtsatcalibration(m, θ) ≈ 0.40 atol = 0.03
@@ -797,14 +797,14 @@ end
     g(s) = mtsat(s, 600.0, 400.0; FA, TR).MTsat
     @test ForwardDiff.derivative(g, 500.0) ≈ (g(500.0 + 1e-3) - g(500.0 - 1e-3)) / 2e-3 rtol = 1e-6
     @test mtsat(ForwardDiff.Dual(0.0, 1.0), 600.0, 400.0; FA, TR).MTsat isa ForwardDiff.Dual
-    @test b1correctedmtsat(ForwardDiff.Dual(0.017, 1.0), 0.0; C = 0.4) isa ForwardDiff.Dual
+    @test b1correctedmtsat(ForwardDiff.Dual(0.017, 1.0), 0.0, 0.4) isa ForwardDiff.Dual
     # B1 not positive, and B1 at the correction's singularity, 1/C, or past it from B1 = 1: NaN (C = 1:
     # everywhere). Any other C, as mtsatcalibration can give (−0.001 and 2.0 for weak MT pulses in
     # the example's search): for C > 1 the side that holds B1 = 1 is above 1/C
-    @test b1correctedmtsat([0.017 0.017], [1.0 0.0]; C = 0.4)[1] ≈ 0.017
-    @test all(isnan, (b1correctedmtsat(0.017, 0.0; C = 0.4), b1correctedmtsat(0.017, 2.5; C = 0.4), b1correctedmtsat(0.017, 3.0; C = 0.4)))
-    @test b1correctedmtsat(0.017, 1.1; C = 2.0) ≈ 0.017 / 1.2 && isnan(b1correctedmtsat(0.017, 0.4; C = 2.0))
-    @test b1correctedmtsat(0.017, 1.1; C = -0.01) < 0.017 && isnan(b1correctedmtsat(0.017, 1.1; C = 1.0))
+    @test b1correctedmtsat([0.017 0.017], [1.0 0.0], 0.4)[1] ≈ 0.017
+    @test all(isnan, (b1correctedmtsat(0.017, 0.0, 0.4), b1correctedmtsat(0.017, 2.5, 0.4), b1correctedmtsat(0.017, 3.0, 0.4)))
+    @test b1correctedmtsat(0.017, 1.1, 2.0) ≈ 0.017 / 1.2 && isnan(b1correctedmtsat(0.017, 0.4, 2.0))
+    @test b1correctedmtsat(0.017, 1.1, -0.01) < 0.017 && isnan(b1correctedmtsat(0.017, 1.1, 1.0))
     # the error paths: an acquisition that leaves R1 and A undetermined (equal FA²/TR; with noise the
     # closed forms would give R1 = −α²/(2·TR) everywhere); the mask's size; mtsatcalibration's
     # images. A C the values do not determine: NaN

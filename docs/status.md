@@ -33,7 +33,7 @@ https://github.com/dortchrd/EQUIP.jl.git`.
 
 The owner, in two rounds: mtsat.jl in mtr.jl's conventions, then both simplified further (design.md
 item 5, "Simplified to mtr's conventions"). Each calculation's equations in its method for numbers,
-broadcast by the method for arrays; `mtsat`, `b1correctedmtsat(MTsat, B1; C)` and
+broadcast by the method for arrays; `mtsat`, `b1correctedmtsat(MTsat, B1, C)` and
 `mtsatcalibration` independent; `b1correctedmtr`'s default `:yarnykh` as documented; singular
 corrections NaN; invalid acquisitions an error. The tests, the example and the guide moved to it.
 Pkg.test 3804 locally; merged into `main` on 2026-12-04 (history.md).

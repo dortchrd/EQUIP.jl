@@ -6771,7 +6771,9 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
          nested function, multiline, for one voxel's correction after what is computed once
          (Yarnykh's W, Ropele's slope);
        - `mtsat` takes no B1, so MTsat, R1 and A are at the nominal flip angles (R1·B1² and A/B1
-         the user's one line); `b1correctedmtsat(MTsat, B1; C)`, C required, computed by
+         the user's one line); `b1correctedmtsat(MTsat, B1, C)`, C required (positional since: the
+         owner, "does not make sense to have a single kwarg that is required"; not a default of
+         0.4, which would apply the MPM pulse's C to every protocol), computed by
          `mtsatcalibration` when not MPM's, which simulates each B1 value once (B1 = 1 the
          reference);
        - singular cases NaN, not errors or infinities: Helms' correction past its singularity at

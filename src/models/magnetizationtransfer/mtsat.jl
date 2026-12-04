@@ -66,7 +66,7 @@ function mtsat(Smt::AbstractArray{<:Real}, Spd::AbstractArray{<:Real}, St1::Abst
 end
 
 """
-    b1correctedmtsat(MTsat, B1; C)
+    b1correctedmtsat(MTsat, B1, C)
 
 MTsat at the nominal flip angles (from `mtsat`) corrected for B1, the actual flip angle over the
 nominal: MTsat·(1 − C)/(1 − C·B1) (Helms et al. 2021). `C` depends on the MT pulse: 0.4 for the
@@ -75,15 +75,15 @@ MPM protocol's (220°, 4 ms Gaussian, 2 kHz at 3T; Weiskopf et al. 2013); for an
 finite, or B1 lies past the correction's singularity at 1/C (C = 1: everywhere).
 
 ```julia
-M = b1correctedmtsat(r.MTsat, b1map; C = 0.4)
+M = b1correctedmtsat(r.MTsat, b1map, 0.4)              # the MPM protocol's MT pulse
 ```
 """
-function b1correctedmtsat(MTsat::Real, B1::Real; C)
+function b1correctedmtsat(MTsat::Real, B1::Real, C::Real)
     f = (1 - C) / (1 - C * B1)             # singular at B1 = 1/C; positive on the side that holds B1 = 1
     M = MTsat * f
     return B1 > 0 && f > 0 && isfinite(M) ? M : oftype(M, NaN)
 end
-b1correctedmtsat(MTsat::AbstractArray{<:Real}, B1; C) = b1correctedmtsat.(MTsat, B1; C)
+b1correctedmtsat(MTsat::AbstractArray{<:Real}, B1, C) = b1correctedmtsat.(MTsat, B1, C)
 
 """
     mtsatcalibration(m, θ; images = (PD = 1, T1 = 2, MT = 3), B1 = 0.8:0.1:1.2) -> C
