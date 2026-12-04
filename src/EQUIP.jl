@@ -31,7 +31,7 @@ import LinearAlgebra: cond                 # cond(c): a crlb result's condition 
 using StaticArrays                         # SVector / SMatrix: small fixed-size arrays on the stack
 using ForwardDiff: Dual, value, partials   # dual numbers for automatic derivatives
 import ForwardDiff                         # crlb: ForwardDiff.jacobian, ForwardDiff.hessian
-using Statistics: mean, median, quantile, std, cov   # starts; summaries; compare; montecarlo
+using Statistics: mean, median, quantile, std, var, cov   # starts; summaries; compare; montecarlo; Ropele's slope
 import Statistics: cor                     # cor(c), cor(mc): correlations of the estimates
 using Random: AbstractRNG, randn, Xoshiro   # simulate: noise; montecarlo: one stream per seed
 import Random                               # Random.default_rng()

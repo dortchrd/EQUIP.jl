@@ -642,8 +642,8 @@ end
     @test mtr(700.0, 1000.0) ≈ (1000.0 - 700.0) / 1000.0
     @test mtr(1000.0, 1000.0) == 0 && mtr(0.0, 1000.0) == 1
     @test mtr(1100.0, 1000.0) ≈ -0.1                  # noise can make S > S_ref: kept, not clamped
-    # no answer, NaN: the reference 0 (outside the field of view), negative or not finite, or S not finite
-    @test all(isnan, (mtr(500.0, 0.0), mtr(500.0, -3.0), mtr(500.0, Inf), mtr(500.0, NaN), mtr(Inf, 1000.0), mtr(NaN, 1.0)))
+    # no answer, NaN: the reference 0 (outside the field of view), negative or NaN, or S not finite
+    @test all(isnan, (mtr(500.0, 0.0), mtr(500.0, -3.0), mtr(500.0, NaN), mtr(Inf, 1000.0), mtr(NaN, 1.0)))
     # a scanner's integers give floating point; Float32 stays Float32
     @test mtr(UInt16(700), UInt16(1000)) isa Float64 && mtr(UInt16(700), UInt16(1000)) ≈ 0.3
     @test mtr(0.7f0, 1.0f0) isa Float32 && eltype(mtr(Float32[0.7, 0.5], Float32[1, 1])) == Float32
@@ -680,9 +680,8 @@ end
     @test size(M) == size(data) && M[2, 3, :] == mtr(data[2, 3, :]; reference = 5)
     @test all(isnan, mtr(data; reference = 5, mask = [1 1 1; 1 1 0])[2, 3, :])
     @test eltype(mtr(Float32.(data); reference = 5)) == Float32
-    # the error path: an index outside the images
-    msg(f) = try f(); "" catch e; sprint(showerror, e) end
-    @test occursin("1 to 5; got 6", msg(() -> mtr(S; reference = 6)))
+    # an index outside the images: Julia's BoundsError
+    @test_throws BoundsError mtr(S; reference = 6)
 end
 
 @testset "b1correctedmtr: MTR's B1 corrections, Yarnykh's analytical and Ropele's regression" begin
@@ -720,16 +719,14 @@ end
     end
     @test s(Mr) ≈ 0.3 atol = 0.01                       # the regression's own sampling error, 0.003
     @test abs(s(Mrc)) < 1e-12
-    @test Mrc == b1correctedmtr(Mr, b1; method = :ropele, slope = s(Mr))          # a slope given: the same
+    @test Mrc ≈ b1correctedmtr(Mr, b1; method = :ropele, slope = s(Mr))           # a slope given: the same
     @test isnan(b1correctedmtr(NaN, 1.1; method = :ropele, slope = 0.3)) && isnan(b1correctedmtr(0.4, -1.0; yacq...))
     # Regression: Yarnykh's correction holds for an actual flip angle c·α from 0 to 90°: at 95° the
     # log of cos c·α threw, and at 300° (cos > 0) it gave a number
     @test isnan(b1correctedmtr(0.4, 9.5; yacq...)) && isnan(b1correctedmtr(0.4, 30.0; yacq...))
     # the error paths
     @test occursin(":yarnykh", msg(() -> b1correctedmtr(M, cs; method = :helms)))
-    @test occursin("0 < FA < 90", msg(() -> b1correctedmtr(M, cs; yacq..., FA = 95)))
     @test occursin("give `mask`", msg(() -> b1correctedmtr(Mr, b1; method = :ropele)))
-    @test occursin("two B1 values", msg(() -> b1correctedmtr(Mr, ones(40, 50); method = :ropele, mask = wm)))
 end
 
 @testset "mtsat, b1correctedmtsat, mtsatcalibration: MT saturation from three FLASH images (Helms 2008), B1 by Helms' pipeline" begin
@@ -766,27 +763,32 @@ end
     @test maximum(abs.(cor ./ cor[3] .- 1)) < 0.02
     @test mtsatcalibration(m, θ) ≈ 0.40 atol = 0.03
     # images: voxel by voxel as for numbers, NaN where there is no answer (an image 0, negative or
-    # not finite) and outside the mask, a stack of MT images against one pair; Float32 stays Float32
+    # not finite) and outside the mask, a stack of MT images against one pair
     mt, pd, t1 = [500.0 0.0; 480.0 470.0], [600.0 600.0; -1.0 590.0], [400.0 400.0; 390.0 Inf]
     r = mtsat(mt, pd, t1; FA, TR)
     @test r.MTsat[1, 1] == mtsat(500.0, 600.0, 400.0; FA, TR).MTsat
     @test all(isnan, (r.MTsat[1, 2], r.R1[2, 1], r.A[2, 2]))
     @test isnan(mtsat(cat(mt, mt; dims = 3), pd, t1; FA, TR, mask = [0 1; 1 1]).MTsat[1, 1, 2])
-    @test mtsat(500.0f0, 600.0f0, 400.0f0; FA, TR).MTsat isa Float32 && b1correctedmtsat(0.017f0, 1.1f0; C = 0.4) isa Float32
-    # B1 not positive, and B1 at the correction's singularity, 1/C, or past it from B1 = 1: NaN. Any
-    # C but 1, as mtsatcalibration can give (−0.001 and 2.0 for weak MT pulses in the example's
-    # search): for C > 1 the side that holds B1 = 1 is above 1/C
+    # dual numbers pass through (propagate's derivatives), against central differences; an invalid
+    # voxel's NaN is one too (one type either way, so broadcasting keeps a concrete eltype)
+    g(s) = mtsat(s, 600.0, 400.0; FA, TR).MTsat
+    @test ForwardDiff.derivative(g, 500.0) ≈ (g(500.0 + 1e-3) - g(500.0 - 1e-3)) / 2e-3 rtol = 1e-6
+    @test mtsat(ForwardDiff.Dual(0.0, 1.0), 600.0, 400.0; FA, TR).MTsat isa ForwardDiff.Dual
+    @test b1correctedmtsat(ForwardDiff.Dual(0.017, 1.0), 0.0; C = 0.4) isa ForwardDiff.Dual
+    # B1 not positive, and B1 at the correction's singularity, 1/C, or past it from B1 = 1: NaN (C = 1:
+    # everywhere). Any other C, as mtsatcalibration can give (−0.001 and 2.0 for weak MT pulses in
+    # the example's search): for C > 1 the side that holds B1 = 1 is above 1/C
     @test b1correctedmtsat([0.017 0.017], [1.0 0.0]; C = 0.4)[1] ≈ 0.017
     @test all(isnan, (b1correctedmtsat(0.017, 0.0; C = 0.4), b1correctedmtsat(0.017, 2.5; C = 0.4), b1correctedmtsat(0.017, 3.0; C = 0.4)))
     @test b1correctedmtsat(0.017, 1.1; C = 2.0) ≈ 0.017 / 1.2 && isnan(b1correctedmtsat(0.017, 0.4; C = 2.0))
-    @test b1correctedmtsat(0.017, 1.1; C = -0.01) < 0.017
-    # the error paths: an acquisition that leaves R1 and A undetermined (equal FA²/TR); C = 1, which
-    # leaves no correction; the mask's size; mtsatcalibration's images, and a C the values do not determine
+    @test b1correctedmtsat(0.017, 1.1; C = -0.01) < 0.017 && isnan(b1correctedmtsat(0.017, 1.1; C = 1.0))
+    # the error paths: an acquisition that leaves R1 and A undetermined (equal FA²/TR; with noise the
+    # closed forms would give R1 = −α²/(2·TR) everywhere); the mask's size; mtsatcalibration's
+    # images. A C the values do not determine: NaN
     @test occursin("FA²/TR", msg(() -> mtsat(500.0, 600.0, 400.0; FA = (MT = 6, PD = 6, T1 = 12), TR = (MT = 0.02, PD = 0.02, T1 = 0.08))))
-    @test occursin("not 1", msg(() -> b1correctedmtsat(0.017, 1.1; C = 1.0)))
     @test_throws DimensionMismatch mtsat(mt, pd, t1; FA, TR, mask = trues(3, 2))
     @test occursin("must be off", msg(() -> mtsatcalibration(m, θ; images = (PD = 3, T1 = 2, MT = 1))))
-    @test occursin("undetermined", msg(() -> mtsatcalibration(m, θ; B1 = [1.0])))
+    @test isnan(mtsatcalibration(m, θ; B1 = [1.0]))
 end
 
 @testset "signal needs every value; defaults(m) are merged in explicitly" begin

@@ -6796,6 +6796,30 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        B1 now, `b1correctedmtsat` requires C), and hMRI's separate correction step, then not
        taken, now taken for MTsat (its own function, not one `b1correct` for MTR and MTsat).
        Results unchanged (the example's numbers, the tests' checks).
+     - **Julia's promotion, the essential checks only** (2026-12-04, branch `mtr-native`; the
+       owner: "I feel like we are overengineering some of these derived image calculations,
+       particularly with all the explicit type conversions and input validation ... rely on
+       Julia's native type promotion, broadcasting and error handling wherever reasonable ...
+       Keep the essential checks for invalid voxels and singular calculations, and preserve AD
+       compatibility"). Each scalar method is now the equations and one line deciding the voxel:
+       `mtr` (Sref > 0, the ratio finite), `mtsat` (the images positive; R1, A and MTsat finite),
+       `b1correctedmtsat` (B1 > 0, the factor positive and the result finite), Yarnykh's (the
+       actual flip angle inside 0-90°, checked before ln cos, which throws past 90°; the
+       denominator positive), Ropele's (B1 > 0, the result finite). One `oftype(result, NaN)`
+       each, so a dual number or a Float32 gives one return type and broadcasting a concrete
+       eltype. Removed: the `promote`/`float`/`T(...)` conversions (so MTsat and the corrections
+       give Float64 from Float32 images, their angles and constants Float64; MTR keeps Float32: a
+       deliberate exception to the fits' Float32-in, Float32-out, for simplicity); the acquisition
+       checks of the review above (FA and TR ranges, Yarnykh's acquisition, C's range: C = 1 and
+       offset 0 give NaN maps, FA ≥ 90° Julia's DomainError); `mtr(y; reference)`'s index check
+       (Julia's BoundsError); `mtsatcalibration`'s undetermined-C error (NaN); Ropele's
+       hand-written regression and its two-B1-values error (`cov(x, y)/var(x)`; a constant B1
+       gives NaN). Kept, as essential: the PD- and T1-weighted images' different FA²/TR, since
+       with noise the closed forms give R1 = −α²/(2·TR), finite and wrong, in every voxel, not
+       NaN; the mask keyword; the API errors (an unknown method, Ropele's `mask` or `slope`,
+       `mtsatcalibration`'s MT pulse on and off, whose wrong `images` order gives a plausible C).
+       AD tested (ForwardDiff through `mtsat` against central differences; an invalid voxel's NaN
+       a dual number).
      - **Roadmap**: Lipp's pipeline (actual angles, the exact A and R1, 1/(1 + C·(fT − 1)): 7T
        and high-power pulses), with `mtsatcalibration` in its form; Rowley's full method (an R1-dependent
        correction factor, M0B estimated from R1); the exact (non-small-angle) A and R1; ihMTsat.

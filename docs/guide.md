@@ -638,9 +638,11 @@ M = b1correctedmtsat(r.MTsat, b1map; C = 0.4)     # MTsat corrected for B1 (belo
 ```
 
 As `mtr`: numbers give numbers, arrays give maps (a stack of MT images against one PD- and
-T1-weighted pair gives one map per MT image), NaN where there is no answer and outside `mask`,
-Float32 data gives Float32 maps. The PD- and T1-weighted images need different FA²/TR, or R1 and
-A are undetermined (an error). The MTsat a tissue shows under a protocol is the qMT model's
+T1-weighted pair gives one map per MT image), NaN where there is no answer and outside `mask`.
+The results follow Julia's type promotion: MTR keeps Float32 data's precision, while MTsat and the
+B1 corrections, whose flip angles and constants are Float64, give Float64 (`Float32.(r.MTsat)` if
+you want Float32 maps). The PD- and T1-weighted images need different FA²/TR, or R1 and A are
+undetermined (an error). The MTsat a tissue shows under a protocol is the qMT model's
 images' MTsat, `y = signal(m, θ)` then `mtsat(y[3], y[1], y[2]; FA, TR)`, and its errors come from
 `propagate` (below).
 
