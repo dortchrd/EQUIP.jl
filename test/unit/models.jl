@@ -810,7 +810,7 @@ end
     # images. A C the values do not determine: NaN
     @test occursin("FA²/TR", msg(() -> mtsat(500.0, 600.0, 400.0; FA = (MT = 6, PD = 6, T1 = 12), TR = (MT = 0.02, PD = 0.02, T1 = 0.08))))
     @test_throws DimensionMismatch mtsat(mt, pd, t1; FA, TR, mask = trues(3, 2))
-    @test occursin("must be off", msg(() -> mtsatcalibration(m, θ; images = (PD = 3, T1 = 2, MT = 1))))
+    @test occursin("must be off", msg(() -> mtsatcalibration(m, θ; indices = (PD = 3, T1 = 2, MT = 1))))
     @test isnan(mtsatcalibration(m, θ; B1 = [1.0]))
 end
 

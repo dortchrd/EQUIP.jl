@@ -6819,7 +6819,8 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        gives NaN). Kept, as essential: the PD- and T1-weighted images' different FA²/TR, since
        with noise the closed forms give R1 = −α²/(2·TR), finite and wrong, in every voxel, not
        NaN; the mask keyword; the API errors (an unknown method, Ropele's `mask` or `slope`,
-       `mtsatcalibration`'s MT pulse on and off, whose wrong `images` order gives a plausible C).
+       `mtsatcalibration`'s MT pulse on and off, whose wrong `indices` give a plausible C). Its
+       keyword `images` renamed `indices` (the owner: "`images` ... is confusing").
        AD tested (ForwardDiff through `mtsat` against central differences; an invalid voxel's NaN
        a dual number). Then (the owner: "we should reuse any existing saturation rate function and
        allow `lineshape = superlorentzian` ... and not hardcode superlorentzian"): Yarnykh's

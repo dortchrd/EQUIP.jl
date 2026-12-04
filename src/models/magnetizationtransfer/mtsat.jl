@@ -86,15 +86,16 @@ end
 b1correctedmtsat(MTsat::AbstractArray{<:Real}, B1, C) = b1correctedmtsat.(MTsat, B1, C)
 
 """
-    mtsatcalibration(m, θ; images = (PD = 1, T1 = 2, MT = 3), B1 = 0.8:0.1:1.2) -> C
+    mtsatcalibration(m, θ; indices = (PD = 1, T1 = 2, MT = 3), B1 = 0.8:0.1:1.2) -> C
 
 The constant `C` of [`b1correctedmtsat`](@ref) for a protocol and a tissue, from EQUIP's qMT
 models: the C that makes the corrected MTsat of the model's noise-free images least dependent on
 B1 over the values `B1`, by least squares on δ(b)·(1 − C) − δ(1)·(1 − C·b), linear in C (the
 corrected MTsat's deviation from δ(1), weighted by 1 − C·b). `m` is a pulsed-MT SPGR model
 (`QMTYarnykh`, `QMTSledPike`, `QMTMAMT`) whose acquisition holds the three images, the MT pulse off
-in the PD- and T1-weighted ones (`images` says which is which); `θ` the tissue, every parameter.
-For the MPM protocol, 0.38-0.39 in white and grey matter (Helms 2021 measured 0.40 in vivo).
+in the PD- and T1-weighted ones (`indices`, each image's index in it); `θ` the tissue, every
+parameter. For the MPM protocol, 0.38-0.39 in white and grey matter (Helms 2021 measured 0.40 in
+vivo).
 
 ```julia
 m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtflip = [0, 0, 220],
@@ -102,8 +103,8 @@ m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtf
 C = mtsatcalibration(m, merge(nominal(m), (R1obs = 1.1,)))         # white matter
 ```
 """
-function mtsatcalibration(m::MRIModel, θ; images = (PD = 1, T1 = 2, MT = 3), B1 = 0.8:0.1:1.2)
-    (; PD, T1, MT) = images
+function mtsatcalibration(m::MRIModel, θ; indices = (PD = 1, T1 = 2, MT = 3), B1 = 0.8:0.1:1.2)
+    (; PD, T1, MT) = indices
     iszero(m.B1e[PD]) && iszero(m.B1e[T1]) && m.B1e[MT] > 0 ||
         throw(ArgumentError("mtsatcalibration: the MT pulse must be off in the PD- and T1-weighted images and on in the " *
                             "MT-weighted one (B1e = $(m.B1e[[PD, T1, MT]]))"))
