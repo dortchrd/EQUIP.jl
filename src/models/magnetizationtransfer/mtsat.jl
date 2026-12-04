@@ -103,20 +103,34 @@ m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtf
 C = mtsatcalibration(m, merge(nominal(m), (R1obs = 1.1,)))         # white matter
 ```
 """
-function mtsatcalibration(m::MRIModel, θ; indices = (PD = 1, T1 = 2, MT = 3), B1 = 0.8:0.1:1.2)
+function mtsatcalibration(m::MRIModel, θ;
+                          indices = (PD = 1, T1 = 2, MT = 3),
+                          B1 = 0.8:0.1:1.2)
+
     (; PD, T1, MT) = indices
-    iszero(m.B1e[PD]) && iszero(m.B1e[T1]) && m.B1e[MT] > 0 ||
-        throw(ArgumentError("mtsatcalibration: the MT pulse must be off in the PD- and T1-weighted images and on in the " *
-                            "MT-weighted one (B1e = $(m.B1e[[PD, T1, MT]]))"))
+
+    if !(iszero(m.B1e[PD]) && iszero(m.B1e[T1]) && m.B1e[MT] > 0)
+        throw(ArgumentError("mtsatcalibration: the MT pulse must be off in the PD- and T1-weighted images and on in " *
+                            "the MT-weighted one (B1e = $(m.B1e[[PD, T1, MT]]))"))
+    end
+
     FA = (MT = m.FA[MT], PD = m.FA[PD], T1 = m.FA[T1])
     TR = (MT = m.TR[MT], PD = m.TR[PD], T1 = m.TR[T1])
-    b = union(1.0, B1)                     # B1 = 1, the reference, first; each value simulated once
-    δ = map(b) do bi
+
+    # MTsat at the nominal flip angles, from the model's images at B1 = bi
+    function mtsatat(bi)
         S = signal(m, merge(θ, (B1 = bi,)))
-        mtsat(S[MT], S[PD], S[T1]; FA, TR).MTsat
+        return mtsat(S[MT], S[PD], S[T1]; FA, TR).MTsat
     end
-    # δ(b)·(1 − C)/(1 − C·b) = δ(1) cross-multiplied, δ(b) − δ(1) = C·(δ(b) − b·δ(1)), is linear in
-    # C: least squares on it, the corrected MTsat's residual times 1 − C·b (about 0.5-0.7 here)
-    u, v = δ .- δ[1], δ .- b .* δ[1]
-    return sum(u .* v) / sum(abs2, v)                     # NaN when the values leave C undetermined
+
+    b = union(1.0, B1)                     # B1 = 1, the reference, first; each value simulated once
+    δ = mtsatat.(b)
+    δref = δ[1]
+
+    # Closed-form least squares on δ(b)·(1 − C) − δref·(1 − C·b), the correction cross-multiplied,
+    # linear in C (NaN when the values leave C undetermined)
+    u = δ .- δref
+    v = δ .- b .* δref
+
+    return sum(u .* v) / sum(abs2, v)
 end
