@@ -21,8 +21,8 @@
 # out); TR from 10 ms, room for a readout.
 #
 # A recipe on three pieces, as examples/mtr_design.jl: the protocol from the values searched (the
-# model's keyword constructor), MTsat from its images (`mtsat`), and its errors from the images'
-# noise (`propagate`); `design(f, lower, upper)` searches. The search runs on QMTYarnykh (fast);
+# model's keyword constructor), MTsat from its images (`mtsat`, then `b1correctedmtsat`), and its
+# errors from the images' noise (`propagate`); `design(f, lower, upper)` searches. The search runs on QMTYarnykh (fast);
 # the protocols found are then checked with QMTMAMT, the two-pool Bloch equations, since below
 # about 2 kHz Yarnykh's model departs from them (docs/design.md item 6).
 #
@@ -58,7 +58,7 @@ mtsatof(p) = y -> mtsat(y[3], y[1], y[2]; acquisition(p)...).MTsat
 # The corrected MTsat's slope against B1, the B1 map exact: the images at B1 = 0.9 and 1.1, each
 # corrected with its own B1 and the protocol's C
 function b1slope(p, θ, C)
-    corrected(b) = (y = signal(p, merge(θ, (B1 = b,))); mtsat(y[3], y[1], y[2]; acquisition(p)..., B1 = b, C).MTsat)
+    corrected(b) = (y = signal(p, merge(θ, (B1 = b,))); b1correctedmtsat(mtsat(y[3], y[1], y[2]; acquisition(p)...).MTsat, b; C))
     return (corrected(1.1) - corrected(0.9)) / 0.2
 end
 

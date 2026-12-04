@@ -724,55 +724,51 @@ end
     @test occursin("two B1 values", msg(() -> b1correctedmtr(Mr, ones(40, 50); method = :ropele, mask = wm)))
 end
 
-@testset "mtsat: MT saturation from three FLASH images (Helms 2008), B1 by Helms' pipeline" begin
+@testset "mtsat and b1correctedmtsat: MT saturation from three FLASH images (Helms 2008), B1 by Helms' pipeline" begin
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
     FA = (MT = 6, PD = 6, T1 = 20); TR = (MT = 0.0237, PD = 0.0237, T1 = 0.0187)
     # The closed forms solve the small-angle FLASH equations exactly: images made from the equations,
     # S = A·α·R1·TR/(R1·TR + α²/2 + δ), give back δ, R1 and A. With a flip-angle error b and the MT
     # pulse's saturation growing as its flip angle squared (δ = b²·δ0), MTsat at the nominal angles
-    # is δ0 (Helms' inherent correction), and R1 and A are corrected for B1
+    # is δ0 (Helms' inherent correction), and the apparent R1 and A are R1/b² and A·b
     S(A, R1, α, tr, δ = 0.0) = A * α * R1 * tr / (R1 * tr + α^2 / 2 + δ)
     for b in (1.0, 0.85, 1.2)
         a(x) = b * deg2rad(x)
-        r = mtsat(S(1000.0, 1.1, a(FA.MT), TR.MT, b^2 * 0.017), S(1000.0, 1.1, a(FA.PD), TR.PD), S(1000.0, 1.1, a(FA.T1), TR.T1);
-                  FA, TR, B1 = b, C = 0.0)
+        r = mtsat(S(1000.0, 1.1, a(FA.MT), TR.MT, b^2 * 0.017), S(1000.0, 1.1, a(FA.PD), TR.PD), S(1000.0, 1.1, a(FA.T1), TR.T1); FA, TR)
         @test r.MTsat ≈ 0.017 rtol = 1e-12
-        @test r.R1 ≈ 1.1 rtol = 1e-12
-        @test r.A ≈ 1000 rtol = 1e-12
+        @test r.R1 * b^2 ≈ 1.1 rtol = 1e-12
+        @test r.A / b ≈ 1000 rtol = 1e-12
     end
     # B1 by Helms' pipeline against the pulsed-MT models (independent of MTsat's algebra), the MPM
     # protocol (Weiskopf et al. 2013: PDw and MTw 6°, TR 23.7 ms; T1w 20°, 18.7 ms; a 4-ms Gaussian
     # MT pulse of 220° at 2 kHz), white matter, B1 from 0.8 to 1.2: MTsat at the nominal angles moves
     # 12% (+12.7% to −12.1% measured), corrected with C = 0.4 within 2% (−0.6% to +1.5%); and the C
     # EQUIP's model gives for the protocol, mtsatcalibration, as Helms 2021 measured in vivo (0.402 ± 0.023
-    # in white matter; 0.383 here)
+    # in white matter; 0.383 here), which b1correctedmtsat computes when given the model
     m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtflip = [0, 0, 220], ts = 0.5e-3,
                    TR = [0.0237, 0.0187, 0.0237], FA = [6, 20, 6])
     θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1obs = 1.1, B0 = 0.0))
-    raw, cor = Float64[], Float64[]
-    for b in (0.8, 0.9, 1.0, 1.1, 1.2)
-        y = signal(m, merge(θ, (B1 = b,)))
-        push!(raw, mtsat(y[3], y[1], y[2]; FA, TR).MTsat)
-        push!(cor, mtsat(y[3], y[1], y[2]; FA, TR, B1 = b, C = 0.4).MTsat)
-    end
+    raw = [(y = signal(m, merge(θ, (B1 = b,))); mtsat(y[3], y[1], y[2]; FA, TR).MTsat) for b in 0.8:0.1:1.2]
+    cor = b1correctedmtsat(raw, 0.8:0.1:1.2; C = 0.4)
     @test maximum(abs.(raw ./ raw[3] .- 1)) > 0.1
     @test maximum(abs.(cor ./ cor[3] .- 1)) < 0.02
-    @test mtsatcalibration(m, θ) ≈ 0.40 atol = 0.03
+    C = mtsatcalibration(m, θ)
+    @test C ≈ 0.40 atol = 0.03
+    @test b1correctedmtsat(raw, 0.8:0.1:1.2; model = m, θ) == b1correctedmtsat(raw, 0.8:0.1:1.2; C)
     # images: voxel by voxel as for numbers, NaN where there is no answer (an image 0, negative or
-    # not finite, B1 not positive) and outside the mask; Float32 stays Float32
+    # not finite; B1 not positive) and outside the mask, a stack of MT images against one pair;
+    # Float32 stays Float32 (B1 in Float64 too)
     mt, pd, t1 = [500.0 0.0; 480.0 470.0], [600.0 600.0; -1.0 590.0], [400.0 400.0; 390.0 Inf]
-    r = mtsat(mt, pd, t1; FA, TR, B1 = [1.0 1.0; 1.0 1.1], C = 0.4)
-    @test r.MTsat[1, 1] == mtsat(500.0, 600.0, 400.0; FA, TR, B1 = 1.0, C = 0.4).MTsat
-    @test all(isnan, (r.MTsat[1, 2], r.R1[2, 1], r.A[2, 2])) && isnan(mtsat(500.0, 600.0, 400.0; FA, TR, B1 = 0.0, C = 0.4).MTsat)
-    @test all(isnan, mtsat(mt, pd, t1; FA, TR, mask = [0 1; 1 1]).MTsat[1, 1])
-    @test mtsat(500.0f0, 600.0f0, 400.0f0; FA, TR).MTsat isa Float32
-    # the error paths: C needs B1, and B1 needs C (the constant depends on the MT pulse); FA and TR
-    # by image; mtsatcalibration's acquisition
-    @test occursin("give `B1`", msg(() -> mtsat(500.0, 600.0, 400.0; FA, TR, C = 0.4)))
-    @test occursin("0.4 for the MPM", msg(() -> mtsat(500.0, 600.0, 400.0; FA, TR, B1 = 1.1)))
-    @test occursin("`FA` by image", msg(() -> mtsat(500.0, 600.0, 400.0; FA = (MT = 6, PD = 6), TR)))
+    r = mtsat(mt, pd, t1; FA, TR)
+    @test r.MTsat[1, 1] == mtsat(500.0, 600.0, 400.0; FA, TR).MTsat
+    @test all(isnan, (r.MTsat[1, 2], r.R1[2, 1], r.A[2, 2]))
+    @test isnan(mtsat(cat(mt, mt; dims = 3), pd, t1; FA, TR, mask = [0 1; 1 1]).MTsat[1, 1, 2])
+    @test b1correctedmtsat([0.017 0.017], [1.0 0.0]; C = 0.4)[1] ≈ 0.017 && isnan(b1correctedmtsat(0.017, 0.0; C = 0.4))
+    @test mtsat(500.0f0, 600.0f0, 400.0f0; FA, TR).MTsat isa Float32 && b1correctedmtsat(0.017f0, 1.1; C = 0.4) isa Float32
+    # the error paths: C or the model, one of them; the mask's size; mtsatcalibration's images
+    @test occursin("give `C`", msg(() -> b1correctedmtsat(0.017, 1.1)))
+    @test occursin("not both", msg(() -> b1correctedmtsat(0.017, 1.1; C = 0.4, model = m)))
     @test_throws DimensionMismatch mtsat(mt, pd, t1; FA, TR, mask = trues(3, 2))
-    @test occursin("pulsed-MT SPGR model", msg(() -> mtsatcalibration(T1MFA(FA = [6, 20], TR = 0.02), (M0 = 1.0, T1 = 1.0, B1 = 1.0))))
     @test occursin("must be off", msg(() -> mtsatcalibration(m, θ; images = (PD = 3, T1 = 2, MT = 1))))
 end
 

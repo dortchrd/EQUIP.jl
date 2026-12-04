@@ -626,32 +626,41 @@ R1 and A come with it.
 ```julia
 FA = (MT = 6, PD = 6, T1 = 21)                   # degrees, by image
 TR = (MT = 0.025, PD = 0.025, T1 = 0.011)        # s
-r = mtsat(mt, pd, t1; FA, TR, mask = brain)       # r.MTsat, r.R1 (1/s), r.A
-r = mtsat(mt, pd, t1; FA, TR, B1 = b1map, C = 0.4, mask = brain)
+r = mtsat(mt, pd, t1; FA, TR, mask = brain)       # r.MTsat, r.R1 (1/s), r.A, at the nominal flip angles
+M = b1correctedmtsat(r.MTsat, b1map; C = 0.4)     # MTsat corrected for B1 (below)
 ```
+
+As `mtr`: numbers give numbers, arrays give maps (a stack of MT images against one PD- and
+T1-weighted pair gives one map per MT image), NaN where there is no answer and outside `mask`,
+Float32 data gives Float32 maps. The MTsat a tissue shows under a protocol is the qMT model's
+images' MTsat, `y = signal(m, θ)` then `mtsat(y[3], y[1], y[2]; FA, TR)`, and its errors come from
+`propagate` (below).
 
 **B1.** MTsat is computed at the nominal flip angles, from the apparent R1 and A, whose B1
 dependence cancels the B1² of the MT pulse's saturation to first order (Helms' inherent
 correction); the residual, the bound pool's saturation growing more slowly than B1², is
-corrected by MTsat·(1 − C)/(1 − C·B1) (Helms, Weiskopf & Lutti 2021). So with a B1 map, `C` is
-required:
+corrected by `b1correctedmtsat(MTsat, B1; C)`, MTsat·(1 − C)/(1 − C·B1) (Helms, Weiskopf & Lutti
+2021), a step of its own as `b1correctedmtr` is for MTR. `C` is required:
 
 - **0.4** for the MPM protocol's MT pulse (220°, 4 ms Gaussian, 2 kHz, 3T; Weiskopf et al. 2013,
   and measured in vivo by Helms 2021: 0.402 in white matter, 0.385 in grey);
-- **for another MT pulse**, its own C, from EQUIP's qMT models: `mtsatcalibration(m, θ)`, the C that makes
-  the corrected MTsat of the model's images least dependent on B1. For the MPM protocol it gives
-  0.383 (white matter) and 0.378 (grey), against Helms' 0.40 in vivo.
+- **for another MT pulse**, its own C, from EQUIP's qMT models: give your protocol as a model,
+  `b1correctedmtsat(r.MTsat, b1map; model = m, θ)` (θ by default `nominal(m)`, white matter), and
+  it computes C by `mtsatcalibration(m, θ)`, the C that makes the corrected MTsat of the model's
+  images least dependent on B1. For the MPM protocol it gives 0.383 (white matter) and 0.378
+  (grey), against Helms' 0.40 in vivo.
 
 ```julia
 m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtflip = [0, 0, 220],
                ts = 0.5e-3, TR = [0.0237, 0.0187, 0.0237], FA = [6, 20, 6])   # PDw, T1w, MTw
 θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, R1obs = 1.1))       # white matter
 C = mtsatcalibration(m, θ)                                                              # 0.383
+M = b1correctedmtsat(r.MTsat, b1map; model = m, θ)                                      # the same C, inside
 ```
 
 With C = 0.4, MTsat from the models' images moves −0.6% to +1.5% over B1 0.8–1.2 (white matter;
-grey −0.8% to +1.8%), where uncorrected it moves ±12%. R1 and A are returned corrected for B1
-(R1·B1², A/B1). Not as qMRLab and the Spinal Cord Toolbox compute it: they correct R1 and A for
+grey −0.8% to +1.8%), where uncorrected it moves ±12%. R1 and A are the apparent ones, at the
+nominal flip angles; corrected for B1, `r.R1 .* b1map.^2` and `r.A ./ b1map`. Not as qMRLab and the Spinal Cord Toolbox compute it: they correct R1 and A for
 B1 but keep the MT image's nominal angle before the same correction, which leaves 5–6% at
 B1 = 1.2 (the hMRI toolbox's Helms pipeline is this one).
 

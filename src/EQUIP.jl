@@ -73,7 +73,7 @@ export sphericalmean, directionset
 export QMTSIR, QMTSIREqualR1, SIR_5POINT, SIR_4POINT, SIR_16POINT           # qMT models
 export QMTYarnykh, QMTRamani, QMTMAMT, QMTSledPike, QMTCW, mamtsegments
 export mtr, b1correctedmtr                                                  # MTR from images (its errors: propagate); its B1 corrections
-export mtsat, mtsatcalibration                                              # MTsat from three FLASH images; its B1 correction's C
+export mtsat, b1correctedmtsat, mtsatcalibration                            # MTsat from three FLASH images; its B1 correction and its C
 export lorentzian, gaussian, superlorentzian, superlorentzianextrapolated                                # absorption lineshapes
 export RFPulse, blockpulse, gaussianpulse, sincpulse                            # pulses: shapes
 export inversionefficiency, saturationefficiency                             # ... and SIR's Sf and Sm

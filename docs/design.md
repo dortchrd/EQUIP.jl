@@ -46,7 +46,7 @@ adopted** (tried, measured, and left out), **undone** (built, then removed).
 | 2 | simulation, phantoms, benchmarks | `simulate` built; phantoms and BrainWeb planned |
 | 3 | uncertainty: crlb, its objective, design | built; IRWLS, sensitivity–efficiency plots, the worst case in a box planned |
 | 4 | starting values and outliers | the baseline built; the dictionary start on hold (`bestof-proto`); plausible ranges per model planned (priority 6) |
-| 5 | MTR, MTsat, B1 and B0 maps | MTR built and trimmed; MTsat (Helms' pipeline, `mtsatcalibration` from the qMT models) and MTR's B1 corrections (Yarnykh, Ropele) built (2026-12-04, `mtsat`); B1, B0 maps planned; `equip mtr` planned |
+| 5 | MTR, MTsat, B1 and B0 maps | MTR built and trimmed; MTsat (Helms' pipeline: `mtsat`, `b1correctedmtsat`, `mtsatcalibration` from the qMT models) and MTR's B1 corrections (Yarnykh, Ropele) built (2026-12-04, `mtsat`), simplified to mtr's conventions (`mtsat-simple`); B1, B0 maps planned; `equip mtr` planned |
 | 6 | more qMT models, approximate to exact | QMTSIREqualR1, lineshapes and pulses, Yarnykh, Ramani, Henkelman built (renamed `QMTYarnykh`, `QMTRamani`, `QMTCW` on `qmt-names`); MAMT (`QMTMAMT`) with the excitation played and the RF two ways, its pulses' segments or an ODE solver (the ODE model, first `QMTODE`, merged into it; `rf = :piecewise | :continuous` and the folder's layout, 2026-12-03), and Sled & Pike's (`QMTSledPike`), all merged into `main` (2026-11-29); next, in the owner's order (2026-11-28): MAMT merged, an ODE model (the whole sequence, the excitation's bound-pool saturation included), perhaps Sled & Pike's; single-point MPF, bSSFP planned; spoiling as played (isochromats or EPG) later, not immediate |
 | 7 | NODDI and SMT | built (four NODDIs, three SMTs); Bingham–NODDI faster planned |
 | 8 | custom models, coming from other fitters | `@mrimodel`, `newmodel` built; the LsqFit bridge and a "coming from" page planned |
@@ -6753,6 +6753,26 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        195°, PDw/MTw 8.5° at TR 19 ms, T1w 16° at 10 ms, CNR per √s 28.9 against MPM's 25.0
        (+16%; QMTMAMT 27.1 against 23.7, +14%); with offsets from 1 kHz, +25% (+23%), at the
        bound (1 kHz is more sensitive to B0, not in the objective). C per candidate 0.37-0.41.
+     - **Simplified to mtr's conventions** (2026-12-04, branch `mtsat-simple`; the owner: "Can we
+       simplify mtsat.jl and make it follow the same conventions as mtr.jl as closely as possible?
+       ... consistency in scalar calculations, broadcasting, masking, precision handling, and
+       model-based prediction ... avoid unnecessary helpers and abstractions"). Asked, the owner
+       kept `(MTsat, R1, A)` (hMRI, qMRLab and the Spinal Cord Toolbox give R1 or T1 too) and moved
+       the B1 correction out ("b1 correctedmtsat as a separate - and can call the calibrate
+       function within"). So, as mtr.jl: `mtsat` a method for numbers and one for arrays
+       (broadcast, so a stack of MT images against one pair), the mask checked and applied as
+       `mtr`'s, one voxel's function in the data's precision; no B1 keyword, so MTsat, R1 and A
+       are always at the nominal flip angles (R1·B1² and A/B1 the user's one line, as the
+       docstring says). `b1correctedmtsat(MTsat, B1; C)` beside it as `b1correctedmtr` beside
+       `mtr`, with C given or computed inside from the protocol's model, `model = m, θ` (θ by
+       default `nominal(m)`, white matter; `mtsatcalibration`). This supersedes two choices above:
+       the guard that `mtsat` refused a B1 map without C (now `b1correctedmtsat` cannot run without
+       C or a model, and `mtsat` takes no B1), and hMRI's separate correction step, then not taken,
+       now taken for MTsat (its own function, not one `b1correct` for MTR and MTsat). Removed:
+       the FA and TR checks' helper (a missing image is Julia's field error), `mtsatcalibration`'s
+       check that the model is a pulsed-MT one (the same, on `B1e`). The model-based prediction is
+       `mtsat` on `signal(m, θ)`, as MTR's is `mtr` on it; no other function. Results unchanged
+       (the example's numbers, the tests' checks).
      - **Roadmap**: Lipp's pipeline (actual angles, the exact A and R1, 1/(1 + C·(fT − 1)): 7T
        and high-power pulses), with `mtsatcalibration` in its form; Rowley's full method (an R1-dependent
        correction factor, M0B estimated from R1); the exact (non-small-angle) A and R1; ihMTsat.
