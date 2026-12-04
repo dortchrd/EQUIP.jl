@@ -181,13 +181,19 @@ place and point to it from the others.
   A change to a model's code: run `starts_solver` with `models` (`fit!`'s allocation and
   inference checks over `CASES` are there, not in models.jl); a function that calls itself with
   growing arguments (a recursion over a tuple) is not specialized by the compiler and allocates:
-  write the cases out.
+  write the cases out; a closure that captures a type held in a local variable (`T = Float64`,
+  then `p -> zero(T)`) holds it as a `DataType`, and Julia 1.11 infers nothing computed in it
+  (1.13 does): compute such values outside the closure (`ifelse.(pinned, zero(T), one(T))`;
+  `_leakage!`, 2026-12-04).
 - Run the file or group being changed while developing (`julia -t auto --project=test
   test/runtests.jl <file or group>`); the full suite (Pkg.test) before committing to a branch to
   be merged; the validation group before merging into `main` when the change touches what it
   checks.
 - No timing assertions in tests: speed goes in bench/, compared against a baseline. Allocation
   checks are fine (deterministic): `@test_noalloc`, which skips them when bounds checks are forced
-  (Julia 1.11's Pkg.test).
+  (Julia 1.11's Pkg.test, so CI's 1.11 job runs none of them: an `@inferred` beside one guards
+  there too). Measure inside a function (`fitallocs`, test/setup.jl, or a local
+  `allocs(...) = @allocated ...`): from a test set's scope Julia 1.11 counts boxing the call's
+  result too.
 - New expensive statistical checks (Monte Carlo at large n, convergence studies) go in
   test/validation/, listed in runtests.jl's `GROUPS.validation`.

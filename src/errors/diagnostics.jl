@@ -156,7 +156,9 @@ function _leakage!(lc::LeakageCache{C,K}, m::MRIModel, t::NamedTuple) where {C,K
     # ① The noise-free fit, as crlb's: θ̂, and the parameters it leaves on a bound (held there).
     θ̂, θt, r = noisefree!(c, m, t, m, t)
     pinned = map(_near, θ̂, c.lower) .| map(_near, θ̂, c.upper)
-    u = map(p -> ifelse(p, zero(T), one(T)), pinned)
+    # (No closure captures T: a closure holds a type as a `DataType`, and Julia 1.11 then infers
+    # nothing computed inside it, so the kernel allocated there.)
+    u = ifelse.(pinned, zero(T), one(T))
     exact = r.sse <= _EXACT^2 * _sumsq(c.y, c.w)
 
     # ② The cost's Hessian over (θ, c) at θ̂ and the values the fit assumes, for the same data:
@@ -164,7 +166,7 @@ function _leakage!(lc::LeakageCache{C,K}, m::MRIModel, t::NamedTuple) where {C,K
     #    fit is exact (r = 0) the curvature terms are 0 and first-order duals suffice.
     copyto!(a.y, c.y)
     at = merge(c.fixed, NamedTuple{F}(Tuple(θ̂)))
-    x = SVector{PA,T}(ntuple(j -> T(getfield(at, FA[j])), Val(PA)))
+    x = SVector{PA,T}(ntuple(j -> getfield(at, FA[j]), Val(PA)))
     H, G = hessian!(a, m, x, exact)
     iF, iC = _positions(F, FA), _positions(C, FA)
     Hθθ, Hθc, Gθθ = H[iF, iF], H[iF, iC], G[iF, iF]

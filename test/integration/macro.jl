@@ -57,7 +57,7 @@
     c = init(ms)
     y = Ys[1, 1, :]
     fit!(c, y)
-    @test_noalloc (@allocated fit!(c, y)) == 0
+    @test_noalloc fitallocs(c, y) == 0
 
     # A tie by formula; a free parameter with no start: given in the call
     mt2 = TieFormula(t = collect(0.1:0.1:2.0))

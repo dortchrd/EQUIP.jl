@@ -175,13 +175,15 @@ end
     # An untied R1m is a fixed number like the others; the same from a scenario
     @test keys(leakage(m5, θ; R1m = 1.0).absolute) == (:kmf, :R1m, :Sm, :Mzf_td0, :Mzm_td0)
     @test leakage(m5, Scenario(m5, θ; kmf = 12.5)).absolute == lb.absolute
-    # The kernel allocates nothing, exact fit or not
+    # The kernel allocates nothing, exact fit or not. (On Julia 1.11 it allocated 3536 bytes a
+    # call: a closure in it captured the type T, so nothing after it was inferred; 2026-12-04.)
+    allocs(lc, t) = @allocated EQUIP._leakage!(lc, lc.crlb.mT, t)
     for s in (Scenario(m5, θ), Scenario(m5, θ; kmf = 12.5))
         lc = EQUIP._LeakageCache(m5, s)
         t = EQUIP._crlb_truth(m5, s.truth)
-        k(lc, t) = EQUIP._leakage!(lc, lc.crlb.mT, t)
-        k(lc, t)
-        @test_noalloc @allocated(k(lc, t)) == 0
+        allocs(lc, t)
+        @test_noalloc allocs(lc, t) == 0
+        @inferred EQUIP._leakage!(lc, lc.crlb.mT, t)    # checked with the bounds checks forced too
     end
     out = sprint(show, MIME"text/plain"(), lb)
     @test occursin("kmf = 12.5 (true 5.0)", out) && occursin("relative:", out) && occursin("elasticity:", out)

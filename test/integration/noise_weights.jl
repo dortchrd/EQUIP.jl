@@ -232,7 +232,7 @@ end
     @test refit(rw, y).params.T2 ≈ rw.params.T2 rtol = 1e-10
     cw = init(mt; weights = W)
     fit!(cw, y)
-    @test_noalloc @allocated(fit!(cw, y)) == 0
+    @test_noalloc fitallocs(cw, y) == 0
     # crlb of the weighted fit: the sandwich H⁻¹J₀ᵀWΣWJ₀H⁻¹ against the closed form, for any W;
     # with W = Σ⁻¹ (unbiased) the bound (JᵀΣ⁻¹J)⁻¹; with a full Σ; weights all 1 unweighted
     @test vcov(crlb(mt, θ; σ = σv, weights = W)) ≈ inv(Jt' * (W .* Jt)) rtol = 1e-9
@@ -261,9 +261,9 @@ end
     # The weighted kernel allocates nothing
     c5 = CRLBCache(m5, θs; kmf = 12.5, weights = wv, cov = :biased)
     t5 = EQUIP._crlb_truth(m5, θs)
-    k(c, t) = EQUIP._crlb!(c, c.mT, t, 2.5e-5)
-    k(c5, t5)
-    @test_noalloc @allocated(k(c5, t5)) == 0
+    kernelallocs(c, t) = @allocated EQUIP._crlb!(c, c.mT, t, 2.5e-5)
+    kernelallocs(c5, t5)
+    @test_noalloc kernelallocs(c5, t5) == 0
     # montecarlo fits with the scenario's weights; its SD as crlb predicts (within 4 SE)
     mc = montecarlo(mt, θ; σ = σv, weights = W, noise = :gaussian, n = 4000, rng = MersenneTwister(3))
     @test mc.result.settings.weights == W && mc.crlb.weights == W
@@ -285,8 +285,9 @@ end
     mixed = [set[1], Scenario(QMTSIR, nominal(QMTSIR, :SIR_lesion); kmf = 12.5)]
     @test length(ProtocolDesign(m5, mixed; snr = 200, acquisition = sp, scantime = st).groups) == 2
     x5 = [m5.TI; m5.TD]
-    d(x5); d(x5)
-    @test_noalloc @allocated(d(x5)) == 0
+    designallocs(d, x) = @allocated d(x)
+    designallocs(d, x5)
+    @test_noalloc designallocs(d, x5) == 0
     @test copy(d)(x5) == d(x5)                 # the copy each search task gets
     # Mistakes
     @test occursin("`weights` has 3 values", msg(() -> fit(mt, y; weights = ones(3))))

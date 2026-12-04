@@ -90,7 +90,7 @@ end
     @test r.params.T2 ≈ r0.params.T2 rtol = 1e-6
     @test r.iterations < r0.iterations
     c = init(m); fit!(c, yn)
-    @test_noalloc @allocated(fit!(c, yn)) == 0
+    @test_noalloc fitallocs(c, yn) == 0
     @test datastart(R2Decay(TE = te), y, (;)) === nothing     # no data start by default
     @test_throws "no data start" setup(R2Decay(TE = te); R2 = Free(start = :data))
     # datastart gets the voxel's fixed values (here c, a number or a map); a NaN fails

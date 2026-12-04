@@ -204,9 +204,11 @@ end
     @test ForwardDiff.derivative(t -> saturationefficiency(blk, t; Δ = 2e3, lineshape = superlorentzian), 12e-6) ≈
           (saturationefficiency(blk, 12e-6 + 1e-11; Δ = 2e3, lineshape = superlorentzian) -
            saturationefficiency(blk, 12e-6 - 1e-11; Δ = 2e3, lineshape = superlorentzian)) / 2e-11 rtol = 1e-5
-    inversionefficiency(cmp; B1 = 0.9); saturationefficiency(cmp, 15e-6)
-    @test_noalloc @allocated(inversionefficiency(cmp; B1 = 0.9)) == 0
-    @test_noalloc @allocated(superlorentzian(12e-6, 2e3)) == 0
+    ieallocs(p, B1) = @allocated inversionefficiency(p; B1)
+    slallocs(T2, Δ) = @allocated superlorentzian(T2, Δ)
+    ieallocs(cmp, 0.9); slallocs(12e-6, 2e3)
+    @test_noalloc ieallocs(cmp, 0.9) == 0
+    @test_noalloc slallocs(12e-6, 2e3) == 0
     # the stock shapes (qMRLab's, from Bernstein et al. 2004): properties, not the formulas again.
     # The net flip angle is the one asked; on a 5-µs raster by default; the Gaussian truncated at
     # 60 dB (its first segment 1.0e-3 of its peak), or its spectrum's FWHM the `bw` asked (by a
