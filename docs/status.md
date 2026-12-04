@@ -48,6 +48,17 @@ and to the model files the owner reviews against the papers, and validation star
   bench/design); `rf = :continuous` kept an optional extension (`using OrdinaryDiffEqTsit5`),
   "for now"; `mamtsegments` to ask for it when checking against it.
 
+**Standards: CONTRIBUTING.md** (the owner: "yes write CONTRIBUTING.md", 2026-12-04), a draft
+for the owner to mark up: the standards proposed in this session (error checks, physics and
+plumbing helpers, comments, layout and types) with CLAUDE.md's Style rules, the tests and where to
+record what. Once approved: CLAUDE.md's Style section replaced by a pointer to it (CLAUDE.md
+keeping what only agents need), and A1 done.
+
+**SIR validation, stage 2: route (b)** (the owner, 2026-12-04): EQUIP makes the simulated
+datasets (.mat) and a MATLAB script; the owner runs the lab's MATLAB fit and qMRLab's
+`qmt_sirfse` on them on his computer and uploads the estimates; the comparison here, into
+validation.md. Its design to agree first (datasets, matched settings, pass criteria).
+
 **A. On `audit-cleanup`, in order.** Every code change checked as CLAUDE.md says for refactoring
 (starts and fits of every model in both precisions, bench/speed.jl before and after; the suite's
 allocation and inference checks); the hot paths (`signal!`, `levmar`, `_crlb!`) get layout and

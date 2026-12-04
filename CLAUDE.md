@@ -8,6 +8,10 @@ owner is an MRI physicist learning Julia.
 
 ## Read first
 
+- **CONTRIBUTING.md**: the standards for everyone who works on the code, students included
+  (setup, tests, physics readable against the paper, helper functions, error checks, comments,
+  where to record what). A draft under the owner's review (2026-12-04): until approved, the Style
+  section below holds where the two differ; once approved, that section moves there.
 - **docs/status.md**: where the work stands: the branches (which one to start on), the work in
   progress and its next steps, what waits on the owner. Read it before anything else.
 - **docs/architecture.md**: the code as it is: the layers and where each part lives, the model

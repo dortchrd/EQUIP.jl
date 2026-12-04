@@ -1,0 +1,206 @@
+# Contributing to EQUIP
+
+> **Draft for the owner to mark up (2026-12-04).** Until it is approved, CLAUDE.md's Style section
+> still holds where the two differ. Once it is approved, CLAUDE.md points here instead of
+> repeating it.
+
+This page is for the students and collaborators who will work on EQUIP. It covers how to set up
+and test, the standards the code keeps, and where to write things down. One idea runs through
+all of it: **someone who knows the physics should be able to read a model's code next to its
+paper, check each line, and defend it.** Code that is clever, defensive or fast at the cost of
+that is not finished.
+
+AI coding sessions follow the same standards; CLAUDE.md adds what only they need.
+
+## Getting started
+
+Julia 1.11 or later. From a clone of the repository:
+
+```sh
+julia --project=. -e 'using Pkg; Pkg.instantiate()'         # EQUIP itself
+julia --project=test -e 'using Pkg; Pkg.instantiate()'      # the test environment, once
+```
+
+Where things are (docs/architecture.md has the map and the reasons):
+
+| folder | what it holds |
+|---|---|
+| src/models/ | the model interface and the built-in models: relaxometry/, diffusion/, magnetizationtransfer/ |
+| src/fit/ | the Levenberg–Marquardt solver, starts, fitting a voxel and a dataset |
+| src/sim/, src/errors/, src/design/ | simulation; predicted errors (crlb, montecarlo); protocol design |
+| src/numerics/ | EQUIP's own numerical tools, only where a package was measured and fell short |
+| src/io/ | data files in, maps out (NIfTI, MATLAB) |
+| test/ | unit/, integration/ (run on every change) and validation/ (slow statistical checks) |
+| examples/, bench/ | one example per part; speed measurements |
+| cli/, MRImages/, matlab/ | the `equip` command; the image-file package; the MATLAB wrapper |
+
+## Running the tests
+
+| when | command |
+|---|---|
+| while working on a file or area | `julia -t auto --project=test test/runtests.jl unit` (about 5 min), or a file by name (`... runtests.jl crlb`), or `integration` |
+| before asking for a merge | `julia -t auto --project=. -e 'using Pkg; Pkg.test()'` (unit + integration, as CI runs them) |
+| when touching what they check | the command line: `julia --project=cli -e 'using Pkg; Pkg.test()'`; MRImages: `julia --project=MRImages -e 'using Pkg; Pkg.test()'`; the statistical checks: `julia -t auto --project=test test/runtests.jl validation` |
+
+The test environment builds EQUIP without its precompile step, so a change costs seconds to
+rebuild. CI runs on every push, on Julia 1.11 and the latest release.
+
+## The standards
+
+### 1. The physics, readable against the paper
+
+- **A model's equations live in its own `signal!`** (and `derived`), in the paper's notation, with
+  the citation (author, journal, year, equation or table) in the file's header. A reader should
+  not have to chase helper functions to see the physics.
+- **Physics shared by several models is written once**, named for what it is: the two-pool
+  Bloch–McConnell operators (magnetizationtransfer/blochmcconnell.jl), the saturation rate
+  W = π·ω1²·g (`saturationrate`), the tensor weights DTI and DKI share. Each model's own
+  sequence (the order of the operators, its approximations, its steady state) stays in its
+  `signal!`. QMTYarnykh's reads as the sequence:
+
+  ```julia
+  Wf = saturationrate(ω1, lorentzian, T2f, Δ)                # the free pool's direct saturation
+  Wm = saturationrate(ω1, lineshape, T2m, Δ)                 # the bound pool's
+  Em = _saturation(A, SMatrix{2,2}(Wf, 0, 0, Wm), r, tm[j])  # the MT pulse
+  C = _instantpulse(cos(α), one(α))                          # the excitation: the free pool only
+  z = _steadystate(Es * Em * Er * C)                         # one TR, played right to left
+  ```
+
+- **Units:** times in s, rates in 1/s, b-values in s/mm², diffusivities in mm²/s, flip angles in
+  degrees, MT offsets and B0 in Hz, RF amplitudes in µT; B1 relative (1 nominal). **Fractions as
+  fractions**, 0 to 1, never percent (MTR, PSR, MPF, volume fractions); percent only in printed
+  summaries.
+- **Names:** the *parameters* are the quantities in the signal equation (T1, PSR, M0, B1), fitted
+  or fixed; the *acquisition* is the protocol (TI, TE, flip angles), never "parameters". Values
+  by name are named tuples, `(B1 = 0.05,)`.
+
+### 2. Helper functions: physics and plumbing are different
+
+- **Physics** (above): no helper for one model's own equations; a shared one only when several
+  models compute the same physics and it makes them easier to read.
+- **Plumbing** (setup, checks, bookkeeping) is the opposite: a function longer than a screen that
+  does several jobs is split into named steps, so that the main function reads as an outline. For
+  example, the fit's setup, today 105 lines, would read:
+
+  ```julia
+  function _spec(model, roles, T, weights = nothing)
+      F, X = _rolenames(roles)                          # the free and the fixed, in model order
+      lower, upper = _bounds(roles, F, T)
+      starts, reciprocal = _starts(model, roles, F, lower, upper, T)
+      ...
+  end
+  ```
+
+- A helper earns its place by making the caller easier to read, not by saving two lines.
+
+### 3. Error checks: few, where they matter
+
+Check an input **once, where the user passes it in**, and only when, without the check,
+
+- the answer would be **silently wrong** (a parameter tied to a tie, a `:loglinear` start where
+  the signal is not positive, a per-image vector of the wrong length), or
+- the error would come from **deep inside, without saying what to fix** (a file's geometry, a
+  missing parameter value).
+
+Do not check what Julia already reports at the call: an unknown keyword, a wrong type (a
+`MethodError`), mismatched sizes (`DimensionMismatch`), a matrix that is not positive definite.
+Do not accept an option only to refuse it, and do not check the same input again further down.
+
+```julia
+# kept: without it, a tie to itself would loop
+v === n && throw(ArgumentError("`$n` cannot be tied to itself"))
+
+# to remove: ProtocolDesign takes `noise` only to refuse it; without the keyword, Julia already
+# says "unsupported keyword argument `noise`"
+noise === nothing || throw(_noise_refused("ProtocolDesign"))
+```
+
+A check is one line, `ok || throw(ArgumentError("what: why"))`, and its message names the input
+and the value. **Calculations on images** (MTR, MTsat and their corrections) do not throw for a
+bad voxel: they return NaN, as `oftype(result, NaN)` so that every voxel keeps one type, and
+otherwise rely on Julia's own promotion, broadcasting and errors:
+
+```julia
+function mtr(S::Real, Sref::Real)
+    M = 1 - S / Sref
+    return Sref > 0 && isfinite(M) ? M : oftype(M, NaN)
+end
+```
+
+### 4. Comments and docstrings
+
+- **The file's header** says what the file computes, gives the equations in the paper's notation
+  and the citations, and states the model's assumptions (src/models/magnetizationtransfer/mtr.jl
+  is the example to follow).
+- **A docstring** is for a user: what the function does, the arguments with their units, what
+  it returns, and one short example that runs. It does not repeat the header.
+- **A comment inside the code says why**, not what, and says it once. Explain a Julia idiom
+  (dispatch, a type parameter, a closure) where it is not obvious.
+- **Not in the code:** dates, history ("named X until ..."), timings and speed ratios, pointers
+  to benchmark scripts, what was tried and not adopted. A decision and its reasons go in
+  docs/design.md; the rest is deleted, since git keeps the history.
+- **The exception:** one line that warns against a known trap, where the next reader would
+  otherwise "simplify" the code back into the bug.
+
+### 5. Layout and types
+
+- Lines of at most 100 characters. A long signature or call: one keyword per line.
+- An `if` block rather than a long chain of `&&` and `||`; no nested `a ? b : c ? d : e`.
+- Named inner functions rather than long anonymous ones.
+- **Rely on Julia's type promotion**; no conversions (`Float64(x)`) unless a requirement makes
+  one necessary. The one standing requirement: a fit computes in the precision asked for
+  (Float32 or Float64), so the solver writes `T(...)` where a value enters it.
+
+### 6. Numerical code and packages
+
+- **Established packages first.** EQUIP has its own numerical code only where a package was
+  measured and ours is meaningfully faster or does what the package cannot (dual numbers, no
+  allocation, accuracy); each such file says which package was measured and where
+  (docs/architecture.md, "Hand-written numerical tools").
+- Before adding a package: its license (EQUIP is MIT: no GPL) and its speed in a fit.
+- Dot products as `inner(a, b)` (EQUIP's, src/numerics/inner.jl), not `⋅` or `dot`: the latter
+  is slower on dual numbers. Quadratic forms as `g' * D * g`.
+- The fitted paths do not allocate (`fit!`, `signal!`, the crlb kernel): the tests check it.
+
+### 7. Tests
+
+- **A bug fixed gets a regression test** that fails without the fix, saying what it guards.
+- **Check against something independent** of the code: an analytic form or a limit, a published
+  value, central differences, an invariance, another package's result. A number the code itself
+  produced is a regression value, not a check: say so where it is used.
+- One configuration per behavior: one representative model and precision, unless others take a
+  different code path. Read the area's tests first and extend a test set rather than start a
+  parallel one.
+- A new built-in model goes in test/setup.jl's `CASES` (true values for every parameter): that
+  gives it the noise-free fits in both precisions and the allocation and inference checks.
+- Allocation checks are measured inside a function (`fitallocs` in test/setup.jl, or a local
+  `allocs(...) = @allocated ...`). No timing assertions: speed is measured in bench/.
+- Error messages: one test per error path, matching the name or value the message is about, not
+  its wording.
+
+## Working on a change
+
+- **The smallest change that serves the goal.** No new framework or option until the same need
+  has come up twice. Discuss a larger piece, and why a method or data structure is chosen,
+  before writing it.
+- **New features are frozen** until the flagship models are validated (docs/validation.md);
+  trimming is welcome.
+- **Branches:** work on a branch of its own; the owner merges into `main`. A prototype stays on
+  its branch until it is accepted.
+- **A refactor changes no result:** compare the starts and fits of every model in both
+  precisions before and after, and measure the speed before and after (bench/speed.jl).
+- **A model that passes a validation stage:** update its row in docs/validation.md.
+
+## Where to write things down
+
+Each thing is said in one place; the others point to it.
+
+| for | where |
+|---|---|
+| users: what EQUIP does, how to use it | README.md (the front page), docs/guide.md |
+| users and reviewers: how far each model is validated | docs/validation.md |
+| contributors: the standards, testing | this page |
+| contributors: the code's structure | docs/architecture.md |
+| why things are as they are: decisions, measurements, the roadmap | docs/design.md (its index at the top) |
+| where the work stands, next steps, open questions | docs/status.md |
+| what was merged when | docs/history.md |
