@@ -685,13 +685,13 @@ end
     @test occursin("1 to 5; got 6", msg(() -> mtr(S; reference = 6)))
 end
 
-@testset "mtrb1: MTR's B1 corrections, Yarnykh's analytical and Ropele's regression" begin
+@testset "b1correctedmtr: MTR's B1 corrections, Yarnykh's analytical and Ropele's regression" begin
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
     # Yarnykh's (Proc ISMRM 2009): his example's bound-pool rate, ω1rms/2π = 167.1 Hz at 2 kHz and
     # T2B = 11 µs, 35.85 s⁻¹ in the paper, from EQUIP's super-Lorentzian (the W of the correction)
     @test π * (2π * 167.1)^2 * superlorentzian(11e-6, 2000.0) ≈ 35.85 rtol = 1e-3
     yacq = (offset = 2e3, B1e = 2π * 167.1 / EQUIP._GAMMA_H, tm = 0.019, TR = 0.043, FA = 10)
-    @test mtrb1(0.45, 1.0; method = :yarnykh, yacq...) == 0.45           # nominal B1: unchanged
+    @test b1correctedmtr(0.45, 1.0; method = :yarnykh, yacq...) == 0.45           # nominal B1: unchanged
     # against MTR from the pulsed-MT models on his protocol (an MT image and an MT-off reference),
     # white matter, B1 from 0.8 to 1.2: uncorrected −11% to +6%; corrected within 0.2% (measured
     # 0.1% with QMTYarnykh; QMTMAMT, whose free pool sees the MT pulse near resonance, 2.0%, and grey
@@ -700,7 +700,7 @@ end
     θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1obs = 1.1, B0 = 0.0))
     cs = [0.8, 0.9, 1.0, 1.1, 1.2]
     M = [mtr(signal(m, merge(θ, (B1 = c,))); reference = 2)[1] for c in cs]
-    Mc = mtrb1(M, cs; method = :yarnykh, yacq...)
+    Mc = b1correctedmtr(M, cs; method = :yarnykh, yacq...)
     @test maximum(abs.(M ./ M[3] .- 1)) > 0.05
     @test maximum(abs.(Mc ./ Mc[3] .- 1)) < 0.002
     # Ropele's (Magn Reson Med 2005): the slope regressed in the mask, MTR − slope·(B1 − 1). Maps whose
@@ -711,17 +711,17 @@ end
     tissue = 0.45 .+ 0.02 .* randn(rng, 40, 50)
     Mr = tissue .+ 0.3 .* (b1 .- 1)
     wm = trues(40, 50); wm[1:5, :] .= false
-    Mrc = mtrb1(Mr, b1; method = :ropele, mask = wm)
+    Mrc = b1correctedmtr(Mr, b1; method = :ropele, mask = wm)
     s(y) = (x = vec(b1[wm]) .- 1; sum((x .- mean(x)) .* (vec(y[wm]) .- mean(y[wm]))) / sum(abs2, x .- mean(x)))
     @test s(Mr) ≈ 0.3 atol = 0.01                       # the regression's own sampling error, 0.003
     @test abs(s(Mrc)) < 1e-12
-    @test Mrc == mtrb1(Mr, b1; method = :ropele, slope = s(Mr))          # a slope given: the same
-    @test isnan(mtrb1(NaN, 1.1; method = :ropele, slope = 0.3)) && isnan(mtrb1(0.4, -1.0; method = :yarnykh, yacq...))
+    @test Mrc == b1correctedmtr(Mr, b1; method = :ropele, slope = s(Mr))          # a slope given: the same
+    @test isnan(b1correctedmtr(NaN, 1.1; method = :ropele, slope = 0.3)) && isnan(b1correctedmtr(0.4, -1.0; method = :yarnykh, yacq...))
     # the error paths
-    @test occursin(":yarnykh", msg(() -> mtrb1(M, cs; method = :helms)))
-    @test occursin("B1e (µT)", msg(() -> mtrb1(M, cs; method = :yarnykh, offset = 2e3)))
-    @test occursin("give `mask`", msg(() -> mtrb1(Mr, b1; method = :ropele)))
-    @test occursin("two B1 values", msg(() -> mtrb1(Mr, ones(40, 50); method = :ropele, mask = wm)))
+    @test occursin(":yarnykh", msg(() -> b1correctedmtr(M, cs; method = :helms)))
+    @test occursin("B1e (µT)", msg(() -> b1correctedmtr(M, cs; method = :yarnykh, offset = 2e3)))
+    @test occursin("give `mask`", msg(() -> b1correctedmtr(Mr, b1; method = :ropele)))
+    @test occursin("two B1 values", msg(() -> b1correctedmtr(Mr, ones(40, 50); method = :ropele, mask = wm)))
 end
 
 @testset "mtsat: MT saturation from three FLASH images (Helms 2008), B1 by Helms' pipeline" begin
@@ -744,7 +744,7 @@ end
     # protocol (Weiskopf et al. 2013: PDw and MTw 6°, TR 23.7 ms; T1w 20°, 18.7 ms; a 4-ms Gaussian
     # MT pulse of 220° at 2 kHz), white matter, B1 from 0.8 to 1.2: MTsat at the nominal angles moves
     # 12% (+12.7% to −12.1% measured), corrected with C = 0.4 within 2% (−0.6% to +1.5%); and the C
-    # EQUIP's model gives for the protocol, mtsatC, as Helms 2021 measured in vivo (0.402 ± 0.023
+    # EQUIP's model gives for the protocol, mtsatcalibration, as Helms 2021 measured in vivo (0.402 ± 0.023
     # in white matter; 0.383 here)
     m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtflip = [0, 0, 220], ts = 0.5e-3,
                    TR = [0.0237, 0.0187, 0.0237], FA = [6, 20, 6])
@@ -757,7 +757,7 @@ end
     end
     @test maximum(abs.(raw ./ raw[3] .- 1)) > 0.1
     @test maximum(abs.(cor ./ cor[3] .- 1)) < 0.02
-    @test mtsatC(m, θ) ≈ 0.40 atol = 0.03
+    @test mtsatcalibration(m, θ) ≈ 0.40 atol = 0.03
     # images: voxel by voxel as for numbers, NaN where there is no answer (an image 0, negative or
     # not finite, B1 not positive) and outside the mask; Float32 stays Float32
     mt, pd, t1 = [500.0 0.0; 480.0 470.0], [600.0 600.0; -1.0 590.0], [400.0 400.0; 390.0 Inf]
@@ -767,13 +767,13 @@ end
     @test all(isnan, mtsat(mt, pd, t1; FA, TR, mask = [0 1; 1 1]).MTsat[1, 1])
     @test mtsat(500.0f0, 600.0f0, 400.0f0; FA, TR).MTsat isa Float32
     # the error paths: C needs B1, and B1 needs C (the constant depends on the MT pulse); FA and TR
-    # by image; mtsatC's acquisition
+    # by image; mtsatcalibration's acquisition
     @test occursin("give `B1`", msg(() -> mtsat(500.0, 600.0, 400.0; FA, TR, C = 0.4)))
     @test occursin("0.4 for the MPM", msg(() -> mtsat(500.0, 600.0, 400.0; FA, TR, B1 = 1.1)))
     @test occursin("`FA` by image", msg(() -> mtsat(500.0, 600.0, 400.0; FA = (MT = 6, PD = 6), TR)))
     @test_throws DimensionMismatch mtsat(mt, pd, t1; FA, TR, mask = trues(3, 2))
-    @test occursin("pulsed-MT SPGR model", msg(() -> mtsatC(T1MFA(FA = [6, 20], TR = 0.02), (M0 = 1.0, T1 = 1.0, B1 = 1.0))))
-    @test occursin("must be off", msg(() -> mtsatC(m, θ; images = (PD = 3, T1 = 2, MT = 1))))
+    @test occursin("pulsed-MT SPGR model", msg(() -> mtsatcalibration(T1MFA(FA = [6, 20], TR = 0.02), (M0 = 1.0, T1 = 1.0, B1 = 1.0))))
+    @test occursin("must be off", msg(() -> mtsatcalibration(m, θ; images = (PD = 3, T1 = 2, MT = 1))))
 end
 
 @testset "signal needs every value; defaults(m) are merged in explicitly" begin

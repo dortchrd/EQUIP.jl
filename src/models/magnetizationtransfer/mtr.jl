@@ -109,9 +109,9 @@ end
 #              slope depends strongly on the coil)
 
 """
-    mtrb1(MTR, B1; method = :yarnykh, offset, B1e, tm, TR, FA, kmf = 30, T2m = 11e-6, R1 = 1)
-    mtrb1(MTR, B1; method = :ropele, mask)
-    mtrb1(MTR, B1; method = :ropele, slope)
+    b1correctedmtr(MTR, B1; method = :yarnykh, offset, B1e, tm, TR, FA, kmf = 30, T2m = 11e-6, R1 = 1)
+    b1correctedmtr(MTR, B1; method = :ropele, mask)
+    b1correctedmtr(MTR, B1; method = :ropele, slope)
 
 MTR corrected for B1 (`B1`, the actual flip angle over the nominal; a number or a map), `MTR` a
 fraction as `mtr` gives it, a number or a map. `method`:
@@ -129,14 +129,14 @@ fraction as `mtr` gives it, a number or a map. `method`:
 
 ```julia
 M = mtr(mt, ref)
-Mc = mtrb1(M, b1map; method = :yarnykh, offset = 2e3, B1e = 3.92, tm = 0.019, TR = 0.043, FA = 10)
-Mc = mtrb1(M, b1map; method = :ropele, mask = whitematter)
+Mc = b1correctedmtr(M, b1map; method = :yarnykh, offset = 2e3, B1e = 3.92, tm = 0.019, TR = 0.043, FA = 10)
+Mc = b1correctedmtr(M, b1map; method = :ropele, mask = whitematter)
 ```
 """
-function mtrb1(MTR, B1; method = nothing, kw...)
+function b1correctedmtr(MTR, B1; method = nothing, kw...)
     method === :yarnykh && return _mtryarnykh(MTR, B1; kw...)
     method === :ropele && return _mtrropele(MTR, B1; kw...)
-    throw(ArgumentError("mtrb1: `method = :yarnykh` (Yarnykh 2009: analytical, from the MT image's acquisition) or " *
+    throw(ArgumentError("b1correctedmtr: `method = :yarnykh` (Yarnykh 2009: analytical, from the MT image's acquisition) or " *
                         "`method = :ropele` (Ropele et al. 2005: the slope from the data, in a mask); got $(repr(method))"))
 end
 
@@ -144,7 +144,7 @@ function _mtryarnykh(MTR, B1; offset = nothing, B1e = nothing, tm = nothing, TR 
                      kmf = 30.0, T2m = 11e-6, R1 = 1.0)
     acq = (; offset, B1e, tm, TR, FA)
     all(x -> x isa Real && isfinite(x), acq) ||
-        throw(ArgumentError("mtrb1(...; method = :yarnykh): give the MT image's acquisition, each a number: offset (Hz), " *
+        throw(ArgumentError("b1correctedmtr(...; method = :yarnykh): give the MT image's acquisition, each a number: offset (Hz), " *
                             "B1e (µT), tm (s), TR (s), FA (degrees); got $(acq)"))
     ω1 = _GAMMA_H * B1e                                     # the MT pulse's power-equivalent amplitude (rad/s)
     W = π * ω1^2 * superlorentzian(T2m, offset)             # the bound pool's saturation rate at nominal B1
@@ -166,19 +166,19 @@ end
 
 function _mtrropele(MTR, B1; mask = nothing, slope = nothing)
     if slope === nothing
-        mask === nothing && throw(ArgumentError("mtrb1(...; method = :ropele): give `mask` (white matter: MTR's slope " *
+        mask === nothing && throw(ArgumentError("b1correctedmtr(...; method = :ropele): give `mask` (white matter: MTR's slope " *
                                                 "against B1 regressed there, Ropele et al. 2005) or a `slope`"))
         size(mask) == size(MTR) == size(B1) ||
-            throw(DimensionMismatch("mtrb1: the mask, MTR and B1 have sizes $(size(mask)), $(size(MTR)), $(size(B1))"))
+            throw(DimensionMismatch("b1correctedmtr: the mask, MTR and B1 have sizes $(size(mask)), $(size(MTR)), $(size(B1))"))
         keep = [!iszero(mask[i]) && isfinite(MTR[i]) && isfinite(B1[i]) && B1[i] > 0 for i in eachindex(MTR)]
         x, y = Float64.(B1[keep]) .- 1, Float64.(MTR[keep])
         xm, ym = sum(x) / max(length(x), 1), sum(y) / max(length(y), 1)
         sxx = sum(abs2, x .- xm)
-        sxx > 0 || throw(ArgumentError("mtrb1(...; method = :ropele): the mask needs voxels with at least two B1 values " *
+        sxx > 0 || throw(ArgumentError("b1correctedmtr(...; method = :ropele): the mask needs voxels with at least two B1 values " *
                                        "(found $(length(x)) voxels)"))
         slope = sum((x .- xm) .* (y .- ym)) / sxx
     end
-    slope isa Real && isfinite(slope) || throw(ArgumentError("mtrb1: `slope` is a number, got $(repr(slope))"))
+    slope isa Real && isfinite(slope) || throw(ArgumentError("b1correctedmtr: `slope` is a number, got $(repr(slope))"))
     corr(m, b) = (mf = float(m); (isfinite(mf) && isfinite(b) && b > 0) ? mf - oftype(mf, slope) * (oftype(mf, b) - 1) : oftype(mf, NaN))
     return MTR isa Real && B1 isa Real ? corr(MTR, B1) : corr.(MTR, B1)
 end

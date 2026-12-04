@@ -593,13 +593,13 @@ e.sensitivity.PSR, e.sensitivity.B1               # ∂MTR/∂PSR, ∂MTR/∂B1:
 
 **MTR's B1 correction.** MTR moves with B1 through the MT pulse's power (the bound pool's
 saturation rate goes as B1²) and the readout's flip angle: about −11% to +6% over B1 0.8–1.2 in
-white matter (a 19-ms pulse at 2 kHz). `mtrb1` corrects a map with a B1 map (the actual flip
+white matter (a 19-ms pulse at 2 kHz). `b1correctedmtr` corrects a map with a B1 map (the actual flip
 angle over the nominal), by one of two published methods:
 
 ```julia
 M = mtr(mt, ref)
-Mc = mtrb1(M, b1map; method = :yarnykh, offset = 2e3, B1e = 3.92, tm = 0.019, TR = 0.043, FA = 10)
-Mc = mtrb1(M, b1map; method = :ropele, mask = whitematter)      # or a `slope` you give
+Mc = b1correctedmtr(M, b1map; method = :yarnykh, offset = 2e3, B1e = 3.92, tm = 0.019, TR = 0.043, FA = 10)
+Mc = b1correctedmtr(M, b1map; method = :ropele, mask = whitematter)      # or a `slope` you give
 ```
 
 - `:yarnykh` (Yarnykh, Proc ISMRM 2009): analytical, from the pulsed-MT SPGR equations and the
@@ -638,7 +638,7 @@ required:
 
 - **0.4** for the MPM protocol's MT pulse (220°, 4 ms Gaussian, 2 kHz, 3T; Weiskopf et al. 2013,
   and measured in vivo by Helms 2021: 0.402 in white matter, 0.385 in grey);
-- **for another MT pulse**, its own C, from EQUIP's qMT models: `mtsatC(m, θ)`, the C that makes
+- **for another MT pulse**, its own C, from EQUIP's qMT models: `mtsatcalibration(m, θ)`, the C that makes
   the corrected MTsat of the model's images least dependent on B1. For the MPM protocol it gives
   0.383 (white matter) and 0.378 (grey), against Helms' 0.40 in vivo.
 
@@ -646,7 +646,7 @@ required:
 m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtflip = [0, 0, 220],
                ts = 0.5e-3, TR = [0.0237, 0.0187, 0.0237], FA = [6, 20, 6])   # PDw, T1w, MTw
 θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, R1obs = 1.1))       # white matter
-C = mtsatC(m, θ)                                                              # 0.383
+C = mtsatcalibration(m, θ)                                                              # 0.383
 ```
 
 With C = 0.4, MTsat from the models' images moves −0.6% to +1.5% over B1 0.8–1.2 (white matter;
@@ -654,6 +654,13 @@ grey −0.8% to +1.8%), where uncorrected it moves ±12%. R1 and A are returned 
 (R1·B1², A/B1). Not as qMRLab and the Spinal Cord Toolbox compute it: they correct R1 and A for
 B1 but keep the MT image's nominal angle before the same correction, which leaves 5–6% at
 B1 = 1.2 (the hMRI toolbox's Helms pipeline is this one).
+
+**A protocol of your own**: `design(f, lower, upper)` searches any objective, as for MTR.
+examples/mtsat_design.jl searches the MT pulse's offset and flip angle, the TRs and the flip
+angles for MTsat's CNR per √(scan time) between two tissues, at the MPM protocol's MT power, each
+candidate with its own C from `mtsatcalibration` and the corrected MTsat's leftover B1 dependence
+counted with the noise: +16% over the MPM protocol with offsets from 2 kHz (+14% by QMTMAMT, the
+two-pool Bloch equations), +25% with offsets from 1 kHz (illustrative tissues).
 
 **Its errors, from the images**, as MTR's: a pulsed-MT model whose acquisition holds the three
 images (the MT pulse off in the first two) and `propagate`:

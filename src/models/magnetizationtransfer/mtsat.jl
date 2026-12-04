@@ -26,7 +26,7 @@
 #
 # C = 0.4 for the MPM protocol's MT pulse (220°, 4 ms Gaussian, 2 kHz, 3T: Weiskopf et al.,
 # Front Neurosci 2013; Helms 2021 measured 0.402 in white matter, 0.385 in grey). Another MT
-# pulse needs its own C: `mtsatC` computes it from EQUIP's qMT models (0.38-0.39 for the MPM
+# pulse needs its own C: `mtsatcalibration` computes it from EQUIP's qMT models (0.38-0.39 for the MPM
 # protocol, design.md item 5). R1 and A themselves are returned B1-corrected, R1·fT² and A/fT.
 #
 # Not as qMRLab's `MTSAT_exec` and the Spinal Cord Toolbox's `compute_mtsat` do it: they correct R1
@@ -49,7 +49,7 @@ percent units), the longitudinal relaxation rate `R1` (1/s) and the signal ampli
 With a B1 map (`B1`, the actual flip angle over the nominal), MTsat is computed at the nominal
 flip angles and corrected for B1's residual effect by MTsat·(1 − C)/(1 − C·B1) (Helms, Weiskopf
 & Lutti 2021), so `C` is then required: 0.4 for the MPM protocol's MT pulse (220°, 4 ms, 2 kHz at
-3T; Weiskopf et al. 2013), or computed for your protocol by [`mtsatC`](@ref). R1 and A are
+3T; Weiskopf et al. 2013), or computed for your protocol by [`mtsatcalibration`](@ref). R1 and A are
 corrected for B1 (R1·B1², A/B1).
 
 `NaN` where there is no answer (an image that is 0, negative or not finite, a B1 that is not
@@ -68,7 +68,7 @@ function mtsat(Smt, Spd, St1; FA, TR, B1 = nothing, C = nothing, mask = nothing)
     else
         C isa Real && isfinite(C) || throw(ArgumentError("mtsat: with a B1 map, give `C`, the residual B1 " *
             "correction's constant (Helms et al. 2021): 0.4 for the MPM protocol's MT pulse (220°, 4 ms, 2 kHz; " *
-            "Weiskopf et al. 2013), or computed for your protocol by `mtsatC(m, θ)`; got $(repr(C))"))
+            "Weiskopf et al. 2013), or computed for your protocol by `mtsatcalibration(m, θ)`; got $(repr(C))"))
     end
     b1, c = B1 === nothing ? true : B1, C === nothing ? false : C
     if Smt isa Real && Spd isa Real && St1 isa Real && b1 isa Real
@@ -112,7 +112,7 @@ end
 end
 
 """
-    mtsatC(m, θ; images = (PD = 1, T1 = 2, MT = 3), B1 = 0.8:0.1:1.2) -> C
+    mtsatcalibration(m, θ; images = (PD = 1, T1 = 2, MT = 3), B1 = 0.8:0.1:1.2) -> C
 
 The constant `C` of MTsat's residual B1 correction, MTsat·(1 − C)/(1 − C·B1) (Helms, Weiskopf &
 Lutti 2021), for your protocol and a tissue, from EQUIP's qMT models: the C that makes the
@@ -127,17 +127,17 @@ measured 0.40 in vivo.
 m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtflip = [0, 0, 220],
                ts = 0.5e-3, TR = [0.0237, 0.0187, 0.0237], FA = [6, 20, 6])
 θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, R1obs = 1.1))     # white matter
-C = mtsatC(m, θ)
+C = mtsatcalibration(m, θ)
 mtsat(mt, pd, t1; FA = (MT = 6, PD = 6, T1 = 20), TR = (MT = 0.0237, PD = 0.0237, T1 = 0.0187), B1 = b1map, C)
 ```
 """
-function mtsatC(m::MRIModel, θ; images = (PD = 1, T1 = 2, MT = 3), B1 = 0.8:0.1:1.2)
+function mtsatcalibration(m::MRIModel, θ; images = (PD = 1, T1 = 2, MT = 3), B1 = 0.8:0.1:1.2)
     hasproperty(m, :FA) && hasproperty(m, :TR) && hasproperty(m, :B1e) ||
-        throw(ArgumentError("mtsatC: `m` is a pulsed-MT SPGR model (QMTYarnykh, QMTSledPike, QMTMAMT), got $(nameof(typeof(m)))"))
+        throw(ArgumentError("mtsatcalibration: `m` is a pulsed-MT SPGR model (QMTYarnykh, QMTSledPike, QMTMAMT), got $(nameof(typeof(m)))"))
     images isa NamedTuple && all(k -> haskey(images, k) && images[k] in eachindex(m.FA), (:PD, :T1, :MT)) ||
-        throw(ArgumentError("mtsatC: `images = (PD = ..., T1 = ..., MT = ...)`, indices of m's images; got $(repr(images))"))
+        throw(ArgumentError("mtsatcalibration: `images = (PD = ..., T1 = ..., MT = ...)`, indices of m's images; got $(repr(images))"))
     iszero(m.B1e[images.PD]) && iszero(m.B1e[images.T1]) && m.B1e[images.MT] > 0 ||
-        throw(ArgumentError("mtsatC: the MT pulse must be off in the PD- and T1-weighted images and on in the MT-weighted one " *
+        throw(ArgumentError("mtsatcalibration: the MT pulse must be off in the PD- and T1-weighted images and on in the MT-weighted one " *
                             "(B1e = $(m.B1e[images.PD]), $(m.B1e[images.T1]), $(m.B1e[images.MT]))"))
     fa = (MT = m.FA[images.MT], PD = m.FA[images.PD], T1 = m.FA[images.T1])
     tr = (MT = m.TR[images.MT], PD = m.TR[images.PD], T1 = m.TR[images.T1])
