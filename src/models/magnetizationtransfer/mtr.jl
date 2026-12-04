@@ -110,8 +110,8 @@ end
 # Yarnykh's correction: W once, then voxel by voxel in the precision of MTR and B1
 function _mtryarnykh(MTR, B1; offset, B1e, tm, TR, FA, kmf = 30.0, T2m = 11e-6, R1 = 1.0)
     all(isfinite, (offset, B1e, tm, TR)) && offset != 0 && B1e >= 0 && tm > 0 && TR > 0 && 0 < FA < 90 ||
-        throw(ArgumentError("b1correctedmtr(...; method = :yarnykh): the MT image's acquisition, offset ≠ 0 (Hz), B1e ≥ 0 (µT), " *
-                            "tm > 0 (s), TR > 0 (s), 0 < FA < 90 (degrees); got $((; offset, B1e, tm, TR, FA))"))
+        throw(ArgumentError("b1correctedmtr(...; method = :yarnykh): the MT image's acquisition, offset ≠ 0 (Hz), " *
+                            "B1e ≥ 0 (µT), tm > 0 (s), TR > 0 (s), 0 < FA < 90 (degrees); got $((; offset, B1e, tm, TR, FA))"))
     W = π * (_GAMMA_H * B1e)^2 * superlorentzian(T2m, offset)
     function corrected(M, b)
         m, c = promote(float(M), float(b))

@@ -33,8 +33,8 @@ MT saturation (Helms et al. 2008) from an MT-, a PD- and a T1-weighted FLASH ima
 flip angles: a named tuple of MTsat (a fraction), the apparent R1 (1/s) and the amplitude A. `FA`
 (degrees) and `TR` (s) by image, `FA = (MT = 6, PD = 6, T1 = 21)`. Numbers, arrays, `mask` and
 precision as for [`mtr`](@ref); `NaN` where an image is 0, negative or not finite, or the images
-leave R1 or A undetermined. The PD- and T1-weighted images need different FA²/TR. With a B1 map: MTsat by [`b1correctedmtsat`](@ref), R1 and A
-as `R1 .* B1.^2` and `A ./ B1`.
+leave R1 or A undetermined. The PD- and T1-weighted images need different FA²/TR. With a B1 map:
+MTsat by [`b1correctedmtsat`](@ref), R1 and A as `R1 .* B1.^2` and `A ./ B1`.
 
 ```julia
 r = mtsat(mt, pd, t1; FA = (MT = 6, PD = 6, T1 = 21), TR = (MT = 0.025, PD = 0.025, T1 = 0.011), mask = brain)
@@ -73,10 +73,10 @@ end
     b1correctedmtsat(MTsat, B1; C)
 
 MTsat at the nominal flip angles (from `mtsat`) corrected for B1, the actual flip angle over the
-nominal: MTsat·(1 − C)/(1 − C·B1) (Helms et al. 2021). `C` depends on the MT pulse: 0.4 for the
-MPM protocol's (220°, 4 ms Gaussian, 2 kHz at 3T; Weiskopf et al. 2013); for another,
-[`mtsatcalibration`](@ref); from 0 to 1. Numbers or maps, in the precision of MTsat and B1; `NaN`
-where MTsat or B1 is not finite, B1 is not positive, or 1 − C·B1 is not.
+nominal: MTsat·(1 − C)/(1 − C·B1) (Helms et al. 2021). `C`, from 0 to 1, depends on the MT
+pulse: 0.4 for the MPM protocol's (220°, 4 ms Gaussian, 2 kHz at 3T; Weiskopf et al. 2013); for
+another, [`mtsatcalibration`](@ref). Numbers or maps, in the precision of MTsat and B1; `NaN` where
+MTsat or B1 is not finite, B1 is not positive, or 1 − C·B1 is not.
 
 ```julia
 M = b1correctedmtsat(r.MTsat, b1map; C = 0.4)
@@ -97,10 +97,10 @@ b1correctedmtsat(MTsat::AbstractArray{<:Real}, B1::Union{Real,AbstractArray{<:Re
 The constant `C` of [`b1correctedmtsat`](@ref) for a protocol and a tissue, from EQUIP's qMT
 models: the C that makes the corrected MTsat of the model's noise-free images least dependent on
 B1 over the values `B1`, by least squares on δ(b)·(1 − C) − δ(1)·(1 − C·b), linear in C (the
-corrected MTsat's deviation from δ(1), weighted by 1 − C·b). `m` is a pulsed-MT SPGR model (`QMTYarnykh`,
-`QMTSledPike`, `QMTMAMT`) whose acquisition holds the three images, the MT pulse off in the PD- and
-T1-weighted ones (`images` says which is which); `θ` the tissue, every parameter. For the MPM
-protocol, 0.38-0.39 in white and grey matter (Helms 2021 measured 0.40 in vivo).
+corrected MTsat's deviation from δ(1), weighted by 1 − C·b). `m` is a pulsed-MT SPGR model
+(`QMTYarnykh`, `QMTSledPike`, `QMTMAMT`) whose acquisition holds the three images, the MT pulse off
+in the PD- and T1-weighted ones (`images` says which is which); `θ` the tissue, every parameter.
+For the MPM protocol, 0.38-0.39 in white and grey matter (Helms 2021 measured 0.40 in vivo).
 
 ```julia
 m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtflip = [0, 0, 220],
