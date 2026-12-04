@@ -7,6 +7,77 @@ measurements, the roadmap by item number, and what was tried and not adopted:
 each tier built: [history.md](history.md) (this page's own earlier sections, moved there on
 2026-12-04, at its end).
 
+## The audit: the plan proposed (2026-12-04), awaiting the owner's approval
+
+The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
+of named operators); the density is around it. src/ has 15,659 lines (7,245 of code), 261
+`throw` checks, ~140 lines quoting timings, 64 dated comments, 29 pointers into bench/, 133 lines
+over 110 characters, 164 exports; bench/ 91 scripts; design.md 10,767 lines. Examples: keywords
+taken only to be refused (`ProtocolDesign`'s `noise`, `averaging`, `vary`, `uncertain`;
+`_noise_refused`); errors written to teach (errors/derivatives.jl, the `fit`, `fits`, `starts`
+keywords); the same check in two or three places (no free parameters, lower above upper, `snr`
+or `σ`); `Free`, `Fixed` and `BestOf` converting to Float64; `_spec` (fit/setup.jl, 105 lines,
+six jobs) and `ProtocolDesign` (80); `mamtsegments`; two Chebyshev implementations. The `T(...)`
+conversions in the solver stay: they keep a Float32 fit in Float32.
+
+The owner's question behind it (2026-12-04): a path toward sharing EQUIP and starting model
+validation. The finding that matters most: no model has passed validation.md's stage 2 (no
+comparison with reference software run), while the work since 2026-11-28 went into more qMT
+variants; the repository is already public (MIT). So the cleanup is bounded to what testers touch
+and to the model files the owner reviews against the papers, and validation starts in parallel.
+
+**A. On `audit-cleanup`, in order.** Every code change checked as CLAUDE.md says for refactoring
+(starts and fits of every model in both precisions, bench/speed.jl before and after; the suite's
+allocation and inference checks); the hot paths (`signal!`, `levmar`, `_crlb!`) get layout and
+names only, unless a change is measured.
+1. CLAUDE.md's rules (docs only). A check stays where without it the result is silently wrong
+   (ties, `:loglinear` at a bound, per-image lengths) or the error comes from deep inside with no
+   clue what to fix (files, geometry); it goes where Julia's own error says the same (an unknown
+   keyword, a broadcast's `DimensionMismatch`, `PosDefException`, a `MethodError` at the call) or
+   where it only teaches. Comments carry no dates, timings or bench pointers (git keeps them; a
+   decision without its design.md entry gets one, else the comment is deleted, not moved). Lines
+   of at most 100 characters, one keyword per line; a setup function doing several jobs split
+   into named steps.
+2. The interface, before any polish: about 40 exports, the rest `public`; the keywords that only
+   refuse removed; QMTMAMT's Tsit5 path out of EQUIP into a validation script (it is one of
+   validation.md's stage-2 references for qMT: moved, not dropped); `mamtsegments` and `tuning`,
+   the owner's call; the exported names' docstrings (signature, units, an example that runs).
+3. The model files to mtr.jl's standard: MT, then diffusion, then relaxometry. Comment-only
+   commits checked by diffing the code with the comments stripped.
+4. Checks and conversions at the user's boundary (sim/noise.jl, fit/setup.jl, design/design.jl,
+   errors/scenario.jl and derivatives.jl) under rule 1; `_spec` and `ProtocolDesign` split.
+5. Ready to install: from a clean depot on Julia 1.11 and 1.12 (the README's `] dev url`, with
+   MRImages a `[sources]` path, not yet tried that way); the precompile workload with the lab's
+   pulsed-MT protocol; `using EQUIP`'s load time and each dependency's share (Optim: only the
+   design's Nelder–Mead polish); bench/'s dated records to `experiments`; a CHANGELOG.md; tag
+   v0.4.0.
+
+Deferred until validation is under way: the internals of crlb, derivatives and search; one
+Chebyshev implementation (the Rician fits' hot path, so with its benchmark); design.md frozen as
+an archive, its index kept.
+
+**B. Validation, from now, in parallel** (validation.md's stages; it needs only A2's interface).
+The flagship families, one per area and the lab's own: `QMTSIR`; pulsed qMT on the lab's
+11-image protocol with `T1MFA` (its R1); `T1IR`; `DTI` and `DKI`.
+1. Stage 2 on simulated data against reference software: DIPY (Python, can run in a cloud
+   session); qMRLab and the lab's MATLAB (`qmt_sirfse`, `qmt_spgr`, `vfa_t1`,
+   `inversion_recovery`: MATLAB on the owner's computer, the data and the comparison made here).
+2. Stage 3 on the lab's data for the flagships.
+3. EQUIP's own claim: crlb's predicted SD against the SD of repeated scans (a phantom scanned
+   5–10 times with the SIR or pulsed-MT protocol, at the measured SNR).
+
+**C. Sharing, in gates.** Gate 1, the lab (after A5): lab members install v0.4.0 and fit their
+own data (stage 3), issues on GitHub. Gate 2, invited testers (the flagships past stage 2, one
+past stage 3): the README gives each model's stage and its known limits. Gate 3, public:
+MRImages registered first, then EQUIP (the General registry needs every dependency registered; a
+path source will not do); a Zenodo DOI; a JOSS paper and/or an MRM paper (B3). No new models or
+options until gate 2.
+
+The earlier 9-step plan (this session, before the owner's MTR and MTsat cleanup), mapped: its
+CLAUDE.md rules (A1), validation-only options (A2), API (A2; its layering rule is already EQUIP.jl's
+include order, nothing to add), comments (A3; its docs/internals.md dropped: deleted, not
+moved), docstrings (A2), dependencies (A5), bench (A5), docs (deferred), release (A5, C).
+
 ## Handoff: the audit session (2026-12-04)
 
 **What it is for.** The owner's plan once the last two MT items were done (MTsat with its B1
@@ -94,7 +165,9 @@ owner's computer is still blocked (no Remote Control folder).
 
 | branch | what it is |
 |---|---|
-| `main` | **Start a session here.** Everything; the last merges on 2026-12-04 (`mamt-check`, `mtr-native` and `saturationrate`, one fast-forward; Pkg.test 3810, `agreement` 16, CI passed at a8762b6). Every merge, with its checks: history.md |
+| `audit-cleanup` | **Start a session here.** The audit's work (made from `main` at b5dcfd6, 2026-12-04; the plan: "The audit", above); merged into `main` phase by phase, when the owner says |
+| `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
+| `main` | Everything merged; the last merges on 2026-12-04 (`mamt-check`, `mtr-native` and `saturationrate`, one fast-forward; Pkg.test 3810, `agreement` 16, CI passed at a8762b6). Every merge, with its checks: history.md |
 | `tables-packages-2` | its benchmark and records copied into `main` (2026-12-04: bench/tables_packages_fits.jl, design.md item 30, this page); nothing else on it; to delete |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
