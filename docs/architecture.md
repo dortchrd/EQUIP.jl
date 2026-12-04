@@ -163,10 +163,10 @@ share one acquisition constructor (`_pulsedspgr`) and take Henkelman's parameter
 (`parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`). MTR and MTsat are calculations,
 not models: `mtr(S, Sref)`, `mtr(y; reference)` and MTR's B1 corrections `b1correctedmtr` (Yarnykh's
 analytical, Ropele's regression) in magnetizationtransfer/mtr.jl (the fuller MTR archived in
-`experiments`); `mtsat` (Helms' closed forms at the nominal flip angles, in mtr's conventions:
-numbers or broadcast arrays, a mask, the data's precision), `b1correctedmtsat` (Helms' residual B1
-correction by C, given or from the model) and `mtsatcalibration` (C for a protocol from the
-pulsed-MT models) in magnetizationtransfer/mtsat.jl. Tissue presets (`TISSUES`, e.g.
+`experiments`); `mtsat` (Helms' closed forms at the nominal flip angles), `b1correctedmtsat`
+(Helms' residual B1 correction by C) and `mtsatcalibration` (C for a protocol from the pulsed-MT
+models) in magnetizationtransfer/mtsat.jl. Both files alike: each calculation's equations in its
+method for numbers, which the method for arrays broadcasts. Tissue presets (`TISSUES`, e.g.
 `SIR_WM_I`, `DKI_WM`) and protocols (`SIR_5POINT`, `SMT_PROTOCOLS`) are in src/sim/tissues.jl and
 the model files. The command line (`equip fit`) covers the relaxometry, diffusion (not SMT) and SIR models,
 not the CW or pulsed-MT ones, nor MTR or MTsat (cli/src/models.jl).

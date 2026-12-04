@@ -691,7 +691,7 @@ end
     # T2B = 11 µs, 35.85 s⁻¹ in the paper, from EQUIP's super-Lorentzian (the W of the correction)
     @test π * (2π * 167.1)^2 * superlorentzian(11e-6, 2000.0) ≈ 35.85 rtol = 1e-3
     yacq = (offset = 2e3, B1e = 2π * 167.1 / EQUIP._GAMMA_H, tm = 0.019, TR = 0.043, FA = 10)
-    @test b1correctedmtr(0.45, 1.0; method = :yarnykh, yacq...) == 0.45           # nominal B1: unchanged
+    @test b1correctedmtr(0.45, 1.0; yacq...) == 0.45           # nominal B1: unchanged
     # against MTR from the pulsed-MT models on his protocol (an MT image and an MT-off reference),
     # white matter, B1 from 0.8 to 1.2: uncorrected −11% to +6%; corrected within 0.2% (measured
     # 0.1% with QMTYarnykh; QMTMAMT, whose free pool sees the MT pulse near resonance, 2.0%, and grey
@@ -700,7 +700,9 @@ end
     θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1obs = 1.1, B0 = 0.0))
     cs = [0.8, 0.9, 1.0, 1.1, 1.2]
     M = [mtr(signal(m, merge(θ, (B1 = c,))); reference = 2)[1] for c in cs]
-    Mc = b1correctedmtr(M, cs; method = :yarnykh, yacq...)
+    Mc = b1correctedmtr(M, cs; yacq...)
+    # Regression: the documented default, method = :yarnykh, was an error
+    @test Mc == b1correctedmtr(M, cs; method = :yarnykh, yacq...)
     @test maximum(abs.(M ./ M[3] .- 1)) > 0.05
     @test maximum(abs.(Mc ./ Mc[3] .- 1)) < 0.002
     # Ropele's (Magn Reson Med 2005): the slope regressed in the mask, MTR − slope·(B1 − 1). Maps whose
@@ -712,19 +714,23 @@ end
     Mr = tissue .+ 0.3 .* (b1 .- 1)
     wm = trues(40, 50); wm[1:5, :] .= false
     Mrc = b1correctedmtr(Mr, b1; method = :ropele, mask = wm)
-    s(y) = (x = vec(b1[wm]) .- 1; sum((x .- mean(x)) .* (vec(y[wm]) .- mean(y[wm]))) / sum(abs2, x .- mean(x)))
+    function s(y)
+        x = vec(b1[wm]) .- 1
+        return sum((x .- mean(x)) .* (vec(y[wm]) .- mean(y[wm]))) / sum(abs2, x .- mean(x))
+    end
     @test s(Mr) ≈ 0.3 atol = 0.01                       # the regression's own sampling error, 0.003
     @test abs(s(Mrc)) < 1e-12
     @test Mrc == b1correctedmtr(Mr, b1; method = :ropele, slope = s(Mr))          # a slope given: the same
-    @test isnan(b1correctedmtr(NaN, 1.1; method = :ropele, slope = 0.3)) && isnan(b1correctedmtr(0.4, -1.0; method = :yarnykh, yacq...))
+    @test isnan(b1correctedmtr(NaN, 1.1; method = :ropele, slope = 0.3)) && isnan(b1correctedmtr(0.4, -1.0; yacq...))
+    # Regression: Yarnykh's correction is singular where c·α reaches 90° (the log of cos c·α threw)
+    @test isnan(b1correctedmtr(0.4, 9.5; yacq...))
     # the error paths
     @test occursin(":yarnykh", msg(() -> b1correctedmtr(M, cs; method = :helms)))
-    @test occursin("B1e (µT)", msg(() -> b1correctedmtr(M, cs; method = :yarnykh, offset = 2e3)))
     @test occursin("give `mask`", msg(() -> b1correctedmtr(Mr, b1; method = :ropele)))
     @test occursin("two B1 values", msg(() -> b1correctedmtr(Mr, ones(40, 50); method = :ropele, mask = wm)))
 end
 
-@testset "mtsat and b1correctedmtsat: MT saturation from three FLASH images (Helms 2008), B1 by Helms' pipeline" begin
+@testset "mtsat, b1correctedmtsat, mtsatcalibration: MT saturation from three FLASH images (Helms 2008), B1 by Helms' pipeline" begin
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
     FA = (MT = 6, PD = 6, T1 = 20); TR = (MT = 0.0237, PD = 0.0237, T1 = 0.0187)
     # The closed forms solve the small-angle FLASH equations exactly: images made from the equations,
@@ -743,33 +749,35 @@ end
     # protocol (Weiskopf et al. 2013: PDw and MTw 6°, TR 23.7 ms; T1w 20°, 18.7 ms; a 4-ms Gaussian
     # MT pulse of 220° at 2 kHz), white matter, B1 from 0.8 to 1.2: MTsat at the nominal angles moves
     # 12% (+12.7% to −12.1% measured), corrected with C = 0.4 within 2% (−0.6% to +1.5%); and the C
-    # EQUIP's model gives for the protocol, mtsatcalibration, as Helms 2021 measured in vivo (0.402 ± 0.023
-    # in white matter; 0.383 here), which b1correctedmtsat computes when given the model
+    # EQUIP's model gives for the protocol, as Helms 2021 measured in vivo (0.402 ± 0.023 in white
+    # matter; 0.383 here)
     m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtflip = [0, 0, 220], ts = 0.5e-3,
                    TR = [0.0237, 0.0187, 0.0237], FA = [6, 20, 6])
     θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1obs = 1.1, B0 = 0.0))
-    raw = [(y = signal(m, merge(θ, (B1 = b,))); mtsat(y[3], y[1], y[2]; FA, TR).MTsat) for b in 0.8:0.1:1.2]
-    cor = b1correctedmtsat(raw, 0.8:0.1:1.2; C = 0.4)
+    bs = 0.8:0.1:1.2
+    raw = map(bs) do b
+        y = signal(m, merge(θ, (B1 = b,)))
+        mtsat(y[3], y[1], y[2]; FA, TR).MTsat
+    end
+    cor = b1correctedmtsat(raw, bs; C = 0.4)
     @test maximum(abs.(raw ./ raw[3] .- 1)) > 0.1
     @test maximum(abs.(cor ./ cor[3] .- 1)) < 0.02
-    C = mtsatcalibration(m, θ)
-    @test C ≈ 0.40 atol = 0.03
-    @test b1correctedmtsat(raw, 0.8:0.1:1.2; model = m, θ) == b1correctedmtsat(raw, 0.8:0.1:1.2; C)
+    @test mtsatcalibration(m, θ) ≈ 0.40 atol = 0.03
     # images: voxel by voxel as for numbers, NaN where there is no answer (an image 0, negative or
-    # not finite; B1 not positive) and outside the mask, a stack of MT images against one pair;
-    # Float32 stays Float32 (B1 in Float64 too)
+    # not finite) and outside the mask, a stack of MT images against one pair; Float32 stays Float32
     mt, pd, t1 = [500.0 0.0; 480.0 470.0], [600.0 600.0; -1.0 590.0], [400.0 400.0; 390.0 Inf]
     r = mtsat(mt, pd, t1; FA, TR)
     @test r.MTsat[1, 1] == mtsat(500.0, 600.0, 400.0; FA, TR).MTsat
     @test all(isnan, (r.MTsat[1, 2], r.R1[2, 1], r.A[2, 2]))
     @test isnan(mtsat(cat(mt, mt; dims = 3), pd, t1; FA, TR, mask = [0 1; 1 1]).MTsat[1, 1, 2])
-    @test b1correctedmtsat([0.017 0.017], [1.0 0.0]; C = 0.4)[1] ≈ 0.017 && isnan(b1correctedmtsat(0.017, 0.0; C = 0.4))
-    @test mtsat(500.0f0, 600.0f0, 400.0f0; FA, TR).MTsat isa Float32 && b1correctedmtsat(0.017f0, 1.1; C = 0.4) isa Float32
-    # the error paths: C or the model, one of them; the mask's size; mtsatcalibration's images
-    @test occursin("give `C`", msg(() -> b1correctedmtsat(0.017, 1.1)))
-    @test occursin("not both", msg(() -> b1correctedmtsat(0.017, 1.1; C = 0.4, model = m)))
+    @test mtsat(500.0f0, 600.0f0, 400.0f0; FA, TR).MTsat isa Float32 && b1correctedmtsat(0.017f0, 1.1f0; C = 0.4) isa Float32
+    # B1 not positive, and the correction singular at B1 = 1/C or past it: NaN
+    @test b1correctedmtsat([0.017 0.017], [1.0 0.0]; C = 0.4)[1] ≈ 0.017
+    @test all(isnan, (b1correctedmtsat(0.017, 0.0; C = 0.4), b1correctedmtsat(0.017, 2.5; C = 0.4), b1correctedmtsat(0.017, 3.0; C = 0.4)))
+    # the error paths: the mask's size; mtsatcalibration's images, and a C the values do not determine
     @test_throws DimensionMismatch mtsat(mt, pd, t1; FA, TR, mask = trues(3, 2))
     @test occursin("must be off", msg(() -> mtsatcalibration(m, θ; images = (PD = 3, T1 = 2, MT = 1))))
+    @test occursin("undetermined", msg(() -> mtsatcalibration(m, θ; B1 = [1.0])))
 end
 
 @testset "signal needs every value; defaults(m) are merged in explicitly" begin

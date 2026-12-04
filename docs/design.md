@@ -6756,23 +6756,34 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
      - **Simplified to mtr's conventions** (2026-12-04, branch `mtsat-simple`; the owner: "Can we
        simplify mtsat.jl and make it follow the same conventions as mtr.jl as closely as possible?
        ... consistency in scalar calculations, broadcasting, masking, precision handling, and
-       model-based prediction ... avoid unnecessary helpers and abstractions"). Asked, the owner
-       kept `(MTsat, R1, A)` (hMRI, qMRLab and the Spinal Cord Toolbox give R1 or T1 too) and moved
-       the B1 correction out ("b1 correctedmtsat as a separate - and can call the calibrate
-       function within"). So, as mtr.jl: `mtsat` a method for numbers and one for arrays
-       (broadcast, so a stack of MT images against one pair), the mask checked and applied as
-       `mtr`'s, one voxel's function in the data's precision; no B1 keyword, so MTsat, R1 and A
-       are always at the nominal flip angles (R1·B1² and A/B1 the user's one line, as the
-       docstring says). `b1correctedmtsat(MTsat, B1; C)` beside it as `b1correctedmtr` beside
-       `mtr`, with C given or computed inside from the protocol's model, `model = m, θ` (θ by
-       default `nominal(m)`, white matter; `mtsatcalibration`). This supersedes two choices above:
-       the guard that `mtsat` refused a B1 map without C (now `b1correctedmtsat` cannot run without
-       C or a model, and `mtsat` takes no B1), and hMRI's separate correction step, then not taken,
-       now taken for MTsat (its own function, not one `b1correct` for MTR and MTsat). Removed:
-       the FA and TR checks' helper (a missing image is Julia's field error), `mtsatcalibration`'s
-       check that the model is a pulsed-MT one (the same, on `B1e`). The model-based prediction is
-       `mtsat` on `signal(m, θ)`, as MTR's is `mtr` on it; no other function. Results unchanged
-       (the example's numbers, the tests' checks).
+       model-based prediction ... avoid unnecessary helpers and abstractions"; asked, kept
+       `(MTsat, R1, A)`, as hMRI, qMRLab and the Spinal Cord Toolbox give R1 or T1 too, and moved
+       the B1 correction out). Then further, for mtr.jl too (the owner: "Eliminate the separate
+       `_mtr` and `_mtsat` functions ... Multiple dispatch should make the extra wrappers
+       unnecessary ... Keep `mtsat`, `b1correctedmtsat` and `mtsatcalibration` as independent
+       operations ... Users can explicitly calculate C and pass it in"). As they are now, the same
+       in both files:
+       - each calculation's equations in its method for numbers, which the method for arrays
+         broadcasts (`mtr`, `mtsat`, `b1correctedmtsat`); a stack of MT images against one
+         reference or pair; the mask applied by broadcasting (whose own DimensionMismatch is the
+         size check); the precision of the data (promoted inputs, constants converted to it);
+       - internal functions only where they separate algorithms (`_mtryarnykh`, `_mtrropele`), a
+         nested function, multiline, for one voxel's correction after what is computed once
+         (Yarnykh's W, Ropele's slope);
+       - `mtsat` takes no B1, so MTsat, R1 and A are at the nominal flip angles (R1·B1² and A/B1
+         the user's one line); `b1correctedmtsat(MTsat, B1; C)`, C required, computed by
+         `mtsatcalibration` when not MPM's, which simulates each B1 value once (B1 = 1 the
+         reference);
+       - singular cases NaN, not errors or infinities: Helms' 1 − C·B1 ≤ 0 (B1 ≥ 2.5 for C = 0.4),
+         Yarnykh's cos(c·α) ≤ 0 (the logarithm threw) and his denominator ≤ 0; a singular
+         dual-flip-angle system (already NaN); `mtsatcalibration`'s least squares without a
+         determined C, an error naming the values;
+       - `b1correctedmtr`'s default `method = :yarnykh`, as documented (it was `nothing`, an
+         error); Yarnykh's acquisition keywords required (Julia's error names a missing one).
+       This supersedes two choices above: `mtsat` refusing a B1 map without C (`mtsat` takes no
+       B1 now, `b1correctedmtsat` requires C), and hMRI's separate correction step, then not
+       taken, now taken for MTsat (its own function, not one `b1correct` for MTR and MTsat).
+       Results unchanged (the example's numbers, the tests' checks).
      - **Roadmap**: Lipp's pipeline (actual angles, the exact A and R1, 1/(1 + C·(fT − 1)): 7T
        and high-power pulses), with `mtsatcalibration` in its form; Rowley's full method (an R1-dependent
        correction factor, M0B estimated from R1); the exact (non-small-angle) A and R1; ihMTsat.

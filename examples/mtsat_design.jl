@@ -58,7 +58,10 @@ mtsatof(p) = y -> mtsat(y[3], y[1], y[2]; acquisition(p)...).MTsat
 # The corrected MTsat's slope against B1, the B1 map exact: the images at B1 = 0.9 and 1.1, each
 # corrected with its own B1 and the protocol's C
 function b1slope(p, θ, C)
-    corrected(b) = (y = signal(p, merge(θ, (B1 = b,))); b1correctedmtsat(mtsat(y[3], y[1], y[2]; acquisition(p)...).MTsat, b; C))
+    function corrected(b)
+        y = signal(p, merge(θ, (B1 = b,)))
+        return b1correctedmtsat(mtsat(y[3], y[1], y[2]; acquisition(p)...).MTsat, b; C)
+    end
     return (corrected(1.1) - corrected(0.9)) / 0.2
 end
 
