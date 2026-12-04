@@ -9,6 +9,15 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-04, the owner: "merge when it passes, then start item
+2"): `mtsat-simple`: mtr.jl and mtsat.jl simplified alike, in three rounds the owner asked for or
+relayed (each calculation's equations in its method for numbers, broadcast by the method for
+arrays; `b1correctedmtsat(MTsat, B1; C)` separate from `mtsat` and `mtsatcalibration`;
+`b1correctedmtr`'s default `:yarnykh` as documented; singular corrections NaN, among them Yarnykh's
+actual flip angle outside 0-90°, which threw or gave a number; invalid acquisitions an error).
+Checked: Pkg.test (3804 tests) locally, examples/mtsat_design.jl's numbers unchanged (design.md
+item 5, "Simplified to mtr's conventions"). To delete then, the owner's to do: `mtsat-simple`.
+
 Merged into `main` (a fast-forward, 2026-12-04, the owner: "merge then start on item 2"): `mtsat`:
 `mtsat(S_MT, S_PD, S_T1; FA, TR, B1, C, mask)`, Helms 2008's MTsat with Helms' B1 pipeline (nominal
 angles, then (1 − C)/(1 − C·B1)); `mtsatcalibration(m, θ)`, C from EQUIP's qMT models (0.38-0.39
