@@ -722,10 +722,12 @@ end
     @test abs(s(Mrc)) < 1e-12
     @test Mrc == b1correctedmtr(Mr, b1; method = :ropele, slope = s(Mr))          # a slope given: the same
     @test isnan(b1correctedmtr(NaN, 1.1; method = :ropele, slope = 0.3)) && isnan(b1correctedmtr(0.4, -1.0; yacq...))
-    # Regression: Yarnykh's correction is singular where c·α reaches 90° (the log of cos c·α threw)
-    @test isnan(b1correctedmtr(0.4, 9.5; yacq...))
+    # Regression: Yarnykh's correction holds for an actual flip angle c·α from 0 to 90°: at 95° the
+    # log of cos c·α threw, and at 300° (cos > 0) it gave a number
+    @test isnan(b1correctedmtr(0.4, 9.5; yacq...)) && isnan(b1correctedmtr(0.4, 30.0; yacq...))
     # the error paths
     @test occursin(":yarnykh", msg(() -> b1correctedmtr(M, cs; method = :helms)))
+    @test occursin("0 < FA < 90", msg(() -> b1correctedmtr(M, cs; yacq..., FA = 95)))
     @test occursin("give `mask`", msg(() -> b1correctedmtr(Mr, b1; method = :ropele)))
     @test occursin("two B1 values", msg(() -> b1correctedmtr(Mr, ones(40, 50); method = :ropele, mask = wm)))
 end
@@ -774,7 +776,10 @@ end
     # B1 not positive, and the correction singular at B1 = 1/C or past it: NaN
     @test b1correctedmtsat([0.017 0.017], [1.0 0.0]; C = 0.4)[1] ≈ 0.017
     @test all(isnan, (b1correctedmtsat(0.017, 0.0; C = 0.4), b1correctedmtsat(0.017, 2.5; C = 0.4), b1correctedmtsat(0.017, 3.0; C = 0.4)))
-    # the error paths: the mask's size; mtsatcalibration's images, and a C the values do not determine
+    # the error paths: an acquisition that leaves R1 and A undetermined (equal FA²/TR); C outside
+    # 0 to 1; the mask's size; mtsatcalibration's images, and a C the values do not determine
+    @test occursin("FA²/TR", msg(() -> mtsat(500.0, 600.0, 400.0; FA = (MT = 6, PD = 6, T1 = 12), TR = (MT = 0.02, PD = 0.02, T1 = 0.08))))
+    @test occursin("C from 0 to 1", msg(() -> b1correctedmtsat(0.017, 1.1; C = 1.0)))
     @test_throws DimensionMismatch mtsat(mt, pd, t1; FA, TR, mask = trues(3, 2))
     @test occursin("must be off", msg(() -> mtsatcalibration(m, θ; images = (PD = 3, T1 = 2, MT = 1))))
     @test occursin("undetermined", msg(() -> mtsatcalibration(m, θ; B1 = [1.0])))

@@ -6780,6 +6780,15 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
          determined C, an error naming the values;
        - `b1correctedmtr`'s default `method = :yarnykh`, as documented (it was `nothing`, an
          error); Yarnykh's acquisition keywords required (Julia's error names a missing one).
+       - Then, from a review the owner relayed: invalid acquisitions an error, each with a test
+         (`mtsat`: FA between 0 and 90°, TR > 0, and the PD- and T1-weighted images' FA²/TR
+         different, since α/S = 1/A + (α²/TR)/(2·A·R1) leaves R1 and A undetermined otherwise;
+         Yarnykh's: offset ≠ 0, where W is infinite, and 0 < FA < 90; C from 0 to 1); Yarnykh's
+         actual flip angle restricted to 0 < c·α < 90° (cos(c·α) > 0 let 300° through); MTsat's
+         R1, A and δ each checked finite; Ropele's regression summed in Float64; and
+         `mtsatcalibration`'s least squares stated as what it is, on the cross-multiplied
+         residual, the corrected MTsat's deviation times 1 − C·b (0.5-0.7 here, so close to the
+         direct least squares; not worth a nonlinear solve). The masks were already alike.
        This supersedes two choices above: `mtsat` refusing a B1 map without C (`mtsat` takes no
        B1 now, `b1correctedmtsat` requires C), and hMRI's separate correction step, then not
        taken, now taken for MTsat (its own function, not one `b1correct` for MTR and MTsat).

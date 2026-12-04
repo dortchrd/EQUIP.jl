@@ -22,7 +22,8 @@
 #   power-equivalent amplitude, g the super-Lorentzian of T2m), R = kmf, R1 the observed rate, α
 #   the readout's flip angle. His constants for brain at 3T, kmf = 30 s⁻¹, T2m = 11 µs and
 #   R1 = 1 s⁻¹, vary little across tissues (under 1% bias over c = 0.5-1.4 in his simulations).
-#   Singular where c·α reaches 90° or the denominator reaches 0: NaN there.
+#   It holds for an actual flip angle c·α between 0 and 90° (ln cos) and a positive denominator:
+#   NaN elsewhere.
 #
 #   Ropele (Proc ISMRM 2004;11:2329; Magn Reson Med 2005;53:134), empirical: MTR linear in B1 over
 #   ±20%, with a slope largely independent of the tissue,
@@ -108,12 +109,15 @@ end
 
 # Yarnykh's correction: W once, then voxel by voxel in the precision of MTR and B1
 function _mtryarnykh(MTR, B1; offset, B1e, tm, TR, FA, kmf = 30.0, T2m = 11e-6, R1 = 1.0)
+    all(isfinite, (offset, B1e, tm, TR)) && offset != 0 && B1e >= 0 && tm > 0 && TR > 0 && 0 < FA < 90 ||
+        throw(ArgumentError("b1correctedmtr(...; method = :yarnykh): the MT image's acquisition, offset ≠ 0 (Hz), B1e ≥ 0 (µT), " *
+                            "tm > 0 (s), TR > 0 (s), 0 < FA < 90 (degrees); got $((; offset, B1e, tm, TR, FA))"))
     W = π * (_GAMMA_H * B1e)^2 * superlorentzian(T2m, offset)
     function corrected(M, b)
         m, c = promote(float(M), float(b))
         T = typeof(m)
         R, tr, t, w, r1, α = T.((kmf, TR, tm, W, R1, deg2rad(FA)))
-        (isfinite(m) && isfinite(c) && c > 0 && cos(c * α) > 0) || return T(NaN)
+        (isfinite(m) && isfinite(c) && 0 < c * α < π / 2) || return T(NaN)
         A = (R * tr + c^2 * t * w) / (c^2 * (R * tr + t * w))
         B = (r1 * tr - log(cos(c * α))) / (r1 * tr - log(cos(α)))
         d = 1 - (1 - A * B) * m
@@ -128,7 +132,7 @@ function _mtrropele(MTR, B1; mask = nothing, slope = nothing)
         mask === nothing && throw(ArgumentError("b1correctedmtr(...; method = :ropele): give `mask` (white matter, where MTR " *
                                                 "is regressed on B1) or `slope`"))
         keep = @. !iszero(mask) & isfinite(MTR) & isfinite(B1) & (B1 > 0)
-        x, y = B1[keep] .- 1, MTR[keep]
+        x, y = Float64.(B1[keep]) .- 1, Float64.(MTR[keep])       # sums over a map: in Float64
         x̄, ȳ = sum(x) / length(x), sum(y) / length(y)
         sxx = sum(abs2, x .- x̄)
         sxx > 0 || throw(ArgumentError("b1correctedmtr(...; method = :ropele): the mask needs voxels with at least two B1 " *

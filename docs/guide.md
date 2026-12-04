@@ -607,8 +607,8 @@ Mc = b1correctedmtr(M, b1map; method = :ropele, mask = whitematter)      # or a 
   TR; the readout's flip angle), with constants for brain at 3T (the bound pool's exchange rate
   kmf = 30 s⁻¹ and T2m = 11 µs, R1 = 1 s⁻¹). Against MTR from `QMTYarnykh` and `QMTMAMT` over B1
   0.8–1.2: within 0.1% (white matter, QMTYarnykh) to 2.4% (grey matter), where the uncorrected
-  MTR moves 10–12%; up to 8% at B1 0.6 or 1.4. No mask needed. NaN where it is singular (B1
-  times the flip angle at 90° or more).
+  MTR moves 10–12%; up to 8% at B1 0.6 or 1.4. No mask needed. NaN where the actual flip angle,
+  B1 times the readout's, is 90° or more.
 - `:ropele` (Ropele et al., Magn Reson Med 2005): empirical, MTR − slope·(B1 − 1), MTR taken as
   linear in B1 over ±20%; the slope by linear regression of MTR on B1 within a mask of the same
   images (theirs, white matter eroded by a voxel, so that grey matter and CSF do not enter), or
@@ -633,7 +633,8 @@ M = b1correctedmtsat(r.MTsat, b1map; C = 0.4)     # MTsat corrected for B1 (belo
 
 As `mtr`: numbers give numbers, arrays give maps (a stack of MT images against one PD- and
 T1-weighted pair gives one map per MT image), NaN where there is no answer and outside `mask`,
-Float32 data gives Float32 maps. The MTsat a tissue shows under a protocol is the qMT model's
+Float32 data gives Float32 maps. The PD- and T1-weighted images need different FA²/TR, or R1 and
+A are undetermined (an error). The MTsat a tissue shows under a protocol is the qMT model's
 images' MTsat, `y = signal(m, θ)` then `mtsat(y[3], y[1], y[2]; FA, TR)`, and its errors come from
 `propagate` (below).
 
