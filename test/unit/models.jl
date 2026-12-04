@@ -158,11 +158,26 @@ end
     @test saturationefficiency(cmp, 15e-6) ≈ Sm^2 rtol = 1e-12
     @test log(saturationefficiency(blk, 15e-6; B1 = 1.1)) ≈ 1.21 * log(Sm) rtol = 1e-12
     @test saturationefficiency(blk, 12e-6; Δ = 2e3, lineshape = superlorentzian) ≈ exp(-π * superlorentzian(12e-6, 2e3) * π^2 / 1e-3)
-    # saturationrate, W = π·ω1²·g, any lineshape; without RF zero, even on resonance where the
-    # super-Lorentzian is infinite (an MT-off image at offset 0), and in the type of the rate (a dual number)
+    # saturationrate, W = π·ω1²·g, any lineshape; without RF on resonance, where the super-Lorentzian
+    # is infinite (an MT-off image at offset 0), zero, not 0·∞ = NaN
     @test saturationrate(1500.0, gaussian, 12e-6, 2e3) == π * 1500.0^2 * gaussian(12e-6, 2e3)
     @test saturationrate(0.0, superlorentzian, 12e-6, 0.0) === 0.0 && isinf(saturationrate(1500.0, superlorentzian, 12e-6, 0.0))
-    @test saturationrate(0.0, superlorentzian, ForwardDiff.Dual(12e-6, 1.0), 0.0) isa ForwardDiff.Dual
+    # its derivatives by ForwardDiff, nested as crlb's second order takes them: in ω1, 2π·ω1·g and
+    # 2π·g, at ω1 = 0 too (W finite there, so the guard stays out of it); in T2 against central
+    # differences; and the guard's case, no RF on resonance, with B1 and T2m as dual numbers
+    # (ω1 = γ·B1·B1e, B1e = 0): its Hessian zero, not NaN
+    g = gaussian(12e-6, 2e3)
+    dW(x) = ForwardDiff.derivative(w -> saturationrate(w, gaussian, 12e-6, 2e3), x)
+    d2W(x) = ForwardDiff.derivative(dW, x)
+    @test dW(1500.0) ≈ 2π * 1500.0 * g && dW(0.0) == 0 && d2W(0.0) ≈ 2π * g && d2W(1500.0) ≈ 2π * g
+    W2(t) = saturationrate(1500.0, superlorentzian, t, 2e3)
+    @test ForwardDiff.derivative(W2, 12e-6) ≈ (W2(12e-6 + 1e-10) - W2(12e-6 - 1e-10)) / 2e-10 rtol = 1e-6
+    @test ForwardDiff.hessian(x -> saturationrate(x[1] * 0.0, superlorentzian, x[2], 0.0), [1.0, 12e-6]) == zeros(2, 2)
+    # in a model's Hessian (crlb's second order): QMTCW with an MT-off image on resonance, B1 and B0
+    # free, every second derivative finite
+    mcw = QMTCW(offset = [2e3, 0.0], B1cw = [4.0, 0.0])
+    θcw = merge(nominal(mcw), (R1obs = 1.0,))
+    @test all(isfinite, EQUIP.hessian(mcw, θcw, signal(mcw, θcw) .+ 1e-3; B1 = Free(), B0 = Free()))
     # SIR's Sf, the free pool's Mz after the pulse: a block on resonance, cos(B1·180°); off
     # resonance, the Rabi formula, (Δω² + ω1²·cos(ωτ))/ω²; the composite against a product of
     # matrix exponentials of the rotations' generators (Ω×), and its tolerance of B1 errors

@@ -7902,8 +7902,15 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        shared saturationrate function is justified here. Keep it simple, accept the RF amplitude in
        rad/s, and support interchangeable lineshapes. Use it wherever we currently calculate
        π·ω1²·g with the same conventions"; the rule, CLAUDE.md's Style). `saturationrate(ω1,
-       lineshape, T2, Δ)` in lineshapes.jl, exported, the zero guard (no RF, no saturation, even
-       where g is infinite) inside it, in the rate's type. Used at the six sites: QMTCW's and
+       lineshape, T2, Δ)` in lineshapes.jl, exported, the zero guard inside it in the owner's form
+       (2026-12-04: "only intervene when the calculation actually produces a nonfinite result at
+       zero RF amplitude ... retain the mathematical expression and its derivatives"): zero(W)
+       only where ω1 = 0 and W is not finite (0·∞, the super-Lorentzian on resonance), else W as
+       computed. (The first form, zero whenever ω1 = 0, gave the same derivatives with ForwardDiff,
+       whose `iszero` on a dual number checks its partials too, but leaned on that.) Tested with
+       ForwardDiff, nested as crlb's second order: d/dω1 and d²/dω1² against 2π·ω1·g and 2π·g, at
+       ω1 = 0 too; d/dT2 against central differences; the guard's Hessian zero, not NaN; QMTCW's
+       Hessian with an MT-off image on resonance (B1, B0 free) finite. Used at the six sites: QMTCW's and
        QMTYarnykh's two pools, QMTRamani's (its CW power equivalent written as the amplitude
        √(tm/TR)·ω1e), QMTSledPike's macromolecular pool (the rectangular pulse's amplitude
        ω1e/√τfrac), QMTMAMT's per segment (the lineshape evaluated per segment, not once per
