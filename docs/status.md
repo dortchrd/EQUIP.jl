@@ -73,6 +73,18 @@ MRImages registered first, then EQUIP (the General registry needs every dependen
 path source will not do); a Zenodo DOI; a JOSS paper and/or an MRM paper (B3). No new models or
 options until gate 2.
 
+**Done on `audit-cleanup`, from another agent's handoff** (observed at a4e1ddb on Julia 1.11.9):
+- cli/bin/equip ran `julia -m EQUIPCLI`, which Julia 1.11 does not have (1.12 added it), so on
+  1.11, which EQUIPCLI declares, every command failed ("unknown option `-m`"); now `-e` and
+  `--`. A test runs the launcher itself, on the Julia running the tests (`--help` and a fit);
+  checked on 1.11.9 (CI and here) and 1.13.3.
+- Nine allocation checks failed when the tests run directly on 1.11 (CI's 1.11 job, Pkg.test,
+  forces the bounds checks and so skips all of them). Seven measured from a test set's scope,
+  where 1.11 counts boxing the call's result: now inside functions. Two were real: leakage's
+  kernel allocated 3536 bytes a call, a closure capturing `T = Float64` as a `DataType`; fixed,
+  with an `@inferred` beside the check that CI's 1.11 job does run. CLAUDE.md, Tests: both
+  pitfalls.
+
 The earlier 9-step plan (this session, before the owner's MTR and MTsat cleanup), mapped: its
 CLAUDE.md rules (A1), validation-only options (A2), API (A2; its layering rule is already EQUIP.jl's
 include order, nothing to add), comments (A3; its docs/internals.md dropped: deleted, not
