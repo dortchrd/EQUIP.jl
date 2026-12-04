@@ -20,7 +20,11 @@
 #               and the derivatives from the spline at the plain value)
 #   chebapprox  the Chebyshev tables read by ChebyshevApprox's chebyshev_evaluate, from EQUIP's
 #               coefficients (the same convention: checked below)
-#   fastcheb    ... by FastChebInterp's ChebPoly, from EQUIP's coefficients
+#   fastcheb    ... by FastChebInterp's ChebPoly, from EQUIP's coefficients, each coordinate
+#               clamped to [−1, 1]: FastChebInterp throws on a point outside its domain, and a
+#               coordinate on a table's edge comes out at 1 + 2e-16 (EQUIP's Clenshaw sum takes it)
+# EQUIP's own variant runs first and again last ("equip again"): the difference between the two is
+# the run-to-run noise.
 # The fits (N noisy voxels, one thread; the best of 3 timed runs after a compiling one):
 #   QMTYarnykh    the super-Lorentzian's G table, T2m fitted (a dual number); test/setup.jl's
 #                 pulsed-MT protocol (13 images)
@@ -38,33 +42,39 @@ using EQUIP, StaticArrays, Printf, Random, Serialization
 using ForwardDiff: Dual
 
 const VARIANTS = ("equip", "di_dual", "di_chain", "chebapprox", "fastcheb")
+const RUNS = (("equip", "equip"), ("di_dual", "di_dual"), ("di_chain", "di_chain"), ("chebapprox", "chebapprox"),
+              ("fastcheb", "fastcheb"), ("equip again", "equip"))           # (label, variant)
 
-# --- the driver: one process per variant, then the comparison ------------------------------------
+# --- the driver: one process per run, then the comparison (results kept in a directory, so that a
+# rerun does only the runs missing) -----------------------------------------------------------------
 if isempty(ARGS)
-    dir = mktempdir()
-    for v in VARIANTS
-        println("== running ", v); flush(stdout)
-        run(`$(Base.julia_cmd()) -t 1 --project=$(Base.active_project()) $(@__FILE__) $v $(joinpath(dir, v * ".jls"))`)
+    dir = get(ENV, "TABLES_BENCH_DIR", joinpath(tempdir(), "equip_tables_bench"))
+    mkpath(dir)
+    for (label, v) in RUNS
+        out = joinpath(dir, replace(label, " " => "_") * ".jls")
+        isfile(out) && continue
+        println("== running ", label); flush(stdout)
+        run(`$(Base.julia_cmd()) -t 1 --project=$(Base.active_project()) $(@__FILE__) $v $out`)
     end
-    res = Dict(v => deserialize(joinpath(dir, v * ".jls")) for v in VARIANTS)
+    labels = first.(RUNS)
+    res = Dict(l => deserialize(joinpath(dir, replace(l, " " => "_") * ".jls")) for l in labels)
     ref = res["equip"]
     println("\n== fit time per voxel (µs) and allocations per voxel (bytes), against equip")
     for fitname in keys(ref[:time])
-        @printf("%-12s", fitname)
-        for v in VARIANTS
+        println(fitname)
+        for v in labels
             t, b = res[v][:time][fitname], res[v][:bytes][fitname]
-            @printf("  %s %.0f µs (%.2f×), %.0f B", v, 1e6 * t, t / ref[:time][fitname], b)
+            @printf("   %-12s %7.1f µs  %.2f×  %9.0f B\n", v, 1e6 * t, t / ref[:time][fitname], b)
         end
-        println()
     end
     println("\n== the fitted maps against equip's (largest relative difference) and convergence")
-    for fitname in keys(ref[:params]), v in VARIANTS[2:end]
+    for fitname in keys(ref[:params]), v in labels[2:end]
         d = maximum(n -> maximum(abs.(res[v][:params][fitname][n] .- ref[:params][fitname][n]) ./
                                  abs.(ref[:params][fitname][n])), keys(ref[:params][fitname]))
         @printf("%-12s %-11s %.1e  converged %d\n", fitname, v, d, res[v][:converged][fitname])
     end
     println("\n== crlb's nested dual numbers: hessian time (µs) and its largest relative difference from equip's")
-    for fitname in keys(ref[:hessian]), v in VARIANTS
+    for fitname in keys(ref[:hessian]), v in labels
         H, H0 = res[v][:hessian][fitname], ref[:hessian][fitname]
         @printf("%-12s %-11s %.1f µs  %.1e\n", fitname, v, 1e6 * res[v][:htime][fitname],
                 maximum(abs.(H .- H0)) / maximum(abs.(H0)))
@@ -103,9 +113,9 @@ elseif VARIANT == "fastcheb"
     import FastChebInterp
     @eval EQUIP begin
         _chebeval(c::AbstractMatrix, (x, y)) =
-            Main.FastChebInterp.ChebPoly(c, SVector(-1.0, -1.0), SVector(1.0, 1.0))(SVector(promote(x, y)))
+            Main.FastChebInterp.ChebPoly(c, SVector(-1.0, -1.0), SVector(1.0, 1.0))(clamp.(SVector(promote(x, y)), -1, 1))
         _chebeval(c::AbstractArray{<:Real,3}, (x, y, z)) =
-            Main.FastChebInterp.ChebPoly(c, SVector(-1.0, -1.0, -1.0), SVector(1.0, 1.0, 1.0))(SVector(promote(x, y, z)))
+            Main.FastChebInterp.ChebPoly(c, SVector(-1.0, -1.0, -1.0), SVector(1.0, 1.0, 1.0))(clamp.(SVector(promote(x, y, z)), -1, 1))
     end
 end
 
