@@ -9,6 +9,14 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-04, the owner: "merge then start on item 2"): `mtsat`:
+`mtsat(S_MT, S_PD, S_T1; FA, TR, B1, C, mask)`, Helms 2008's MTsat with Helms' B1 pipeline (nominal
+angles, then (1 − C)/(1 − C·B1)); `mtsatcalibration(m, θ)`, C from EQUIP's qMT models (0.38-0.39
+for the MPM protocol; Helms 2021 measured 0.40); `b1correctedmtr(MTR, B1; method = :yarnykh |
+:ropele)`; examples/mtsat_design.jl, a non-MPM MTsat protocol searched (+16% CNR per √s at the MPM
+protocol's MT power). Checked: Pkg.test (3799 tests) locally (design.md item 5, "MTsat, and MTR's
+B1 corrections: built"). To delete then, the owner's to do: `mtsat`.
+
 Merged into `main` (2026-12-03, the owner: "merge both"): `mpf-once` (a fast-forward): MPF's
 formula written once, `_mpfderived(p)`, and the SIR pulse models' `derived` as
 `merge(_mpfderived(p), (Sm = ...,))`; derived.jl renamed mpf.jl, all of it MPF's. And
