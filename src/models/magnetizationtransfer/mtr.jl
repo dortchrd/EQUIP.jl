@@ -108,8 +108,7 @@ end
 
 # Yarnykh's correction: W once, then voxel by voxel
 function _mtryarnykh(MTR, B1; offset, B1e, tm, TR, FA, kmf = 30.0, T2m = 11e-6, R1 = 1.0, lineshape = superlorentzian)
-    ω1 = _GAMMA_H * B1e                                            # the MT pulse's power-equivalent amplitude (rad/s)
-    W = π * ω1^2 * lineshape(T2m, offset)                          # the bound pool's rate at nominal B1
+    W = saturationrate(_GAMMA_H * B1e, lineshape, T2m, offset)     # the bound pool's rate at nominal B1
     α = deg2rad(FA)
     function corrected(M, c)
         θ = c * α                                                  # the actual flip angle

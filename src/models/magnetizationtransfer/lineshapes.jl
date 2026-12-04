@@ -71,6 +71,24 @@ superlorentzian(12e-6, 2000.0)     # the bound pool 2 kHz from its resonance
 @doc (@doc lorentzian) gaussian
 @doc (@doc lorentzian) superlorentzian
 
+"""
+    saturationrate(ω1, lineshape, T2, Δ)
+
+The saturation rate W = π·ω1²·g(Δ) (1/s) of a pool under RF of amplitude `ω1` (rad/s), from its
+`lineshape` (`lorentzian`, `gaussian`, `superlorentzian`, ...) at its `T2` (s) and the offset `Δ`
+(Hz) from its resonance (Henkelman et al., Magn Reson Med 1993). Zero without RF, even where the
+lineshape is infinite (the super-Lorentzian on resonance). Every pulsed-MT model's rates, and
+Yarnykh's MTR correction's.
+
+```julia
+saturationrate(2π * 42.577 * 6.0, superlorentzian, 12e-6, 2000.0)   # 6 µT at 2 kHz
+```
+"""
+@inline function saturationrate(ω1, lineshape, T2, Δ)
+    W = π * ω1^2 * lineshape(T2, Δ)
+    return iszero(ω1) ? zero(W) : W
+end
+
 # Near resonance, the super-Lorentzian extrapolated to a finite value, as qMRLab's
 # superlorentzianLineshape.m does by default (the lab's MATLAB has the option too; qMRLab's
 # version chosen, design.md item 6): inside 1.5 kHz it is evaluated at the offset

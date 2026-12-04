@@ -158,6 +158,11 @@ end
     @test saturationefficiency(cmp, 15e-6) ≈ Sm^2 rtol = 1e-12
     @test log(saturationefficiency(blk, 15e-6; B1 = 1.1)) ≈ 1.21 * log(Sm) rtol = 1e-12
     @test saturationefficiency(blk, 12e-6; Δ = 2e3, lineshape = superlorentzian) ≈ exp(-π * superlorentzian(12e-6, 2e3) * π^2 / 1e-3)
+    # saturationrate, W = π·ω1²·g, any lineshape; without RF zero, even on resonance where the
+    # super-Lorentzian is infinite (an MT-off image at offset 0), and in the type of the rate (a dual number)
+    @test saturationrate(1500.0, gaussian, 12e-6, 2e3) == π * 1500.0^2 * gaussian(12e-6, 2e3)
+    @test saturationrate(0.0, superlorentzian, 12e-6, 0.0) === 0.0 && isinf(saturationrate(1500.0, superlorentzian, 12e-6, 0.0))
+    @test saturationrate(0.0, superlorentzian, ForwardDiff.Dual(12e-6, 1.0), 0.0) isa ForwardDiff.Dual
     # SIR's Sf, the free pool's Mz after the pulse: a block on resonance, cos(B1·180°); off
     # resonance, the Rabi formula, (Δω² + ω1²·cos(ωτ))/ω²; the composite against a product of
     # matrix exponentials of the rotations' generators (Ω×), and its tolerance of B1 errors

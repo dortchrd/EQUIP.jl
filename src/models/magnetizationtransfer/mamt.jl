@@ -220,11 +220,10 @@ function signal!(out, m::QMTMAMT, p)
         FA[j] == FAX || (FAX = FA[j]; X = _excitationmap(excitation, m, FAX, B1, B0, W̄, rates))
         Δ = offset[j] - B0
         ω1e = oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]        # the MT pulse's power-equivalent amplitude (rad/s)
-        gm = lineshape(T2m, Δ)
         # the MT pulse, its segments' amplitudes ω1e·aₖ, the macromolecular pool saturated at
-        # π·ω1²·gm (none without the MT pulse, whatever gm), then spoiled
+        # π·ω1²·g (none without the MT pulse), then spoiled
         G = _spoil(_playedpulse(rf, tol, k -> ω1e * oftype(ω1e, mtpulse.flip[k] * cosd(mtpulse.phase[k]) / rms),
-                                  ω1 -> iszero(B1e[j]) ? zero(gm) * ω1 : π * ω1^2 * gm, K, tm[j] / K,
+                                  ω1 -> saturationrate(ω1, lineshape, T2m, Δ), K, tm[j] / K,
                                   2 * oftype(B1e[j], π) * Δ, rates, mirrored))
         # one TR, played right to left: the excitation (spoiled), free recovery tr, the MT pulse,
         # free recovery ts; z just before the excitation, the signal at its end

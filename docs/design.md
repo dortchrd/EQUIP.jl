@@ -7898,6 +7898,22 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        crlb's second order (`secondorder = true`) on QMTMAMT compiles for 171 s on its first call
        (nested dual numbers through `_expaffine`'s Padé code; 0.02 s after), so the test uses
        first order; worth a note, not a change.
+     - **`saturationrate`, the rate shared** (2026-12-04, branch `saturationrate`; the owner: "a
+       shared saturationrate function is justified here. Keep it simple, accept the RF amplitude in
+       rad/s, and support interchangeable lineshapes. Use it wherever we currently calculate
+       π·ω1²·g with the same conventions"; the rule, CLAUDE.md's Style). `saturationrate(ω1,
+       lineshape, T2, Δ)` in lineshapes.jl, exported, the zero guard (no RF, no saturation, even
+       where g is infinite) inside it, in the rate's type. Used at the six sites: QMTCW's and
+       QMTYarnykh's two pools, QMTRamani's (its CW power equivalent written as the amplitude
+       √(tm/TR)·ω1e), QMTSledPike's macromolecular pool (the rectangular pulse's amplitude
+       ω1e/√τfrac), QMTMAMT's per segment (the lineshape evaluated per segment, not once per
+       image), Yarnykh's MTR correction. Not used where the quantity differs:
+       `saturationefficiency` (the integrated π·g·∫ω1²dt) and `_grahamrate` (a spectral rate).
+       Checked: CASES' signals in both precisions identical for QMTCW and QMTMAMT, within 1 ulp
+       for the others (the square roots of Ramani's and Sled & Pike's amplitudes); the Jacobians'
+       speed unchanged (four runs alternated, old and new: QMTYarnykh 27 µs, QMTCW 21-22, QMTRamani
+       22-24, QMTSledPike 42-44; QMTMAMT with the lab's 71-segment pulse 880-900 µs, so the
+       lineshape per segment costs nothing visible).
      - **Spoiling as played: on the roadmap, not immediate** (the owner, 2026-11-28: "Put spoiling
        on roadmap. Not immediate concern"). Every pulsed model here spoils ideally: the transverse
        magnetization is set to zero before each excitation and after the MT pulse. A real SPGR

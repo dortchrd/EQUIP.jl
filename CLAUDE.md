@@ -76,7 +76,11 @@ place and point to it from the others.
   2026-11-29: "minimize helper functions - but not if they are shared across multiple models and
   make code more readable"); not for one model's own equations. Genuinely shared: pieces several models use and their derived quantities too
   (DTI's and DKI's tensor weights and `_tensorvector`), a mathematical tool (src/numerics/: `inner`,
-  the tables, the Gauss–Legendre rule), a tie's function, or the acquisition's construction (`_pulsedspgr`).
+  the tables, the Gauss–Legendre rule), a tie's function, or the acquisition's construction (`_pulsedspgr`);
+  and fundamental physics many models compute alike (the owner, 2026-12-04: "I'm fine with sharing
+  fundamental physical operations, particularly when the same equation appears in five or more
+  models ... My concern about helpers is primarily about unnecessarily fragmenting model-specific
+  equations"): `saturationrate(ω1, lineshape, T2, Δ)`, W = π·ω1²·g (lineshapes.jl).
   For qMT, the physics is shared, once (the owner, 2026-11-29: "I'd like to avoid duplicating
   the underlying physics across models"), in magnetizationtransfer/blochmcconnell.jl: the two-pool
   Bloch–McConnell equations and their solutions, named for the physics (the owner, 2026-12-03:

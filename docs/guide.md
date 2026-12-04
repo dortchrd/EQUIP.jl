@@ -346,6 +346,10 @@ start. It costs about 1 µs per voxel; giving T1 (or R1) a start, `T1 = Free(sta
 
 ### SIR's Sf and Sm from the inversion pulse
 
+(The rate a lineshape gives a pool under RF of amplitude ω1, rad/s, W = π·ω1²·g(Δ), is
+`saturationrate(ω1, lineshape, T2, Δ)`: zero without RF, even where the lineshape is infinite,
+and what every pulsed-MT model and Yarnykh's MTR correction use.)
+
 `QMTSIR` fits Sf, the free pool's inversion efficiency, and fixes Sm = 0.83, the macromolecular
 pool's saturation by a 1-ms block at T2m = 15 µs (Dortch et al., MRM 2018). Both follow from the
 inversion pulse and the conditions it plays out in (B1, B0, T2m):

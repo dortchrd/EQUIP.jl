@@ -199,14 +199,12 @@ function signal!(out, m::QMTYarnykh, p)
             Es, tsp = _recovery(A, M0, ts[j]), ts[j]
         end
         α = B1 * deg2rad(FA[j])
-        ω1² = (oftype(B1e[j], _GAMMA_H) * B1 * B1e[j])^2   # the MT pulse's, rad²/s² (γ in the acquisition's precision)
+        ω1 = oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]         # the MT pulse's amplitude (rad/s; γ in the acquisition's precision)
         Δ = offset[j] - B0
-        gf, gm = lorentzian(T2f, Δ), lineshape(T2m, Δ)
         # Yarnykh's approximation: each pool saturated at a constant rate over the pulse, the free
-        # pool's direct saturation as a Lorentzian rate; no MT pulse (B1e = 0): none, whatever the
-        # lineshape gives at its offset
-        Wf = iszero(B1e[j]) ? zero(gf) * ω1² : π * ω1² * gf
-        Wm = iszero(B1e[j]) ? zero(gm) * ω1² : π * ω1² * gm
+        # pool's direct saturation as a Lorentzian rate (none without the MT pulse)
+        Wf = saturationrate(ω1, lorentzian, T2f, Δ)
+        Wm = saturationrate(ω1, lineshape, T2m, Δ)
         Em = _saturation(A, SMatrix{2,2}(Wf, 0, 0, Wm), r, tm[j]) # the MT pulse
         C = _instantpulse(cos(α), one(α))                   # the excitation: the free pool only
         z = _steadystate(Es * Em * Er * C)                  # one TR, played right to left; z just before the excitation
@@ -258,11 +256,10 @@ function signal!(out, m::QMTRamani, p)
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
     kfm = kmf * PSR                                         # exchange f→m
     @inbounds for j in eachindex(out, offset, B1e, tm, TR)
-        ω1² = (tm[j] / TR[j]) * (oftype(B1e[j], _GAMMA_H) * B1 * B1e[j])^2   # the CWPE: the power over TR
+        ω1 = sqrt(tm[j] / TR[j]) * oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]   # the CWPE: the power over TR
         Δ = offset[j] - B0
-        gf, gm = lorentzian(T2f, Δ), lineshape(T2m, Δ)
-        Wf = iszero(ω1²) ? zero(gf) * ω1² : π * ω1² * gf     # each pool's saturation rate
-        Wm = iszero(ω1²) ? zero(gm) * ω1² : π * ω1² * gm
+        Wf = saturationrate(ω1, lorentzian, T2f, Δ)         # each pool's saturation rate
+        Wm = saturationrate(ω1, lineshape, T2m, Δ)
         Mzf = (kfm * R1m + R1f * (R1m + kmf + Wm)) / (kfm * (R1m + Wm) + (R1f + Wf) * (R1m + kmf + Wm))
         out[j] = M0f * Mzf
     end
@@ -466,9 +463,9 @@ function signal!(out, m::QMTSledPike, p)
         Sf = iszero(B1e[j]) ? one(T) :
              tab.ok && tab.offset == offset[j] && tab.B1e == B1e[j] && tab.tm == tm[j] && _sfinside(T2f, B1, B0) ?
              convert(T, _sfeval(tab.c, T2f, B1, B0)) : convert(T, _sledpikesf(mtpulse, ω1e, tm[j], Δ, T2f))
-        # the macromolecular pool's: the rectangular pulse, τr = τfrac·tm, ω1r² = ω1e²/τfrac,
+        # the macromolecular pool's: the rectangular pulse, τr = τfrac·tm, ω1r = ω1e/√τfrac,
         # each half of it a constant saturation
-        Wm = iszero(B1e[j]) ? zero(T) : convert(T, π * ω1e^2 / τfrac * lineshape(T2m, Δ))
+        Wm = convert(T, saturationrate(ω1e / sqrt(τfrac), lineshape, T2m, Δ))
         Eh = _saturation(A, SMatrix{2,2}(zero(Wm), zero(Wm), zero(Wm), Wm), r, τfrac * tm[j] / 2)
         # one TR, played right to left: the excitation, free recovery tr, the MT pulse (free until
         # its rectangular part, its first half, the free pool's saturation at its centre, its second

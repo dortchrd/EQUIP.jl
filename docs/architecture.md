@@ -94,7 +94,8 @@ FastGaussQuadrature's nodes, made once: the dispersed stick's, the super-Lorentz
 compartments `iso`, `stick`, `zeppelin`, `powder` (src/models/diffusion/compartments.jl), their
 dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directionset`,
 `DiffusionDirections`, `checkencoding` (directions.jl); for qMT the lineshapes `lorentzian`,
-`gaussian`, `superlorentzian` (lineshapes.jl), `RFPulse`, `blockpulse`, the stock shapes
+`gaussian`, `superlorentzian` and the rate they give, `saturationrate` (W = π·ω1²·g, every
+pulsed-MT model's and Yarnykh's MTR correction's; lineshapes.jl), `RFPulse`, `blockpulse`, the stock shapes
 `gaussianpulse` and `sincpulse` (qMRLab's; on 25-µs and 20-µs rasters by default, the segments
 a model plays), `inversionefficiency`, `saturationefficiency`, `_symmetricpulse` (rfpulses.jl);
 and the two-pool Bloch–McConnell equations with their solutions, the operators each pulsed
