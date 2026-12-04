@@ -50,6 +50,33 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
 5. Known code items, the owner's to decide: `propagate(m, θ, g)` differentiates every parameter;
    the precompile workload leaves out QMTMAMT and QMTSledPike; crlb's second order on QMTMAMT
    compiles for 171 s on its first call (nested dual numbers through `_expaffine`).
+6. **The numerical tables and series: review as one** (the owner, 2026-12-04: "feels like a mix
+   and hodge podge"). What there is now:
+   - one variable, quintic Hermite (`_QuinticTable`, src/numerics/tables.jl): the
+     super-Lorentzian's G (lineshapes.jl, `_SL_TABLE`), the Watson stick's kₗ(β)
+     (diffusion/dispersion.jl, `_STICK_TABLE`), the Rician R(s) (rician.jl; a four-point
+     Lagrange table until 2026-12-03);
+   - several variables, Chebyshev series read by Clenshaw's recurrence (`_chebcoefficients`,
+     `_chebeval`, src/numerics/tables.jl; nodes from FastGaussQuadrature): Graham's rate in (T2m,
+     B0) (rfpulses.jl, `_GrahamTable`, built per excitation) and Sled & Pike's Sf in (T2f, B1, B0)
+     (spgr.jl, `_SfTable`, built per image when the model is made, checked to 1e-4, else Sf from
+     the pulse's samples);
+   - a second, separate Chebyshev implementation in rician.jl: `_chebcoeffs` (its own nodes) and
+     `_clenshaw2`, for e^(−x)·I₀ and e^(−x)·I₁ in place of SpecialFunctions' `besselix` (Rician
+     fits 7-105× faster);
+   - Gauss–Legendre (`_gausslegendre01`, src/numerics/quadrature.jl, FastGaussQuadrature's
+     nodes): the super-Lorentzian outside its table, the Watson dispersion's fallback, Graham's
+     spectral sums;
+   - each user keeps its own range, its own check and its own way outside it (the exact
+     function, a quadrature, the pulse's samples).
+   The choices and the packages measured: design.md item 30, "The one-variable tables against
+   the interpolation packages" (which method where, and why), and the "tried and not adopted"
+   table (FastChebInterp: 8.7× slower in a fit, FFTW a GPL dependency); architecture.md,
+   "Hand-written numerical tools". Not measured: ApproxFun (its license, its dependencies, FFTW
+   among them or not, and its speed with dual numbers, under the owner's rule for packages). For
+   the audit: whether fewer methods would do (rician.jl's Chebyshev onto tables.jl's at least),
+   one pattern for ranges, checks and fallbacks, where each lives (src/numerics/ or the model
+   file), and the reasons said once.
 
 **Housekeeping, the owner's:** delete the merged branches (Branches, below). Testing on the
 owner's computer is still blocked (no Remote Control folder).
