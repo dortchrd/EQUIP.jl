@@ -467,4 +467,23 @@ end
         @test occursin("T1IR: no value for `T1`", bad("crlb", "T1IR", "--TI", "0.1,0.5,1.0", "--snr", "100"))
         @test occursin("--truth NAME=value", bad("crlb", "T1IR", "--TI", "0.1,0.5,1.0", "--snr", "100"))
     end
+
+    # The launcher itself, in a process of its own, on the Julia running these tests (its folder
+    # first on PATH). It used `julia -m EQUIPCLI`, which Julia 1.11 does not have: every command
+    # failed there, unseen while the tests called `equip` in this process (found 2026-12-04).
+    @testset "cli/bin/equip: --help and a fit, on this Julia" begin
+        if Sys.iswindows()
+            @test_skip "cli/bin/equip is a bash script"
+        else
+            launcher = joinpath(@__DIR__, "..", "bin", "equip")
+            sh(args...) = addenv(`$launcher $args`, "PATH" => Sys.BINDIR * ":" * ENV["PATH"],
+                                 "JULIA_NUM_THREADS" => "1")
+            help = read(sh("--help"), String)
+            @test occursin("equip fit", help)
+            outp = joinpath(tmp, "launcher_")
+            fitted = read(sh("fit", "T2Decay", path("t2.nii.gz"), "--out", outp), String)
+            @test occursin("wrote 4 maps", fitted)
+            @test rawmap(outp * "T2map.nii.gz") ≈ Float32.(fit(T2Decay(TE = te), readdata(path("t2.nii.gz"))[1]).params.T2)
+        end
+    end
 end

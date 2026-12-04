@@ -11,8 +11,8 @@
 #   errors.jl   equip crlb, equip montecarlo
 #   design.jl   equip design
 #   info.jl     equip info: a data file's header and sidecar, readable and searchable
-# Run as `julia -t auto --project=cli -m EQUIPCLI fit ...` (cli/bin/equip does that), or from
-# Julia: `EQUIPCLI.equip(["fit", "T2Decay", "t2.nii.gz"])`.
+# Run as `cli/bin/equip fit ...` (on Julia 1.12 and later also `julia -t auto --project=cli -m
+# EQUIPCLI fit ...`), or from Julia: `EQUIPCLI.equip(["fit", "T2Decay", "t2.nii.gz"])`.
 # =================================================================================================
 
 module EQUIPCLI
@@ -92,8 +92,8 @@ function _main(args::Vector{String}, io::IOBuffer, err::IOBuffer)
     throw(ArgumentError("unknown command `$cmd`; `equip --help` lists them"))
 end
 
-# The entry point for `julia -m EQUIPCLI ...` (Julia calls `main(ARGS)`): its return value is
-# the process's exit code. Straight to `_run`, compiled once for any stream, so nothing is
+# The entry point, `main(ARGS)`, called by cli/bin/equip (and by `julia -m EQUIPCLI ...` on
+# Julia 1.12 and later): its return value is the process's exit code. Straight to `_run`, compiled once for any stream, so nothing is
 # compiled again for the types the real stdout and stderr have (a terminal, a file, a pipe).
 (@main)(args) = _run(String.(args), stdout, stderr)
 
