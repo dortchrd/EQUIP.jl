@@ -26,6 +26,27 @@ comparison with reference software run), while the work since 2026-11-28 went in
 variants; the repository is already public (MIT). So the cleanup is bounded to what testers touch
 and to the model files the owner reviews against the papers, and validation starts in parallel.
 
+**The owner's decisions (2026-12-04)**, which amend A–C below:
+- Readability counts as much as validation: "I really want to understand and defend my code ...
+  students will take over at some point." So: the .md files updated, the comments cleaned up,
+  and first an agreement on the standards (error checks, helper functions, comments), written
+  where students will read them.
+- Flagships agreed; MT first, starting with `QMTSIR`. Diffusion: `SMT` and `DTI` (the lab has
+  much of both). T1 and T2: the lab's NIST T1/T2 phantom (`T1IR`, `T1MFA`, `T2Decay` against its
+  reference values).
+- Feature freeze: "If anything maybe trim. Need testing before adding any more to see issues and
+  gaps."
+- `mamtsegments` stays: "needed to figure out how to break up pulses accurately. This is
+  protocol dependent."
+- The continuous solver stays in QMTMAMT (`rf = :continuous`; A2's "out of EQUIP" withdrawn), and
+  `mamtsegments` should check the segments against it "if not too slow". Measured (lab protocol,
+  one plain signal, this container): segments 1.8 ms (25-µs raster) and 8.9 ms (5 µs),
+  continuous 35 and 80 ms; the full-sample segments within 1.8e-7 and 1.4e-7 of M0f of it
+  (`mamtsegments`' tolerance 1e-4). Its 701 reference signals: about 15-60 s on 4 threads, once
+  per protocol.
+- `tuning`: the owner unsure what it does now (it is his request of 2026-12-02, design.md); to
+  explain and decide.
+
 **A. On `audit-cleanup`, in order.** Every code change checked as CLAUDE.md says for refactoring
 (starts and fits of every model in both precisions, bench/speed.jl before and after; the suite's
 allocation and inference checks); the hot paths (`signal!`, `levmar`, `_crlb!`) get layout and
@@ -39,9 +60,9 @@ names only, unless a change is measured.
    of at most 100 characters, one keyword per line; a setup function doing several jobs split
    into named steps.
 2. The interface, before any polish: about 40 exports, the rest `public`; the keywords that only
-   refuse removed; QMTMAMT's Tsit5 path out of EQUIP into a validation script (it is one of
-   validation.md's stage-2 references for qMT: moved, not dropped); `mamtsegments` and `tuning`,
-   the owner's call; the exported names' docstrings (signature, units, an example that runs).
+   refuse removed; `mamtsegments` checked against `rf = :continuous` (the owner's decisions,
+   above); `tuning`, the owner's call; the exported names' docstrings (signature, units, an
+   example that runs).
 3. The model files to mtr.jl's standard: MT, then diffusion, then relaxometry. Comment-only
    commits checked by diffing the code with the comments stripped.
 4. Checks and conversions at the user's boundary (sim/noise.jl, fit/setup.jl, design/design.jl,
