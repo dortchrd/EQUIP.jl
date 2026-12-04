@@ -19,7 +19,8 @@
 #       B = (R1·TR − ln cos(c·α)) / (R1·TR − ln cos α)
 #
 #   W = π·ω1²·g(Δ) the bound pool's saturation rate at nominal B1 (ω1 the MT pulse's
-#   power-equivalent amplitude, g the super-Lorentzian of T2m), R = kmf, R1 the observed rate, α
+#   power-equivalent amplitude, g its lineshape at T2m, super-Lorentzian as Yarnykh's and the qMT
+#   models' by default), R = kmf, R1 the observed rate, α
 #   the readout's flip angle. His constants for brain at 3T, kmf = 30 s⁻¹, T2m = 11 µs and
 #   R1 = 1 s⁻¹, vary little across tissues (under 1% bias over c = 0.5-1.4 in his simulations).
 #   NaN where the actual flip angle c·α is outside 0-90° (ln cos) or the denominator is not
@@ -79,7 +80,8 @@ function mtr(y::AbstractArray{<:Real}; reference, mask = nothing)
 end
 
 """
-    b1correctedmtr(MTR, B1; method = :yarnykh, offset, B1e, tm, TR, FA, kmf = 30, T2m = 11e-6, R1 = 1)
+    b1correctedmtr(MTR, B1; method = :yarnykh, offset, B1e, tm, TR, FA, kmf = 30, T2m = 11e-6, R1 = 1,
+                   lineshape = superlorentzian)
     b1correctedmtr(MTR, B1; method = :ropele, mask)
     b1correctedmtr(MTR, B1; method = :ropele, slope)
 
@@ -87,9 +89,10 @@ MTR (a fraction, as `mtr` gives it) corrected for B1 (the actual flip angle over
 each a number or a map. `:yarnykh` (Yarnykh 2009), analytical, from the MT image's acquisition:
 the MT pulse's `offset` (Hz), power-equivalent amplitude `B1e` (µT) and duration `tm` (s), the
 `TR` (s) and the readout's flip angle `FA` (degrees); `kmf` (1/s), `T2m` (s) and the observed `R1`
-(1/s) are his constants for brain at 3T. `:ropele` (Ropele et al. 2005): MTR − slope·(B1 − 1),
-the slope regressed within `mask` (white matter, eroded by a voxel) or given. `NaN` where B1 is
-not positive, the result is not finite, or the correction is singular.
+(1/s) are his constants for brain at 3T; `lineshape`, the bound pool's, as the qMT models take it.
+`:ropele` (Ropele et al. 2005): MTR − slope·(B1 − 1), the slope regressed within `mask` (white
+matter, eroded by a voxel) or given. `NaN` where B1 is not positive, the result is not finite, or
+the correction is singular.
 
 ```julia
 Mc = b1correctedmtr(M, b1map; offset = 2e3, B1e = 3.92, tm = 0.019, TR = 0.043, FA = 10)
@@ -104,8 +107,9 @@ function b1correctedmtr(MTR, B1; method = :yarnykh, kw...)
 end
 
 # Yarnykh's correction: W once, then voxel by voxel
-function _mtryarnykh(MTR, B1; offset, B1e, tm, TR, FA, kmf = 30.0, T2m = 11e-6, R1 = 1.0)
-    W = π * (_GAMMA_H * B1e)^2 * superlorentzian(T2m, offset)      # at nominal B1
+function _mtryarnykh(MTR, B1; offset, B1e, tm, TR, FA, kmf = 30.0, T2m = 11e-6, R1 = 1.0, lineshape = superlorentzian)
+    ω1 = _GAMMA_H * B1e                                            # the MT pulse's power-equivalent amplitude (rad/s)
+    W = π * ω1^2 * lineshape(T2m, offset)                          # the bound pool's rate at nominal B1
     α = deg2rad(FA)
     function corrected(M, c)
         θ = c * α                                                  # the actual flip angle

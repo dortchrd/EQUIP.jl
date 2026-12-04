@@ -691,6 +691,9 @@ end
     @test π * (2π * 167.1)^2 * superlorentzian(11e-6, 2000.0) ≈ 35.85 rtol = 1e-3
     yacq = (offset = 2e3, B1e = 2π * 167.1 / EQUIP._GAMMA_H, tm = 0.019, TR = 0.043, FA = 10)
     @test b1correctedmtr(0.45, 1.0; yacq...) == 0.45           # nominal B1: unchanged
+    # the lineshape a keyword, as the qMT models': one that gives W = 0 leaves A = 1/c² (Eq. 2's limit)
+    AB = 1 / 1.1^2 * (1.0 * 0.043 - log(cos(1.1 * deg2rad(10)))) / (1.0 * 0.043 - log(cos(deg2rad(10))))
+    @test b1correctedmtr(0.45, 1.1; yacq..., lineshape = (T2, Δ) -> 0.0) ≈ AB * 0.45 / (1 - (1 - AB) * 0.45)
     # against MTR from the pulsed-MT models on his protocol (an MT image and an MT-off reference),
     # white matter, B1 from 0.8 to 1.2: uncorrected −11% to +6%; corrected within 0.2% (measured
     # 0.1% with QMTYarnykh; QMTMAMT, whose free pool sees the MT pulse near resonance, 2.0%, and grey

@@ -611,7 +611,8 @@ Mc = b1correctedmtr(M, b1map; method = :ropele, mask = whitematter)      # or a 
 - `:yarnykh` (Yarnykh, Proc ISMRM 2009; the default): analytical, from the pulsed-MT SPGR equations and the
   MT image's acquisition (the MT pulse's offset, power-equivalent amplitude B1e and duration tm;
   TR; the readout's flip angle), with constants for brain at 3T (the bound pool's exchange rate
-  kmf = 30 s⁻¹ and T2m = 11 µs, R1 = 1 s⁻¹). Against MTR from `QMTYarnykh` and `QMTMAMT` over B1
+  kmf = 30 s⁻¹ and T2m = 11 µs, R1 = 1 s⁻¹; the super-Lorentzian lineshape unless `lineshape` says
+  otherwise, as for the qMT models). Against MTR from `QMTYarnykh` and `QMTMAMT` over B1
   0.8–1.2: within 0.1% (white matter, QMTYarnykh) to 2.4% (grey matter), where the uncorrected
   MTR moves 10–12%; up to 8% at B1 0.6 or 1.4. No mask needed. NaN where the actual flip angle,
   B1 times the readout's, is 90° or more.

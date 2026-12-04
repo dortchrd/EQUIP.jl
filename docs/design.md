@@ -6819,7 +6819,12 @@ Gaussian noise when it fitted), then **a protocol design from a number of points
        NaN; the mask keyword; the API errors (an unknown method, Ropele's `mask` or `slope`,
        `mtsatcalibration`'s MT pulse on and off, whose wrong `images` order gives a plausible C).
        AD tested (ForwardDiff through `mtsat` against central differences; an invalid voxel's NaN
-       a dual number).
+       a dual number). Then (the owner: "we should reuse any existing saturation rate function and
+       allow `lineshape = superlorentzian` ... and not hardcode superlorentzian"): Yarnykh's
+       lineshape a keyword, `lineshape = superlorentzian`, as the qMT models take it, tested by a
+       lineshape giving W = 0 (A = 1/c²). No saturation-rate function exists to reuse: every model
+       writes W = π·ω1²·g(T2m, Δ) in its own `signal!` (the forward models self-contained), so W is
+       written here the same way; `_grahamrate` is a shaped pulse's spectral rate, not this.
      - **Roadmap**: Lipp's pipeline (actual angles, the exact A and R1, 1/(1 + C·(fT − 1)): 7T
        and high-power pulses), with `mtsatcalibration` in its form; Rowley's full method (an R1-dependent
        correction factor, M0B estimated from R1); the exact (non-small-angle) A and R1; ihMTsat.
