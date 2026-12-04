@@ -76,9 +76,16 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
    among them or not, and its speed with dual numbers, under the owner's rule for packages). For
    the audit: whether fewer methods would do (rician.jl's Chebyshev onto tables.jl's at least),
    one pattern for ranges, checks and fallbacks, where each lives (src/numerics/ or the model
-   file), and the reasons said once. Measured in whole fits on 2026-12-04, on branch
-   `tables-packages-2` (Branches, above): keep EQUIP's Chebyshev tables; the quintic basis against
-   DataInterpolations with EQUIP's chain rule is the owner's choice, deferred.
+   file), and the reasons said once. Measured in whole fits on 2026-12-04 (the owner: "Before
+   committing to maintaining our own interpolation routines ... benchmark actual model fitting
+   times"; bench/tables_packages_fits.jl, its header the figures; design.md item 30, "The tables
+   against the packages again, in fits"): keep EQUIP's Chebyshev tables (in QMTSledPike's fit
+   ChebyshevApprox 2.8× slower and 673 KB allocated a voxel, FastChebInterp 2.3× and GPL; crlb's
+   Hessians 4.8× and 7.6×); for the quintic tables DataInterpolations' QuinticHermiteSpline is
+   EQUIP's interpolant, with dual numbers passed in NODDIConvolved 1.66× slower, with EQUIP's
+   chain rule 5-9% slower there and nothing measurable elsewhere, for 20 more packages and about
+   25 lines of EQUIP's basis gone: the owner's choice, deferred (2026-12-04: "Peak hours for now.
+   Just note it."). The Rician duplicate of the Chebyshev code is apart from that choice.
 
 **Housekeeping, the owner's:** delete the merged branches (Branches, below). Testing on the
 owner's computer is still blocked (no Remote Control folder).
@@ -88,7 +95,7 @@ owner's computer is still blocked (no Remote Control folder).
 | branch | what it is |
 |---|---|
 | `main` | **Start a session here.** Everything; the last merges on 2026-12-04 (`mamt-check`, `mtr-native` and `saturationrate`, one fast-forward; Pkg.test 3810, `agreement` 16, CI passed at a8762b6). Every merge, with its checks: history.md |
-| `tables-packages-2` | **Waits on the owner** (from `main`, 2026-12-04; a benchmark and documents only): EQUIP's tables against DataInterpolations, ChebyshevApprox and FastChebInterp in whole fits (bench/tables_packages_fits.jl; its design.md item 30 entry, "The tables against the packages again, in fits"). The Chebyshev tables stay EQUIP's; the quintic basis or DataInterpolations with EQUIP's chain rule (NODDIConvolved 5-9% slower, 20 more packages) is the owner's choice, deferred (2026-12-04: "Peak hours for now. Just note it.") |
+| `tables-packages-2` | its benchmark and records copied into `main` (2026-12-04: bench/tables_packages_fits.jl, design.md item 30, this page); nothing else on it; to delete |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
@@ -96,7 +103,7 @@ owner's computer is still blocked (no Remote Control folder).
 
 To delete, the owner's to do (every commit of each in `main`): `sir-sm-map`, `mt-layout`,
 `quadrature`, `mpf-once`, `tables-packages`, `mtsat`, `mtsat-simple`, `mamt-check`,
-`mtr-native`, `saturationrate`. A session cannot delete a branch (GitHub refused, 403); naming a
+`mtr-native`, `saturationrate`, `tables-packages-2`. A session cannot delete a branch (GitHub refused, 403); naming a
 branch already deleted makes git refuse the whole push, so `git ls-remote --heads origin` first,
 then `git push origin --delete ...`. Deleted earlier: history.md. The owner holds every merge
 (2026-11-27: "Hold all merges until I say so"). The remote moved from dortchrd/voxelfit.jl to
