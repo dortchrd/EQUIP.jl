@@ -76,7 +76,9 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
    among them or not, and its speed with dual numbers, under the owner's rule for packages). For
    the audit: whether fewer methods would do (rician.jl's Chebyshev onto tables.jl's at least),
    one pattern for ranges, checks and fallbacks, where each lives (src/numerics/ or the model
-   file), and the reasons said once.
+   file), and the reasons said once. Measured in whole fits on 2026-12-04, on branch
+   `tables-packages-2` (Branches, above): keep EQUIP's Chebyshev tables; the quintic basis against
+   DataInterpolations with EQUIP's chain rule is the owner's choice, deferred.
 
 **Housekeeping, the owner's:** delete the merged branches (Branches, below). Testing on the
 owner's computer is still blocked (no Remote Control folder).
@@ -86,6 +88,7 @@ owner's computer is still blocked (no Remote Control folder).
 | branch | what it is |
 |---|---|
 | `main` | **Start a session here.** Everything; the last merges on 2026-12-04 (`mamt-check`, `mtr-native` and `saturationrate`, one fast-forward; Pkg.test 3810, `agreement` 16, CI passed at a8762b6). Every merge, with its checks: history.md |
+| `tables-packages-2` | **Waits on the owner** (from `main`, 2026-12-04; a benchmark and documents only): EQUIP's tables against DataInterpolations, ChebyshevApprox and FastChebInterp in whole fits (bench/tables_packages_fits.jl; its design.md item 30 entry, "The tables against the packages again, in fits"). The Chebyshev tables stay EQUIP's; the quintic basis or DataInterpolations with EQUIP's chain rule (NODDIConvolved 5-9% slower, 20 more packages) is the owner's choice, deferred (2026-12-04: "Peak hours for now. Just note it.") |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
