@@ -9,6 +9,20 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (one fast-forward, 2026-12-04, the owner: "merge all three when it passes"):
+`mamt-check`, `mtr-native` and `saturationrate`, each from the one before. `mamt-check`: the
+owner's item 2, QMTMAMT's simulation and fitting checked (three stale statements fixed; the guide's
+fitting recipe against crlb at three SNRs, crlb understating T2f's SD 2.8 times and kmf's 1.1 times
+at the lab's SNR; a validation test of it). `mtr-native`: MTR and MTsat on Julia's promotion with
+the essential checks only (one `oftype(result, NaN)` per function; Yarnykh's lineshape a keyword).
+`saturationrate`: W = π·ω1²·g shared by every pulsed-MT model and Yarnykh's correction, its guard
+only where no RF meets an infinite lineshape (tested with ForwardDiff, Hessians included);
+`b1correctedmtsat(MTsat, B1, C)` with C positional; `mtsatcalibration(m, θ; indices)`, laid out
+for reading. Checked: Pkg.test (3810 tests) and the agreement file (16) locally,
+examples/mtsat_design.jl's numbers unchanged, the signals identical or within 1 ulp and the speed
+unchanged (design.md items 5 and 6). To delete then, the owner's to do: `mamt-check`,
+`mtr-native`, `saturationrate`.
+
 Merged into `main` (a fast-forward, 2026-12-04, the owner: "merge when it passes, then start item
 2"): `mtsat-simple`: mtr.jl and mtsat.jl simplified alike, in three rounds the owner asked for or
 relayed (each calculation's equations in its method for numbers, broadcast by the method for
