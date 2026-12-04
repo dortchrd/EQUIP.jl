@@ -29,8 +29,8 @@ place and point to it from the others.
 
 ## Commands
 
-- Tests, in groups (test/runtests.jl; about 3760 tests in unit + integration at the last full
-  run, 2026-12-03):
+- Tests, in groups (test/runtests.jl; about 3810 tests in unit + integration at the last full
+  run, 2026-12-04):
   - while developing, directly, without Pkg.test's setup: `julia -t auto --project=test
     test/runtests.jl unit` (about 5 minutes in a cloud container, 2026-11-28: the models file
     about 3 of them), or a file by name (`... runtests.jl crlb`), or `integration`,
@@ -94,6 +94,14 @@ place and point to it from the others.
   approximations, its steady state) stays in its own `signal!`,
   readable as the sequence; a model's own approximation (Yarnykh's rates, QMTSIR's closed form)
   stays written out in it.
+- Calculations on images (MTR, MTsat and their corrections), not fitted, not hot paths (the
+  owner, 2026-12-04: "rely on Julia's native type promotion, broadcasting and error handling
+  wherever reasonable ... Keep the essential checks for invalid voxels and singular calculations,
+  and preserve AD compatibility, but avoid defensive programming for every possible input"): each
+  one's equations in its method for numbers, broadcast by its method for arrays; one
+  `oftype(result, NaN)` for an invalid voxel; no type conversions. A required argument is
+  positional, not a lone required keyword (the owner: "does not make sense to have a single kwarg
+  that is required").
 - Units: times in seconds, rates in 1/s, b-values in s/mm², diffusivities in mm²/s, flip angles
   in degrees, MT offsets and B0 in Hz, RF amplitudes (B1e, B1cw) in µT; B1 relative (1 nominal).
 - Fractions as fractions, 0 to 1, never percent (the owner, 2026-11-27: "fraction for all MTR,
