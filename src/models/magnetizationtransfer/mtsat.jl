@@ -99,7 +99,8 @@ B1 over the values `B1`, by least squares on δ(b)·(1 − C) − δ(1)·(1 − 
 corrected MTsat's deviation from δ(1), weighted by 1 − C·b). `m` is a pulsed-MT SPGR model
 (`QMTYarnykh`, `QMTSledPike`, `QMTMAMT`) whose acquisition holds the three images, the MT pulse off
 in the PD- and T1-weighted ones (`indices`, each image's index in it); `θ` the tissue, every
-parameter. For the MPM protocol, 0.38-0.39 in white and grey matter (Helms 2021 measured 0.40 in
+parameter. Not `QMTRamani`: it leaves out the excitations, so its PD- and T1-weighted images are
+M0f whatever the flip angle, TR or B1, and carry none of what MTsat measures. For the MPM protocol, 0.38-0.39 in white and grey matter (Helms 2021 measured 0.40 in
 vivo).
 
 ```julia
