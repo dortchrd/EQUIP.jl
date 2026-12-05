@@ -40,6 +40,10 @@ with [`checkencoding`](@ref). Every built-in directional model is written so, an
 """
 const DiffusionDirections = AbstractVector{<:SVector{3,<:Real}}
 
+# s/mm²: at or below it an image counts as b = 0, and its direction is not checked
+# (`checkencoding`) or scaled (`diffusionencoding`'s `scaleb`, io/encoding.jl)
+const _B0THRESHOLD = 50
+
 """
     checkencoding(b, g) -> g
 
@@ -59,7 +63,6 @@ function checkencoding(b, g)
     end
     return g
 end
-const _B0THRESHOLD = 50
 # the errors made in functions of their own, so the check's loop stays small (and allocates nothing)
 @noinline _badencodinglength(b, g) = throw(DimensionMismatch("$(length(b)) b-values but " *
     "$(length(g)) gradient directions: there must be one direction per image"))

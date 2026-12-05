@@ -87,13 +87,6 @@ function _watsoncos2(κ)
     return 1 / (2s * dawson(s)) - 1 / (2κ)
 end
 
-# The Gauss–Legendre rule on [0, 1] for the stick's z integral (Watson's and Bingham's;
-# `_gausslegendre01`, src/numerics/quadrature.jl). 16 nodes: the largest relative error
-# 2e-8 over κ from 0 to 64, b·D∥ from 0.5 to 10 (b to 5900 s/mm² at D∥ = 1.7e-3) and every
-# angle, against 24 nodes, which agree with a 2-D quadrature over the sphere to 1e-14 (measured
-# 2026-11-23: 12 nodes 6e-6, 14 8e-8, 20 8e-12): far below any noise, at two thirds of 24's cost.
-const _WATSON_Z, _WATSON_W = _gausslegendre01(16)
-
 # --- Watson: the dispersed stick by its series (the header) ---------------------------------------
 const _WATSON_L = 40                                     # even l to 40
 const _WATSON_NL = _WATSON_L ÷ 2 + 1                      # 21 coefficients
@@ -113,6 +106,7 @@ function _evenlegendretable(x, w)
     end
     return tab
 end
+
 # wₗ by 64 nodes in s, u = 1 − s² (du = 2s ds; the even integrand on [0, 1], its factor 2 divides
 # out of wₗ/w₀); kₗ by 40 on [0, 1], times 2 for [−1, 1]
 const _WATSON_S, _WATSON_SW = _gausslegendre01(64)
@@ -132,6 +126,7 @@ const _STICK_TAB = _evenlegendretable(_STICK_V, map(w -> 2w, _STICK_VW))
     end
     return SVector(c)
 end
+
 # kₗ(β), k′ₗ(β) and k″ₗ(β) exactly, from one set of exponentials at the 40 nodes
 # (dᵐ/dβᵐ e^(−βv²) = (−v²)ᵐ·e^(−βv²))
 @inline function _stickk(β)
@@ -149,12 +144,16 @@ end
     end
     return SVector(k), SVector(d1), SVector(d2)
 end
+
 # The table (the header): kₗ, k′ₗ and k″ₗ at β = i·h, i = 0 … 257, h = 0.05, made once, read by
 # quintic Hermite interpolation (src/numerics/tables.jl, shared with the super-Lorentzian lineshape's)
 const _STICK_TABLE = _QuinticTable(_stickk, 0.0, 0.05, ceil(Int, _WATSON_βMAX / 0.05) + 3)
 const _STICK_TOP = _tabletop(_STICK_TABLE)                     # the table's last point, 12.85
 @inline _stickkinterp(β) = _interp(_STICK_TABLE, β)
-const _SERIES_FAC = SVector{_WATSON_NL}(ntuple(i -> (4(i - 1) + 1) / 2, Val(_WATSON_NL)))   # (2l + 1)/2, l even
+
+# (2l + 1)/2, l even
+const _SERIES_FAC = SVector{_WATSON_NL}(ntuple(i -> (4(i - 1) + 1) / 2, Val(_WATSON_NL)))
+
 # the series coefficients, (2l + 1)/2 · kₗ(β) · wₗ/w₀: kₗ from the table where 0 ≤ β < 12.85, and
 # made exactly anywhere else (β < 0, a zeppelin with D∥ < D⊥; past the table; NaN), so the table
 # is never read outside its range; `_shellcoeffsexact` always exactly (the tests' check)
@@ -164,11 +163,13 @@ const _SERIES_FAC = SVector{_WATSON_NL}(ntuple(i -> (4(i - 1) + 1) / 2, Val(_WAT
     return _SERIES_FAC .* k .* w
 end
 @inline _shellcoeffsexact(β, w) = _SERIES_FAC .* first(_stickk(β)) .* w
+
 # Jacobi Pₙ^(0,−1/2): Pₙ = (Aₙz + Bₙ)·Pₙ₋₁ − Cₙ·Pₙ₋₂ (the standard recurrence at a = 0, b = −1/2)
 _jacobiD(n) = 2n * (n - 0.5) * (2n - 2.5)
 const _JA = ntuple(n -> (2n - 1.5) * (2n - 0.5) * (2n - 2.5) / _jacobiD(n), _WATSON_NL + 1)
 const _JB = ntuple(n -> -0.25 * (2n - 1.5) / _jacobiD(n), _WATSON_NL + 1)
 const _JC = ntuple(n -> 2 * (n - 1) * (n - 1.5) * (2n - 0.5) / _jacobiD(n), _WATSON_NL + 1)
+
 # Σₙ cₙ·Pₙ(z), n = 0 … 20, by Clenshaw's recurrence
 @inline function _jacobisum(c, z)
     b1 = zero(z * c[1]); b2 = b1
@@ -177,6 +178,7 @@ const _JC = ntuple(n -> 2 * (n - 1) * (n - 1.5) * (2n - 0.5) / _jacobiD(n), _WAT
     end
     return c[1] + (_JA[1] * z + _JB[1]) * b1 - _JC[2] * b2
 end
+
 # the series at one (β, t, κ), as the signal sums it (for the tests)
 function _watsonseries(β, t, κ)
     w0 = _tablesum(_WATSON_TAB, _WATSON_U, u -> exp(κ * (u^2 - 1)))
@@ -185,6 +187,13 @@ function _watsonseries(β, t, κ)
 end
 
 # --- Watson: the dispersed stick by quadrature (above the series' range; the tests' reference) -----
+# The Gauss–Legendre rule on [0, 1] for the stick's z integral (Watson's and Bingham's;
+# `_gausslegendre01`, src/numerics/quadrature.jl). 16 nodes: the largest relative error
+# 2e-8 over κ from 0 to 64, b·D∥ from 0.5 to 10 (b to 5900 s/mm² at D∥ = 1.7e-3) and every
+# angle, against 24 nodes, which agree with a 2-D quadrature over the sphere to 1e-14 (measured
+# 2026-11-23: 12 nodes 6e-6, 14 8e-8, 20 8e-12): far below any noise, at two thirds of 24's cost.
+const _WATSON_Z, _WATSON_W = _gausslegendre01(16)
+
 # ∫₀¹ e^(r·(T/2 + q) − κ)·[e^(−rq)·I0(rq)] dz, r = 1 − z²: the stick's integral (the header) up to
 # the factor 2π·e^κ, which the normalization divides out
 @inline function _watsonstick(β, t, κ)

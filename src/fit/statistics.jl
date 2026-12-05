@@ -26,6 +26,8 @@
 # observations with a positive weight (a weight 0 leaves one out).
 # =================================================================================================
 
+const _PIVOT_MIN = 1e-12        # the smallest pivot: a squared sine, an angle of 1e-6 rad (below)
+
 # Can the data tell the parameters apart? The Cholesky pivots of G = JᵀJ (or JᵀΣ⁻¹J) with unit
 # diagonal (each column of J normalized) are the squared sines of the angles between each column
 # and the span of the ones before it. A pivot below `_PIVOT_MIN` (an angle below 1e-6 rad: the
@@ -42,7 +44,6 @@
     ok || return false
     return all(j -> u[j] == 0 || L[j, j]^2 >= _PIVOT_MIN, 1:P)
 end
-const _PIVOT_MIN = 1e-12
 
 # Whether x is at a (finite) bound: within 1e-9 of it, relative, or within a few units in the last
 # place of x's own precision, whichever is looser. A Float32 fit's bound 0.4 is 0.4f0, which is
