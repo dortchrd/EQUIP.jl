@@ -1640,7 +1640,7 @@ src/
     relaxometry/          t1_ir.jl, t1_sr.jl, t1_mfa.jl, t2_decay.jl, t2_biexp_decay.jl
     diffusion/            adc_decay.jl, adc_kurtosis.jl
     magnetizationtransfer/ lineshapes.jl, rfpulses.jl, blochmcconnell.jl (the two-pool equations
-                          and their solutions), sir.jl, cw.jl, spgr.jl, mamt.jl, mpf.jl, mtr.jl
+                          and their solutions), sir.jl, cw.jl, spgr.jl, mamt.jl, derived.jl, mtr.jl
   fit/                    levmar.jl (solver), setup.jl (roles -> FitSpec), result.jl
                           (FitResult), starts.jl (each voxel's starting point),
                           loglinear.jl (the :loglinear start), cache.jl (init), voxel.jl

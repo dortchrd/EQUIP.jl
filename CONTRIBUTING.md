@@ -239,7 +239,7 @@ And EQUIP:
 
 - Every vector field of a model must have one value per image. A pulse shape is held as an
   `RFPulse` (as QMTSIR's `pulse`), not as a vector of samples.
-- A new qMT model joins the union `_MTMODELS` (mpf.jl), which gives it MPF.
+- A new qMT model joins the union `_MTMODELS` (derived.jl), which gives it MPF.
 - A model whose keyword constructor checks a rule between acquisition fields (pulsed MT's
   TR ≥ tm + ts) adds an `_acquisitionviolation` method, so that the protocol search
   (design.jl) keeps to the rule too.

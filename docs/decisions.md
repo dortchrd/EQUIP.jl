@@ -11,6 +11,24 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-05
 
+**QMTSIREqualR1 stays among the models.** The audit had proposed moving it to the `experiments`
+branch, since QMTSIR with its default assumptions (R1m = R1f, both pools saturated by the
+readout) fits the same model. The owner: "QMTSIREqualR1 stays in models. I like it and it's
+faster": its signal is one line, three exponentials per observation (sir.jl).
+
+**The MT models' derived quantities in one file, derived.jl.** mpf.jl renamed derived.jl, and
+SIR's two `derived` methods (MPF and Sm, with the inversion pulse) moved there from sir.jl, so
+that what every qMT model reports reads in one place (the owner: "call this derived instead of
+mpf and move all the derived here so it's easier to understand"). Julia calls the most specific
+method alone, so SIR's methods report MPF beside Sm; MPF's formula stays a helper, now beside
+the three methods that use it (the owner: "the helper is fine bc repeated 3 times. it was just
+confusing bc diff files"), and returns the number, `_mpf(p)`, so each method writes what it
+reports, `(MPF = _mpf(p), Sm = ...)`, without 2026-12-03's `merge(_mpfderived(p), ...)`. The
+name mpf.jl (2026-12-03, design.md item 6) no longer fits a file that holds Sm too. The
+diffusion models' `derived` stay in their files, each made from its own model's internals
+(DTI's FA from its tensor). Checked: every MT model's derived quantities identical before and
+after (both precisions, a gradient through dual numbers, no allocation), and the unit tests.
+
 **design.md frozen; new decisions here.** design.md (10,767 lines: the decisions since 2026-10
 and the roadmap, items 1–32) is kept as it is, an archive searched through its index; nothing
 more is added to it. New decisions go on this page. The roadmap's items keep their numbers and

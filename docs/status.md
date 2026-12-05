@@ -15,8 +15,8 @@ validation. Once code is set"): A, below, first; B once A is done. The SIR compa
 (route (b), below) is agreed in outline and waits for A.
 
 **A3: the MT files done (2026-12-05).** sir.jl first, the worked example, which the owner
-reviewed; then the other MT files the same way (mpf, mtr, mtsat, cw, lineshapes, rfpulses,
-blochmcconnell, spgr, mamt and the ODE extension): no dates, quotes, timings, bench pointers or
+reviewed; then the other MT files the same way (mpf, now derived; mtr, mtsat, cw, lineshapes,
+rfpulses, blochmcconnell, spgr, mamt and the ODE extension): no dates, quotes, timings, bench pointers or
 history in the code; lines of at most 100 characters; trap warnings kept, one or two lines each;
 authors named, not "his". Comments, docstrings and line breaks only. Every such commit is
 checked to change no code: each file parsed before and after, comments, line numbers and
@@ -24,6 +24,10 @@ docstrings dropped, a rewrapped message's string pieces joined, the two compared
 hand, kept in the session's scratchpad; it caught a one-character change in a trial, and a
 variable introduced by mistake in the ODE extension). Next: the diffusion files, then
 relaxometry. Code found on the way, left for A4 (step 4, below).
+
+**The owner's review of the MT files, file by file** (started 2026-12-05): derived.jl first
+(was mpf.jl; SIR's `derived` moved in, MPF's helper beside them: decisions.md, 2026-12-05);
+QMTSIREqualR1 stays (decisions.md). Next in the review: the owner's choice of file.
 
 The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
 of named operators); the density is around it. src/ has 15,659 lines (7,245 of code), 261

@@ -114,11 +114,7 @@ parameters(::Type{<:QMTSIR{<:AbstractVector,<:AbstractVector,RFPulse}}) = (
     Mzf_td0 = Fixed(0.0),
     Mzm_td0 = Fixed(0.0),
 )
-# ... and Sm, made from them as the signal makes it, is reported with the fit beside MPF, which
-# every MT model reports (`_mpfderived`, mpf.jl): with a B1 map, an Sm map, its error in crlb and
-# montecarlo
-derived(m::QMTSIR{<:AbstractVector,<:AbstractVector,RFPulse}, p) =
-    merge(_mpfderived(p), (Sm = saturationefficiency(m.pulse, p.T2m; B1 = p.B1, Δ = p.B0),))
+# ... and Sm, made from them as the signal makes it, is reported beside MPF (derived.jl)
 
 # How the code computes the signal (Li et al. 2010, without matrices).
 #
@@ -295,8 +291,7 @@ parameters(::Type{<:QMTSIREqualR1{<:AbstractVector,<:AbstractVector,RFPulse}}) =
     B1 = Fixed(1.0; lower = 0),
     B0 = Fixed(0.0),
 )
-derived(m::QMTSIREqualR1{<:AbstractVector,<:AbstractVector,RFPulse}, p) =       # as QMTSIR's
-    merge(_mpfderived(p), (Sm = saturationefficiency(m.pulse, p.T2m; B1 = p.B1, Δ = p.B0),))
+# Sm reported beside MPF, as QMTSIR's (derived.jl)
 
 
 # Where the one line comes from (Li et al. 2010, in its notation).
