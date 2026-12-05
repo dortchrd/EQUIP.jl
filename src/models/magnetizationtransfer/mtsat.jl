@@ -44,23 +44,13 @@ mtsat(y[3], y[1], y[2]; FA, TR).MTsat
 ```
 """
 function mtsat(Smt::Real, Spd::Real, St1::Real; FA, TR)
-    # α/S = 1/A + (α²/TR)/(2·A·R1): equal α²/TR leave R1 and A undetermined, and with noise the
-    # closed forms give R1 = −α²/(2·TR), finite and wrong, in every voxel
-    FA.PD^2 / TR.PD != FA.T1^2 / TR.T1 ||
-        throw(ArgumentError("mtsat: the PD- and T1-weighted images need different FA²/TR; " *
-                            "got FA = $FA, TR = $TR"))
-    αmt, αpd, αt1 = deg2rad(FA.MT), deg2rad(FA.PD), deg2rad(FA.T1)
-    R1 = (αt1 * St1 / TR.T1 - αpd * Spd / TR.PD) / 2 / (Spd / αpd - St1 / αt1)
-    A = Spd * St1 * (TR.PD * αt1 / αpd - TR.T1 * αpd / αt1) /
-        (TR.PD * αt1 * St1 - TR.T1 * αpd * Spd)
-    δ = (A * αmt / Smt - 1) * R1 * TR.MT - αmt^2 / 2
-    ok = Smt > 0 && Spd > 0 && St1 > 0 && isfinite(R1) && isfinite(A) && isfinite(δ)
-    return ok ? (MTsat = δ, R1 = R1, A = A) :
-                (MTsat = oftype(δ, NaN), R1 = oftype(R1, NaN), A = oftype(A, NaN))
+    _checkpdt1(FA, TR)
+    return _mtsat(Smt, Spd, St1; FA, TR)
 end
 function mtsat(Smt::AbstractArray{<:Real}, Spd::AbstractArray{<:Real}, St1::AbstractArray{<:Real};
                FA, TR, mask = nothing)
-    r = mtsat.(Smt, Spd, St1; FA, TR)
+    _checkpdt1(FA, TR)                                   # once, not in every voxel
+    r = _mtsat.(Smt, Spd, St1; FA, TR)
     out = (MTsat = getfield.(r, :MTsat), R1 = getfield.(r, :R1), A = getfield.(r, :A))
     if mask !== nothing
         for x in out
@@ -68,6 +58,27 @@ function mtsat(Smt::AbstractArray{<:Real}, Spd::AbstractArray{<:Real}, St1::Abst
         end
     end
     return out
+end
+
+# The protocol check, for both methods: α/S = 1/A + (α²/TR)/(2·A·R1), so equal α²/TR leave R1 and
+# A undetermined (with noise the closed forms give R1 = −α²/(2·TR), finite and wrong, everywhere)
+function _checkpdt1(FA, TR)
+    FA.PD^2 / TR.PD != FA.T1^2 / TR.T1 && return nothing
+    throw(ArgumentError("mtsat: the PD- and T1-weighted images need different FA²/TR; " *
+                        "got FA = $FA, TR = $TR"))
+end
+
+# One voxel: the closed forms (the header's equations); NaN where an image is not positive or a
+# result is not finite
+function _mtsat(Smt, Spd, St1; FA, TR)
+    αmt, αpd, αt1 = deg2rad(FA.MT), deg2rad(FA.PD), deg2rad(FA.T1)
+    R1 = (αt1 * St1 / TR.T1 - αpd * Spd / TR.PD) / 2 / (Spd / αpd - St1 / αt1)
+    A = Spd * St1 * (TR.PD * αt1 / αpd - TR.T1 * αpd / αt1) /
+        (TR.PD * αt1 * St1 - TR.T1 * αpd * Spd)
+    δ = (A * αmt / Smt - 1) * R1 * TR.MT - αmt^2 / 2
+    valid = Smt > 0 && Spd > 0 && St1 > 0 && all(isfinite, (R1, A, δ))
+    valid || return (MTsat = oftype(δ, NaN), R1 = oftype(R1, NaN), A = oftype(A, NaN))
+    return (MTsat = δ, R1 = R1, A = A)
 end
 
 """
