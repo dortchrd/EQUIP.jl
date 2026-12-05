@@ -134,10 +134,10 @@ end
 # Xʲ = [Aʲ Aʲ⁻¹·b; 0 0] and exp(H·τ) = [exp(A) φ₁(A)·b; 0 1] (φ₁(A) = Σ Aʲ/(j + 1)!): Padé's
 # approximant of exp computed on the pairs (4×4, 4-vector), `_Affine` (above), what
 # StaticArrays' `exp` computes on the 5×5 matrix, with the same degrees (3 to 13), thresholds and
-# scaling by the 1-norm of H·τ (Higham, SIAM J Matrix Anal Appl 2005; his Table 2.3's θₘ), so the
-# two differ by rounding. Two savings: Higham's shared powers, X², X⁴, X⁶, X⁸ used by both U and
-# V, where StaticArrays evaluates degrees 3-9 by Horner's rule in X², about twice the products;
-# and every product a 4×4 one with a vector, the zero row never multiplied. Then
+# scaling by the 1-norm of H·τ (Higham, SIAM J Matrix Anal Appl 2005; the paper's Table 2.3, θₘ),
+# so the two differ by rounding. Two savings: Higham's shared powers, X², X⁴, X⁶, X⁸ used by both
+# U and V, where StaticArrays evaluates degrees 3-9 by Horner's rule in X², about twice the
+# products; and every product a 4×4 one with a vector, the zero row never multiplied. Then
 # exp ≈ (V − U)⁻¹(V + U), whose block form needs one 4×4 solve:
 #   V ± U = [Va ± Ua  vb ± ub; 0 v₀] (U has no constant term), so (V − U)·[E c; 0 1] = V + U gives
 #   E = (Va − Ua) \ (Va + Ua), c = (Va − Ua) \ (2·ub)

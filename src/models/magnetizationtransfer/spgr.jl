@@ -14,9 +14,9 @@
 #                  macromolecular pool a rectangular pulse of the same energy over its FWHM
 #
 # The same sequence without these approximations, the reference for all three: QMTMAMT
-# (mamt.jl). Each model's TR is written with blochmcconnell.jl's operators. All four take one acquisition (a shared constructor, `_pulsedspgr`), so they
-# compare on one protocol, and the parameters of the two-pool model under saturation, QMTCW's
-# (cw.jl).
+# (mamt.jl). Each model's TR is written with blochmcconnell.jl's operators. All four take one
+# acquisition (a shared constructor, `_pulsedspgr`), so they compare on one protocol, and the
+# parameters of the two-pool model under saturation, QMTCW's (cw.jl).
 # =================================================================================================
 
 # --- Yarnykh's model ---------------------------------------------------------------------------
@@ -26,11 +26,11 @@
 #   Henkelman et al., Magn Reson Med 1993;29:759-766    the two pools, saturation rates W = π·ω1²·g
 #   Morrison & Henkelman, Magn Reson Med 1995;33:475-482  the super-Lorentzian lineshape
 # Written from the lab's MATLAB, yarnykh_pulseMT.m (A. Smith, 2013), and checked against it
-# (test/unit/models.jl). Differences from it: the exponentials in closed form (blochmcconnell.jl), not
-# by `eig`; the MT-off image fitted as one more observation, with M0f, not divided into the
-# others (its noise would be in every point); B1 and B0 as parameters (maps); R1f from an
-# observed R1 as a tie; the excitation's flip angle in degrees (the MATLAB's comment says
-# degrees, its code takes radians).
+# (test/unit/models.jl). Differences from it: the exponentials in closed form (blochmcconnell.jl),
+# not by `eig`; the MT-off image fitted as one more observation, with M0f, not divided into the
+# others (its noise would be in every point); B1 and B0 as parameters (maps); R1f from an observed
+# R1 as a tie; the excitation's flip angle in degrees (the MATLAB's comment says degrees, its code
+# takes radians).
 #
 # One TR, in the order the sequence plays it, from just before the excitation:
 #
@@ -94,7 +94,8 @@ offsets = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
 m = QMTYarnykh(offset = [offsets; offsets; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0],
                tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
 p = RFPulse(fill(1.0, 64), fill(0.0, 64), 0.012)                       # a 12-ms MT pulse's shape
-m = QMTYarnykh(offset = [offsets; 0], mtpulse = p, mtflip = [fill(600, 6); 0], ts = 0.002, TR = 0.030, FA = 10)
+m = QMTYarnykh(offset = [offsets; 0], mtpulse = p, mtflip = [fill(600, 6); 0],
+               ts = 0.002, TR = 0.030, FA = 10)
 ```
 """
 struct QMTYarnykh{A<:AbstractVector,L} <: MRIModel
@@ -113,30 +114,37 @@ QMTYarnykh(; kw...) = QMTYarnykh(_pulsedspgr(QMTYarnykh; kw...)...)
 # tm, ts, TR, FA, lineshape): the MT pulse as B1e and tm, or as its shape and flip angle; each
 # field one number for every image or one per image. Shared by QMTYarnykh and QMTRamani
 # (below), `M` naming the model in the messages.
-function _pulsedspgr(M; offset, ts, TR, FA, B1e = nothing, tm = nothing, mtpulse = nothing, mtflip = nothing,
-                     lineshape = superlorentzian)
+function _pulsedspgr(M; offset, ts, TR, FA, B1e = nothing, tm = nothing, mtpulse = nothing,
+                     mtflip = nothing, lineshape = superlorentzian)
     name = nameof(M)
     n = length(offset)
     # one number for every image, or one per image
     per(x, k) = x isa Real ? fill(Float64(x), n) : length(x) == n ? Float64.(collect(x)) :
-        throw(DimensionMismatch("$name: $k has $(length(x)) values for $n offsets (one number, or one per image)"))
+        throw(DimensionMismatch("$name: $k has $(length(x)) values for $n offsets " *
+                                "(one number, or one per image)"))
     if mtpulse === nothing
         (B1e === nothing || tm === nothing) &&
-            throw(ArgumentError("$name: give the MT pulse as `B1e` and `tm`, or as `mtpulse` and `mtflip`"))
-        mtflip === nothing || throw(ArgumentError("$name: `mtflip` goes with `mtpulse`; with `B1e` and `tm`, leave it out"))
+            throw(ArgumentError("$name: give the MT pulse as `B1e` and `tm`, or as `mtpulse` " *
+                                "and `mtflip`"))
+        mtflip === nothing ||
+            throw(ArgumentError("$name: `mtflip` goes with `mtpulse`; with `B1e` and `tm`, " *
+                                "leave it out"))
         b, t = per(B1e, :B1e), per(tm, :tm)
     else
         (B1e === nothing && tm === nothing) ||
-            throw(ArgumentError("$name: the MT pulse as `mtpulse` and `mtflip`, or as `B1e` and `tm`, not both"))
-        mtflip === nothing && throw(ArgumentError("$name: `mtpulse` needs `mtflip`, its flip angle per image (degrees)"))
+            throw(ArgumentError("$name: the MT pulse as `mtpulse` and `mtflip`, or as `B1e` " *
+                                "and `tm`, not both"))
+        mtflip === nothing &&
+            throw(ArgumentError("$name: `mtpulse` needs `mtflip`, its flip angle per image " *
+                                "(degrees)"))
         t = fill(sum(mtpulse.duration), n)
         b = per(mtflip, :mtflip) .* _b1eperdegree(mtpulse, name)
     end
     tsv, TRv = per(ts, :ts), per(TR, :TR)
     for j in 1:n
         TRv[j] >= t[j] + tsv[j] ||
-            throw(ArgumentError("$name: TR must hold the MT pulse and ts, TR ≥ tm + ts; image $j: " *
-                                "TR = $(TRv[j]), tm + ts = $(t[j] + tsv[j])"))
+            throw(ArgumentError("$name: TR must hold the MT pulse and ts, TR ≥ tm + ts; " *
+                                "image $j: TR = $(TRv[j]), tm + ts = $(t[j] + tsv[j])"))
         t[j] > 0 && tsv[j] >= 0 && b[j] >= 0 ||
             throw(ArgumentError("$name: image $j needs tm > 0, ts ≥ 0 and B1e ≥ 0"))
     end
@@ -166,20 +174,21 @@ end
 function _b1eperdegree(p::RFPulse, name)
     net = abs(sum(((α, φ),) -> α * cis(deg2rad(φ)), zip(p.flip, p.phase)))
     net > sqrt(eps()) * sum(abs, p.flip) ||
-        throw(ArgumentError("$name: the MT pulse's shape has no net flip angle, so `mtflip` cannot scale it; give B1e and tm"))
+        throw(ArgumentError("$name: the MT pulse's shape has no net flip angle, so `mtflip` " *
+                            "cannot scale it; give B1e and tm"))
     return sqrt(_rfenergy(p) / sum(p.duration)) / _GAMMA_H / net
 end
 
-# The parameters, their roles and the R1f tie: QMTCW's (cw.jl), the two-pool model
-# under saturation that the pulsed models approximate (the method delegates: Julia's way to share
-# a definition between concrete types)
+# The parameters, their roles and the R1f tie: QMTCW's (cw.jl), the two-pool model under
+# saturation that the pulsed models approximate (the method delegates: Julia's way to share a
+# definition between concrete types)
 parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)
 
 function signal!(out, m::QMTYarnykh, p)
     (; offset, B1e, tm, ts, TR, FA, lineshape) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
     kfm = kmf * PSR                                         # exchange f→m (mass balance)
-    A = SMatrix{2,2}(-(R1f + kfm), kfm, kmf, -(R1m + kmf))  # relaxation and exchange, by column (blochmcconnell.jl)
+    A = SMatrix{2,2}(-(R1f + kfm), kfm, kmf, -(R1m + kmf))  # relaxation and exchange, by column
     M0 = SVector(one(PSR), PSR)                             # equilibrium, in units of M0f
     r = SVector(R1f, R1m * PSR)                             # R1·M0
     isempty(out) && return out
@@ -199,15 +208,17 @@ function signal!(out, m::QMTYarnykh, p)
             Es, tsp = _recovery(A, M0, ts[j]), ts[j]
         end
         α = B1 * deg2rad(FA[j])
-        ω1 = oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]         # the MT pulse's amplitude (rad/s; γ in the acquisition's precision)
+        # the MT pulse's amplitude (rad/s), γ in the acquisition's precision
+        ω1 = oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]
         Δ = offset[j] - B0
         # Yarnykh's approximation: each pool saturated at a constant rate over the pulse, the free
         # pool's direct saturation as a Lorentzian rate (none without the MT pulse)
         Wf = saturationrate(ω1, lorentzian, T2f, Δ)
         Wm = saturationrate(ω1, lineshape, T2m, Δ)
-        Em = _saturation(A, SMatrix{2,2}(Wf, 0, 0, Wm), r, tm[j]) # the MT pulse
+        Em = _saturation(A, SMatrix{2,2}(Wf, 0, 0, Wm), r, tm[j])   # the MT pulse
         C = _instantpulse(cos(α), one(α))                   # the excitation: the free pool only
-        z = _steadystate(Es * Em * Er * C)                  # one TR, played right to left; z just before the excitation
+        # one TR, played right to left; z just before the excitation
+        z = _steadystate(Es * Em * Er * C)
         out[j] = M0f * sin(α) * z[1]
     end
     return out
@@ -256,11 +267,13 @@ function signal!(out, m::QMTRamani, p)
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
     kfm = kmf * PSR                                         # exchange f→m
     @inbounds for j in eachindex(out, offset, B1e, tm, TR)
-        ω1 = sqrt(tm[j] / TR[j]) * oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]   # the CWPE: the power over TR
+        # the CWPE amplitude: the MT pulse's power spread over TR
+        ω1 = sqrt(tm[j] / TR[j]) * oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]
         Δ = offset[j] - B0
         Wf = saturationrate(ω1, lorentzian, T2f, Δ)         # each pool's saturation rate
         Wm = saturationrate(ω1, lineshape, T2m, Δ)
-        Mzf = (kfm * R1m + R1f * (R1m + kmf + Wm)) / (kfm * (R1m + Wm) + (R1f + Wf) * (R1m + kmf + Wm))
+        Mzf = (kfm * R1m + R1f * (R1m + kmf + Wm)) /
+              (kfm * (R1m + Wm) + (R1f + Wf) * (R1m + kmf + Wm))
         out[j] = M0f * Mzf
     end
     return out
@@ -270,8 +283,8 @@ end
 # Sled & Pike (J Magn Reson 2000;145:24; Magn Reson Med 2001;46:923), as Portnoy & Stanisz describe
 # it (Magn Reson Med 2007;58:144, Theory, "Sled and Pike's Approximation"): the longitudinal
 # magnetizations alone, (Mzf, Mzm), the TR cut into periods with constant coefficients, each solved
-# in closed form (the 2×2 exponential, blochmcconnell.jl); "transverse components are assumed to disappear
-# through relaxation and spoiling":
+# in closed form (the 2×2 exponential, blochmcconnell.jl); "transverse components are assumed to
+# disappear through relaxation and spoiling":
 #   - the MT pulse on the free pool: "an instantaneous fractional saturation of longitudinal
 #     magnetization", Mzf → Sf·Mzf, Sf "obtained by solving Eqs. [1a]-[1c] numerically, taking into
 #     account the time-varying pulse amplitude but neglecting T1 recovery and magnetization
@@ -287,16 +300,18 @@ end
 # One TR from just before the excitation, each step a 3×3 operator on (Mzf, Mzm, 1)
 # (blochmcconnell.jl): the excitation, free recovery tr = TR − tm − ts, the MT pulse [free
 # (tm − τr)/2, saturation τr/2, Sf, saturation τr/2, free (tm − τr)/2], free recovery ts; the
-# steady state the fixed point of their product, one 2×2 solve; S = M0f·sin α·Mzf. Portnoy & Stanisz: the closest of the three
-# approximations to MAMT. Sf depends on the fitted parameters through T2f alone (B1 and B0 are
-# maps), so it is tabulated for a shaped MT pulse, and the pulse's samples are not played in a fit:
-# per image a Chebyshev series in (log T2f, B1, B0) over 1 ms-0.5 s, 0.5-1.5, ±500 Hz (what a
-# fit's T2f, B1 and B0 maps span), degrees 10 each, built when the model is made and checked then against Sf
-# computed directly (within 1e-4, else that image's Sf is computed directly; a smooth shape's
-# tables 1e-6-2e-5 at 1-10 kHz, while a block's Sf oscillates with B0 and B1 past any degree, but a
-# block is one exponential: no table under 16 samples). A table holds the image's offset, B1e and
-# tm it was built for: an image that differs (a protocol search rebuilds models without the
-# keyword constructor), or values outside its ranges, take Sf computed directly.
+# steady state the fixed point of their product, one 2×2 solve; S = M0f·sin α·Mzf. Portnoy &
+# Stanisz: the closest of the three approximations to MAMT.
+#
+# Sf depends on the fitted parameters through T2f alone (B1 and B0 are maps), so it is tabulated
+# for a shaped MT pulse, and the pulse's samples are not played in a fit: per image a Chebyshev
+# series in (log T2f, B1, B0) over 1 ms-0.5 s, 0.5-1.5, ±500 Hz (what a fit's T2f, B1 and B0 maps
+# span), degrees 10 each, built when the model is made and checked then against Sf computed
+# directly (within 1e-4, else that image's Sf is computed directly; a smooth shape's tables
+# 1e-6-2e-5 at 1-10 kHz, while a block's Sf oscillates with B0 and B1 past any degree, but a block
+# is one exponential: no table under 16 samples). A table holds the image's offset, B1e and tm it
+# was built for: an image that differs (a protocol search rebuilds models without the keyword
+# constructor), or values outside its ranges, take Sf computed directly.
 
 # Sf's table for one image (above): built for its offset, B1e and tm; `ok` when built and checked
 struct _SfTable
@@ -343,23 +358,26 @@ struct QMTSledPike{A<:AbstractVector,L,E,G} <: MRIModel
     FA::A               # the excitation's flip angle (degrees)
     mtpulse::RFPulse    # its shape: equal segments, real amplitudes (one segment for a block)
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
-    excitation::E       # its shape (its saturation of the macromolecular pool), or nothing (the free pool alone)
-    graham::G           # nothing, or Graham's rate for the excitation as given (a table, rfpulses.jl)
-    τfrac::Float64      # the rectangular pulse's duration over tm: the FWHM of the MT pulse's ω1², over its duration
-    sf::_SfTables       # per image, Sf's table (or none: `ok` false), for the image it was built for
+    excitation::E       # its shape, saturating the macromolecular pool; or nothing
+    graham::G           # Graham's rate for the excitation (a table, rfpulses.jl), or nothing
+    τfrac::Float64      # the rectangular pulse's duration over tm: the FWHM of ω1(t)², over tm
+    sf::_SfTables       # per image, Sf's table, for the image it was built for (none: `ok` false)
 end
 
-function QMTSledPike(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, hann = true), tables::Bool = true, kw...)
+function QMTSledPike(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, hann = true),
+                     tables::Bool = true, kw...)
     f, shape, graham = _playedpulses(QMTSledPike; mtpulse, excitation, kw...)
     J = eachindex(f[1])
     # the images' tables built on every thread (independent; seconds for a shaped pulse), or none
-    sf = tables ? _SfTables(fetch.([Threads.@spawn _SfTable(shape, f[1][j], f[2][j], f[3][j]) for j in J])) :
-                  _SfTables([_SfTable(f[1][j], f[2][j], f[3][j], false, zeros(0, 0, 0)) for j in J])
+    sf = tables ?
+        _SfTables(fetch.([Threads.@spawn _SfTable(shape, f[1][j], f[2][j], f[3][j]) for j in J])) :
+        _SfTables([_SfTable(f[1][j], f[2][j], f[3][j], false, zeros(0, 0, 0)) for j in J])
     # a table that failed its check leaves its image's Sf to the pulse's samples in every signal:
     # said once, here, not found later as a slow fit
     failed = [j for j in J if tables && !iszero(f[2][j]) && length(shape.flip) >= 16 && !sf[j].ok]
-    isempty(failed) || @warn "QMTSledPike: Sf's table for image(s) $(join(failed, ", ")) did not pass its check " *
-        "(within 1e-4 of Sf from the pulse's samples); their Sf is computed from the samples in every signal, about 100× slower"
+    isempty(failed) || @warn "QMTSledPike: Sf's table for image(s) $(join(failed, ", ")) did " *
+        "not pass its check (within 1e-4 of Sf from the pulse's samples); their Sf is computed " *
+        "from the samples in every signal, about 100× slower"
     return QMTSledPike(f[1:6]..., shape, f[7], excitation, graham, _fwhmfraction(shape), sf)
 end
 
@@ -370,7 +388,8 @@ function _sledpikesf(p::RFPulse, ω1e, tm, Δ, T2f)
     K = length(p.flip)
     rms = sqrt(sum(abs2, p.flip) / K)
     a(k) = p.flip[k] * cosd(p.phase[k]) / rms
-    alone = (R2f = 1 / T2f, R1f = zero(T2f), kfm = zero(T2f), kmf = zero(T2f), R1m = zero(T2f), PSR = zero(T2f))
+    alone = (R2f = 1 / T2f, R1f = zero(T2f), kfm = zero(T2f), kmf = zero(T2f), R1m = zero(T2f),
+             PSR = zero(T2f))
     G = _playedpulse(Val(:piecewise), 0.0, k -> ω1e * oftype(ω1e, a(k)), _ -> zero(T2f), K, tm / K,
                      2 * oftype(Δ, π) * Δ, alone, _symmetricpulse(p))
     return G[3, 1]
@@ -386,22 +405,26 @@ function _SfTable(p::RFPulse, offset, B1e, tm)
     γB1e = _GAMMA_H * B1e
     at(i, u) = _fromunit(u, _SF_LO[i], _SF_HI[i])
     t = _chebnodes(n)
-    F = [_sledpikesf(p, γB1e * at(2, b), tm, offset - at(3, c), exp(at(1, a))) for a in t, b in t, c in t]
+    F = [_sledpikesf(p, γB1e * at(2, b), tm, offset - at(3, c), exp(at(1, a)))
+         for a in t, b in t, c in t]
     c = _chebcoefficients(F)                                 # (src/numerics/tables.jl)
     # the check: Sf from all the samples at points between the nodes
-    err = maximum(abs(_sfeval(c, exp(at(1, u1)), at(2, u2), at(3, u3)) - _sledpikesf(p, γB1e * at(2, u2), tm, offset - at(3, u3), exp(at(1, u1))))
-                  for (u1, u2, u3) in ((0.31, -0.52, 0.77), (-0.83, 0.11, -0.29), (0.67, 0.89, -0.91), (-0.17, -0.71, 0.43),
+    err = maximum(abs(_sfeval(c, exp(at(1, u1)), at(2, u2), at(3, u3)) -
+                      _sledpikesf(p, γB1e * at(2, u2), tm, offset - at(3, u3), exp(at(1, u1))))
+                  for (u1, u2, u3) in ((0.31, -0.52, 0.77), (-0.83, 0.11, -0.29),
+                                       (0.67, 0.89, -0.91), (-0.17, -0.71, 0.43),
                                        (0.92, 0.37, 0.06), (-0.58, -0.95, -0.66)))
     return err <= 1e-4 ? _SfTable(offset, B1e, tm, true, c) : none
 end
 
 # The table's Sf at (T2f, B1, B0), T2f outermost: B1 and B0 are maps in a fit (plain numbers), so
 # the inner sums run in plain numbers and only the outermost, 11 terms, in dual numbers (with B0
-# outermost, 121 sums in dual numbers: QMTSledPike's whole-brain fit 0.85 ms a voxel,
-# bench/magnetizationtransfer/brain_pulsed.jl)
-_sfeval(c, T2f, B1, B0) = _chebeval(c, (_tounit(log(T2f), _SF_LO[1], _SF_HI[1]), _tounit(B1, _SF_LO[2], _SF_HI[2]),
-                                        _tounit(B0, _SF_LO[3], _SF_HI[3])))
-_sfinside(T2f, B1, B0) = _SF_LO[1] <= log(_plain(T2f)) <= _SF_HI[1] && _SF_LO[2] <= _plain(B1) <= _SF_HI[2] &&
+# outermost, 121 sums would be in dual numbers)
+_sfeval(c, T2f, B1, B0) =
+    _chebeval(c, (_tounit(log(T2f), _SF_LO[1], _SF_HI[1]), _tounit(B1, _SF_LO[2], _SF_HI[2]),
+                  _tounit(B0, _SF_LO[3], _SF_HI[3])))
+_sfinside(T2f, B1, B0) = _SF_LO[1] <= log(_plain(T2f)) <= _SF_HI[1] &&
+                         _SF_LO[2] <= _plain(B1) <= _SF_HI[2] &&
                          _SF_LO[3] <= _plain(B0) <= _SF_HI[3]
 
 parameters(::Type{<:QMTSledPike}) = parameters(QMTCW)
@@ -410,8 +433,9 @@ parameters(::Type{<:QMTSledPike}) = parameters(QMTCW)
 # (design.jl, `_acquisitionviolation`): `_pulsedspgr`'s rule that relates fields, TR ≥ tm + ts,
 # as how much each image's TR falls short (s), summed; 0 when every image can be played. The
 # search builds its candidates without the keyword constructor, so this keeps the rule there
-# (without it a candidate with TR < tm + ts had a negative free recovery, finite signals and a
-# rank). The single-field rules (tm > 0, ts ≥ 0, B1e ≥ 0) are the search's bounds' to keep.
+# (without it, a candidate with TR < tm + ts would have a negative free recovery, yet finite
+# signals and a rank). The single-field rules (tm > 0, ts ≥ 0, B1e ≥ 0) are the search's bounds'
+# to keep.
 _acquisitionviolation(m::Union{QMTYarnykh,QMTRamani,QMTSledPike}) =
     sum(j -> max(0.0, Float64(m.tm[j] + m.ts[j] - m.TR[j])), eachindex(m.TR); init = 0.0)
 
@@ -435,12 +459,13 @@ function signal!(out, m::QMTSledPike, p)
     isempty(out) && return out
     T = typeof(PSR * kmf * T2f * T2m * M0f * R1f * R1m * B1 * B0 * one(eltype(offset)))
     kfm = kmf * PSR                                         # exchange f→m
-    A = SMatrix{2,2}(-(R1f + kfm), kfm, kmf, -(R1m + kmf))  # longitudinal relaxation and exchange, by column
+    A = SMatrix{2,2}(-(R1f + kfm), kfm, kmf, -(R1m + kmf))  # relaxation and exchange, by column
     M0 = SVector(one(PSR), PSR)                             # equilibrium, in units of M0f
     r = SVector(R1f, R1m * PSR)                             # R1·M0
     # the excitation's saturation of the macromolecular pool (as QMTMAMT's instant one)
     W̄ = excitation === nothing ? zero(T2m) : graham(T2m, -B0)
-    nete = excitation === nothing ? 1.0 : sum(k -> excitation.flip[k] * cosd(excitation.phase[k]), eachindex(excitation.flip))
+    nete = excitation === nothing ? 1.0 :
+           sum(k -> excitation.flip[k] * cosd(excitation.phase[k]), eachindex(excitation.flip))
     Tp = excitation === nothing ? 0.0 : sum(excitation.duration)
     # the free recoveries depend on the parameters and the timings alone: made for the first image,
     # again where an image's differ from the one before (as QMTYarnykh's)
@@ -456,13 +481,15 @@ function signal!(out, m::QMTSledPike, p)
         Sm = excitation === nothing ? one(T) : exp(-(B1 * FA[j] / nete)^2 * W̄ * Tp)
         C = _instantpulse(cos(α), Sm)                       # the excitation, instantaneous
         Δ = offset[j] - B0
-        ω1e = oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]        # the MT pulse's power-equivalent amplitude (rad/s)
+        # the MT pulse's power-equivalent amplitude (rad/s)
+        ω1e = oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]
         # the free pool's saturation by the MT pulse (none without it): its table, where it holds
         # for this image and these values, else from the pulse's samples
         tab = sf[j]
         Sf = iszero(B1e[j]) ? one(T) :
-             tab.ok && tab.offset == offset[j] && tab.B1e == B1e[j] && tab.tm == tm[j] && _sfinside(T2f, B1, B0) ?
-             convert(T, _sfeval(tab.c, T2f, B1, B0)) : convert(T, _sledpikesf(mtpulse, ω1e, tm[j], Δ, T2f))
+             tab.ok && tab.offset == offset[j] && tab.B1e == B1e[j] && tab.tm == tm[j] &&
+             _sfinside(T2f, B1, B0) ? convert(T, _sfeval(tab.c, T2f, B1, B0)) :
+             convert(T, _sledpikesf(mtpulse, ω1e, tm[j], Δ, T2f))
         # the macromolecular pool's: the rectangular pulse, τr = τfrac·tm, ω1r = ω1e/√τfrac,
         # each half of it a constant saturation
         Wm = convert(T, saturationrate(ω1e / sqrt(τfrac), lineshape, T2m, Δ))

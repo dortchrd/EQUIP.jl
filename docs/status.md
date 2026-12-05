@@ -1,4 +1,4 @@
-# Where the work stands (2026-12-04)
+# Where the work stands (2026-12-05)
 
 The page to read first when coming back: the branches, what is open, what is next, and what waits
 on the owner. The code as it is: [architecture.md](architecture.md). The decisions since the
@@ -14,12 +14,16 @@ each tier built: [history.md](history.md) (this page's own earlier sections, mov
 validation. Once code is set"): A, below, first; B once A is done. The SIR comparison's design
 (route (b), below) is agreed in outline and waits for A.
 
-**Started: A3 with sir.jl**, the worked example of the standard, for the owner to look at before
-the other files follow it: no dates, quotes, timings or history in the code; lines of at most 100
-characters; the text the two SIR docstrings repeated said once; the trap warnings kept, one or two
-lines each. Every such commit is checked to change no code: each file parsed before and after,
-comments, line numbers and docstrings dropped, the two compared (a 50-line script, run by hand;
-it caught a one-character change to the code in a trial).
+**A3: the MT files done (2026-12-05).** sir.jl first, the worked example, which the owner
+reviewed; then the other MT files the same way (mpf, mtr, mtsat, cw, lineshapes, rfpulses,
+blochmcconnell, spgr, mamt and the ODE extension): no dates, quotes, timings, bench pointers or
+history in the code; lines of at most 100 characters; trap warnings kept, one or two lines each;
+authors named, not "his". Comments, docstrings and line breaks only. Every such commit is
+checked to change no code: each file parsed before and after, comments, line numbers and
+docstrings dropped, a rewrapped message's string pieces joined, the two compared (a script run by
+hand, kept in the session's scratchpad; it caught a one-character change in a trial, and a
+variable introduced by mistake in the ODE extension). Next: the diffusion files, then
+relaxometry. Code found on the way, left for A4 (step 4, below).
 
 The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
 of named operators); the density is around it. src/ has 15,659 lines (7,245 of code), 261
@@ -70,10 +74,20 @@ names only, unless a change is measured.
 2. The interface, before any polish: about 40 exports, the rest `public`; the keywords that only
    refuse removed; `mamtsegments` checked against `rf = :continuous` (the owner's decisions,
    above); the exported names' docstrings (signature, units, an example that runs).
-3. The model files to mtr.jl's standard: MT, then diffusion, then relaxometry. Comment-only
-   commits checked by diffing the code with the comments stripped.
+3. The model files to mtr.jl's standard: MT (done, 2026-12-05), then diffusion, then
+   relaxometry. Comment-only commits checked by diffing the code with the comments stripped.
 4. Checks and conversions at the user's boundary (sim/noise.jl, fit/setup.jl, design/design.jl,
    errors/scenario.jl and derivatives.jl) under rule 1; `_spec` and `ProtocolDesign` split.
+   Found during A3, code changes for this step (CONTRIBUTING.md, section 5, conditions):
+   - nested ternaries: "one number or one per image", written twice (spgr.jl's `per` in
+     `_pulsedspgr`, cw.jl's QMTCW constructor: one helper); QMTSledPike's `Sf` in `signal!`
+     (spgr.jl, a nested ternary with a five-term `&&` chain); mamt.jl's `exc` in the QMTMAMT
+     constructor; elsewhere search.jl:247 and 452, crlb.jl:473 and 499, statistics.jl:206,
+     maps.jl:168, dispersion.jl:273, interface.jl:662 (line numbers at 17a72b3);
+   - 38 lines with three or more `&&`/`||`; crlb.jl:318's mixed chain;
+   - QMTSledPike's `signal!` sums the excitation's net flip angle inline, as mamt.jl's
+     `_netflip` does;
+   - QMTSledPike's warning for a failed Sf table says "about 100× slower" (a timing in a message).
 5. Ready to install: from a clean depot on Julia 1.11 and 1.12 (the README's `] dev url`, with
    MRImages a `[sources]` path, not yet tried that way); the precompile workload with the lab's
    pulsed-MT protocol; `using EQUIP`'s load time and each dependency's share (Optim: only the
@@ -148,9 +162,7 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
 - Comments say why, once: a file's header and its docstrings not repeating each other.
 
 **Candidates for the audit, found and not yet done:**
-1. Comments and docstrings: mtr.jl and mtsat.jl were trimmed (2026-12-04); the other MT files
-   (mamt.jl, spgr.jl, blochmcconnell.jl, rfpulses.jl, sir.jl) and the rest of src/ not yet. Long
-   comments there often carry measurements that belong in design.md, with a pointer.
+1. Comments and docstrings: the MT files done (A3, 2026-12-05); the rest of src/ not yet.
 2. Documents: design.md is long (its index at the top gives each item's status); the guide's MT
    sections grew with each change; README.md's front page against the guide.
 3. The same simplicity elsewhere: input validation and type conversions outside mtr.jl and
