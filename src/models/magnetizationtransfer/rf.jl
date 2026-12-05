@@ -109,15 +109,15 @@ What it does to each pool: [`inversionefficiency`](@ref) (the free pool's Sf) an
 [`saturationefficiency`](@ref) (the macromolecular pool's Sm).
 """
 struct RFPulse
-    # stored data, so Float64 (CONTRIBUTING.md, "Precision"): a Float32 fit computes with it in
-    # Float64. One concrete type, which the models that hold a pulse name in their fields
-    flip::Vector{Float64}       # degrees, per segment (at B1 = 1)
+    # Float64, whatever was given: a pulse is stored data (CONTRIBUTING.md, "Precision"), and a
+    # Float32 fit computes with it in Float64. One concrete type, so the models that hold a pulse
+    # can type a field `::RFPulse` (QMTMAMT's `mtpulse`) and stay fast without a type parameter
+    flip::Vector{Float64}       # each segment's flip angle (degrees) at nominal B1
     phase::Vector{Float64}      # degrees
     duration::Vector{Float64}   # s
 
-    # The inner constructor, inside the struct, replaces the one Julia writes: the only way to
-    # make an RFPulse, so every pulse passes its checks. The checks: one flip angle, phase and
-    # duration per segment; at least one segment; every duration finite and > 0
+    # The inner constructor checks: one flip angle, phase and duration per segment;
+    # at least one segment; every duration finite and > 0
     function RFPulse(flip::AbstractVector{<:Real}, phase::AbstractVector{<:Real},
                      duration::AbstractVector{<:Real})
         length(flip) == length(phase) == length(duration) ||
