@@ -91,7 +91,10 @@ names only, unless a change is measured.
    - 38 lines with three or more `&&`/`||`; crlb.jl:318's mixed chain;
    - QMTSledPike's `signal!` sums the excitation's net flip angle inline, as mamt.jl's
      `_netflip` does;
-   - QMTSledPike's warning for a failed Sf table says "about 100× slower" (a timing in a message).
+   - QMTSledPike's warning for a failed Sf table says "about 100× slower" (a timing in a message);
+   - Sm in a Float32 fit comes back Float64 (QMTSIR and QMTSIREqualR1 with their pulse:
+     `saturationefficiency` computes with the pulse's Float64 values), so the Sm map is Float64
+     beside Float32 maps; the values are right. Low priority (the owner: "yes add it to A4").
 5. Ready to install: from a clean depot on Julia 1.11 and 1.12 (the README's `] dev url`, with
    MRImages a `[sources]` path, not yet tried that way); the precompile workload with the lab's
    pulsed-MT protocol; `using EQUIP`'s load time and each dependency's share (Optim: only the
