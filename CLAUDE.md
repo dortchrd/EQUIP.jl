@@ -123,7 +123,11 @@ place and point to it from the others.
 - Dot products as `inner(a, b)` (EQUIP's, src/numerics/inner.jl: in order, inlined; LinearAlgebra's `⋅` is
   1.75–3× slower on dual numbers of many partials, docs/design.md item 30), never `⋅` or
   `dot(a, b)` in EQUIP's code; tests may use LinearAlgebra's `⋅` as an independent reference.
-  Quadratic forms as `g' * D * g` (gᵀDg).
+  Otherwise the math as the paper writes it: gᵀDg as `g' * D * g`.
+- Conditions (the owner, 2026-12-05; CONTRIBUTING.md section 5): a short one-line guard is fine,
+  up to about three conditions joined by one operator; beyond that, or `&&` mixed with `||`, a
+  named condition or an `if` block; a check used in several places, or not clear from its parts,
+  a small predicate function named for what it checks; no nested ternaries.
 - Naming: "parameters" are the quantities in the signal equation (T1, PSR, M0, B1, ...), fitted
   or fixed; the "acquisition" is the protocol (TI, TE, flip angles, ...), never "parameters".
   Values by name are named tuples (`(B1 = 0.05,)`), everywhere.

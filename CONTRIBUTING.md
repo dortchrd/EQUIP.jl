@@ -145,7 +145,21 @@ end
 ### 5. Layout and types
 
 - Lines of at most 100 characters. A long signature or call: one keyword per line.
-- An `if` block rather than a long chain of `&&` and `||`; no nested `a ? b : c ? d : e`.
+- **Conditions.** A short guard on one line is fine (`ok || throw(...)`,
+  `x === nothing && return y`), up to about three conditions joined by the same operator. Beyond
+  that, or when `&&` and `||` are mixed (`a && b || c` means `(a && b) || c`), name the condition
+  or use an `if` block:
+
+  ```julia
+  same_model = simulate_with === nothing && noise === :gaussian
+  same_model || !c.biased || throw(ArgumentError("..."))
+  ```
+
+  A check used in several places, or one whose meaning its parts do not show, becomes a small
+  function named for what it checks (`_isstep(s)`, in place of
+  `s isa Real && isfinite(s) && s > 0`); a check used once is better as a named variable, which
+  keeps it where it is read. No nested
+  `a ? b : c ? d : e`: an `if`/`elseif` block.
 - Named inner functions rather than long anonymous ones.
 - **Rely on Julia's type promotion**; no conversions (`Float64(x)`) unless a requirement makes
   one necessary. The one standing requirement: a fit computes in the precision asked for
@@ -158,8 +172,9 @@ end
   allocation, accuracy); each such file says which package was measured and where
   (docs/architecture.md, "Hand-written numerical tools").
 - Before adding a package: its license (EQUIP is MIT: no GPL) and its speed in a fit.
-- Dot products as `inner(a, b)` (EQUIP's, src/numerics/inner.jl), not `⋅` or `dot`: the latter
-  is slower on dual numbers. Quadratic forms as `g' * D * g`.
+- Write the math as the paper writes it: gᵀDg as `g' * D * g` (`g'` is g transposed), not as a
+  sum or `inner(g, D * g)`. The one exception, for speed: dot products as `inner(a, b)` (EQUIP's,
+  src/numerics/inner.jl), not `⋅` or `dot`, which are slower on dual numbers.
 - The fitted paths do not allocate (`fit!`, `signal!`, the crlb kernel): the tests check it.
 
 ### 7. Tests
