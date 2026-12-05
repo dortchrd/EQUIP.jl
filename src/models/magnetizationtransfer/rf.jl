@@ -326,7 +326,7 @@ inversionefficiency(composite; B1 = 0.9)                      # −0.999
 ```
 """
 function inversionefficiency(p::RFPulse; B1 = 1, Δ = 0)
-    T = float(promote_type(typeof(B1), typeof(Δ)))     # the result's type: a dual B1 or B0 passes
+    T = float(promote_type(typeof(B1), typeof(Δ), eltype(p.flip)))  # B1's, B0's and the pulse's
     M = SVector{3,T}(0, 0, 1)
 
     @inbounds for k in eachindex(p.flip)
@@ -372,7 +372,9 @@ const _SL_Z, _SL_W = _gausslegendre01(128)                      # (src/numerics/
 # exponentials alone. x = 0: +Inf (the divergence).
 function _slGscaled(x)
     px = _plain(x)
-    T = typeof(exp(-2 * (x / 1.0)^2))       # the result's type: x's as a float (a dual stays dual)
+    # the result's type: x's promoted with the Float64 nodes (Float32 becomes Float64, a dual
+    # stays dual); not float(x), which would start the sum in Float32 and change type inside
+    T = typeof(exp(-2 * (x / 1.0)^2))
     px == 0 && return T(Inf)
 
     tot = zero(T)
@@ -482,7 +484,7 @@ end
 # S = (τ·sinc(fτ))²·(C² + D²), C, D = Σₖ ω1ₖ·(cos, sin)(2πf·tₖ) (dual numbers pass: a B0 fitted)
 function _spectrumandslope(sp::_PowerSpectrum, f)
     τ = sp.τ
-    C = D = Cp = Dp = zero(float(f))
+    C = D = Cp = Dp = zero(f * sp.a[1])         # f times the stored ω1: a dual B0 passes
     for k in eachindex(sp.a)
         t = (k - 0.5) * τ
         sn, cs = sincos(2π * f * t)
