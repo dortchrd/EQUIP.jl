@@ -47,6 +47,8 @@ function mtsat(Smt::Real, Spd::Real, St1::Real; FA, TR)
     _checkpdt1(FA, TR)
     return _mtsat(Smt, Spd, St1; FA, TR)
 end
+# Arrays: each voxel by `_mtsat`, then its three results split into three maps (`r` holds one
+# named tuple per voxel), NaN outside the mask
 function mtsat(Smt::AbstractArray{<:Real}, Spd::AbstractArray{<:Real}, St1::AbstractArray{<:Real};
                FA, TR, mask = nothing)
     _checkpdt1(FA, TR)                                   # once, not in every voxel
@@ -68,17 +70,17 @@ function _checkpdt1(FA, TR)
                         "got FA = $FA, TR = $TR"))
 end
 
-# One voxel: the closed forms (the header's equations); NaN where an image is not positive or a
-# result is not finite
+# One voxel: R1, A and δ by the closed forms (the header's equations); NaN where an image is not
+# positive or a result is not finite
 function _mtsat(Smt, Spd, St1; FA, TR)
     αmt, αpd, αt1 = deg2rad(FA.MT), deg2rad(FA.PD), deg2rad(FA.T1)
     R1 = (αt1 * St1 / TR.T1 - αpd * Spd / TR.PD) / 2 / (Spd / αpd - St1 / αt1)
     A = Spd * St1 * (TR.PD * αt1 / αpd - TR.T1 * αpd / αt1) /
         (TR.PD * αt1 * St1 - TR.T1 * αpd * Spd)
     δ = (A * αmt / Smt - 1) * R1 * TR.MT - αmt^2 / 2
+
     valid_images = Smt > 0 && Spd > 0 && St1 > 0
     valid_results = all(isfinite, (R1, A, δ))
-
     if valid_images && valid_results
         return (MTsat = δ, R1 = R1, A = A)
     else
@@ -130,32 +132,28 @@ C = mtsatcalibration(m, merge(nominal(m), (R1obs = 1.1,)))         # white matte
 function mtsatcalibration(m::Union{QMTYarnykh,QMTSledPike,QMTMAMT}, θ;
                           indices = (PD = 1, T1 = 2, MT = 3),
                           B1 = 0.8:0.1:1.2)
-
+    # the three images in the model's acquisition: the MT pulse off, off, on; their FA and TR
     (; PD, T1, MT) = indices
-
     if !(iszero(m.B1e[PD]) && iszero(m.B1e[T1]) && m.B1e[MT] > 0)
         throw(ArgumentError("mtsatcalibration: the MT pulse must be off in the PD- and " *
                             "T1-weighted images and on in the MT-weighted one " *
                             "(B1e = $(m.B1e[[PD, T1, MT]]))"))
     end
-
     FA = (MT = m.FA[MT], PD = m.FA[PD], T1 = m.FA[T1])
     TR = (MT = m.TR[MT], PD = m.TR[PD], T1 = m.TR[T1])
 
-    # MTsat at the nominal flip angles, from the model's images at B1 = bi
+    # MTsat at the nominal flip angles, from the model's images at each B1
     function mtsatat(bi)
         S = signal(m, merge(θ, (B1 = bi,)))
         return mtsat(S[MT], S[PD], S[T1]; FA, TR).MTsat
     end
-
     b = union(1.0, B1)                     # B1 = 1, the reference, first; each value simulated once
     δ = mtsatat.(b)
     δref = δ[1]
 
-    # Closed-form least squares on δ(b)·(1 − C) − δref·(1 − C·b), the correction cross-multiplied,
-    # linear in C (NaN when the values leave C undetermined)
+    # C by closed-form least squares on δ(b)·(1 − C) − δref·(1 − C·b), the correction
+    # cross-multiplied, linear in C (NaN when the values leave C undetermined)
     u = δ .- δref
     v = δ .- b .* δref
-
     return sum(u .* v) / sum(abs2, v)
 end

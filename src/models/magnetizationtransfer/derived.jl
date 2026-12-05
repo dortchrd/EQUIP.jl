@@ -28,6 +28,8 @@
 # reasons: design.md item 6.
 # =================================================================================================
 
+# The qMT models: each reports MPF (`derived`) and takes it in `nominal` (`fromderived`); a new
+# qMT model joins the union
 const _MTMODELS = Union{QMTSIR,QMTSIREqualR1,QMTYarnykh,QMTRamani,QMTMAMT,QMTSledPike,QMTCW}
 
 # `derived`'s rules: no allocation, any number type. Julia calls the most specific method alone,

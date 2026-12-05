@@ -139,6 +139,9 @@ end
   is the example to follow).
 - **A docstring** is for a user: what the function does, the arguments with their units, what
   it returns, and one short example that runs. It does not repeat the header.
+- **Every function has a short comment above it** (a line or two: what it does), or a docstring
+  if users call it. Methods of one function share it, unless a method does something the others
+  don't. A line whose purpose isn't obvious gets a short comment.
 - **A comment inside the code says why**, not what, and says it once. Explain a Julia idiom
   (dispatch, a type parameter, a closure) where it is not obvious.
 - **Not in the code:** dates, history ("named X until ..."), timings and speed ratios, pointers
@@ -150,6 +153,10 @@ end
 ### 5. Layout and types
 
 - Lines of at most 100 characters. A long signature or call: one keyword per line.
+- **Blank lines mark a function's steps.** One blank line between steps (the inputs checked, the
+  computation, the result), none right after the signature or before `end`; the lines of one
+  step stay together (mtsat.jl's three closed forms). A function short enough to read at a
+  glance has none. A step whose purpose isn't obvious starts with a one-line comment.
 - **Conditions.** A short guard on one line is fine (`ok || throw(...)`,
   `x === nothing && return y`), up to about three conditions joined by the same operator. Beyond
   that, or when `&&` and `||` are mixed (`a && b || c` means `(a && b) || c`), name the condition

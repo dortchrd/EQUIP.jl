@@ -53,6 +53,7 @@ function mtr(S::Real, Sref::Real)
     M = 1 - S / Sref
     return Sref > 0 && isfinite(M) ? M : oftype(M, NaN)
 end
+# Arrays: each voxel by the method for numbers, then NaN outside the mask
 function mtr(S::AbstractArray{<:Real}, Sref::Union{Real,AbstractArray{<:Real}}; mask = nothing)
     M = mtr.(S, Sref)
     if mask !== nothing
@@ -74,7 +75,8 @@ M = mtr(data; reference = 13, mask = brain)   # M[:, :, :, j] is image j's MTR
 ```
 """
 function mtr(y::AbstractArray{<:Real}; reference, mask = nothing)
-    # the references' mean
+    # the reference: the mean of the reference images (`selectdim` takes image k, along y's last
+    # dimension)
     Sref = sum(k -> selectdim(y, ndims(y), k), reference) ./ length(reference)
     return mtr(y, Sref; mask)
 end
@@ -112,6 +114,8 @@ function _mtryarnykh(MTR, B1; offset, B1e, tm, TR, FA,
                      kmf = 30.0, T2m = 11e-6, R1 = 1.0, lineshape = superlorentzian)
     W = saturationrate(_GAMMA_H * B1e, lineshape, T2m, offset)    # the bound pool's, nominal B1
     α = deg2rad(FA)
+
+    # one voxel's correction, c its relative B1 (the header's A and B)
     function corrected(M, c)
         θ = c * α                                   # the actual flip angle
         0 < θ < π / 2 || return oftype(M * θ, NaN)  # before ln cos θ, which throws past 90°
@@ -129,11 +133,15 @@ function _mtrropele(MTR, B1; mask = nothing, slope = nothing)
         throw(ArgumentError("b1correctedmtr(...; method = :ropele): give `mask` (white matter, " *
                             "where MTR is regressed on B1) or `slope`"))
     end
+
+    # the slope by linear regression of MTR on B1, over the mask's voxels with finite values
     if slope === nothing
         keep = @. !iszero(mask) & isfinite(MTR) & isfinite(B1) & (B1 > 0)
         x, y = B1[keep], MTR[keep]
         slope = cov(x, y) / var(x)
     end
+
+    # one voxel's correction, b its relative B1
     function corrected(M, b)
         Mc = M - slope * (b - 1)
         return b > 0 && isfinite(Mc) ? Mc : oftype(Mc, NaN)
