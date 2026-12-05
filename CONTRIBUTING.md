@@ -165,6 +165,11 @@ end
   `s isa Real && isfinite(s) && s > 0`); a check used once is better as a named variable, which
   keeps it where it is read. No nested
   `a ? b : c ? d : e`: an `if`/`elseif` block.
+
+  A one-line check states its whole condition: not nested inside an `if` whose condition it
+  adds to. Not `if slope === nothing; mask === nothing && throw(...)`, where the rule (neither
+  given) is split across two lines, but `if slope === nothing && mask === nothing; throw(...)`
+  on its own, before the work.
 - Named inner functions rather than long anonymous ones.
 - **What users see.** A name is exported (`export`, usable after `using EQUIP` without a prefix)
   only if users call it in ordinary work: the models, `fit`, `simulate`, `crlb`, `design`, the

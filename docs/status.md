@@ -90,6 +90,8 @@ names only, unless a change is measured.
      constructor; elsewhere search.jl:247 and 452, crlb.jl:473 and 499, statistics.jl:206,
      maps.jl:168, dispersion.jl:273, interface.jl:662 (line numbers at 17a72b3);
    - 38 lines with three or more `&&`/`||`; crlb.jl:318's mixed chain;
+   - one-line checks nested inside an `if` whose condition they add to (CONTRIBUTING.md,
+     Conditions, added 2026-12-05 after mtr.jl's Ropele check): find and rewrite them;
    - QMTSledPike's `signal!` sums the excitation's net flip angle inline, as mamt.jl's
      `_netflip` does;
    - QMTSledPike's warning for a failed Sf table says "about 100× slower" (a timing in a message);
