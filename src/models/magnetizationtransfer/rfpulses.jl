@@ -44,10 +44,11 @@ struct RFPulse
     flip::Vector{Float64}       # degrees, per segment (at B1 = 1)
     phase::Vector{Float64}      # degrees
     duration::Vector{Float64}   # s
-    function RFPulse(flip::AbstractVector{<:Real}, phase::AbstractVector{<:Real}, duration::AbstractVector{<:Real})
+    function RFPulse(flip::AbstractVector{<:Real}, phase::AbstractVector{<:Real},
+                     duration::AbstractVector{<:Real})
         length(flip) == length(phase) == length(duration) ||
-            throw(ArgumentError("RFPulse: flip ($(length(flip))), phase ($(length(phase))) and duration " *
-                                "($(length(duration))) need one value per segment"))
+            throw(ArgumentError("RFPulse: flip ($(length(flip))), phase ($(length(phase))) " *
+                                "and duration ($(length(duration))) need one value per segment"))
         isempty(flip) && throw(ArgumentError("RFPulse: no segments"))
         all(τ -> isfinite(τ) && τ > 0, duration) ||
             throw(ArgumentError("RFPulse: every duration must be > 0 (s); got $(duration)"))
@@ -59,25 +60,26 @@ RFPulse(flip::AbstractVector{<:Real}, phase::AbstractVector{<:Real}, duration::R
 blockpulse(flip::Real, duration::Real; phase::Real = 0) = RFPulse([flip], [phase], [duration])
 @doc (@doc RFPulse) blockpulse
 
-Base.show(io::IO, p::RFPulse) = print(io, "RFPulse(", length(p.flip), length(p.flip) == 1 ? " segment, " : " segments, ",
-                                      round(sum(p.duration) * 1e3; sigdigits = 4), " ms)")
+Base.show(io::IO, p::RFPulse) =
+    print(io, "RFPulse(", length(p.flip), length(p.flip) == 1 ? " segment, " : " segments, ",
+          round(sum(p.duration) * 1e3; sigdigits = 4), " ms)")
 
 # ∫ω1² dt at B1 = 1 (rad²/s): Σ α_k²/τ_k
 _rfenergy(p::RFPulse) = sum(((α, τ),) -> deg2rad(α)^2 / τ, zip(p.flip, p.duration))
 
 # --- Stock shapes ---------------------------------------------------------------------------------
 # As qMRLab defines them (src/Common/pulse/gaussian_pulse.m, gausshann_pulse.m, sinc_pulse.m,
-# sinchann_pulse.m), from Bernstein, King and
-# Zhou, Handbook of MRI Pulse Sequences (2004): the Gaussian, Eq. 4.10, truncated at 60 dB by
-# default (σ = T/7.434: exp(−(T/2)²/2σ²) = 1e-3 at the ends) or set by its bandwidth, the FWHM of
-# its spectrum (σ² = 2 ln 2/(π·bw)²); the sinc, Eqs. 2.2-2.4, sinc(TBW·(t − T/2)/T) with
-# sinc(x) = sin(πx)/(πx), TBW the time-bandwidth product (4 by default: for an even TBW, the
-# number of zero crossings, the ends included); either times a Hann window, 0.5·(1 − cos(2πt/T)),
-# Eq. 2.6. Sampled on a raster, the midpoint of each segment, scaled as qMRLab scales them, so that
-# the net flip angle (∫ω1 dt) is the one asked; a negative lobe as phase 180°. The raster is the
-# segments a model plays (one exponential each, nothing merged behind the user's back): by default
-# 25 µs for the Gaussian, an MT pulse, and 20 µs for the sinc, an excitation (the spectrometer's
-# own, about 5 µs, with `raster = 5e-6`; the choice and its accuracy: design.md item 6).
+# sinchann_pulse.m), from Bernstein, King and Zhou, Handbook of MRI Pulse Sequences (2004): the
+# Gaussian, Eq. 4.10, truncated at 60 dB by default (σ = T/7.434: exp(−(T/2)²/2σ²) = 1e-3 at the
+# ends) or set by its bandwidth, the FWHM of its spectrum (σ² = 2 ln 2/(π·bw)²); the sinc,
+# Eqs. 2.2-2.4, sinc(TBW·(t − T/2)/T) with sinc(x) = sin(πx)/(πx), TBW the time-bandwidth product
+# (4 by default: for an even TBW, the number of zero crossings, the ends included); either times
+# a Hann window, 0.5·(1 − cos(2πt/T)), Eq. 2.6. Sampled on a raster, the midpoint of each
+# segment, scaled as qMRLab scales them, so that the net flip angle (∫ω1 dt) is the one asked; a
+# negative lobe as phase 180°. The raster is the segments a model plays (one exponential each,
+# nothing merged behind the user's back): by default 25 µs for the Gaussian, an MT pulse, and
+# 20 µs for the sinc, an excitation (the spectrometer's own, about 5 µs, with `raster = 5e-6`;
+# the choice and its accuracy: design.md item 6).
 
 """
     gaussianpulse(flip, duration; bw = nothing, hann = false, raster = 25e-6)
@@ -96,23 +98,26 @@ of MRI Pulse Sequences, 2004): `flip` the net flip angle (degrees, ∫ω1 dt), `
   (`QMTMAMT`; `QMTSledPike` for its Sf) takes one matrix exponential a segment, so the raster sets
   its cost (480 segments for a 12-ms pulse at 25 µs) and its accuracy: segments of constant
   amplitude put copies of the pulse's spectrum at multiples of 1/raster, so for an MT pulse keep
-  1/raster at least twice the largest offset (within 1e-6; 25 µs: offsets to 20 kHz;
-  bench/magnetizationtransfer/mamt_ode.jl), or, for a narrow-band pulse, every offset more than its
-  bandwidth from a multiple of 1/raster. An excitation, on resonance, is not limited by it.
+  1/raster at least twice the largest offset (within 1e-6; 25 µs: offsets to 20 kHz), or, for a
+  narrow-band pulse, every offset more than its bandwidth from a multiple of 1/raster. An
+  excitation, on resonance, is not limited by it. [`mamtsegments`](@ref) checks a protocol.
 
 ```julia
 p = gaussianpulse(500, 12e-3)                      # a 12-ms Gaussian MT pulse, 480 segments
-m = QMTMAMT(offset = [1e3, 2e3, 0.0], mtpulse = p, mtflip = [500, 500, 0], ts = 0.002, TR = 0.030, FA = 10)
+m = QMTMAMT(offset = [1e3, 2e3, 0.0], mtpulse = p, mtflip = [500, 500, 0], ts = 0.002,
+            TR = 0.030, FA = 10)
 sincpulse(10, 1e-3; tbw = 4, hann = true)          # a Hann-windowed sinc excitation
 ```
 """
-function gaussianpulse(flip::Real, duration::Real; bw = nothing, hann::Bool = false, raster::Real = 25e-6)
+function gaussianpulse(flip::Real, duration::Real;
+                       bw = nothing, hann::Bool = false, raster::Real = 25e-6)
     T = Float64(duration)
     σ² = bw === nothing ? (T / 7.434)^2 : 2 * log(2) / (π * bw)^2
     envelope(t) = exp(-(t - T / 2)^2 / (2σ²)) * (hann ? 0.5 * (1 - cos(2π * t / T)) : 1.0)
     return _stockpulse(envelope, flip, T, raster, :gaussianpulse)
 end
-function sincpulse(flip::Real, duration::Real; tbw::Real = 4, hann::Bool = false, raster::Real = 20e-6)
+function sincpulse(flip::Real, duration::Real;
+                   tbw::Real = 4, hann::Bool = false, raster::Real = 20e-6)
     T = Float64(duration)
     envelope(t) = sinc(tbw * (t - T / 2) / T) * (hann ? 0.5 * (1 - cos(2π * t / T)) : 1.0)
     return _stockpulse(envelope, flip, T, raster, :sincpulse)
@@ -125,7 +130,8 @@ end
 # own samples differ from it only by rounding): a symmetric pulse's mirror segments then share
 # their exponential in QMTMAMT (`_playedpulse`, blochmcconnell.jl)
 function _stockpulse(envelope, flip, T, raster, name)
-    T > 0 && raster > 0 || throw(ArgumentError("$name: duration and raster must be > 0 (s); got $T, $raster"))
+    T > 0 && raster > 0 ||
+        throw(ArgumentError("$name: duration and raster must be > 0 (s); got $T, $raster"))
     K = max(1, round(Int, T / raster))
     τ = T / K
     a = [envelope((min(k, K + 1 - k) - 0.5) * τ) for k in 1:K]
@@ -165,7 +171,8 @@ frequency (a B0 map). Relaxation and exchange during the pulse are neglected.
 
 ```julia
 inversionefficiency(blockpulse(180, 1e-3); B1 = 0.9)          # cos(162°) = −0.951
-inversionefficiency(RFPulse([90, 180, 90], [0, 90, 0], [0.5e-3, 1e-3, 0.5e-3]); B1 = 0.9)   # −0.999
+composite = RFPulse([90, 180, 90], [0, 90, 0], [0.5e-3, 1e-3, 0.5e-3])
+inversionefficiency(composite; B1 = 0.9)                      # −0.999
 ```
 """
 function inversionefficiency(p::RFPulse; B1 = 1, Δ = 0)
@@ -186,9 +193,9 @@ end
 
 # --- A pulse's power spectrum, and Graham's saturation rate from it -------------------------------
 # For a pulse that reaches the macromolecular pool near resonance, where the super-Lorentzian is
-# infinite (an excitation, played by QMTMAMT): Graham's spectral rate (Graham &
-# Henkelman, J Magn Reson Imaging 1997;7:903), the pulse's power spectrum against the lineshape, a
-# constant rate over the pulse,
+# infinite (an excitation, played by QMTMAMT): Graham's spectral rate (Graham & Henkelman,
+# J Magn Reson Imaging 1997;7:903), the pulse's power spectrum against the lineshape, a constant
+# rate over the pulse,
 #
 #   ⟨W⟩ = (π/T)·∫ |Ω(f)|²·g(Δ + f) df,   Ω(f) = ∫ ω1(t)·e^(−2πift) dt
 #
@@ -202,8 +209,8 @@ end
 # vectors of a model (whose vector fields are one value per image).
 #
 # The integral, the singularity subtracted: the super-Lorentzian is log-singular where Δ + f = 0,
-# so the grid's plain sum converges only as h (at 1/(32·T), 0.22% low; bench/magnetizationtransfer/mamt_excitation.jl).
-# With φ(x) = exp(−x²/2w²), w = 1/T, a bump at the singularity,
+# so the grid's plain sum converges only as h (0.22% low at h = 1/(32·T)). With
+# φ(x) = exp(−x²/2w²), w = 1/T, a bump at the singularity,
 #
 #   ∫ S(f)·g(Δ + f) df = ∫ [S(f) − (S(−Δ) + S′(−Δ)·x)·φ(x)]·g(x) df + S(−Δ)·∫ φ(x)·g(x) dx,
 #   x = Δ + f
@@ -242,8 +249,8 @@ function _PowerSpectrum(p::RFPulse)
     return _PowerSpectrum(f[keep], S[keep], h, T, a, τ)
 end
 
-# The spectrum and its slope at one frequency f (Hz), from the segments: S = (τ·sinc(fτ))²·(C² + D²),
-# C, D = Σₖ ω1ₖ·(cos, sin)(2πf·tₖ) (dual numbers pass: a B0 fitted)
+# The spectrum and its slope at one frequency f (Hz), from the segments:
+# S = (τ·sinc(fτ))²·(C² + D²), C, D = Σₖ ω1ₖ·(cos, sin)(2πf·tₖ) (dual numbers pass: a B0 fitted)
 function _spectrumandslope(sp::_PowerSpectrum, f)
     τ = sp.τ
     C = D = Cp = Dp = zero(float(f))
@@ -268,20 +275,21 @@ function _grahamrate(sp::_PowerSpectrum, lineshape, T2, Δ)
     w = 1 / sp.T
     φ(x) = exp(-x^2 / (2 * w^2))
     S0, S1 = _spectrumandslope(sp, -Δ)                      # where Δ + f = 0
-    grid = sp.h * sum(i -> (x = Δ + sp.f[i]; (sp.S[i] - (S0 + S1 * x) * φ(x)) * lineshape(T2, x)), eachindex(sp.f))
+    grid = sp.h * sum(i -> (x = Δ + sp.f[i]; (sp.S[i] - (S0 + S1 * x) * φ(x)) * lineshape(T2, x)),
+                      eachindex(sp.f))
     # ∫φ·g = 2∫ from 0 to 8w (φ there e^−32), x = 8w·u³: g's log singularity at 0 becomes u²·ln u
     X = 8w
-    Iφ = 2 * sum(i -> _GL64_W[i] * φ(X * _GL64_Z[i]^3) * lineshape(T2, X * _GL64_Z[i]^3) * 3X * _GL64_Z[i]^2,
+    Iφ = 2 * sum(i -> _GL64_W[i] * φ(X * _GL64_Z[i]^3) * lineshape(T2, X * _GL64_Z[i]^3) *
+                      3X * _GL64_Z[i]^2,
                  eachindex(_GL64_Z))
     return π / sp.T * (grid + S0 * Iφ)
 end
 
 # Graham's rate as a table, for one pulse and lineshape (a model's excitation): a Chebyshev series
 # in log T2 over 1-50 µs (T2m's bounds) and in Δ over ±500 Hz (a B0 map's usual range), degrees
-# 16 and 8, from 153 rates computed when the model is made (about 15 ms); within 1e-6 of the sum
-# above (itself within 1e-6), a microsecond a call against the sum's 0.1 ms (bench/magnetizationtransfer/
-# pulsed_fits.jl: Graham's rate was half of a played excitation's signal). Outside its range, the
-# sum. Called as `g(T2, Δ)`; dual numbers pass through the polynomial.
+# 16 and 8, from 153 rates computed when the model is made; within 1e-6 of the sum above (itself
+# within 1e-6), and far faster to evaluate: the sum took half of a played excitation's signal.
+# Outside its range, the sum. Called as `g(T2, Δ)`; dual numbers pass through the polynomial.
 struct _GrahamTable{L}
     sp::_PowerSpectrum      # the pulse's spectrum (for the sum, outside the range)
     lineshape::L
@@ -292,7 +300,8 @@ const _GT_DELTA = (-500.0, 500.0)
 const _GT_DEG = (16, 8)
 function _GrahamTable(sp::_PowerSpectrum, lineshape)
     (nx, ny), (xlo, xhi), (ylo, yhi) = _GT_DEG, _GT_LOGT2, _GT_DELTA
-    F = [_grahamrate(sp, lineshape, exp(_fromunit(a, xlo, xhi)), _fromunit(b, ylo, yhi)) for a in _chebnodes(nx), b in _chebnodes(ny)]
+    F = [_grahamrate(sp, lineshape, exp(_fromunit(a, xlo, xhi)), _fromunit(b, ylo, yhi))
+         for a in _chebnodes(nx), b in _chebnodes(ny)]
     return _GrahamTable(sp, lineshape, _chebcoefficients(F))         # (src/numerics/tables.jl)
 end
 function (g::_GrahamTable)(T2, Δ)
@@ -306,7 +315,8 @@ end
 # Whether a pulse is symmetric in time, its samples the same backwards (its segments' durations
 # equal: `_checkpulse`, below): its mirror segments then share their exponential when it is played
 # (`_playedpulse`, blochmcconnell.jl), half the work
-_symmetricpulse(p::RFPulse) = all(k -> p.flip[k] == p.flip[end+1-k] && p.phase[k] == p.phase[end+1-k], 1:length(p.flip)÷2)
+_symmetricpulse(p::RFPulse) =
+    all(k -> p.flip[k] == p.flip[end+1-k] && p.phase[k] == p.phase[end+1-k], 1:length(p.flip)÷2)
 
 # A pulse played as its samples (QMTMAMT's pulses, QMTSledPike's MT pulse and excitation): an
 # RFPulse of equal segments with real amplitudes (phases 0 or 180°)
