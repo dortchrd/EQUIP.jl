@@ -27,7 +27,8 @@ relaxometry. Code found on the way, left for A4 (step 4, below).
 
 **The owner's review of the MT files, file by file** (started 2026-12-05): derived.jl first
 (was mpf.jl; SIR's `derived` moved in, MPF's helper beside them: decisions.md, 2026-12-05);
-QMTSIREqualR1 stays (decisions.md). Next in the review: the owner's choice of file.
+QMTSIREqualR1 stays (decisions.md); unknown names given to `nominal` refused once, in
+`_fromderived`, for every model (decisions.md). Next in the review: the owner's choice of file.
 
 The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
 of named operators); the density is around it. src/ has 15,659 lines (7,245 of code), 261

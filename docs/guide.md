@@ -960,9 +960,10 @@ m = StretchedDecay(TE = 0.01:0.01:0.32)  # @kwdef gives the keyword constructor
   returns the parameters that give the derived quantities in `q` (the call's keywords that are
   not parameters), so that a truth can be prescribed by them (Simulation, below). Derived
   quantities seldom fix the parameters alone, so a model says which sets it takes and what it
-  assumes for the rest, and refuses anything else; `fromderived(::Type{<:MyModel})` lists the
-  names it takes (what a tissue preset may give it, and a sweep may vary). The default,
-  `nothing` and `()`, means none.
+  assumes for the rest, and refuses any other set; `fromderived(::Type{<:MyModel})` lists the
+  names it takes (what a tissue preset may give it, and a sweep may vary). A name that is
+  neither a parameter nor on that list is refused before `fromderived` is called, so the
+  method needs no check of its own for names. The default, `nothing` and `()`, means none.
 
 ## Simulation
 

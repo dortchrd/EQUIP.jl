@@ -357,4 +357,5 @@ end
     # a name that is neither a parameter nor MPF (another convention's: the guide's "qMT's names"
     # says which of EQUIP's it is) is refused, the message naming it
     @test occursin("`f`", msg(() -> nominal(m; f = 0.12)))
+    @test occursin("unknown `PRS`", msg(() -> nominal(m; MPF = 0.12, PRS = 0.1)))   # beside MPF too
 end

@@ -201,17 +201,25 @@ end
 # The keywords that are not parameters go to the model's `fromderived` (derived quantities, e.g.
 # DTI's MD and FA, and what else it takes, such as a direction), with the tissue's values of the
 # names it takes (`fromderived(M)`; a keyword wins over the tissue's value); the parameters it
-# makes join the keywords that are parameters. A parameter both given and made is refused. A
-# model without the hook (`nothing`): the keywords as given, so that `_check_names` names the
-# unknown ones. Also how a scenario's truth, `simulate`'s and crlb's data truth may be given by
-# derived quantities (no tissue there).
+# makes join the keywords that are parameters. A name that is neither a parameter nor one the
+# model takes (`fromderived(M)`) is refused here, once for every model with the hook; a parameter
+# both given and made is refused. A model without the hook (`nothing`): the keywords as given, so
+# that `_check_names` names the unknown ones. Also how a scenario's truth, `simulate`'s and
+# crlb's data truth may be given by derived quantities (no tissue there).
 function _fromderived(m::_ModelOrType, ch::NamedTuple{K}, names, props::NamedTuple = (;)) where {K}
     # The usual case, parameters only and no tissue: K and the names are known when compiling,
     # so this is one check, folded (crlb! takes this path for every truth).
     isempty(props) && all(n -> n in names, K) && return ch
     M = m isa Type ? m : typeof(m)
     extra = Tuple(n for n in keys(ch) if !(n in names))
-    fromtissue = Tuple(n for n in keys(props) if n in fromderived(M) && !(n in names) && !haskey(ch, n))
+    takes = fromderived(M)
+    unknown = Tuple(n for n in extra if !(n in takes))
+    if !isempty(takes) && !isempty(unknown)
+        throw(ArgumentError("$(_modelname(m)): unknown $(join(("`$n`" for n in unknown), ", ")): " *
+            "neither a parameter ($(join(names, ", "))) nor a derived quantity it takes " *
+            "($(join(takes, ", ")))"))
+    end
+    fromtissue = Tuple(n for n in keys(props) if n in takes && !(n in names) && !haskey(ch, n))
     isempty(extra) && isempty(fromtissue) && return ch       # the usual case: parameters only
     q = merge(NamedTuple{fromtissue}(map(n -> props[n], fromtissue)),
               NamedTuple{extra}(map(n -> ch[n], extra)))

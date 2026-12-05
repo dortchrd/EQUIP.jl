@@ -39,14 +39,10 @@ derived(m::QMTSIR{<:AbstractVector,<:AbstractVector,RFPulse}, p) =
 derived(m::QMTSIREqualR1{<:AbstractVector,<:AbstractVector,RFPulse}, p) =
     (MPF = _mpf(p), Sm = saturationefficiency(m.pulse, p.T2m; B1 = p.B1, Δ = p.B0))
 
-# ... and back, for `nominal(m; MPF = 0.12)`: PSR = MPF/(1 − MPF)
+# ... and back, for `nominal(m; MPF = 0.12)`: PSR = MPF/(1 − MPF). Any other name that is not a
+# parameter is refused before this is called (`_fromderived`, src/sim/tissues.jl).
 fromderived(::Type{<:_MTMODELS}) = (:MPF,)
 function fromderived(::Type{M}, q::NamedTuple) where {M<:_MTMODELS}
-    for n in keys(q)                                 # the call's names that are not parameters
-        n === :MPF || throw(ArgumentError(
-            "nominal($(nameof(M)); ...): `$n` is neither a parameter " *
-            "($(join(keys(parameters(M)), ", "))) nor the derived quantity it takes (MPF)"))
-    end
     0 <= q.MPF < 1 ||
         throw(ArgumentError("nominal($(nameof(M)); ...): MPF = $(q.MPF) is a fraction, in [0, 1)"))
     return (PSR = q.MPF / (1 - q.MPF),)

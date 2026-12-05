@@ -29,6 +29,15 @@ diffusion models' `derived` stay in their files, each made from its own model's 
 (DTI's FA from its tensor). Checked: every MT model's derived quantities identical before and
 after (both precisions, a gradient through dual numbers, no allocation), and the unit tests.
 
+**Unknown names given to `nominal` refused once, for every model.** The names a call gives that
+are not parameters go to the model's `fromderived`; DTI (with DKI) and the MT models each
+checked them against their own list, and a misspelled name beside MPF (`PRS`) would otherwise
+be dropped without a word. Now `_fromderived` (src/sim/tissues.jl), which calls every model's
+`fromderived`, refuses a name that is neither a parameter nor in `fromderived(M)`, the list each
+model already gives; the MT method keeps only MPF's range check and the formula, DTI's lost its
+name check. The owner, of the MT loop: "why are we looping across keys here- we only have
+mpf", then "do it now". A test added: `nominal(m; MPF = 0.12, PRS = 0.1)` names `PRS`.
+
 **design.md frozen; new decisions here.** design.md (10,767 lines: the decisions since 2026-10
 and the roadmap, items 1–32) is kept as it is, an archive searched through its index; nothing
 more is added to it. New decisions go on this page. The roadmap's items keep their numbers and

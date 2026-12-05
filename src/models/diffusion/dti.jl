@@ -175,12 +175,6 @@ function _axialtensor(M, q::NamedTuple)
     model = nameof(M)
     takes = "MD and FA, or AD and RD, with the direction of the tensor's axis " *
             "(`direction = (x, y, z)`, e.g. `fiberdirection(θ, φ)`)"
-    others = Tuple(n for n in fromderived(M) if !(n in (:MD, :FA, :AD, :RD, :direction)))
-    unknown = Tuple(n for n in keys(q) if !(n in fromderived(M)))
-    isempty(unknown) || throw(ArgumentError("nominal($model; ...): unknown " *
-        "$(join(("`$n`" for n in unknown), ", ")): neither a parameter of $model " *
-        "($(join(keys(parameters(M)), ", "))) nor a derived quantity it takes ($takes" *
-        (isempty(others) ? "" : "; and $(join(others, ", "))") * ")"))
     for n in keys(q)
         n === :direction || q[n] isa Real || throw(ArgumentError("nominal($model; ...): `$n` " *
             "must be a number (derived quantities make one voxel's truth), got $(repr(q[n]))"))
