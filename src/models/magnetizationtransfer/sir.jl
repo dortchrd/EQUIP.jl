@@ -77,8 +77,7 @@ end
 
 # `TD = 2.5`: one TD for every TI. (The keyword constructor that `@kwdef` writes calls the
 # positional one, so a number for TD arrives here.)
-QMTSIR(TI, TD::Real, magnitude, pulse = nothing) =
-    QMTSIR(TI, fill(TD, length(TI)), magnitude, pulse)
+QMTSIR(TI, TD::Real, magnitude, pulse = nothing) = QMTSIR(TI, fill(TD, length(TI)), magnitude, pulse)
 
 parameters(::Type{<:QMTSIR}) = (
     PSR = Free(start = 0.1, lower = 0, upper = 1),
@@ -188,40 +187,6 @@ function signal!(out, m::QMTSIR, p)
 end
 
 """
-    SIR_5POINT, SIR_4POINT, SIR_16POINT
-
-SIR-FSE sampling schemes (TI and TD in s), e.g. `QMTSIR(; SIR_5POINT...)`:
-
-- `SIR_5POINT`: optimized for the unconstrained model, kmf estimated
-  (`fit(...; kmf = Free())`); Dortch et al., Magn Reson Med 2018;80:1824, Table 2
-- `SIR_4POINT`: optimized for the constrained model, kmf fixed at 12.5 s⁻¹ (QMTSIR's default);
-  same source
-- `SIR_16POINT`: the earlier, longer scheme those were compared with: 15 TIs log-spaced from
-  10 ms to 2 s and rounded to the ms (0.010, 0.015, 0.021, 0.031, 0.045, 0.066, 0.097, 0.141,
-  0.206, 0.301, 0.440, 0.643, 0.938, 1.370, 2.000 s), then TI = 10 s, all with TD = 2.5 s;
-  kmf estimated. Described in Dortch et al. 2018, Methods
-
-The 5- and 4-point schemes are optimal only for what they were optimized for: the four SIR tissue
-classes of Dortch et al. 2018, Table 1, at 3 T (the presets `SIR_WM_I`, `SIR_WM_II`, `SIR_GM`,
-`SIR_lesion`), SNR 200, TR ≥ 0.8 s (TI + TD ≥ 0.5 s with a 0.3 s readout) and Eq. 5. Other
-tissues, another field strength, noise level or constraint: design a protocol for them
-([`design`](@ref)).
-"""
-const SIR_5POINT = (TI = [0.010, 0.050, 0.056, 0.277, 0.843],
-                    TD = [3.270, 4.489, 1.652, 2.922, 0.010])
-const SIR_4POINT = (TI = [0.010, 0.010, 0.278, 1.007],
-                    TD = [0.684, 4.171, 2.730, 0.010])
-const SIR_16POINT = (
-    TI = [round.(exp.(range(log(0.010), log(2.0); length = 15)); digits = 3); 10.0],
-    TD = fill(2.5, 16),
-)
-# A docstring documents the one expression right after it, here SIR_5POINT; the other two take
-# the same text (`@doc` with the docstring of SIR_5POINT), so `?SIR_4POINT` shows it too.
-@doc (@doc SIR_5POINT) SIR_4POINT
-@doc (@doc SIR_5POINT) SIR_16POINT
-
-
-"""
     QMTSIREqualR1(; TI, TD, magnitude = true, pulse = nothing)
 
 [`QMTSIR`](@ref) with its two default assumptions built in, so that the signal is one line:
@@ -268,8 +233,8 @@ r = fit(QMTSIREqualR1(; SIR_5POINT...), data; mask, kmf = Free())    # kmf estim
     pulse::P = nothing                  # the inversion pulse, as QMTSIR's
 end
 
-QMTSIREqualR1(TI, TD::Real, magnitude, pulse = nothing) =       # one TD for every TI, as QMTSIR
-    QMTSIREqualR1(TI, fill(TD, length(TI)), magnitude, pulse)
+# one TD for every TI, as QMTSIR
+QMTSIREqualR1(TI, TD::Real, magnitude, pulse = nothing) = QMTSIREqualR1(TI, fill(TD, length(TI)), magnitude, pulse)
 
 # QMTSIR's parameters without R1m (= R1f) and the start values of TD (0), with the same roles.
 parameters(::Type{<:QMTSIREqualR1}) = (
@@ -280,6 +245,7 @@ parameters(::Type{<:QMTSIREqualR1}) = (
     kmf = Fixed(12.5; lower = 0),       # ≥ 0 when estimated, as QMTSIR's
     Sm = Fixed(0.83),
 )
+
 # With the inversion pulse: Sm made from it, T2m, B1 and B0 in its place (as QMTSIR's, above)
 parameters(::Type{<:QMTSIREqualR1{<:AbstractVector,<:AbstractVector,RFPulse}}) = (
     PSR = Free(start = 0.1, lower = 0, upper = 1),
@@ -292,7 +258,6 @@ parameters(::Type{<:QMTSIREqualR1{<:AbstractVector,<:AbstractVector,RFPulse}}) =
     B0 = Fixed(0.0),
 )
 # Sm reported beside MPF, as QMTSIR's (derived.jl)
-
 
 # Where the one line comes from (Li et al. 2010, in its notation).
 #
@@ -342,3 +307,36 @@ function signal!(out, m::QMTSIREqualR1, p)
     end
     return out
 end
+
+"""
+    SIR_5POINT, SIR_4POINT, SIR_16POINT
+
+SIR-FSE sampling schemes (TI and TD in s), e.g. `QMTSIR(; SIR_5POINT...)`:
+
+- `SIR_5POINT`: optimized for the unconstrained model, kmf estimated
+  (`fit(...; kmf = Free())`); Dortch et al., Magn Reson Med 2018;80:1824, Table 2
+- `SIR_4POINT`: optimized for the constrained model, kmf fixed at 12.5 s⁻¹ (QMTSIR's default);
+  same source
+- `SIR_16POINT`: the earlier, longer scheme those were compared with: 15 TIs log-spaced from
+  10 ms to 2 s and rounded to the ms (0.010, 0.015, 0.021, 0.031, 0.045, 0.066, 0.097, 0.141,
+  0.206, 0.301, 0.440, 0.643, 0.938, 1.370, 2.000 s), then TI = 10 s, all with TD = 2.5 s;
+  kmf estimated. Described in Dortch et al. 2018, Methods
+
+The 5- and 4-point schemes are optimal only for what they were optimized for: the four SIR tissue
+classes of Dortch et al. 2018, Table 1, at 3 T (the presets `SIR_WM_I`, `SIR_WM_II`, `SIR_GM`,
+`SIR_lesion`), SNR 200, TR ≥ 0.8 s (TI + TD ≥ 0.5 s with a 0.3 s readout) and Eq. 5. Other
+tissues, another field strength, noise level or constraint: design a protocol for them
+([`design`](@ref)).
+"""
+const SIR_5POINT = (TI = [0.010, 0.050, 0.056, 0.277, 0.843],
+                    TD = [3.270, 4.489, 1.652, 2.922, 0.010])
+const SIR_4POINT = (TI = [0.010, 0.010, 0.278, 1.007],
+                    TD = [0.684, 4.171, 2.730, 0.010])
+const SIR_16POINT = (
+    TI = [round.(exp.(range(log(0.010), log(2.0); length = 15)); digits = 3); 10.0],
+    TD = fill(2.5, 16),
+)
+# A docstring documents the one expression right after it, here SIR_5POINT; the other two take
+# the same text (`@doc` with the docstring of SIR_5POINT), so `?SIR_4POINT` shows it too.
+@doc (@doc SIR_5POINT) SIR_4POINT
+@doc (@doc SIR_5POINT) SIR_16POINT

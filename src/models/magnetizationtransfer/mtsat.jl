@@ -47,6 +47,7 @@ function mtsat(Smt::Real, Spd::Real, St1::Real; FA, TR)
     _checkpdt1(FA, TR)
     return _mtsat(Smt, Spd, St1; FA, TR)
 end
+
 # Arrays: each voxel by `_mtsat`, then its three results split into three maps (`r` holds one
 # named tuple per voxel), NaN outside the mask
 function mtsat(Smt::AbstractArray{<:Real}, Spd::AbstractArray{<:Real}, St1::AbstractArray{<:Real};

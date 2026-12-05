@@ -53,6 +53,7 @@ function mtr(S::Real, Sref::Real)
     M = 1 - S / Sref
     return Sref > 0 && isfinite(M) ? M : oftype(M, NaN)
 end
+
 # Arrays: each voxel by the method for numbers, then NaN outside the mask
 function mtr(S::AbstractArray{<:Real}, Sref::Union{Real,AbstractArray{<:Real}}; mask = nothing)
     M = mtr.(S, Sref)
