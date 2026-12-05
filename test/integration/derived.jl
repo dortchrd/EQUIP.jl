@@ -336,6 +336,13 @@ end
     res = fit(mp, permutedims(reduce(hcat, [signal(mp, merge(θp, (B1 = b,))) for b in b1])); B1 = b1, kmf = θp.kmf)
     @test derived(res).Sm ≈ Sm.(b1) rtol = 1e-12
     @test derived(res).MPF ≈ fill(θp.PSR / (1 + θp.PSR), 3) rtol = 1e-8
+    # in the fit's precision, one voxel or a dataset, though Sm is computed with the pulse's
+    # Float64 waveform (a regression: a one-voxel Float32 fit returned Sm in Float64)
+    y32 = Float32.(signal(mp, θp))
+    d1 = derived(fit(mp, y32; precision = Float32, kmf = θp.kmf))
+    dn = derived(fit(mp, repeat(permutedims(y32), 2); precision = Float32, kmf = θp.kmf))
+    @test d1.Sm isa Float32 && d1.MPF isa Float32
+    @test eltype(dn.Sm) === Float32 && eltype(dn.MPF) === Float32
     # crlb: Sm's error from B1's (`uncertain`), |dSm/dB1|·SD(B1) with dSm/dB1 by central
     # differences: B1 moves Sm directly, nothing fitted between (a regression: crlb took a
     # derived quantity's error through the fitted parameters only, Sm's SD 0). MPF's as before,

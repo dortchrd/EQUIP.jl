@@ -31,7 +31,9 @@ The choices everything else follows from (reasons in design.md, "Fitting pipelin
 - **Parameters by role**: each parameter is `Free` (estimated, with a start and bounds), `Fixed`
   (a number or a map, one value per voxel), or tied to others by a function. The user changes
   roles by keyword (`fit(m, data; kmf = Free(), B1 = b1map)`), never by editing the model.
-- **Both precisions**: Float64 and Float32 (half the memory for big datasets) throughout.
+- **Both precisions**: Float64 and Float32 (half the memory for big datasets): the solver, the
+  parameters and the outputs; what is computed with stored Float64 data (pulses, tables) stays
+  Float64 in between (CONTRIBUTING.md, "Precision").
 - **One noise model** (`snr`, `σ` or `Σ`, src/sim/noise.jl) shared by `simulate`, `crlb` and the
   designs, so a prediction and a simulation assume the same thing.
 
@@ -97,9 +99,9 @@ dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directio
 `gaussian`, `superlorentzian` and the rate they give, `saturationrate` (W = π·ω1²·g, every
 pulsed-MT model's and Yarnykh's MTR correction's), with `γH` beside it (the proton's γ in rad/s
 per µT, which makes its ω1 from a B1 in µT; a constant like π, made by IrrationalConstants'
-`@irrational`, so it takes the precision of the number it multiplies), `RFPulse`,
-`blockpulse`, the stock shapes `gaussianpulse` and `sincpulse` (qMRLab's; on 25-µs and 20-µs
-rasters by default, the segments a model plays), `inversionefficiency`, `saturationefficiency`,
+`@irrational`, so it takes the precision of the number it multiplies), `RFPulse` (Float64:
+stored data), the stock shapes `blockpulse`, `gaussianpulse` and `sincpulse` (the last two
+qMRLab's; on 25-µs and 20-µs rasters by default, the segments a model plays), `inversionefficiency`, `saturationefficiency`,
 `_symmetricpulse`, Graham's rate (all in rf.jl, in four sections: lineshapes, RF pulses,
 saturation and inversion, numerics);
 and the two-pool Bloch–McConnell equations with their solutions, the operators each pulsed

@@ -11,6 +11,22 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-05
 
+**Precision: the fit's, and its intermediates'.** The rule was "a fit computes in the precision
+asked for"; the pulsed MT models broke it, an RF pulse's Float64 waveform (and Graham's table,
+the super-Lorentzian's, the quadrature nodes) promoting what a Float32 fit computes from it to
+Float64. Converting all of it would gain nothing measured: one segment exponential, most of
+QMTMAMT's time, 123 ns in Float32 and 137 in Float64, 611 and 581 with five dual partials. The
+owner: "I don't think strict Float32 computation is particularly important for EQUIP right now.
+The primary benefit may come later if we pursue GPU fitting", keeping functions generic, with
+"type stability, allocation-free evaluations, and compatibility with automatic differentiation"
+first. So the requested precision is the solver's, the parameters' and the outputs'; stored data
+is Float64 and the intermediates follow it (CONTRIBUTING.md, "Precision"). `RFPulse` keeps its
+Float64 fields: one concrete type, which the models holding a pulse name without a type
+parameter of their own; a parametric pulse would gain nothing while its tables stay Float64. A
+one-voxel `derived(res)` returned Sm in Float64 beside Float32 parameters; it now comes back in
+the fit's precision, as the dataset's maps did. Strict Float32 waits for a measured benefit or
+GPU fitting.
+
 **Lines of about 100 characters: a target, not a rule.** Nothing checks the limit (no test, no
 formatter: projects that keep a hard limit have JuliaFormatter enforce it), so a hard rule meant
 checking every line by hand, and src/ already had 344 lines over it (median 106), mostly in files

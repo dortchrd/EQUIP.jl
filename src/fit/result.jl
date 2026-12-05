@@ -99,10 +99,10 @@ end
     derived(res) -> nothing or (name = value, ...)
 
 The quantities the model derives from its parameters ([`derived`](@ref)`(m, p)`: DTI's MD,
-FA, AD, RD and principal eigenvector), for a fit: numbers for one voxel, maps for a dataset, in the fit's precision,
-NaN where a voxel was not fitted. `nothing` for a model that derives none. Computed when
-asked, on threads, from every voxel's parameters ([`resolve`](@ref)), so the fit itself pays
-nothing.
+FA, AD, RD and principal eigenvector), for a fit: numbers for one voxel, maps for a dataset, in
+the fit's precision, NaN where a voxel was not fitted. `nothing` for a model that derives none.
+Computed when asked, on threads, from every voxel's parameters ([`resolve`](@ref)), so the fit
+itself pays nothing.
 
 ```julia
 r = fit(DTI(; acq...), dwi; mask)
@@ -110,7 +110,14 @@ d = derived(r)           # (MD = map, FA = map, AD = map, RD = map, V1x = map, V
 ```
 """
 function derived(res::FitResult)
-    _onevoxel(res) && return derived(res.model, resolve(res))
+    # the fit's precision: a derived quantity computed with stored Float64 data (an RF pulse's
+    # Sm) comes back in it, as the parameters do (CONTRIBUTING.md, Precision)
+    T = eltype(first(values(res.params)))
+    if _onevoxel(res)
+        d = derived(res.model, resolve(res))
+        return d === nothing ? nothing : map(T, d)
+    end
+
     n = length(res.status)
     fitted_ok(i) = all(v -> isfinite(v[i]), values(res.params))
     # The names, from one voxel (the same in every voxel); a voxel with finite parameters if
@@ -118,7 +125,6 @@ function derived(res::FitResult)
     i0 = something(findfirst(fitted_ok, 1:n), 1)
     probe = derived(res.model, resolve(res, i0))
     probe === nothing && return nothing
-    T = eltype(first(values(res.params)))
     out = map(_ -> fill(T(NaN), size(res.status)), probe)   # the same names, a map each
     Threads.@threads for i in 1:n
         fitted_ok(i) || continue

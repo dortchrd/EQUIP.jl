@@ -94,14 +94,13 @@ end
 
 """
     RFPulse(flip, phase, duration)
-    blockpulse(flip, duration; phase = 0)
 
 An RF pulse as segments of constant amplitude: per segment, its flip angle (degrees, at B1 = 1),
 its phase (degrees: 0 along x, 90 along y) and its duration (s). `duration` is a vector (per
-segment) or a number (the whole pulse's, split evenly: a shaped pulse's samples).
+segment) or a number (the whole pulse's, split evenly: a shaped pulse's samples). The stock
+shapes: [`blockpulse`](@ref), [`gaussianpulse`](@ref), [`sincpulse`](@ref).
 
 ```julia
-blockpulse(180, 1e-3)                                            # SIR's 1-ms inversion
 RFPulse([90, 180, 90], [0, 90, 0], [0.5e-3, 1e-3, 0.5e-3])       # the composite 90x-180y-90x
 RFPulse(flips, phases, 4e-3)                                     # a shaped pulse's samples, 4 ms
 ```
@@ -110,9 +109,15 @@ What it does to each pool: [`inversionefficiency`](@ref) (the free pool's Sf) an
 [`saturationefficiency`](@ref) (the macromolecular pool's Sm).
 """
 struct RFPulse
+    # stored data, so Float64 (CONTRIBUTING.md, "Precision"): a Float32 fit computes with it in
+    # Float64. One concrete type, which the models that hold a pulse name in their fields
     flip::Vector{Float64}       # degrees, per segment (at B1 = 1)
     phase::Vector{Float64}      # degrees
     duration::Vector{Float64}   # s
+
+    # The inner constructor, inside the struct, replaces the one Julia writes: the only way to
+    # make an RFPulse, so every pulse passes its checks. The checks: one flip angle, phase and
+    # duration per segment; at least one segment; every duration finite and > 0
     function RFPulse(flip::AbstractVector{<:Real}, phase::AbstractVector{<:Real},
                      duration::AbstractVector{<:Real})
         length(flip) == length(phase) == length(duration) ||
@@ -121,13 +126,15 @@ struct RFPulse
         isempty(flip) && throw(ArgumentError("RFPulse: no segments"))
         all(τ -> isfinite(τ) && τ > 0, duration) ||
             throw(ArgumentError("RFPulse: every duration must be > 0 (s); got $(duration)"))
+
+        # as Float64, copied: a later change to the vectors given leaves the pulse as it was
         return new(Float64.(flip), Float64.(phase), Float64.(duration))
     end
 end
+
+# `duration` a number: the whole pulse's, split evenly over the segments
 RFPulse(flip::AbstractVector{<:Real}, phase::AbstractVector{<:Real}, duration::Real) =
     RFPulse(flip, phase, fill(duration / length(flip), length(flip)))
-blockpulse(flip::Real, duration::Real; phase::Real = 0) = RFPulse([flip], [phase], [duration])
-@doc (@doc RFPulse) blockpulse
 
 # Printed as RFPulse(3 segments, 2.0 ms)
 Base.show(io::IO, p::RFPulse) =
@@ -138,26 +145,31 @@ Base.show(io::IO, p::RFPulse) =
 _rfenergy(p::RFPulse) = sum(deg2rad(α)^2 / τ for (α, τ) in zip(p.flip, p.duration))
 
 # --- 2a. Stock shapes ----------------------------------------------------------------------------
-# As qMRLab defines them (src/Common/pulse/gaussian_pulse.m, gausshann_pulse.m, sinc_pulse.m,
-# sinchann_pulse.m), from Bernstein, King and Zhou, Handbook of MRI Pulse Sequences (2004): the
-# Gaussian, Eq. 4.10, truncated at 60 dB by default (σ = T/7.434: exp(−(T/2)²/2σ²) = 1e-3 at the
-# ends) or set by its bandwidth, the FWHM of its spectrum (σ² = 2 ln 2/(π·bw)²); the sinc,
-# Eqs. 2.2-2.4, sinc(TBW·(t − T/2)/T) with sinc(x) = sin(πx)/(πx), TBW the time-bandwidth product
-# (4 by default: for an even TBW, the number of zero crossings, the ends included); either times
-# a Hann window, 0.5·(1 − cos(2πt/T)), Eq. 2.6. Sampled on a raster, the midpoint of each
-# segment, scaled as qMRLab scales them, so that the net flip angle (∫ω1 dt) is the one asked; a
-# negative lobe as phase 180°. The raster is the segments a model plays (one exponential each,
-# nothing merged behind the user's back): by default 25 µs for the Gaussian, an MT pulse, and
-# 20 µs for the sinc, an excitation (the spectrometer's own, about 5 µs, with `raster = 5e-6`;
-# the choice and its accuracy: design.md item 6).
+# The block: one segment of constant amplitude. The Gaussian and the sinc as qMRLab defines them
+# (src/Common/pulse/gaussian_pulse.m, gausshann_pulse.m, sinc_pulse.m, sinchann_pulse.m), from
+# Bernstein, King and Zhou, Handbook of MRI Pulse Sequences (2004): the Gaussian, Eq. 4.10,
+# truncated at 60 dB by default (σ = T/7.434: exp(−(T/2)²/2σ²) = 1e-3 at the ends) or set by its
+# bandwidth, the FWHM of its spectrum (σ² = 2 ln 2/(π·bw)²); the sinc, Eqs. 2.2-2.4,
+# sinc(TBW·(t − T/2)/T) with sinc(x) = sin(πx)/(πx), TBW the time-bandwidth product (4 by default:
+# for an even TBW, the number of zero crossings, the ends included); either times a Hann window,
+# 0.5·(1 − cos(2πt/T)), Eq. 2.6. Sampled on a raster, the midpoint of each segment, scaled as qMRLab
+# scales them, so that the net flip angle (∫ω1 dt) is the one asked; a negative lobe as phase 180°.
+# The raster is the segments a model plays (one exponential each, nothing merged behind the user's
+# back): by default 25 µs for the Gaussian, an MT pulse, and 20 µs for the sinc, an excitation (the
+# spectrometer's own, about 5 µs, with `raster = 5e-6`; the choice and its accuracy:
+# design.md item 6).
 
 """
+    blockpulse(flip, duration; phase = 0)
     gaussianpulse(flip, duration; bw = nothing, hann = false, raster = 25e-6)
     sincpulse(flip, duration; tbw = 4, hann = false, raster = 20e-6)
 
-Stock RF pulse shapes, as [`RFPulse`](@ref)s, as qMRLab defines them (Bernstein et al., Handbook
-of MRI Pulse Sequences, 2004): `flip` the net flip angle (degrees, ∫ω1 dt), `duration` (s).
+Stock RF pulse shapes, as [`RFPulse`](@ref)s: `flip` the net flip angle (degrees, ∫ω1 dt),
+`duration` (s). The Gaussian and the sinc as qMRLab defines them (Bernstein et al., Handbook of
+MRI Pulse Sequences, 2004).
 
+- `blockpulse`: constant amplitude, one segment, at `phase` (degrees). SIR's inversion's usual
+  shape.
 - `gaussianpulse`: exp(−(t − T/2)²/2σ²), truncated at 60 dB (σ = T/7.434) or set by `bw`, its
   spectrum's FWHM (Hz). The MT pulse's usual shape.
 - `sincpulse`: sinc(tbw·(t − T/2)/T), `tbw` its time-bandwidth product (for an even `tbw`, its
@@ -173,12 +185,14 @@ of MRI Pulse Sequences, 2004): `flip` the net flip angle (degrees, ∫ω1 dt), `
   excitation, on resonance, is not limited by it. [`mamtsegments`](@ref) checks a protocol.
 
 ```julia
+blockpulse(180, 1e-3)                              # SIR's 1-ms inversion
 p = gaussianpulse(500, 12e-3)                      # a 12-ms Gaussian MT pulse, 480 segments
 m = QMTMAMT(offset = [1e3, 2e3, 0.0], mtpulse = p, mtflip = [500, 500, 0], ts = 0.002,
             TR = 0.030, FA = 10)
 sincpulse(10, 1e-3; tbw = 4, hann = true)          # a Hann-windowed sinc excitation
 ```
 """
+blockpulse(flip::Real, duration::Real; phase::Real = 0) = RFPulse([flip], [phase], [duration])
 function gaussianpulse(flip::Real, duration::Real;
                        bw = nothing, hann::Bool = false, raster::Real = 25e-6)
     T = Float64(duration)
@@ -192,7 +206,8 @@ function sincpulse(flip::Real, duration::Real;
     envelope(t) = sinc(tbw * (t - T / 2) / T)
     return _stockpulse(envelope, flip, T, raster, hann, :sincpulse)
 end
-@doc (@doc gaussianpulse) sincpulse
+@doc (@doc blockpulse) gaussianpulse
+@doc (@doc blockpulse) sincpulse
 
 # The envelope, times a Hann window if `hann`, sampled at the segments' midpoints and scaled so the
 # net flip angle is `flip`: each segment's flip its |amplitude|, its phase 0 or 180° by the

@@ -187,9 +187,15 @@ end
   starts with `_` is internal, free to change, and neither. The exception: a physical constant
   keeps its name from the literature, so the equations read as in the papers (`γH`, the proton's
   gyromagnetic ratio); internal all the same.
-- **Rely on Julia's type promotion**; no conversions (`Float64(x)`) unless a requirement makes
-  one necessary. The one standing requirement: a fit computes in the precision asked for
-  (Float32 or Float64), so the solver writes `T(...)` where a value enters it.
+- **Precision.** A fit's requested precision (Float32 or Float64) is its solver's, its
+  parameters' and its outputs': the solver writes `T(...)` where a value enters it, and every map
+  and derived quantity comes back in `T`. Intermediate calculations take the precision their
+  inputs promote to: stored data (an RF pulse's waveform, a lookup table, quadrature nodes) is
+  Float64, and a Float32 fit computes with it in Float64; nothing converts it down. Code stays
+  generic, with no hardcoded types or conversions (`Float64(x)`) but at that boundary, so types
+  follow the inputs and a dual number passes through. Whatever the precision: type stability, no
+  allocations in a voxel's evaluation, and automatic differentiation through every model. Strict
+  Float32 throughout waits for a measured benefit or GPU fitting (docs/decisions.md).
 - **A required argument is positional**, not a keyword that must always be given:
   `b1correctedmtsat(MTsat, B1, C)`, not `b1correctedmtsat(MTsat, B1; C)`. Keywords are for
   options with defaults, and for several required values that read better by name
