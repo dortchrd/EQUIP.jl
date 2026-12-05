@@ -135,7 +135,7 @@ Base.show(io::IO, p::RFPulse) =
           round(sum(p.duration) * 1e3; sigdigits = 4), " ms)")
 
 # ∫ω1² dt at B1 = 1 (rad²/s): Σ α_k²/τ_k
-_rfenergy(p::RFPulse) = sum(((α, τ),) -> deg2rad(α)^2 / τ, zip(p.flip, p.duration))
+_rfenergy(p::RFPulse) = sum(deg2rad(α)^2 / τ for (α, τ) in zip(p.flip, p.duration))
 
 # --- 2a. Stock shapes ----------------------------------------------------------------------------
 # As qMRLab defines them (src/Common/pulse/gaussian_pulse.m, gausshann_pulse.m, sinc_pulse.m,
