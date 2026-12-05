@@ -711,7 +711,7 @@ end
     # Yarnykh's (Proc ISMRM 2009): his example's bound-pool rate, ω1rms/2π = 167.1 Hz at 2 kHz and
     # T2B = 11 µs, 35.85 s⁻¹ in the paper, from EQUIP's super-Lorentzian (the W of the correction)
     @test π * (2π * 167.1)^2 * superlorentzian(11e-6, 2000.0) ≈ 35.85 rtol = 1e-3
-    yacq = (offset = 2e3, B1e = 2π * 167.1 / EQUIP._GAMMA_H, tm = 0.019, TR = 0.043, FA = 10)
+    yacq = (offset = 2e3, B1e = 2π * 167.1 / EQUIP.γH, tm = 0.019, TR = 0.043, FA = 10)
     @test b1correctedmtr(0.45, 1.0; yacq...) == 0.45           # nominal B1: unchanged
     # the lineshape a keyword, as the qMT models': one that gives W = 0 leaves A = 1/c² (Eq. 2's limit)
     AB = 1 / 1.1^2 * (1.0 * 0.043 - log(cos(1.1 * deg2rad(10)))) / (1.0 * 0.043 - log(cos(deg2rad(10))))

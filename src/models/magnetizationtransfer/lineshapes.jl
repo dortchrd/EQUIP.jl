@@ -70,10 +70,12 @@ superlorentzian(12e-6, 2000.0)     # the bound pool 2 kHz from its resonance
 @doc (@doc lorentzian) gaussian
 @doc (@doc lorentzian) superlorentzian
 
-# The proton's gyromagnetic ratio in rad/s per µT, to make ω1 from a B1 in µT:
+# γH, the proton's gyromagnetic ratio, in rad/s per µT, to make ω1 from a B1 in µT:
 # γ/2π = 42.577478518 MHz/T (CODATA 2018). A constant like π: it takes the precision of the
-# number it multiplies, so a Float32 fit stays in Float32
-Base.@irrational _GAMMA_H 267.5221874410521 (2 * big(π) * big"42.577478518")
+# number it multiplies, so a Float32 fit stays in Float32. Made by IrrationalConstants, as
+# packages make such constants: its own type, `_GyromagneticRatio`, not Base's
+IrrationalConstants.@irrational(γH, 267.5221874410521, 2 * big(π) * big"42.577478518",
+                                _GyromagneticRatio)
 
 """
     saturationrate(ω1, lineshape, T2, Δ)

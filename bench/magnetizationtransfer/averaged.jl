@@ -15,7 +15,7 @@ function signal!(out, a::AvgSPGR, p)
     A = SMatrix{2,2}(-(R1f + kfm), kfm, kmf, -(R1m + kmf))
     r = SVector(R1f, R1m * PSR)
     for j in eachindex(out)
-        α = B1 * deg2rad(FA[j]); ω1² = (EQUIP._GAMMA_H * B1 * B1e[j])^2; Δ = offset[j] - B0
+        α = B1 * deg2rad(FA[j]); ω1² = (EQUIP.γH * B1 * B1e[j])^2; Δ = offset[j] - B0
         Wf = iszero(B1e[j]) ? 0.0 : π * ω1² * lorentzian(T2f, Δ)
         Wm = iszero(B1e[j]) ? 0.0 : π * ω1² * lineshape(T2m, Δ)
         s = tm[j] / TR[j]
@@ -33,7 +33,7 @@ a = AvgSPGR(m)
 θ1 = (PSR = 0.15, kmf = 20.0, T2f = 1e-9, T2m = 12e-6, M0f = 1.0, R1f = 1.1, R1m = 1.1, R1obs = 1.1, B1 = 1.0, B0 = 0.0)
 y = signal(a, θ1); f = 0.15 / 1.15; k = 20 * 0.15; R1 = 1.1; lc = log(cosd(10)) / 0.030
 P = (R1 - (1 - f) * lc) / f; Q = (R1 - lc) / k + 1
-WB = [π * (EQUIP._GAMMA_H * b)^2 * superlorentzian(12e-6, o) for (b, o) in zip(m.B1e, m.offset)] .* (0.012 / 0.030)
+WB = [π * (EQUIP.γH * b)^2 * superlorentzian(12e-6, o) for (b, o) in zip(m.B1e, m.offset)] .* (0.012 / 0.030)
 yy = (P .+ (Q - 1) .* WB) ./ (P .+ Q .* WB)
 @printf("averaged solve vs Yarnykh's P/Q formula (its assumptions): %.1e\n", maximum(abs.(y[1:12] ./ y[13] .- yy[1:12])))
 # 2. the averaged model against the exact one, white matter, R1f tied to R1obs

@@ -176,7 +176,7 @@ function _b1eperdegree(p::RFPulse, name)
     net > sqrt(eps()) * sum(abs, p.flip) ||
         throw(ArgumentError("$name: the MT pulse's shape has no net flip angle, so `mtflip` " *
                             "cannot scale it; give B1e and tm"))
-    return sqrt(_rfenergy(p) / sum(p.duration)) / _GAMMA_H / net
+    return sqrt(_rfenergy(p) / sum(p.duration)) / γH / net
 end
 
 # The parameters, their roles and the R1f tie: QMTCW's (cw.jl), the two-pool model under
@@ -209,7 +209,7 @@ function signal!(out, m::QMTYarnykh, p)
         end
         α = B1 * deg2rad(FA[j])
         # the MT pulse's amplitude (rad/s), γ in the acquisition's precision
-        ω1 = oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]
+        ω1 = oftype(B1e[j], γH) * B1 * B1e[j]
         Δ = offset[j] - B0
         # Yarnykh's approximation: each pool saturated at a constant rate over the pulse, the free
         # pool's direct saturation as a Lorentzian rate (none without the MT pulse)
@@ -268,7 +268,7 @@ function signal!(out, m::QMTRamani, p)
     kfm = kmf * PSR                                         # exchange f→m
     @inbounds for j in eachindex(out, offset, B1e, tm, TR)
         # the CWPE amplitude: the MT pulse's power spread over TR
-        ω1 = sqrt(tm[j] / TR[j]) * oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]
+        ω1 = sqrt(tm[j] / TR[j]) * oftype(B1e[j], γH) * B1 * B1e[j]
         Δ = offset[j] - B0
         Wf = saturationrate(ω1, lorentzian, T2f, Δ)         # each pool's saturation rate
         Wm = saturationrate(ω1, lineshape, T2m, Δ)
@@ -402,7 +402,7 @@ function _SfTable(p::RFPulse, offset, B1e, tm)
     K, n = length(p.flip), _SF_DEG
     none = _SfTable(offset, B1e, tm, false, zeros(0, 0, 0))
     (iszero(B1e) || K < 16) && return none
-    γB1e = _GAMMA_H * B1e
+    γB1e = γH * B1e
     at(i, u) = _fromunit(u, _SF_LO[i], _SF_HI[i])
     t = _chebnodes(n)
     F = [_sledpikesf(p, γB1e * at(2, b), tm, offset - at(3, c), exp(at(1, a)))
@@ -482,7 +482,7 @@ function signal!(out, m::QMTSledPike, p)
         C = _instantpulse(cos(α), Sm)                       # the excitation, instantaneous
         Δ = offset[j] - B0
         # the MT pulse's power-equivalent amplitude (rad/s)
-        ω1e = oftype(B1e[j], _GAMMA_H) * B1 * B1e[j]
+        ω1e = oftype(B1e[j], γH) * B1 * B1e[j]
         # the free pool's saturation by the MT pulse (none without it): its table, where it holds
         # for this image and these values, else from the pulse's samples
         tab = sf[j]

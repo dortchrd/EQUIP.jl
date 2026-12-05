@@ -114,7 +114,7 @@ function signal!(out, m::QMTCW, p)
     kfm = kmf * PSR                                         # exchange f→m (Henkelman's R·M0B)
 
     @inbounds for j in eachindex(out, offset, B1cw)
-        ω1 = _GAMMA_H * B1 * B1cw[j]                        # the irradiation's amplitude (rad/s)
+        ω1 = γH * B1 * B1cw[j]                              # the irradiation's amplitude (rad/s)
         Δ = offset[j] - B0
         Wf = saturationrate(ω1, lorentzian, T2f, Δ)         # each pool's saturation rate
         Wm = saturationrate(ω1, lineshape, T2m, Δ)

@@ -45,6 +45,7 @@ import StatsAPI: dof, dof_residual, rss, loglikelihood, aic, aicc, bic   # fit s
 using SpecialFunctions: erf, erfi, besselix, dawson   # spherical means (erfi: D⊥ > D∥); NODDI's Watson
                                               # mean (dawson); Rician noise: the
                                               # reference its Bessel series are fitted to (loaded by ForwardDiff anyway)
+import IrrationalConstants                 # @irrational: γH, the proton's γ, a constant like π
 import MRImages                            # data files: NIfTI with BIDS sidecars, MATLAB (MAT)
 using MRImages: MRImage, readimage, writeimage, readvalues, readbvec, samegeometry, filestem,
                 sidecarpath, writesidecar, writemat

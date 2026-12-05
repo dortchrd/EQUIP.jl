@@ -112,7 +112,7 @@ end
 # Yarnykh's correction: W once, then voxel by voxel
 function _mtryarnykh(MTR, B1; offset, B1e, tm, TR, FA,
                      kmf = 30.0, T2m = 11e-6, R1 = 1.0, lineshape = superlorentzian)
-    W = saturationrate(_GAMMA_H * B1e, lineshape, T2m, offset)    # the bound pool's, nominal B1
+    W = saturationrate(γH * B1e, lineshape, T2m, offset)    # the bound pool's, nominal B1
     α = deg2rad(FA)
 
     # one voxel's correction, c its relative B1 (the header's A and B)

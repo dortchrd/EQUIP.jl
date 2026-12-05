@@ -11,21 +11,31 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-05
 
+**γH: the proton's γ, a constant like π, made by IrrationalConstants.** The models' `signal!`
+methods made γ in the acquisition's precision, `oftype(B1cw[j], γ)`, so that a Float32 fit stays
+in Float32. The owner: "want this to focus on physics". γ is now an irrational constant, as π
+is: it takes the precision of the number it multiplies (Float32 stays Float32, integers give
+Float64), and `signal!` reads `ω1 = γH * B1 * B1cw[j]`. Made by IrrationalConstants'
+`@irrational`, which gives it its own type in EQUIP; Base's `@irrational`, tried first, is not
+for packages (its documentation: its types, `Irrational{:sym}`, belong to Base and clash between
+packages using one name; the owner found the warning). IrrationalConstants was already loaded,
+by SpecialFunctions; it is now in Project.toml, `"0.2"` (0.2.0 tested). Both macros ask for γ
+correctly rounded, one bit above the old `2π * 42.577478518`: the signals change by at most
+2.3e-16, relative. The name is the owner's, "recognizable from the MRI literature", for
+`_GAMMA_H`; it breaks CONTRIBUTING.md's rule that internal names start with `_`. γ alone would
+be Base's Euler constant. The pulsed SPGR models and QMTMAMT still convert γ with `oftype`:
+plain `γH` when they are reviewed.
+
 **A model keeps its acquisition as given; only a fit, crlb or design converts it.** QMTCW's
 keyword constructor converted `offset` and `B1cw` to Float64, because its struct held both as
-one type and `signal!`'s `oftype(B1cw[j], _GAMMA_H)` fails on integers. Most models (T1IR,
-QMTSIR) have a type parameter per field and convert nothing, as CONTRIBUTING.md's rule on type
-promotion asks; `_with_precision` converts every model to the fit's precision. The owner asked
-why QMTCW alone converted ("does type inference not take care of it?"), then "yes use the
-alternative ... we really need float here?". So QMTCW now has a type parameter per field and
-converts nothing. γ, `_GAMMA_H`, is defined as π is, with `Base.@irrational`: it takes the
-precision of the number it multiplies (Float32 stays Float32, integers give Float64), so
-`signal!` holds the physics alone, `ω1 = _GAMMA_H * B1 * B1cw[j]` (the owner: "want this to focus
-on physics"; a line making γ in B1cw's precision, tried first, was not). The macro is not part of
-Julia's public API, and it asks for γ correctly rounded, one bit above the old constant: the
-signals change by at most 2.3e-16, relative. Named γ, it would overwrite Base's γ, Euler's
-constant, made by the same macro. The pulsed SPGR models and QMTMAMT convert in `_pulsedspgr`'s
-`per` and convert γ with `oftype` in `signal!`: the same change when they are reviewed.
+one type and `signal!`'s `oftype(B1cw[j], γ)` fails on integers. Most models (T1IR, QMTSIR) have
+a type parameter per field and convert nothing, as CONTRIBUTING.md's rule on type promotion
+asks; `_with_precision` converts every model to the fit's precision. The owner asked why QMTCW
+alone converted ("does type inference not take care of it?"), then "yes use the alternative ...
+we really need float here?". So QMTCW now has a type parameter per field and converts nothing
+(with γH, above, nothing in its `signal!` converts either). Its signals are unchanged to the
+last digit, Float32 and integer acquisitions included. The pulsed SPGR models and QMTMAMT
+convert in `_pulsedspgr`'s `per`: the same change when they are reviewed.
 
 **QMTSIREqualR1 stays among the models.** The audit had proposed moving it to the `experiments`
 branch, since QMTSIR with its default assumptions (R1m = R1f, both pools saturated by the

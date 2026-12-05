@@ -32,12 +32,13 @@ QMTSIREqualR1 stays (decisions.md); unknown names given to `nominal` refused onc
 mtsat.jl: the protocol check once per call, the voxel's closed forms on their own,
 `mtsatcalibration` for the pulsed SPGR models alone. Two rules added to CONTRIBUTING.md on the
 way (a function's steps marked by blank lines; a short comment for every function), applied to
-derived.jl, mtr.jl and mtsat.jl, and to each file as it is reviewed. cw.jl: `_GAMMA_H` moved to
-lineshapes.jl, beside `saturationrate`, whose ω1 every use makes; QMTCW keeps its acquisition as
-given, a type parameter per field, its constructor's nested ternary gone and its checks
-commented; γ defined as π is (`Base.@irrational`), so `signal!` holds the physics alone
-(decisions.md, 2026-12-05; wait for CI's Julia 1.11 run before merging this into `main`, the
-macro not being public API). Next: lineshapes, then rfpulses, blochmcconnell, sir, spgr, mamt.
+derived.jl, mtr.jl and mtsat.jl, and to each file as it is reviewed. cw.jl: the proton's γ, now
+`γH`, moved to lineshapes.jl, beside `saturationrate`, whose ω1 every use makes, and made a
+constant like π (IrrationalConstants, now in Project.toml), so `signal!` holds the physics
+alone; QMTCW keeps its acquisition as given, a type parameter per field, its constructor's
+nested ternary gone and its checks commented (decisions.md, 2026-12-05; Project.toml changed:
+wait for CI before merging this into `main`). Next: lineshapes, then rfpulses, blochmcconnell,
+sir, spgr, mamt.
 
 The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
 of named operators); the density is around it. src/ has 15,659 lines (7,245 of code), 261
@@ -96,7 +97,7 @@ names only, unless a change is measured.
    - nested ternaries: "one number or one per image" in spgr.jl's `per` (`_pulsedspgr`), to be
      written as cw.jl's QMTCW constructor now is (one ternary, then the length check; no shared
      helper; no conversion to Float64, a type parameter per field, and `signal!`'s
-     `oftype(B1e[j], _GAMMA_H)` as plain `_GAMMA_H`: decisions.md, 2026-12-05); QMTSledPike's
+     `oftype(B1e[j], γH)` as plain `γH`: decisions.md, 2026-12-05); QMTSledPike's
      `Sf` in `signal!`
      (spgr.jl, a nested ternary with a five-term `&&` chain); mamt.jl's `exc` in the QMTMAMT
      constructor; elsewhere search.jl:247 and 452, crlb.jl:473 and 499, statistics.jl:206,
