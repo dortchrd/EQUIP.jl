@@ -47,7 +47,10 @@ two long anonymous functions named (`subtracted`, `bump`); `_rfenergy` a generat
 anonymous function unpacking `zip`'s pairs (`mapreduce` over two arrays allocates: QMTSIR's
 `signal!` calls it); the stock pulses' and the table's checks as named conditions; steps marked
 and the unclear lines commented; pulses, Sm, Sf, the spectrum, the rate, the table and speed
-unchanged. Next: blochmcconnell, sir, spgr, mamt.
+unchanged. Next: blochmcconnell, sir, spgr, mamt. From here the owner makes small, cosmetic
+edits in github.dev, on `audit-cleanup`; the session pulls them (CONTRIBUTING.md, "Working on a
+change") and checks them: whether the parsed code changed or only comments and layout, the
+100-character lines, and the tests where code changed.
 
 The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
 of named operators); the density is around it. src/ has 15,659 lines (7,245 of code), 261

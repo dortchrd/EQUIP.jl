@@ -271,6 +271,10 @@ And EQUIP:
   trimming is welcome.
 - **Branches:** work on a branch of its own; the owner merges into `main`. A prototype stays on
   its branch until it is accepted.
+- **Pull before a change, push after it.** The owner also edits in the browser (github.dev),
+  committing to the working branch directly, so a clone can fall behind without knowing it:
+  `git pull` before starting, and push when done. Edits to the same lines at once are the one
+  thing git cannot merge on its own.
 - **A refactor changes no result:** compare the starts and fits of every model in both
   precisions before and after, and measure the speed before and after (bench/speed.jl).
 - **A model that passes a validation stage:** update its row in docs/validation.md.
