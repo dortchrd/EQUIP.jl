@@ -195,14 +195,14 @@ sincpulse(10, 1e-3; tbw = 4, hann = true)          # a Hann-windowed sinc excita
 blockpulse(flip::Real, duration::Real; phase::Real = 0) = RFPulse([flip], [phase], [duration])
 function gaussianpulse(flip::Real, duration::Real;
                        bw = nothing, hann::Bool = false, raster::Real = 25e-6)
-    T = Float64(duration)
+    T = duration                    # the pulse's duration, T in the formulas
     σ² = bw === nothing ? (T / 7.434)^2 : 2 * log(2) / (π * bw)^2
     envelope(t) = exp(-(t - T / 2)^2 / (2σ²))
     return _stockpulse(envelope, flip, T, raster, hann, :gaussianpulse)
 end
 function sincpulse(flip::Real, duration::Real;
                    tbw::Real = 4, hann::Bool = false, raster::Real = 20e-6)
-    T = Float64(duration)
+    T = duration                    # the pulse's duration, T in the formulas
     envelope(t) = sinc(tbw * (t - T / 2) / T)
     return _stockpulse(envelope, flip, T, raster, hann, :sincpulse)
 end
