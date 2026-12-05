@@ -96,7 +96,8 @@ dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directio
 `DiffusionDirections`, `checkencoding` (directions.jl); for qMT the lineshapes `lorentzian`,
 `gaussian`, `superlorentzian` and the rate they give, `saturationrate` (W = π·ω1²·g, every
 pulsed-MT model's and Yarnykh's MTR correction's), with `_GAMMA_H` beside it (γ in rad/s per µT,
-which makes its ω1 from a B1 in µT; lineshapes.jl), `RFPulse`, `blockpulse`, the stock shapes
+which makes its ω1 from a B1 in µT; a constant like π, `Base.@irrational`, so it takes the
+precision of the number it multiplies; lineshapes.jl), `RFPulse`, `blockpulse`, the stock shapes
 `gaussianpulse` and `sincpulse` (qMRLab's; on 25-µs and 20-µs rasters by default, the segments
 a model plays), `inversionefficiency`, `saturationefficiency`, `_symmetricpulse` (rfpulses.jl);
 and the two-pool Bloch–McConnell equations with their solutions, the operators each pulsed

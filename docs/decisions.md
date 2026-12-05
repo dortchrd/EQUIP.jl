@@ -18,10 +18,14 @@ QMTSIR) have a type parameter per field and convert nothing, as CONTRIBUTING.md'
 promotion asks; `_with_precision` converts every model to the fit's precision. The owner asked
 why QMTCW alone converted ("does type inference not take care of it?"), then "yes use the
 alternative ... we really need float here?". So QMTCW now has a type parameter per field and
-converts nothing, and `signal!` makes γ once, before its loop, in the amplitudes' precision,
-`float(eltype(B1cw))(_GAMMA_H)` (Float32 stays Float32, integers give Float64). Its signals are
-unchanged to the last digit, Float32 and integer acquisitions included. The pulsed SPGR models and
-QMTMAMT convert in `_pulsedspgr`'s `per` and get the same change when they are reviewed.
+converts nothing. γ, `_GAMMA_H`, is defined as π is, with `Base.@irrational`: it takes the
+precision of the number it multiplies (Float32 stays Float32, integers give Float64), so
+`signal!` holds the physics alone, `ω1 = _GAMMA_H * B1 * B1cw[j]` (the owner: "want this to focus
+on physics"; a line making γ in B1cw's precision, tried first, was not). The macro is not part of
+Julia's public API, and it asks for γ correctly rounded, one bit above the old constant: the
+signals change by at most 2.3e-16, relative. Named γ, it would overwrite Base's γ, Euler's
+constant, made by the same macro. The pulsed SPGR models and QMTMAMT convert in `_pulsedspgr`'s
+`per` and convert γ with `oftype` in `signal!`: the same change when they are reviewed.
 
 **QMTSIREqualR1 stays among the models.** The audit had proposed moving it to the `experiments`
 branch, since QMTSIR with its default assumptions (R1m = R1f, both pools saturated by the

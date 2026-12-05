@@ -112,11 +112,9 @@ function signal!(out, m::QMTCW, p)
     (; offset, B1cw, lineshape) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
     kfm = kmf * PSR                                         # exchange f→m (Henkelman's R·M0B)
-    # γ in B1cw's precision: a Float32 model stays Float32; integer amplitudes give Float64
-    γ = float(eltype(B1cw))(_GAMMA_H)
 
     @inbounds for j in eachindex(out, offset, B1cw)
-        ω1 = γ * B1 * B1cw[j]                               # the irradiation's amplitude (rad/s)
+        ω1 = _GAMMA_H * B1 * B1cw[j]                        # the irradiation's amplitude (rad/s)
         Δ = offset[j] - B0
         Wf = saturationrate(ω1, lorentzian, T2f, Δ)         # each pool's saturation rate
         Wm = saturationrate(ω1, lineshape, T2m, Δ)

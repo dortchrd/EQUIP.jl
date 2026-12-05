@@ -71,8 +71,9 @@ superlorentzian(12e-6, 2000.0)     # the bound pool 2 kHz from its resonance
 @doc (@doc lorentzian) superlorentzian
 
 # The proton's gyromagnetic ratio in rad/s per µT, to make ω1 from a B1 in µT:
-# γ/2π = 42.577478518 MHz/T (CODATA 2018)
-const _GAMMA_H = 2π * 42.577478518
+# γ/2π = 42.577478518 MHz/T (CODATA 2018). A constant like π: it takes the precision of the
+# number it multiplies, so a Float32 fit stays in Float32
+Base.@irrational _GAMMA_H 267.5221874410521 (2 * big(π) * big"42.577478518")
 
 """
     saturationrate(ω1, lineshape, T2, Δ)
