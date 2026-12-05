@@ -11,6 +11,18 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-05
 
+**A model keeps its acquisition as given; only a fit, crlb or design converts it.** QMTCW's
+keyword constructor converted `offset` and `B1cw` to Float64, because its struct held both as
+one type and `signal!`'s `oftype(B1cw[j], _GAMMA_H)` fails on integers. Most models (T1IR,
+QMTSIR) have a type parameter per field and convert nothing, as CONTRIBUTING.md's rule on type
+promotion asks; `_with_precision` converts every model to the fit's precision. The owner asked
+why QMTCW alone converted ("does type inference not take care of it?"), then "yes use the
+alternative ... we really need float here?". So QMTCW now has a type parameter per field and
+converts nothing, and `signal!` makes γ once, before its loop, in the amplitudes' precision,
+`float(eltype(B1cw))(_GAMMA_H)` (Float32 stays Float32, integers give Float64). Its signals are
+unchanged to the last digit, Float32 and integer acquisitions included. The pulsed SPGR models and
+QMTMAMT convert in `_pulsedspgr`'s `per` and get the same change when they are reviewed.
+
 **QMTSIREqualR1 stays among the models.** The audit had proposed moving it to the `experiments`
 branch, since QMTSIR with its default assumptions (R1m = R1f, both pools saturated by the
 readout) fits the same model. The owner: "QMTSIREqualR1 stays in models. I like it and it's

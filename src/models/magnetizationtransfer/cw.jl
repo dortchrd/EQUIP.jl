@@ -52,19 +52,23 @@ and [`QMTRamani`](@ref), approximate it and take its parameters.
 m = QMTCW(offset = [1e3, 2e3, 4e3, 8e3, 16e3, 0], B1cw = [fill(2.0, 5); 0])
 ```
 """
-struct QMTCW{A<:AbstractVector,L} <: MRIModel
+struct QMTCW{A<:AbstractVector,B<:AbstractVector,L} <: MRIModel
     offset::A           # the irradiation's offset from water (Hz)
-    B1cw::A             # its amplitude (µT); 0: none
+    B1cw::B             # its amplitude (µT); 0: none
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
 end
+
+# The keyword constructor, the one users call: B1cw made one value per image, then checked
 function QMTCW(; offset, B1cw, lineshape = superlorentzian)
     n = length(offset)
-    b = B1cw isa Real ? fill(Float64(B1cw), n) : Float64.(collect(B1cw))   # one number: every image
+    b = B1cw isa Real ? fill(B1cw, n) : B1cw          # one number: the same for every image
+
+    # the checks: one amplitude per offset, and none negative
     length(b) == n ||
         throw(DimensionMismatch("QMTCW: B1cw has $(length(b)) values for $n offsets " *
                                 "(one number, or one per image)"))
     all(>=(0), b) || throw(ArgumentError("QMTCW: B1cw ≥ 0 (µT); got $(b)"))
-    return QMTCW(Float64.(collect(offset)), b, lineshape)
+    return QMTCW(offset, b, lineshape)
 end
 
 # The parameters of the two-pool model under saturation, which the pulsed models take as theirs
@@ -108,9 +112,11 @@ function signal!(out, m::QMTCW, p)
     (; offset, B1cw, lineshape) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
     kfm = kmf * PSR                                         # exchange f→m (Henkelman's R·M0B)
+    # γ in B1cw's precision: a Float32 model stays Float32; integer amplitudes give Float64
+    γ = float(eltype(B1cw))(_GAMMA_H)
+
     @inbounds for j in eachindex(out, offset, B1cw)
-        # the irradiation's amplitude (rad/s), in B1cw's precision (a Float32 model stays Float32)
-        ω1 = oftype(B1cw[j], _GAMMA_H) * B1 * B1cw[j]
+        ω1 = γ * B1 * B1cw[j]                               # the irradiation's amplitude (rad/s)
         Δ = offset[j] - B0
         Wf = saturationrate(ω1, lorentzian, T2f, Δ)         # each pool's saturation rate
         Wm = saturationrate(ω1, lineshape, T2m, Δ)
