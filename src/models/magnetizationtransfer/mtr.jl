@@ -125,10 +125,11 @@ end
 
 # Ropele's correction: the slope regressed in the mask, or given
 function _mtrropele(MTR, B1; mask = nothing, slope = nothing)
+    if slope === nothing && mask === nothing
+        throw(ArgumentError("b1correctedmtr(...; method = :ropele): give `mask` (white matter, " *
+                            "where MTR is regressed on B1) or `slope`"))
+    end
     if slope === nothing
-        mask === nothing &&
-            throw(ArgumentError("b1correctedmtr(...; method = :ropele): give `mask` (white " *
-                                "matter, where MTR is regressed on B1) or `slope`"))
         keep = @. !iszero(mask) & isfinite(MTR) & isfinite(B1) & (B1 > 0)
         x, y = B1[keep], MTR[keep]
         slope = cov(x, y) / var(x)
