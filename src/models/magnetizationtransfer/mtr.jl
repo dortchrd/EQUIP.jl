@@ -20,12 +20,10 @@
 #
 #   W = π·ω1²·g(Δ) the bound pool's saturation rate at nominal B1 (ω1 the MT pulse's
 #   power-equivalent amplitude, g its lineshape at T2m, super-Lorentzian as Yarnykh's and the qMT
-#   models' by default), R = kmf, R1 the observed rate, α
-#   the readout's flip angle. Yarnykh's constants for brain at 3T, kmf = 30 s⁻¹, T2m = 11 µs and
-#   R1 = 1 s⁻¹, vary little across tissues (under 1% bias over c = 0.5-1.4 in the paper's
-#   simulations).
-#   NaN where the actual flip angle c·α is outside 0-90° (ln cos) or the denominator is not
-#   positive.
+#   models' by default), R = kmf, R1 the observed rate, α the readout's flip angle. Yarnykh's
+#   constants for brain at 3T, kmf = 30 s⁻¹, T2m = 11 µs and R1 = 1 s⁻¹, vary little across
+#   tissues (under 1% bias over c = 0.5-1.4 in the paper's simulations). NaN where the actual
+#   flip angle c·α is outside 0-90° (ln cos) or the denominator is not positive.
 #
 #   Ropele (Proc ISMRM 2004;11:2329; Magn Reson Med 2005;53:134), empirical: MTR linear in B1 over
 #   ±20%, with a slope largely independent of the tissue,
@@ -90,11 +88,12 @@ end
 MTR (a fraction, as `mtr` gives it) corrected for B1 (the actual flip angle over the nominal),
 each a number or a map. `:yarnykh` (Yarnykh 2009), analytical, from the MT image's acquisition:
 the MT pulse's `offset` (Hz), power-equivalent amplitude `B1e` (µT) and duration `tm` (s), the
-`TR` (s) and the readout's flip angle `FA` (degrees); `kmf` (1/s), `T2m` (s) and the observed `R1`
-(1/s) are Yarnykh's constants for brain at 3T; `lineshape`, the bound pool's, as the qMT models
-take it. `:ropele` (Ropele et al. 2005): MTR − slope·(B1 − 1), the slope regressed within `mask`
-(white matter, eroded by a voxel) or given. `NaN` where B1 is not positive, the result is not
-finite, or the correction is singular.
+`TR` (s) and the readout's flip angle `FA` (degrees); `kmf` (1/s), `T2m` (s) and the observed
+`R1` (1/s) are Yarnykh's constants for brain at 3T; `lineshape`, the bound pool's, as the qMT
+models take it. `:ropele` (Ropele et al. 2005): MTR − slope·(B1 − 1), the slope regressed within
+`mask` (white matter, eroded by a voxel) or given (given both, `slope` is used and `mask`
+ignored). `NaN` where B1 is not positive, the result is not finite, or the correction is
+singular.
 
 ```julia
 Mc = b1correctedmtr(M, b1map; offset = 2e3, B1e = 3.92, tm = 0.019, TR = 0.043, FA = 10)
@@ -127,9 +126,9 @@ end
 # Ropele's correction: the slope regressed in the mask, or given
 function _mtrropele(MTR, B1; mask = nothing, slope = nothing)
     if slope === nothing
-        mask === nothing && throw(ArgumentError("b1correctedmtr(...; method = :ropele): give " *
-                                                "`mask` (white matter, where MTR is regressed " *
-                                                "on B1) or `slope`"))
+        mask === nothing &&
+            throw(ArgumentError("b1correctedmtr(...; method = :ropele): give `mask` (white " *
+                                "matter, where MTR is regressed on B1) or `slope`"))
         keep = @. !iszero(mask) & isfinite(MTR) & isfinite(B1) & (B1 > 0)
         x, y = B1[keep], MTR[keep]
         slope = cov(x, y) / var(x)
