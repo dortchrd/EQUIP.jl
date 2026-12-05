@@ -814,6 +814,7 @@ end
     @test_throws DimensionMismatch mtsat(mt, pd, t1; FA, TR, mask = trues(3, 2))
     @test occursin("must be off", msg(() -> mtsatcalibration(m, θ; indices = (PD = 3, T1 = 2, MT = 1))))
     @test isnan(mtsatcalibration(m, θ; B1 = [1.0]))
+    @test_throws MethodError mtsatcalibration(QMTCW(offset = [1e3, 0.0], B1cw = [2.0, 0.0]), θ)
 end
 
 @testset "signal needs every value; defaults(m) are merged in explicitly" begin

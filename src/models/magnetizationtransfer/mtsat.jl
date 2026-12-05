@@ -108,7 +108,7 @@ m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtf
 C = mtsatcalibration(m, merge(nominal(m), (R1obs = 1.1,)))         # white matter
 ```
 """
-function mtsatcalibration(m::MRIModel, θ;
+function mtsatcalibration(m::Union{QMTYarnykh,QMTSledPike,QMTMAMT}, θ;
                           indices = (PD = 1, T1 = 2, MT = 3),
                           B1 = 0.8:0.1:1.2)
 
