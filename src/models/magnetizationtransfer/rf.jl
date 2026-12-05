@@ -193,6 +193,7 @@ sincpulse(10, 1e-3; tbw = 4, hann = true)          # a Hann-windowed sinc excita
 ```
 """
 blockpulse(flip::Real, duration::Real; phase::Real = 0) = RFPulse([flip], [phase], [duration])
+
 function gaussianpulse(flip::Real, duration::Real;
                        bw = nothing, hann::Bool = false, raster::Real = 25e-6)
     T = duration                    # the pulse's duration, T in the formulas
@@ -200,12 +201,14 @@ function gaussianpulse(flip::Real, duration::Real;
     envelope(t) = exp(-(t - T / 2)^2 / (2σ²))
     return _stockpulse(envelope, flip, T, raster, hann, :gaussianpulse)
 end
+
 function sincpulse(flip::Real, duration::Real;
                    tbw::Real = 4, hann::Bool = false, raster::Real = 20e-6)
     T = duration                    # the pulse's duration, T in the formulas
     envelope(t) = sinc(tbw * (t - T / 2) / T)
     return _stockpulse(envelope, flip, T, raster, hann, :sincpulse)
 end
+
 @doc (@doc blockpulse) gaussianpulse
 @doc (@doc blockpulse) sincpulse
 
@@ -334,7 +337,7 @@ function inversionefficiency(p::RFPulse; B1 = 1, Δ = 0)
         ω1 = B1 * deg2rad(p.flip[k]) / τ
         Ω = SVector(ω1 * cos(φ), ω1 * sin(φ), 2π * Δ)       # the effective field (rad/s)
         ω = sqrt(inner(Ω, Ω))
-        ω == 0 && continue                                   # no field: no rotation
+        ω == 0 && continue                                  # no field: no rotation
         n, θ = Ω / ω, ω * τ
         # a rotation about n by θ (Rodrigues): M cos θ + (n × M) sin θ + n (n·M)(1 − cos θ)
         M = M * cos(θ) + cross(n, M) * sin(θ) + n * (inner(n, M) * (1 - cos(θ)))
@@ -410,8 +413,10 @@ function _slnode(t)
     f1(t) = ForwardDiff.derivative(f, t)
     return (f(t), f1(t), ForwardDiff.derivative(f1, t))
 end
+
 const _SL_TABLE = _QuinticTable(_slnode, -14.0, 0.01, 1751)
 const _SL_TTOP = _tabletop(_SL_TABLE)                           # 3.5
+
 # G from the table inside it, by quadrature outside (x < 8e-7, x ≥ 33, x = 0, NaN), so the table
 # is never read outside its range
 @inline function _slG(x)
@@ -457,8 +462,9 @@ struct _PowerSpectrum
     a::Vector{Float64}      # its segments' ω1 (rad/s), signed: S anywhere (at the singularity)
     τ::Float64              # their duration (s)
 end
+
 function _PowerSpectrum(p::RFPulse)
-    τ, K = p.duration[1], length(p.flip)            # its segments all as long: `_checkpulse`
+    τ, K = p.duration[1], length(p.flip)                    # its segments all as long: `_checkpulse`
     T = K * τ
     a = deg2rad.(p.flip) .* cosd.(p.phase) ./ τ             # each segment's ω1 (rad/s), signed
     h = 1 / (16T)
@@ -498,7 +504,7 @@ function _spectrumandslope(sp::_PowerSpectrum, f)
     return A * (C^2 + D^2), Ap * (C^2 + D^2) + 2A * (C * Cp + D * Dp)
 end
 
-const _GL64_Z, _GL64_W = _gausslegendre01(64)                  # (src/numerics/quadrature.jl)
+const _GL64_Z, _GL64_W = _gausslegendre01(64)               # (src/numerics/quadrature.jl)
 
 # Graham's spectral rate ⟨W⟩ of the pulse as given, for a pool of lineshape g and T2 at the offset
 # Δ (Hz), the singularity subtracted (above); a pulse scaled by s saturates at s²·⟨W⟩
@@ -535,15 +541,18 @@ struct _GrahamTable{L}
     lineshape::L
     c::Matrix{Float64}      # the coefficients, (17, 9): log T2 by row, Δ by column
 end
+
 const _GT_LOGT2 = (log(1e-6), log(50e-6))      # its range in log T2: 1-50 µs
 const _GT_DELTA = (-500.0, 500.0)              # in Δ (Hz)
 const _GT_DEG = (16, 8)                        # its degrees in each
+
 function _GrahamTable(sp::_PowerSpectrum, lineshape)
     (nx, ny), (xlo, xhi), (ylo, yhi) = _GT_DEG, _GT_LOGT2, _GT_DELTA
     F = [_grahamrate(sp, lineshape, exp(_fromunit(a, xlo, xhi)), _fromunit(b, ylo, yhi))
          for a in _chebnodes(nx), b in _chebnodes(ny)]
     return _GrahamTable(sp, lineshape, _chebcoefficients(F))         # (src/numerics/tables.jl)
 end
+
 function (g::_GrahamTable)(T2, Δ)
     x, y = _tounit(log(T2), _GT_LOGT2...), _tounit(Δ, _GT_DELTA...)
     intable = abs(_plain(x)) <= 1 && abs(_plain(y)) <= 1
