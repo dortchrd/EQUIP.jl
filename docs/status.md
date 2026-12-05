@@ -32,8 +32,11 @@ QMTSIREqualR1 stays (decisions.md); unknown names given to `nominal` refused onc
 mtsat.jl: the protocol check once per call, the voxel's closed forms on their own,
 `mtsatcalibration` for the pulsed SPGR models alone. Two rules added to CONTRIBUTING.md on the
 way (a function's steps marked by blank lines; a short comment for every function), applied to
-derived.jl, mtr.jl and mtsat.jl, and to each file as it is reviewed. Next: cw.jl, then
-lineshapes, rfpulses, blochmcconnell, sir, spgr, mamt.
+derived.jl, mtr.jl and mtsat.jl, and to each file as it is reviewed. cw.jl: `_GAMMA_H` moved to
+lineshapes.jl, beside `saturationrate`, whose ω1 every use makes; the QMTCW constructor's nested
+ternary as one ternary and the length check on its own line; the `oftype` in `signal!` commented
+(a Float32 model stays Float32; spgr.jl's and mamt.jl's three get the same comment when
+reviewed). Next: lineshapes, then rfpulses, blochmcconnell, sir, spgr, mamt.
 
 The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
 of named operators); the density is around it. src/ has 15,659 lines (7,245 of code), 261
@@ -89,8 +92,9 @@ names only, unless a change is measured.
 4. Checks and conversions at the user's boundary (sim/noise.jl, fit/setup.jl, design/design.jl,
    errors/scenario.jl and derivatives.jl) under rule 1; `_spec` and `ProtocolDesign` split.
    Found during A3, code changes for this step (CONTRIBUTING.md, section 5, conditions):
-   - nested ternaries: "one number or one per image", written twice (spgr.jl's `per` in
-     `_pulsedspgr`, cw.jl's QMTCW constructor: one helper); QMTSledPike's `Sf` in `signal!`
+   - nested ternaries: "one number or one per image" in spgr.jl's `per` (`_pulsedspgr`), to be
+     written as cw.jl's QMTCW constructor now is (one ternary, then the length check; no shared
+     helper, the owner's review, 2026-12-05); QMTSledPike's `Sf` in `signal!`
      (spgr.jl, a nested ternary with a five-term `&&` chain); mamt.jl's `exc` in the QMTMAMT
      constructor; elsewhere search.jl:247 and 452, crlb.jl:473 and 499, statistics.jl:206,
      maps.jl:168, dispersion.jl:273, interface.jl:662 (line numbers at 17a72b3);

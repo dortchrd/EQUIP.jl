@@ -19,10 +19,6 @@
 # steady state (test/unit/models.jl).
 # =================================================================================================
 
-# The proton's gyromagnetic ratio, γ/2π = 42.577478518 MHz/T (CODATA 2018), as rad/s per µT
-# (42.58·2π, as some MATLAB code has it, differs by 5e-5)
-const _GAMMA_H = 2π * 42.577478518
-
 """
     QMTCW(; offset, B1cw, lineshape = superlorentzian)
 
@@ -63,8 +59,9 @@ struct QMTCW{A<:AbstractVector,L} <: MRIModel
 end
 function QMTCW(; offset, B1cw, lineshape = superlorentzian)
     n = length(offset)
-    b = B1cw isa Real ? fill(Float64(B1cw), n) : length(B1cw) == n ? Float64.(collect(B1cw)) :
-        throw(DimensionMismatch("QMTCW: B1cw has $(length(B1cw)) values for $n offsets " *
+    b = B1cw isa Real ? fill(Float64(B1cw), n) : Float64.(collect(B1cw))   # one number: every image
+    length(b) == n ||
+        throw(DimensionMismatch("QMTCW: B1cw has $(length(b)) values for $n offsets " *
                                 "(one number, or one per image)"))
     all(>=(0), b) || throw(ArgumentError("QMTCW: B1cw ≥ 0 (µT); got $(b)"))
     return QMTCW(Float64.(collect(offset)), b, lineshape)
@@ -112,7 +109,8 @@ function signal!(out, m::QMTCW, p)
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
     kfm = kmf * PSR                                         # exchange f→m (Henkelman's R·M0B)
     @inbounds for j in eachindex(out, offset, B1cw)
-        ω1 = oftype(B1cw[j], _GAMMA_H) * B1 * B1cw[j]       # the irradiation's amplitude (rad/s)
+        # the irradiation's amplitude (rad/s), in B1cw's precision (a Float32 model stays Float32)
+        ω1 = oftype(B1cw[j], _GAMMA_H) * B1 * B1cw[j]
         Δ = offset[j] - B0
         Wf = saturationrate(ω1, lorentzian, T2f, Δ)         # each pool's saturation rate
         Wm = saturationrate(ω1, lineshape, T2m, Δ)

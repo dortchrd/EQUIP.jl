@@ -70,6 +70,10 @@ superlorentzian(12e-6, 2000.0)     # the bound pool 2 kHz from its resonance
 @doc (@doc lorentzian) gaussian
 @doc (@doc lorentzian) superlorentzian
 
+# The proton's gyromagnetic ratio in rad/s per µT, to make ω1 from a B1 in µT:
+# γ/2π = 42.577478518 MHz/T (CODATA 2018)
+const _GAMMA_H = 2π * 42.577478518
+
 """
     saturationrate(ω1, lineshape, T2, Δ)
 
