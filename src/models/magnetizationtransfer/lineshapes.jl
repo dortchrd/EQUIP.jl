@@ -129,9 +129,11 @@ const _SL_Z, _SL_W = _gausslegendre01(128)                      # (src/numerics/
 # exponentials alone. x = 0: +Inf (the divergence).
 function _slGscaled(x)
     px = _plain(x)
-    T = typeof(exp(-2 * (x / 1.0)^2))
+    T = typeof(exp(-2 * (x / 1.0)^2))       # the result's type: x's as a float (a dual stays dual)
     px == 0 && return T(Inf)
+
     tot = zero(T)
+    # below u₀ (to u = 0: d = u₀, s = 1), then above it (to u = 1: s = 2)
     for (side, dmax, smax) in ((-1, _MAGIC_U, 1.0), (1, 1 - _MAGIC_U, 2.0))
         # the smallest s that matters: where e^(−2x²/s²) is e^(−80) below its largest,
         # e^(−2x²/smax²); then the d that gives it, s = 3d(2u₀ ± d) solved
@@ -139,16 +141,19 @@ function _slGscaled(x)
         dlo = (slo / 3) / (_MAGIC_U + sqrt(_MAGIC_U^2 + side * slo / 3))
         a = log(min(dlo, dmax))
         L = log(dmax) - a
+
+        # Gauss–Legendre in w = ln d, from a to ln dmax
         acc = zero(T)
         @inbounds for k in eachindex(_SL_Z)
             d = exp(a + L * _SL_Z[k])
-            s = 3d * (2_MAGIC_U + side * d)
-            acc += _SL_W[k] * exp(-2 * x^2 * (1 / s^2 - 0.25)) / (3 * (2_MAGIC_U + side * d))
+            s = 3d * (2 * _MAGIC_U + side * d)
+            acc += _SL_W[k] * exp(-2 * x^2 * (1 / s^2 - 0.25)) / (3 * (2 * _MAGIC_U + side * d))
         end
         tot += L * acc
     end
     return sqrt(2 / π) * tot
 end
+# G itself, by quadrature: the table's fallback outside its range
 _slGexact(x) = _slGscaled(x) * exp(-x^2 / 2)
 
 # --- G(x) from the table -------------------------------------------------------------------------
@@ -166,9 +171,6 @@ const _SL_TTOP = _tabletop(_SL_TABLE)                           # 3.5
 # is never read outside its range
 @inline function _slG(x)
     px = _plain(x)
-    if px > 0
-        t = log(px)
-        _SL_TABLE.x0 <= t < _SL_TTOP && return exp(_interp(_SL_TABLE, log(x)) - x^2 / 2)
-    end
-    return _slGexact(x)
+    intable = px > 0 && _SL_TABLE.x0 <= log(px) < _SL_TTOP
+    return intable ? exp(_interp(_SL_TABLE, log(x)) - x^2 / 2) : _slGexact(x)
 end

@@ -37,8 +37,10 @@ derived.jl, mtr.jl and mtsat.jl, and to each file as it is reviewed. cw.jl: the 
 constant like π (IrrationalConstants, now in Project.toml), so `signal!` holds the physics
 alone; QMTCW keeps its acquisition as given, a type parameter per field, its constructor's
 nested ternary gone and its checks commented (decisions.md, 2026-12-05; Project.toml changed:
-wait for CI before merging this into `main`). Next: lineshapes, then rfpulses, blochmcconnell,
-sir, spgr, mamt.
+wait for CI before merging this into `main`). lineshapes.jl: `_slG`'s nested check as one named
+condition; the quadrature's steps and two of its lines commented, `2_MAGIC_U` written
+`2 * _MAGIC_U`; values, table and speed unchanged. Next: rfpulses, then blochmcconnell, sir,
+spgr, mamt.
 
 The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
 of named operators); the density is around it. src/ has 15,659 lines (7,245 of code), 261
@@ -88,7 +90,10 @@ names only, unless a change is measured.
    into named steps.
 2. The interface, before any polish: about 40 exports, the rest `public`; the keywords that only
    refuse removed; `mamtsegments` checked against `rf = :continuous` (the owner's decisions,
-   above); the exported names' docstrings (signature, units, an example that runs).
+   above); the exported names' docstrings (signature, units, an example that runs). `γH` (the
+   proton's γ, lineshapes.jl) to be `public` with a docstring, not exported (the owner,
+   2026-12-05): users need it only with `saturationrate`, to make ω1 from µT; decide it with
+   `saturationrate` and the lineshapes, exported today.
 3. The model files to mtr.jl's standard: MT (done, 2026-12-05), then diffusion, then
    relaxometry. Comment-only commits checked by diffing the code with the comments stripped.
 4. Checks and conversions at the user's boundary (sim/noise.jl, fit/setup.jl, design/design.jl,
