@@ -4,8 +4,8 @@
 #   _gausslegendre01(n)   n nodes and weights on [0, 1], as tuples (ascending), made once when EQUIP
 #                         is precompiled: constants of the models that integrate (the dispersed
 #                         stick's z integral and the Watson series' tables, diffusion/dispersion.jl;
-#                         the super-Lorentzian's G(x), magnetizationtransfer/lineshapes.jl; Graham's
-#                         rate, magnetizationtransfer/rfpulses.jl). Each says why its n.
+#                         the super-Lorentzian's G(x) and Graham's rate,
+#                         magnetizationtransfer/rf.jl). Each says why its n.
 #
 # From FastGaussQuadrature's `gausslegendre` (its nodes on [−1, 1], mapped by x = (z + 1)/2, the
 # weights halved): a package's, not EQUIP's own, since the nodes are made once and not inside a

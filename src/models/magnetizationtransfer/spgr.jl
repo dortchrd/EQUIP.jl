@@ -166,7 +166,7 @@ function _playedpulses(M; mtpulse, excitation, kw...)
 end
 
 # An MT pulse's power-equivalent amplitude per degree of its nominal flip angle (µT/degree): its
-# shape, as given, has ∫ω1²dt = Σ αₖ²/τₖ over its duration tm (rfpulses.jl) and the net flip angle
+# shape, as given, has ∫ω1²dt = Σ αₖ²/τₖ over its duration tm (rf.jl) and the net flip angle
 # |Σ αₖ·e^(iφₖ)| (its rotation on resonance); scaled to flip angle θ, ω1e = (θ/net)·√(∫ω1²dt/tm),
 # and B1e = ω1e/γ (`name`, the model's, for the message). A shape whose segments cancel (a 1-1̄
 # binomial, 90° at 0° then 90° at 180°) has no net flip angle; in floating point its sum is not
@@ -359,7 +359,7 @@ struct QMTSledPike{A<:AbstractVector,L,E,G} <: MRIModel
     mtpulse::RFPulse    # its shape: equal segments, real amplitudes (one segment for a block)
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
     excitation::E       # its shape, saturating the macromolecular pool; or nothing
-    graham::G           # Graham's rate for the excitation (a table, rfpulses.jl), or nothing
+    graham::G           # Graham's rate for the excitation (a table, rf.jl), or nothing
     τfrac::Float64      # the rectangular pulse's duration over tm: the FWHM of ω1(t)², over tm
     sf::_SfTables       # per image, Sf's table, for the image it was built for (none: `ok` false)
 end

@@ -11,6 +11,15 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-05
 
+**lineshapes.jl and rfpulses.jl are one file, rf.jl.** Both answered one question, what RF does
+to each pool, and each mixed its physics with its numerical machinery (the super-Lorentzian's
+quadrature and table; the power spectrum and Graham's rate table). The owner: "i wonder if
+rfpulses and lineshapes should be a single file with sections". rf.jl has four: lineshapes; RF
+pulses; saturation and inversion (`γH`, `saturationrate`, Sm, Sf); numerics. The pulses come
+before saturation because Julia needs a type defined before a function names it
+(`saturationefficiency(p::RFPulse, ...)`). The code moved unchanged: the new file's 41
+top-level expressions, docstrings included, are the old files' (a parse-and-compare check).
+
 **γH: the proton's γ, a constant like π, made by IrrationalConstants.** The models' `signal!`
 methods made γ in the acquisition's precision, `oftype(B1cw[j], γ)`, so that a Float32 fit stays
 in Float32. The owner: "want this to focus on physics". γ is now an irrational constant, as π

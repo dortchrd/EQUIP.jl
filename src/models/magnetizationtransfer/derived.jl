@@ -20,7 +20,7 @@
 #   Sm                                     QMTSIR and QMTSIREqualR1 with their inversion pulse
 #                                          (sir.jl): the pulse's saturation of the macromolecular
 #                                          pool, made from T2m, B1 and B0 as the signal makes it
-#                                          (rfpulses.jl); with a B1 map, an Sm map
+#                                          (rf.jl); with a B1 map, an Sm map
 #
 # Not derived: kfm = kmf·PSR, the rate from f to m, and Henkelman's R (Magn Reson Med 1993; not
 # directional: kfm = R·M0m, kmf = R·M0f, so with M0f = 1, R is kmf). Other conventions' names are

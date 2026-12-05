@@ -8,7 +8,7 @@
 # functionality advantage", and why Chebyshev in one place, Lagrange in another): could a package
 # replace EQUIP's own one-variable tables? Three tables, each read in fits:
 #   G      the super-Lorentzian's G(x), as ln(G·e^(x²/2)) against t = ln x, t = −14 … 3.5, h = 0.01
-#          (lineshapes.jl): EQUIP's quintic Hermite from the exact value and two derivatives
+#          (rf.jl): EQUIP's quintic Hermite from the exact value and two derivatives
 #   stick  the Watson stick's 21 kₗ(β) at once, β = 0 … 12.85, h = 0.05 (dispersion.jl): the same,
 #          its values static vectors
 #   R      the Rician factor R(s), s = 0 … 40, h = 0.01 (rician.jl): EQUIP's four-point Lagrange

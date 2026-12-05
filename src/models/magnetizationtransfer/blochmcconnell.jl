@@ -40,8 +40,8 @@
 # with ω1x = ω1·cos φ, ω1y = ω1·sin φ (phase 0 along x). The free pool precesses about
 # Ω = (ω1x, ω1y, Δω) and relaxes, so its direct saturation is its own rotation and relaxation. The
 # macromolecular pool's transverse magnetization, which decays in T2m ≈ 10 µs, is not followed:
-# the RF saturates its Mz at the rate W = π·ω1²·g(Δ) (lineshapes.jl; Graham's spectral rate for a
-# pulse near resonance, rfpulses.jl). That is Portnoy & Stanisz's minimal approximation (where it
+# the RF saturates its Mz at the rate W = π·ω1²·g(Δ) (rf.jl, with Graham's spectral rate for a
+# pulse near resonance). That is Portnoy & Stanisz's minimal approximation (where it
 # holds: mamt.jl). Exchange moves longitudinal magnetization only, kfm = kmf·PSR (mass balance).
 #
 # Between pulses, and once a pulse's transverse magnetization is spoiled, the longitudinal part
@@ -261,7 +261,7 @@ end
 #   rf = Val(:piecewise): each segment exactly, exp(H·τ) (`_expaffine`, above), their product
 #     in the order played: exact for the pulse as its samples (Portnoy & Stanisz's method; within
 #     3.8e-13 of a high-order ODE solver, Vern9). A symmetric pulse (`mirrored`, its samples the
-#     same backwards: `_symmetricpulse`, rfpulses.jl) has segment K + 1 − k equal to segment k, so
+#     same backwards: `_symmetricpulse`, rf.jl) has segment K + 1 − k equal to segment k, so
 #     its map G = E_K ⋯ E₂·E₁ = E₁·E₂ ⋯ E_h·E_h ⋯ E₂·E₁ is built from the middle out,
 #     G ← E_k·G·E_k, one exponential for each pair: half the work
 #   rf = Val(:continuous): an ODE solver (Tsit5, the extension): the pulse as a continuous

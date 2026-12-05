@@ -97,10 +97,11 @@ dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directio
 `gaussian`, `superlorentzian` and the rate they give, `saturationrate` (W = π·ω1²·g, every
 pulsed-MT model's and Yarnykh's MTR correction's), with `γH` beside it (the proton's γ in rad/s
 per µT, which makes its ω1 from a B1 in µT; a constant like π, made by IrrationalConstants'
-`@irrational`, so it takes the precision of the number it multiplies; lineshapes.jl), `RFPulse`,
-`blockpulse`, the stock shapes
-`gaussianpulse` and `sincpulse` (qMRLab's; on 25-µs and 20-µs rasters by default, the segments
-a model plays), `inversionefficiency`, `saturationefficiency`, `_symmetricpulse` (rfpulses.jl);
+`@irrational`, so it takes the precision of the number it multiplies), `RFPulse`,
+`blockpulse`, the stock shapes `gaussianpulse` and `sincpulse` (qMRLab's; on 25-µs and 20-µs
+rasters by default, the segments a model plays), `inversionefficiency`, `saturationefficiency`,
+`_symmetricpulse`, Graham's rate (all in rf.jl, in four sections: lineshapes, RF pulses,
+saturation and inversion, numerics);
 and the two-pool Bloch–McConnell equations with their solutions, the operators each pulsed
 model's TR is written with (blochmcconnell.jl, in four sections: the equations; the tools that
 solve them; the operators on the spoiled state (Mzf, Mzm), from the least of the equations kept to
@@ -159,7 +160,7 @@ the "tried and not adopted" table):
 | | `QMTCW` (CW saturation; holds the family's parameters and R1f tie) | magnetizationtransfer/cw.jl | main |
 | | `QMTYarnykh`, `QMTRamani` (pulsed MT with SPGR) | magnetizationtransfer/spgr.jl | main |
 | | `QMTSledPike` (Sled & Pike: the free pool's instantaneous saturation Sf, from per-image tables for a shaped pulse; the macromolecular pool's rectangular pulse) | magnetizationtransfer/spgr.jl | main |
-| | `QMTMAMT` (MAMT: the two-pool Bloch–McConnell equations through the MT pulse; the excitation played by default, or instant with `excitation = nothing`; the RF `rf = :piecewise`, the pulses' segments, or `:continuous`, an ODE solver; its operators in magnetizationtransfer/blochmcconnell.jl, the excitation's spectrum and Graham's rate in magnetizationtransfer/rfpulses.jl); `mamtsegments` | magnetizationtransfer/mamt.jl | main |
+| | `QMTMAMT` (MAMT: the two-pool Bloch–McConnell equations through the MT pulse; the excitation played by default, or instant with `excitation = nothing`; the RF `rf = :piecewise`, the pulses' segments, or `:continuous`, an ODE solver; its operators in magnetizationtransfer/blochmcconnell.jl, the excitation's spectrum and Graham's rate in magnetizationtransfer/rf.jl); `mamtsegments` | magnetizationtransfer/mamt.jl | main |
 | noise | `RicianMean(m)` (any model's Rician mean) | rician.jl | main |
 
 Time and rate forms are separate types (`T2Decay` calls `R2Decay`'s signal). The pulsed-MT models
@@ -231,7 +232,7 @@ regression value, not a check (CLAUDE.md, Tests).
 
 | piece | accuracy | against |
 |---|---|---|
-| super-Lorentzian G, table (lineshapes.jl) | 1e-12 (first derivative 1e-10, second 1e-8) | QuadGK in BigFloat |
+| super-Lorentzian G, table (rf.jl) | 1e-12 (first derivative 1e-10, second 1e-8) | QuadGK in BigFloat |
 | Watson stick's kₗ, table (NODDI) | Jacobians 4e-13, Hessians 1.4e-8 of the series | the 8-shell series it replaced |
 | QMTSIR closed form (Li et al. 2010) | 1e-14 (random values 1e-10) | the matrix form (Dortch 2018, Eq. 1), RK4 3e-13 |
 | QMTYarnykh | 7e-15; 1e-12 | the lab's MATLAB; the sequence played TR by TR |

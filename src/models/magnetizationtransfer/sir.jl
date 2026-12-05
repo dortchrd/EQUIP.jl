@@ -94,7 +94,7 @@ parameters(::Type{<:QMTSIR}) = (
 
 # With the inversion pulse given (`pulse = blockpulse(180, 1e-3)`), Sm is not a parameter: it is
 # the pulse's saturation of the macromolecular pool, `saturationefficiency(pulse, T2m; B1, Δ = B0)`
-# (rfpulses.jl), and T2m, B1 and B0 take its place, fixed: maps, whose errors then reach crlb,
+# (rf.jl), and T2m, B1 and B0 take its place, fixed: maps, whose errors then reach crlb,
 # montecarlo and `leakage` by name. Sf stays fitted: it takes the free pool's part of a B1 or B0
 # error. T2m = 15 µs gives the 1-ms block Sm = 0.831, Dortch et al. 2018's 0.83.
 #

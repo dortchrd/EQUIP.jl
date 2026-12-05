@@ -108,8 +108,7 @@ include("diffusion/multicompartment.jl") # StickZeppelin, StickZeppelinBall, Bal
 include("diffusion/noddi.jl")           # NODDI, NODDIConvolved, BinghamNODDI, BinghamNODDIConvolved:
                                         #   sticks and a zeppelin dispersed (Watson, Bingham), a ball
 include("diffusion/ivim.jl")            # IVIM: perfusion and diffusion, the segmented start
-include("magnetizationtransfer/lineshapes.jl")      # absorption lineshapes: lorentzian, gaussian, superlorentzian
-include("magnetizationtransfer/rfpulses.jl")        # RFPulse and stock shapes; inversionefficiency (Sf), saturationefficiency (Sm); Graham's rate
+include("magnetizationtransfer/rf.jl")              # lineshapes, RF pulses, saturation (γH, saturationrate, Sm) and inversion (Sf), Graham's rate
 include("magnetizationtransfer/blochmcconnell.jl")  # the two-pool equations and their solutions: the operators the pulsed models' sequences use
 include("magnetizationtransfer/sir.jl")             # QMTSIR, QMTSIREqualR1: selective inversion recovery
 include("magnetizationtransfer/cw.jl")              # QMTCW: two pools under CW saturation; the family's parameters

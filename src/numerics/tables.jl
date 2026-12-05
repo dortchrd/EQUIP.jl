@@ -9,7 +9,7 @@
 # order h⁶·f⁽⁶⁾. For functions EQUIP needs often and cannot write in closed form, made once (when
 # EQUIP is precompiled) from their exact values and two derivatives, and only read after: the
 # Watson stick's kₗ(β) (models/diffusion/dispersion.jl), the super-Lorentzian lineshape's
-# G(x) (models/magnetizationtransfer/lineshapes.jl) and the Rician factor R(s) (models/rician.jl).
+# G(x) (models/magnetizationtransfer/rf.jl) and the Rician factor R(s) (models/rician.jl).
 # Each user checks its argument is inside the table and computes the function exactly outside it.
 #
 # EQUIP's own, not a package's (bench/tables_interpolations.jl, 2026-12-03): DataInterpolations'
@@ -89,7 +89,7 @@ end
 
 # --- Chebyshev series in a few variables ------------------------------------------------------------
 # For a smooth function of two or three variables a model tabulates once, when it is made (QMTMAMT's
-# and QMTSledPike's Graham rate for the excitation, rfpulses.jl; Sled & Pike's Sf, spgr.jl):
+# and QMTSledPike's Graham rate for the excitation, rf.jl; Sled & Pike's Sf, spgr.jl):
 #
 #   f(u₁, u₂, ...) ≈ Σ c_ij... · T_i(u₁)·T_j(u₂)···,   each variable mapped to [−1, 1]
 #

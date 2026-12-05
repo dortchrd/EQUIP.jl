@@ -289,7 +289,7 @@ if occursin('4', PARTS)
 end
 
 # --- 5: the excitation. QMTMAMT saturates the macromolecular pool through its played excitation at
-# Graham's constant rate s²·⟨W⟩ (rfpulses.jl: the excitation's power spectrum against the lineshape,
+# Graham's constant rate s²·⟨W⟩ (rf.jl: the excitation's power spectrum against the lineshape,
 # its singularity subtracted, tabulated in T2m and −B0); is that right? The default 1-ms Hann sinc
 # (tbw 4), at 5-30°, B0 0-300 Hz (its offset −B0: on resonance at 0), its macromolecular pool:
 #   graham    QMTMAMT's: the free pool played, the macromolecular pool at s²·⟨W⟩ throughout

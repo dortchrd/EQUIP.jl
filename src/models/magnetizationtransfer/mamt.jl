@@ -13,7 +13,7 @@
 #   1. two pools, exchanging longitudinal magnetization only;
 #   2. the macromolecular pool's transverse magnetization not followed: its Mz saturated at the
 #      rate W(t) = π·ω1(t)²·g(Δ) through the MT pulse (the minimal approximation itself);
-#   3. its saturation by the excitation at Graham's constant spectral rate (rfpulses.jl; EQUIP's
+#   3. its saturation by the excitation at Graham's constant spectral rate (rf.jl; EQUIP's
 #      addition: the paper had no excitation inside the TR);
 #   4. ideal spoiling;
 # and the free pool's Bloch equations solved exactly (Mx, My, Mz: rotation, relaxation, exchange).
@@ -54,7 +54,7 @@
 #     20). The independent check of the segments, by another numerical method; Float64
 # The excitation played by default (`excitation`, an RFPulse; a 1-ms Hann sinc unless given),
 # scaled to each image's flip angle, on resonance (Δω = −2π·B0), the macromolecular pool
-# saturated meanwhile at Graham's spectral rate (rfpulses.jl; the super-Lorentzian is infinite on
+# saturated meanwhile at Graham's spectral rate (rf.jl; the super-Lorentzian is infinite on
 # resonance); the signal M0f·|Mxy| at its end. `instant = true`: the same excitation taken as
 # instantaneous, the free pool rotated by α and the macromolecular pool saturated by its
 # integrated rate, Sm = exp(−s²·W̄·Te), relaxation and exchange during it neglected (SIR's Sf, Sm
@@ -125,7 +125,7 @@ struct QMTMAMT{A<:AbstractVector,L,E,S,V} <: MRIModel
     mtpulse::RFPulse    # its shape: equal segments, real amplitudes (one segment for a block)
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
     excitation::E       # RFPulse (played, scaled to FA), _InstantPulse (instant) or nothing
-    graham::S           # Graham's rate for the excitation, in (T2m, −B0) (rfpulses.jl), or nothing
+    graham::S           # Graham's rate for the excitation, in (T2m, −B0) (rf.jl), or nothing
     rf::V               # how the pulses are played: Val(:piecewise) or Val(:continuous)
     tol::Float64        # the ODE solver's relative and absolute tolerance
 end
@@ -171,7 +171,7 @@ _acquisitionviolation(m::QMTMAMT) =
 #   RFPulse         the pulse played, its samples' amplitudes scaled by s, through `_playedpulse`
 #                   (by the model's `rf`), on resonance (−B0 from the free pool), the
 #                   macromolecular pool saturated meanwhile at s²·W̄
-# with W̄ the excitation's Graham rate as given (rfpulses.jl) and s = B1·fa over its own net flip;
+# with W̄ the excitation's Graham rate as given (rf.jl) and s = B1·fa over its own net flip;
 # the instant ones' map is blochmcconnell.jl's `_instantexcitation`
 _netflip(p::RFPulse) = sum(k -> p.flip[k] * cosd(p.phase[k]), eachindex(p.flip))
 _excitationmap(::Nothing, m, fa, B1, B0, W̄, rates) = _instantexcitation(B1 * deg2rad(fa), one(W̄))
@@ -182,7 +182,7 @@ function _excitationmap(e::RFPulse, m, fa, B1, B0, W̄, rates)
     τe = e.duration[1]
     s = B1 * fa / _netflip(e)
     W0 = s^2 * W̄
-    # its samples as the segments (the raster the pulse was made on: rfpulses.jl)
+    # its samples as the segments (the raster the pulse was made on: rf.jl)
     ω1(k) = s * deg2rad(e.flip[k] * cosd(e.phase[k])) / τe
     return _playedpulse(m.rf, m.tol, ω1, _ -> W0, length(e.flip), τe, -2 * oftype(s, π) * B0,
                         rates, _symmetricpulse(e))

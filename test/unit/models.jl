@@ -403,7 +403,7 @@ end
 
 @testset "QMTMAMT's played excitation and its two RF solvers (segments, ODE): against RK4, each other, the limits" begin
     θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 0.95, B0 = 30.0)
-    # Graham's spectral rate (rfpulses.jl): a long block's is its CW rate, π·ω1²·g(Δ), the spectrum
+    # Graham's spectral rate (rf.jl): a long block's is its CW rate, π·ω1²·g(Δ), the spectrum
     # narrow against the lineshape (a 50-ms block, the Gaussian at T2 = 12 µs, 5 kHz off); a
     # lineshape broad against the spectrum gives π·g(0)·∫ω1²dt/T (Parseval), which is
     # saturationefficiency's exponent (its own code: SIR's Sm)
@@ -414,7 +414,7 @@ end
     @test EQUIP._grahamrate(EQUIP._PowerSpectrum(sp), gaussian, 1e-7, 0.0) * 1e-3 ≈
           -log(saturationefficiency(sp, 1e-7; lineshape = gaussian)) rtol = 1e-3   # 9.8e-5 measured: the held
     # segments' power past the grid's ±101 kHz (their spectral copies); the CW limit's, 1.8e-4
-    # its table (a Chebyshev series in log T2m and the offset, rfpulses.jl): within the sum's own
+    # its table (a Chebyshev series in log T2m and the offset, rf.jl): within the sum's own
     # accuracy inside its range (1.6e-6 measured; the sum within 1e-6 of a grid 8× finer), the sum
     # itself outside; its derivative in T2m (dual numbers through the polynomial) as the sum's
     gt = EQUIP._GrahamTable(EQUIP._PowerSpectrum(sincpulse(1, 1e-3; tbw = 4, hann = true)), superlorentzian)

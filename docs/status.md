@@ -33,13 +33,16 @@ mtsat.jl: the protocol check once per call, the voxel's closed forms on their ow
 `mtsatcalibration` for the pulsed SPGR models alone. Two rules added to CONTRIBUTING.md on the
 way (a function's steps marked by blank lines; a short comment for every function), applied to
 derived.jl, mtr.jl and mtsat.jl, and to each file as it is reviewed. cw.jl: the proton's γ, now
-`γH`, moved to lineshapes.jl, beside `saturationrate`, whose ω1 every use makes, and made a
+`γH`, moved beside `saturationrate` (now rf.jl), whose ω1 every use makes, and made a
 constant like π (IrrationalConstants, now in Project.toml), so `signal!` holds the physics
 alone; QMTCW keeps its acquisition as given, a type parameter per field, its constructor's
 nested ternary gone and its checks commented (decisions.md, 2026-12-05; Project.toml changed:
 wait for CI before merging this into `main`). lineshapes.jl: `_slG`'s nested check as one named
 condition; the quadrature's steps and two of its lines commented, `2_MAGIC_U` written
-`2 * _MAGIC_U`; values, table and speed unchanged. Next: rfpulses, then blochmcconnell, sir,
+`2 * _MAGIC_U`; values, table and speed unchanged. Then lineshapes.jl and rfpulses.jl merged
+into rf.jl, in four sections (lineshapes; RF pulses; saturation and inversion; numerics), the
+code moved unchanged (decisions.md, 2026-12-05). Next: rf.jl's parts from rfpulses.jl (the
+pulses, Sm and Sf, the power spectrum and Graham's rate) reviewed, then blochmcconnell, sir,
 spgr, mamt.
 
 The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
@@ -91,7 +94,7 @@ names only, unless a change is measured.
 2. The interface, before any polish: about 40 exports, the rest `public`; the keywords that only
    refuse removed; `mamtsegments` checked against `rf = :continuous` (the owner's decisions,
    above); the exported names' docstrings (signature, units, an example that runs). `γH` (the
-   proton's γ, lineshapes.jl) to be `public` with a docstring, not exported (the owner,
+   proton's γ, rf.jl) to be `public` with a docstring, not exported (the owner,
    2026-12-05): users need it only with `saturationrate`, to make ω1 from µT; decide it with
    `saturationrate` and the lineshapes, exported today.
 3. The model files to mtr.jl's standard: MT (done, 2026-12-05), then diffusion, then
@@ -204,12 +207,12 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
 6. **The numerical tables and series: review as one** (the owner, 2026-12-04: "feels like a mix
    and hodge podge"). What there is now:
    - one variable, quintic Hermite (`_QuinticTable`, src/numerics/tables.jl): the
-     super-Lorentzian's G (lineshapes.jl, `_SL_TABLE`), the Watson stick's kₗ(β)
+     super-Lorentzian's G (rf.jl, `_SL_TABLE`), the Watson stick's kₗ(β)
      (diffusion/dispersion.jl, `_STICK_TABLE`), the Rician R(s) (rician.jl; a four-point
      Lagrange table until 2026-12-03);
    - several variables, Chebyshev series read by Clenshaw's recurrence (`_chebcoefficients`,
      `_chebeval`, src/numerics/tables.jl; nodes from FastGaussQuadrature): Graham's rate in (T2m,
-     B0) (rfpulses.jl, `_GrahamTable`, built per excitation) and Sled & Pike's Sf in (T2f, B1, B0)
+     B0) (rf.jl, `_GrahamTable`, built per excitation) and Sled & Pike's Sf in (T2f, B1, B0)
      (spgr.jl, `_SfTable`, built per image when the model is made, checked to 1e-4, else Sf from
      the pulse's samples);
    - a second, separate Chebyshev implementation in rician.jl: `_chebcoeffs` (its own nodes) and
