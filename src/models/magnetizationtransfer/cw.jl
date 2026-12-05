@@ -1,30 +1,26 @@
 # =================================================================================================
 # Two-pool qMT under continuous-wave (CW) saturation: the steady state, and the family's parameters
 #
-#   QMTCW   CW off-resonance irradiation until the steady state (Henkelman et al., Magn
-#                    Reson Med 1993): the free pool's Mz in closed form
+#   QMTCW   CW off-resonance irradiation until the steady state (Henkelman et al., Magn Reson
+#           Med 1993): the free pool's Mz in closed form
 #
 # The two-pool model under saturation, which the pulsed-MT models approximate (spgr.jl:
 # Yarnykh's, Ramani's): its parameters, their roles and the R1f tie are defined here, and those
 # models take them as theirs.
 #
-# The steady state under constant saturation W = diag(Wf, Wm), (W − A)·Mss = R1·M0 (A blochmcconnell.jl's
-# relaxation and exchange; Mss in units of M0f), with each pool's saturation rate W = π·ω1²·g(Δ),
-# g the free pool's Lorentzian (T2f) or the macromolecular pool's lineshape (T2m). Only the free
-# pool's Mz is needed, so the code writes it as Henkelman's closed form, with his R = kmf
-# (M0f = 1), M0B = PSR, R_A = R1f, R_B = R1m:
-#
-#   Mzf/M0f = [R1m·(kmf·PSR/R1f) + Wm + R1m + kmf] / [(kmf·PSR/R1f)·(R1m + Wm) + (1 + Wf/R1f)·(Wm + R1m + kmf)]
-#
-# (his free-pool term is (ω1/2πΔ)²/(R_A·T2A), the Lorentzian rate far from resonance, where
-# 2πΔ·T2f ≫ 1; here the Lorentzian in full, which for the free pool alone gives the Bloch
-# equations' own steady state, (1 + (2πΔT2)²)/(1 + (2πΔT2)² + ω1²T1T2), and with exchange, which
-# acts on Mz alone, the same). Tested against the 2×2 solve and the Bloch steady state
-# (test/unit/models.jl).
+# The steady state under constant saturation W = diag(Wf, Wm), (W − A)·Mss = R1·M0 (A the
+# relaxation and exchange of blochmcconnell.jl; Mss in units of M0f), with each pool's saturation
+# rate W = π·ω1²·g(Δ), g the free pool's Lorentzian (T2f) or the macromolecular pool's lineshape
+# (T2m). Only the free pool's Mz is needed, so the code writes it as Henkelman's closed form
+# (above `signal!`, below). Henkelman's free-pool term is (ω1/2πΔ)²/(R_A·T2A), the Lorentzian rate
+# far from resonance, where 2πΔ·T2f ≫ 1; here the Lorentzian in full, which for the free pool
+# alone gives the Bloch equations' own steady state, (1 + (2πΔT2)²)/(1 + (2πΔT2)² + ω1²T1T2), and
+# with exchange, which acts on Mz alone, the same. Tested against the 2×2 solve and the Bloch
+# steady state (test/unit/models.jl).
 # =================================================================================================
 
 # The proton's gyromagnetic ratio, γ/2π = 42.577478518 MHz/T (CODATA 2018), as rad/s per µT
-# (the MATLAB's 42.58·2π differs by 5e-5)
+# (42.58·2π, as some MATLAB code has it, differs by 5e-5)
 const _GAMMA_H = 2π * 42.577478518
 
 """
@@ -35,7 +31,7 @@ Two-pool qMT under continuous-wave (CW) off-resonance saturation, at the steady 
 saturated by the irradiation at the rates π·ω1²·g(Δ) (the free pool's Lorentzian, the
 macromolecular pool's `lineshape`), the signal the free pool's Mz:
 
-    S = M0f·Mzf,   (W − A)·Mss = R1·M0   (blochmcconnell.jl: the steady state under constant saturation)
+    S = M0f·Mzf,   (W − A)·Mss = R1·M0       (the steady state under constant saturation)
 
 equal to Henkelman's closed form (the free pool's Lorentzian in full, not only far from
 resonance). The two-pool model under saturation: the pulsed-MT models, [`QMTYarnykh`](@ref)
@@ -68,7 +64,8 @@ end
 function QMTCW(; offset, B1cw, lineshape = superlorentzian)
     n = length(offset)
     b = B1cw isa Real ? fill(Float64(B1cw), n) : length(B1cw) == n ? Float64.(collect(B1cw)) :
-        throw(DimensionMismatch("QMTCW: B1cw has $(length(B1cw)) values for $n offsets (one number, or one per image)"))
+        throw(DimensionMismatch("QMTCW: B1cw has $(length(B1cw)) values for $n offsets " *
+                                "(one number, or one per image)"))
     all(>=(0), b) || throw(ArgumentError("QMTCW: B1cw ≥ 0 (µT); got $(b)"))
     return QMTCW(Float64.(collect(offset)), b, lineshape)
 end
@@ -85,7 +82,7 @@ parameters(::Type{<:QMTCW}) = (
     R1f = Fixed(_r1ffromobserved),                  # tie: the slower recovery rate is R1obs
     R1m = Fixed(1.0; lower = 0),                    # 1/s, the pulsed-MT convention
     R1obs = Fixed(1.0),                             # 1/s: an R1 map's value (give the map)
-    B1 = Fixed(1.0; lower = 0),                     # relative: the RF (here the irradiation; the MT pulse and the excitation in the pulsed models)
+    B1 = Fixed(1.0; lower = 0),                     # relative: scales the RF (the irradiation)
     B0 = Fixed(0.0),                                # Hz: the local water resonance's shift
 )
 
@@ -96,19 +93,20 @@ parameters(::Type{<:QMTCW}) = (
 # (R1m = R1obs: R1f = R1obs, whatever the exchange)
 _r1ffromobserved(p) = p.R1obs - p.kmf * p.PSR * (p.R1m - p.R1obs) / (p.R1m + p.kmf - p.R1obs)
 
-# Henkelman et al. 1993's closed form, in EQUIP's notation (his R = kmf with M0f = 1, M0B = PSR,
-# R_A = R1f, R_B = R1m, R_RFB = Wm; his free-pool term (ω1/2πΔ)²/(R_A·T2A) as Wf/R1f, the
-# Lorentzian rate in full):
+# Henkelman et al. 1993's closed form, in EQUIP's notation (Henkelman's R = kmf with M0f = 1,
+# M0B = PSR, R_A = R1f, R_B = R1m, R_RFB = Wm; the free-pool term (ω1/2πΔ)²/(R_A·T2A) as Wf/R1f,
+# the Lorentzian rate in full), with q = kmf·PSR/R1f:
 #
-#   Mzf/M0f = [R1m·q + Wm + R1m + kmf] / [q·(R1m + Wm) + (1 + Wf/R1f)·(Wm + R1m + kmf)],   q = kmf·PSR/R1f
+#   Mzf/M0f = [R1m·q + Wm + R1m + kmf] / [q·(R1m + Wm) + (1 + Wf/R1f)·(Wm + R1m + kmf)]
 #
-# written with its numerator and denominator times R1f, so it divides once (kfm = kmf·PSR = q·R1f):
+# written with its numerator and denominator times R1f, so that it divides once
+# (kfm = kmf·PSR = q·R1f):
 #
 #   Mzf/M0f = [kfm·R1m + R1f·(R1m + kmf + Wm)] / [kfm·(R1m + Wm) + (R1f + Wf)·(R1m + kmf + Wm)]
 #
-# (each division of dual numbers is the quotient rule for every partial: with three, as Henkelman
-# wrote it, a fit's signal was 1.5× the 2×2 solve's, bench/magnetizationtransfer/cw_form.jl). No saturation where
-# the amplitude is 0, whatever the lineshape gives at that offset: Mzf/M0f = 1.
+# (Each division of dual numbers applies the quotient rule to every partial: written with
+# Henkelman's three divisions, the fit is much slower.) No saturation where the amplitude is 0,
+# whatever the lineshape gives at that offset: Mzf/M0f = 1.
 function signal!(out, m::QMTCW, p)
     (; offset, B1cw, lineshape) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p
@@ -118,7 +116,8 @@ function signal!(out, m::QMTCW, p)
         Δ = offset[j] - B0
         Wf = saturationrate(ω1, lorentzian, T2f, Δ)         # each pool's saturation rate
         Wm = saturationrate(ω1, lineshape, T2m, Δ)
-        Mzf = (kfm * R1m + R1f * (R1m + kmf + Wm)) / (kfm * (R1m + Wm) + (R1f + Wf) * (R1m + kmf + Wm))
+        Mzf = (kfm * R1m + R1f * (R1m + kmf + Wm)) /
+              (kfm * (R1m + Wm) + (R1f + Wf) * (R1m + kmf + Wm))
         out[j] = M0f * Mzf
     end
     return out

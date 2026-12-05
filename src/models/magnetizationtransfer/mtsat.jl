@@ -37,7 +37,8 @@ positive or R1, A or MTsat is not finite. With a B1 map: MTsat by [`b1correctedm
 and A as `R1 .* B1.^2` and `A ./ B1`.
 
 ```julia
-r = mtsat(mt, pd, t1; FA = (MT = 6, PD = 6, T1 = 21), TR = (MT = 0.025, PD = 0.025, T1 = 0.011), mask = brain)
+r = mtsat(mt, pd, t1; FA = (MT = 6, PD = 6, T1 = 21), TR = (MT = 0.025, PD = 0.025, T1 = 0.011),
+          mask = brain)
 y = signal(m, θ)                                   # a qMT model's images: the MTsat a tissue shows
 mtsat(y[3], y[1], y[2]; FA, TR).MTsat
 ```
@@ -46,15 +47,19 @@ function mtsat(Smt::Real, Spd::Real, St1::Real; FA, TR)
     # α/S = 1/A + (α²/TR)/(2·A·R1): equal α²/TR leave R1 and A undetermined, and with noise the
     # closed forms give R1 = −α²/(2·TR), finite and wrong, in every voxel
     FA.PD^2 / TR.PD != FA.T1^2 / TR.T1 ||
-        throw(ArgumentError("mtsat: the PD- and T1-weighted images need different FA²/TR; got FA = $FA, TR = $TR"))
+        throw(ArgumentError("mtsat: the PD- and T1-weighted images need different FA²/TR; " *
+                            "got FA = $FA, TR = $TR"))
     αmt, αpd, αt1 = deg2rad(FA.MT), deg2rad(FA.PD), deg2rad(FA.T1)
     R1 = (αt1 * St1 / TR.T1 - αpd * Spd / TR.PD) / 2 / (Spd / αpd - St1 / αt1)
-    A = Spd * St1 * (TR.PD * αt1 / αpd - TR.T1 * αpd / αt1) / (TR.PD * αt1 * St1 - TR.T1 * αpd * Spd)
+    A = Spd * St1 * (TR.PD * αt1 / αpd - TR.T1 * αpd / αt1) /
+        (TR.PD * αt1 * St1 - TR.T1 * αpd * Spd)
     δ = (A * αmt / Smt - 1) * R1 * TR.MT - αmt^2 / 2
     ok = Smt > 0 && Spd > 0 && St1 > 0 && isfinite(R1) && isfinite(A) && isfinite(δ)
-    return ok ? (MTsat = δ, R1 = R1, A = A) : (MTsat = oftype(δ, NaN), R1 = oftype(R1, NaN), A = oftype(A, NaN))
+    return ok ? (MTsat = δ, R1 = R1, A = A) :
+                (MTsat = oftype(δ, NaN), R1 = oftype(R1, NaN), A = oftype(A, NaN))
 end
-function mtsat(Smt::AbstractArray{<:Real}, Spd::AbstractArray{<:Real}, St1::AbstractArray{<:Real}; FA, TR, mask = nothing)
+function mtsat(Smt::AbstractArray{<:Real}, Spd::AbstractArray{<:Real}, St1::AbstractArray{<:Real};
+               FA, TR, mask = nothing)
     r = mtsat.(Smt, Spd, St1; FA, TR)
     out = (MTsat = getfield.(r, :MTsat), R1 = getfield.(r, :R1), A = getfield.(r, :A))
     if mask !== nothing
@@ -79,7 +84,7 @@ M = b1correctedmtsat(r.MTsat, b1map, 0.4)              # the MPM protocol's MT p
 ```
 """
 function b1correctedmtsat(MTsat::Real, B1::Real, C::Real)
-    f = (1 - C) / (1 - C * B1)             # singular at B1 = 1/C; positive on the side that holds B1 = 1
+    f = (1 - C) / (1 - C * B1)      # singular at B1 = 1/C; positive on the side holding B1 = 1
     M = MTsat * f
     return B1 > 0 && f > 0 && isfinite(M) ? M : oftype(M, NaN)
 end
@@ -110,8 +115,9 @@ function mtsatcalibration(m::MRIModel, θ;
     (; PD, T1, MT) = indices
 
     if !(iszero(m.B1e[PD]) && iszero(m.B1e[T1]) && m.B1e[MT] > 0)
-        throw(ArgumentError("mtsatcalibration: the MT pulse must be off in the PD- and T1-weighted images and on in " *
-                            "the MT-weighted one (B1e = $(m.B1e[[PD, T1, MT]]))"))
+        throw(ArgumentError("mtsatcalibration: the MT pulse must be off in the PD- and " *
+                            "T1-weighted images and on in the MT-weighted one " *
+                            "(B1e = $(m.B1e[[PD, T1, MT]]))"))
     end
 
     FA = (MT = m.FA[MT], PD = m.FA[PD], T1 = m.FA[T1])

@@ -34,9 +34,11 @@ derived(::_MTMODELS, p) = _mpfderived(p)
 fromderived(::Type{<:_MTMODELS}) = (:MPF,)
 function fromderived(::Type{M}, q::NamedTuple) where {M<:_MTMODELS}
     for n in keys(q)                                 # the call's names that are not parameters
-        n === :MPF || throw(ArgumentError("nominal($(nameof(M)); ...): `$n` is neither a parameter " *
+        n === :MPF || throw(ArgumentError(
+            "nominal($(nameof(M)); ...): `$n` is neither a parameter " *
             "($(join(keys(parameters(M)), ", "))) nor the derived quantity it takes (MPF)"))
     end
-    0 <= q.MPF < 1 || throw(ArgumentError("nominal($(nameof(M)); ...): MPF = $(q.MPF) is a fraction, in [0, 1)"))
+    0 <= q.MPF < 1 ||
+        throw(ArgumentError("nominal($(nameof(M)); ...): MPF = $(q.MPF) is a fraction, in [0, 1)"))
     return (PSR = q.MPF / (1 - q.MPF),)
 end
