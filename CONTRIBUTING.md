@@ -121,10 +121,13 @@ v === n && throw(ArgumentError("`$n` cannot be tied to itself"))
 noise === nothing || throw(_noise_refused("ProtocolDesign"))
 ```
 
-A check is one line, `ok || throw(ArgumentError("what: why"))`, and its message names the input
-and the value. **Calculations on images** (MTR, MTsat and their corrections) do not throw for a
-bad voxel: they return NaN, as `oftype(result, NaN)` so that every voxel keeps one type, and
-otherwise rely on Julia's own promotion, broadcasting and errors:
+A check is one line, `ok || throw(ArgumentError("what: why"))`, and its message names the input,
+the value and what was expected. It does not explain the method: that is the docstring's job.
+
+**Calculations on images** (MTR, MTsat and their corrections) do not throw for a bad voxel: they
+return NaN, as `oftype(result, NaN)` so that every voxel keeps one type, and otherwise rely on
+Julia's own promotion, broadcasting and errors. The equations are written once, in the method for
+numbers; the method for arrays broadcasts it:
 
 ```julia
 function mtr(S::Real, Sref::Real)
@@ -175,6 +178,11 @@ end
 - **Rely on Julia's type promotion**; no conversions (`Float64(x)`) unless a requirement makes
   one necessary. The one standing requirement: a fit computes in the precision asked for
   (Float32 or Float64), so the solver writes `T(...)` where a value enters it.
+- **A required argument is positional**, not a keyword that must always be given:
+  `b1correctedmtsat(MTsat, B1, C)`, not `b1correctedmtsat(MTsat, B1; C)`. Keywords are for
+  options with defaults, and for several required values that read better by name
+  (`mtsat(S_MT, S_PD, S_T1; FA, TR)`).
+- **Match the surrounding code**: its names, its layout, how it does the same thing nearby.
 
 ### 6. Numerical code and packages
 
@@ -186,6 +194,11 @@ end
 - Write the math as the paper writes it: gᵀDg as `g' * D * g` (`g'` is g transposed), not as a
   sum or `inner(g, D * g)`. The one exception, for speed: dot products as `inner(a, b)` (EQUIP's,
   src/numerics/inner.jl), not `⋅` or `dot`, which are slower on dual numbers.
+- **`signal!` takes dual numbers.** The fit gets its derivatives by automatic differentiation
+  (ForwardDiff): it calls `signal!` with dual numbers, which carry the derivatives along with the
+  values. So a model's code works for any number type: no `Float64(x)`, and no array made with a
+  fixed element type (`zeros(n)`); make them from the input's (`zero(x)`, `similar(out)`). A
+  model that breaks this fails the tests' noise-free fits.
 - The fitted paths do not allocate (`fit!`, `signal!`, the crlb kernel): the tests check it.
 
 ### 7. Tests
