@@ -1,9 +1,10 @@
 # Where the work stands (2026-12-04)
 
 The page to read first when coming back: the branches, what is open, what is next, and what waits
-on the owner. The code as it is: [architecture.md](architecture.md). The reasons and
-measurements, the roadmap by item number, and what was tried and not adopted:
-[design.md](design.md) (indexed at its top). What was merged when, with its checks, and what
+on the owner. The code as it is: [architecture.md](architecture.md). The decisions since the
+audit (2026-12-04): [decisions.md](decisions.md); before them, with their measurements, the roadmap by
+item number, and what was tried and not adopted: [design.md](design.md), an archive (indexed at
+its top). What was merged when, with its checks, and what
 each tier built: [history.md](history.md) (this page's own earlier sections, moved there on
 2026-12-04, at its end).
 
@@ -38,38 +39,22 @@ variants; the repository is already public (MIT). So the cleanup is bounded to w
 and to the model files the owner reviews against the papers. (Proposed with validation in
 parallel; the owner chose the cleanup first, above.)
 
-**The owner's decisions (2026-12-04)**, which amend A–C below:
-- Readability counts as much as validation: "I really want to understand and defend my code ...
-  students will take over at some point." So: the .md files updated, the comments cleaned up,
-  and first an agreement on the standards (error checks, helper functions, comments), written
-  where students will read them.
-- Flagships agreed; MT first, starting with `QMTSIR`. Diffusion: `SMT` and `DTI` (the lab has
-  much of both). T1 and T2: the lab's NIST T1/T2 phantom (`T1IR`, `T1MFA`, `T2Decay` against its
-  reference values).
-- Feature freeze: "If anything maybe trim. Need testing before adding any more to see issues and
-  gaps."
-- `mamtsegments` stays: "needed to figure out how to break up pulses accurately. This is
-  protocol dependent."
-- The continuous solver stays in QMTMAMT (`rf = :continuous`; A2's "out of EQUIP" withdrawn), and
-  `mamtsegments` should check the segments against it "if not too slow". Measured (lab protocol,
-  one plain signal, this container): segments 1.8 ms (25-µs raster) and 8.9 ms (5 µs),
-  continuous 35 and 80 ms; the full-sample segments within 1.8e-7 and 1.4e-7 of M0f of it
-  (`mamtsegments`' tolerance 1e-4). Its 701 reference signals: about 15-60 s on 4 threads, once
-  per protocol.
-- `tuning` kept "for now" (explained: eight internals of `design`'s search, defaults from
-  bench/design); `rf = :continuous` kept an optional extension (`using OrdinaryDiffEqTsit5`),
-  "for now"; `mamtsegments` to ask for it when checking against it.
+**The owner's decisions** (2026-12-04 and -05), which amend A–C below, are in
+[decisions.md](decisions.md): the cleanup first, the feature freeze, the flagships, SIR's
+comparison by route (b), `mamtsegments` checked against `rf = :continuous`, `tuning` and
+`rf = :continuous` kept for now, design.md frozen.
 
-**Standards: CONTRIBUTING.md** (the owner: "yes write CONTRIBUTING.md", 2026-12-04), a draft
-for the owner to mark up: the standards proposed in this session (error checks, physics and
-plumbing helpers, comments, layout and types) with CLAUDE.md's Style rules, the tests and where to
-record what. Once approved: CLAUDE.md's Style section replaced by a pointer to it (CLAUDE.md
-keeping what only agents need), and A1 done.
+**Standards: CONTRIBUTING.md**, a draft the owner is marking up section by section (2026-12-05:
+conditions, the math as the paper writes it, where the checks go, exports and `public`, the
+owner's rules from CLAUDE.md, the test pitfalls moved there). Once approved: CLAUDE.md's Style
+and Tests sections replaced by a pointer to it (CLAUDE.md keeping what only agents need), and
+A1 done.
 
-**SIR validation, stage 2: route (b)** (the owner, 2026-12-04): EQUIP makes the simulated
-datasets (.mat) and a MATLAB script; the owner runs the lab's MATLAB fit and qMRLab's
-`qmt_sirfse` on them on his computer and uploads the estimates; the comparison here, into
-validation.md. Its design to agree first (datasets, matched settings, pass criteria).
+**SIR validation, stage 2: route (b)**: the design proposed in the session of 2026-12-04 (the
+three steps: signals, matched fits, each tool's defaults; the 4-, 5- and qMRLab's 25-point
+protocols; the four SIR tissues and a random spread; bench/validation/qmtsir/), to agree with
+the owner once the cleanup is done. Open for then: the lab's MATLAB fitting function, qMRLab
+installed, the Optimization Toolbox (qMRLab's fit needs it).
 
 **A. On `audit-cleanup`, in order.** Every code change checked as CLAUDE.md says for refactoring
 (starts and fits of every model in both precisions, bench/speed.jl before and after; the suite's
@@ -97,8 +82,8 @@ names only, unless a change is measured.
    v0.4.0.
 
 Deferred until validation is under way: the internals of crlb, derivatives and search; one
-Chebyshev implementation (the Rician fits' hot path, so with its benchmark); design.md frozen as
-an archive, its index kept.
+Chebyshev implementation (the Rician fits' hot path, so with its benchmark). (design.md, also
+deferred here, was frozen on 2026-12-05: decisions.md.)
 
 **B. Validation, once the code is set** (the owner's order, above; validation.md's stages).
 The flagship families, one per area and the lab's own: `QMTSIR`; pulsed qMT on the lab's

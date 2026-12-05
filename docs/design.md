@@ -2,6 +2,11 @@
 
 The design decisions, recorded so the code and the discussion share one reference.
 
+> **An archive since 2026-12-05.** Nothing more is added here: new decisions go in
+> [decisions.md](decisions.md), one paragraph each. This file stays as the record of the
+> decisions before then, their measurements and what was tried and not adopted, searched through
+> the index below.
+
 ## How to read this file (index, 2026-11-28)
 
 This file is the decision log and the roadmap, written as things were decided since 2026-10:

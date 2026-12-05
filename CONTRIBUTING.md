@@ -147,7 +147,7 @@ end
   (dispatch, a type parameter, a closure) where it is not obvious.
 - **Not in the code:** dates, history ("named X until ..."), timings and speed ratios, pointers
   to benchmark scripts, what was tried and not adopted. A decision and its reasons go in
-  docs/design.md; the rest is deleted, since git keeps the history.
+  docs/decisions.md; the rest is deleted, since git keeps the history.
 - **The exception:** one line that warns against a known trap, where the next reader would
   otherwise "simplify" the code back into the bug.
 
@@ -216,6 +216,41 @@ end
   `allocs(...) = @allocated ...`). No timing assertions: speed is measured in bench/.
 - Error messages: one test per error path, matching the name or value the message is about, not
   its wording.
+- Loops over many random voxels: one dataset fit and a few assertions on it, not an assertion per
+  voxel. Expensive statistical checks (Monte Carlo at large n, convergence studies) go in
+  test/validation/, listed in test/runtests.jl's `GROUPS.validation`.
+
+**Pitfalls met so far.** Julia and the tests:
+
+- `@test a ≈ b rtol = x` takes one comparison: with `&&` it is a parse error. Split it, or write
+  `@test isapprox(a, b; rtol = x) && ...`.
+- `==` on a model or a result struct compares identity, not values: compare their fields. Arrays
+  holding NaN compare with `isequal` (`NaN == NaN` is false).
+- Allocation checks (`@test_noalloc`) are skipped when bounds checks are forced, as Julia 1.11's
+  `Pkg.test` forces them, so CI's 1.11 job runs none. Put an `@inferred` beside one: it runs
+  there too. Measure inside a function: from a test set's scope, Julia 1.11 also counts boxing
+  the call's result.
+- A function that calls itself with growing arguments (a recursion over a tuple) is not
+  specialized by the compiler, and allocates: write the cases out.
+- A closure that captures a type held in a local variable (`T = Float64`, then
+  `p -> zero(T)`) holds it as a `DataType`: Julia 1.11 then infers nothing computed in it, and it
+  allocates (1.13 is fine). Compute such values outside the closure
+  (`ifelse.(pinned, zero(T), one(T))`).
+- Central differences on a signal made by large matrix exponentials (QMTMAMT's) need steps of
+  about 1e-4 of the value, not 1e-6: the exponential's rounding swamps a smaller step.
+
+And EQUIP:
+
+- Every vector field of a model must have one value per image. A pulse shape is held as an
+  `RFPulse` (as QMTSIR's `pulse`), not as a vector of samples.
+- A new qMT model joins the union `_MTMODELS` (mpf.jl), which gives it MPF.
+- A model whose keyword constructor checks a rule between acquisition fields (pulsed MT's
+  TR ≥ tm + ts) adds an `_acquisitionviolation` method, so that the protocol search
+  (design.jl) keeps to the rule too.
+- After changing a model's code, run `starts_solver` with `models`
+  (`julia -t auto --project=test test/runtests.jl starts_solver models`): `fit!`'s allocation
+  and inference checks over `CASES` are in starts_solver.
+- EQUIP does not export `sidecarpath`: it is `EQUIP.MRImages.sidecarpath`.
 
 ## Working on a change
 
@@ -240,6 +275,6 @@ Each thing is said in one place; the others point to it.
 | users and reviewers: how far each model is validated | docs/validation.md |
 | contributors: the standards, testing | this page |
 | contributors: the code's structure | docs/architecture.md |
-| why things are as they are: decisions, measurements, the roadmap | docs/design.md (its index at the top) |
+| why things are as they are: the decisions, their reasons and measurements | docs/decisions.md (since 2026-12-04); docs/design.md, the archive before then (its index at the top) |
 | where the work stands, next steps, open questions | docs/status.md |
 | what was merged when | docs/history.md |

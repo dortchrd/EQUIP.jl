@@ -17,19 +17,21 @@ owner is an MRI physicist learning Julia.
 - **docs/architecture.md**: the code as it is: the layers and where each part lives, the model
   interface, the built-in models and their branches, the rules the code keeps, its numerical
   accuracy, its speed.
-- **docs/design.md**: why things are as they are: the decision log and the roadmap (items 1–32).
-  Too long to read whole: its index at the top gives each section's and item's status, what was
-  tried and not adopted (read it before proposing one of those again), and the decisions that
-  constrain new work.
+- **docs/decisions.md**: the decisions since the audit (2026-12-04), newest first, a paragraph
+  each, with their reasons.
+- **docs/design.md**: the archive before then (frozen 2026-12-05): the decision log and the
+  roadmap (items 1–32). Too long to read whole: its index at the top gives each section's and
+  item's status, what was tried and not adopted (read it before proposing one of those again),
+  and the decisions that constrain new work.
 - docs/guide.md: the user's guide (README.md is the front page); docs/history.md: what was
   merged when, and what each priority tier built; the `experiments` branch's README: the
   archived prototypes.
 
-Where to record what: a decision, a measurement or a roadmap item, with its reasons, in
-design.md (the item it belongs to); the state of the work, next steps and open questions in
-status.md; a change to the code's structure in architecture.md; what users see in guide.md (and
-README.md only if the front page changes); a finished merge in history.md. Say a thing in one
-place and point to it from the others.
+Where to record what: a decision, with its reasons and the measurement behind it, in
+decisions.md (a paragraph; nothing more is added to design.md); the state of the work, next
+steps and open questions in status.md; a change to the code's structure in architecture.md; what
+users see in guide.md (and README.md only if the front page changes); a finished merge in
+history.md. Say a thing in one place and point to it from the others.
 
 ## Commands
 
@@ -176,23 +178,8 @@ place and point to it from the others.
   inference checks.
 - Error messages: one check per error path, matching the name or value the message is about, not
   its prose.
-- Pitfalls met: `@test a ≈ b rtol = x` takes one comparison (with `&&` it is a parse error: split
-  it, or `isapprox(a, b; rtol)`); a model's or a result struct's `==` compares identity, not
-  values (compare fields); arrays with NaN compare with `isequal`; EQUIP does not export
-  `sidecarpath` (`EQUIP.MRImages.sidecarpath`); every vector field of a model must have one value
-  per image (a pulse shape is held as an `RFPulse`, as QMTSIR's pulse); a new qMT model joins the
-  union `_MTMODELS` (mpf.jl); a model whose keyword constructor checks a rule between
-  acquisition fields (pulsed MT's TR ≥ tm + ts) adds an `_acquisitionviolation` method, which the
-  protocol search keeps (design.jl); central differences on a signal made
-  by large matrix exponentials (QMTMAMT's) need steps of about 1e-4 of the value, not
-  1e-6: the exponential's rounding (2.5e-13 at 100 kHz) swamps a smaller step's differences.
-  A change to a model's code: run `starts_solver` with `models` (`fit!`'s allocation and
-  inference checks over `CASES` are there, not in models.jl); a function that calls itself with
-  growing arguments (a recursion over a tuple) is not specialized by the compiler and allocates:
-  write the cases out; a closure that captures a type held in a local variable (`T = Float64`,
-  then `p -> zero(T)`) holds it as a `DataType`, and Julia 1.11 infers nothing computed in it
-  (1.13 does): compute such values outside the closure (`ifelse.(pinned, zero(T), one(T))`;
-  `_leakage!`, 2026-12-04).
+- Pitfalls met so far, Julia's and EQUIP's: CONTRIBUTING.md, section 7 (the owner, 2026-12-05).
+  A new one goes there.
 - Run the file or group being changed while developing (`julia -t auto --project=test
   test/runtests.jl <file or group>`); the full suite (Pkg.test) before committing to a branch to
   be merged; the validation group before merging into `main` when the change touches what it
