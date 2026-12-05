@@ -44,11 +44,10 @@ parallel; the owner chose the cleanup first, above.)
 comparison by route (b), `mamtsegments` checked against `rf = :continuous`, `tuning` and
 `rf = :continuous` kept for now, design.md frozen.
 
-**Standards: CONTRIBUTING.md**, a draft the owner is marking up section by section (2026-12-05:
-conditions, the math as the paper writes it, where the checks go, exports and `public`, the
-owner's rules from CLAUDE.md, the test pitfalls moved there). Once approved: CLAUDE.md's Style
-and Tests sections replaced by a pointer to it (CLAUDE.md keeping what only agents need), and
-A1 done.
+**Standards: CONTRIBUTING.md, approved by the owner (2026-12-05)**, after markup section by
+section (conditions, the math as the paper writes it, where the checks go, exports and
+`public`, the owner's rules from CLAUDE.md, the test pitfalls). CLAUDE.md's Style and Tests
+sections are now a pointer to it; CLAUDE.md keeps what only sessions need. A1 done.
 
 **SIR validation, stage 2: route (b)**: the design proposed in the session of 2026-12-04 (the
 three steps: signals, matched fits, each tool's defaults; the 4-, 5- and qMRLab's 25-point
@@ -60,7 +59,7 @@ installed, the Optimization Toolbox (qMRLab's fit needs it).
 (starts and fits of every model in both precisions, bench/speed.jl before and after; the suite's
 allocation and inference checks); the hot paths (`signal!`, `levmar`, `_crlb!`) get layout and
 names only, unless a change is measured.
-1. CLAUDE.md's rules (docs only). A check stays where without it the result is silently wrong
+1. **Done (2026-12-05): CONTRIBUTING.md, approved.** The rules as first proposed: a check stays where without it the result is silently wrong
    (ties, `:loglinear` at a bound, per-image lengths) or the error comes from deep inside with no
    clue what to fix (files, geometry); it goes where Julia's own error says the same (an unknown
    keyword, a broadcast's `DimensionMismatch`, `PosDefException`, a `MethodError` at the call) or

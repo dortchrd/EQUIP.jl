@@ -1,9 +1,5 @@
 # Contributing to EQUIP
 
-> **Draft for the owner to mark up (2026-12-04).** Until it is approved, CLAUDE.md's Style section
-> still holds where the two differ. Once it is approved, CLAUDE.md points here instead of
-> repeating it.
-
 This page is for the students and collaborators who will work on EQUIP. It covers how to set up
 and test, the standards the code keeps, and where to write things down. One idea runs through
 all of it: **someone who knows the physics should be able to read a model's code next to its

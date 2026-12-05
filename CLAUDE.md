@@ -8,10 +8,10 @@ owner is an MRI physicist learning Julia.
 
 ## Read first
 
-- **CONTRIBUTING.md**: the standards for everyone who works on the code, students included
-  (setup, tests, physics readable against the paper, helper functions, error checks, comments,
-  where to record what). A draft under the owner's review (2026-12-04): until approved, the Style
-  section below holds where the two differ; once approved, that section moves there.
+- **CONTRIBUTING.md**: the standards for everyone who works on the code, sessions included
+  (setup, tests, the physics readable against the paper, helper functions, error checks,
+  comments, layout, numerical code, the test pitfalls met so far, where to record what).
+  Approved by the owner, 2026-12-05. Follow it; a new rule or pitfall goes there, not here.
 - **docs/status.md**: where the work stands: the branches (which one to start on), the work in
   progress and its next steps, what waits on the owner. Read it before anything else.
 - **docs/architecture.md**: the code as it is: the layers and where each part lives, the model
@@ -69,72 +69,14 @@ history.md. Say a thing in one place and point to it from the others.
   `julia -t auto --project=. bench/speed.jl` (about 1–2 minutes); against LsqFit, NonlinearSolve
   and FastLevenbergMarquardt, `julia -t auto --project=bench bench/solvers.jl` (its own
   environment: `julia --project=bench -e 'using Pkg; Pkg.instantiate()'` once); by area,
-  bench/magnetizationtransfer/, bench/noddi/, ... (each file's header says how to run it and what it measured)
+  bench/magnetizationtransfer/, bench/noddi/, ... (each file's header says how to run it and
+  what it measured)
 
-## Style
+## Style and tests
 
-- Readable and heavily commented, so the code can be checked against the papers: a header block
-  at the top of each file, comments that say why, equations in the papers' notation, citations
-  (author, journal, year, table) for published values.
-- Forward models self-contained (the owner, 2026-11-27): a model's equations written in its own
-  `signal!` (and `derived`), readable there against the paper, not behind helper functions. A
-  helper is right when several models share it and it makes them easier to read (the owner,
-  2026-11-29: "minimize helper functions - but not if they are shared across multiple models and
-  make code more readable"); not for one model's own equations. Genuinely shared: pieces several models use and their derived quantities too
-  (DTI's and DKI's tensor weights and `_tensorvector`), a mathematical tool (src/numerics/: `inner`,
-  the tables, the Gauss–Legendre rule), a tie's function, or the acquisition's construction (`_pulsedspgr`);
-  and fundamental physics many models compute alike (the owner, 2026-12-04: "I'm fine with sharing
-  fundamental physical operations, particularly when the same equation appears in five or more
-  models ... My concern about helpers is primarily about unnecessarily fragmenting model-specific
-  equations"): `saturationrate(ω1, lineshape, T2, Δ)`, W = π·ω1²·g (lineshapes.jl).
-  For qMT, the physics is shared, once (the owner, 2026-11-29: "I'd like to avoid duplicating
-  the underlying physics across models"), in magnetizationtransfer/blochmcconnell.jl: the two-pool
-  Bloch–McConnell equations and their solutions, named for the physics (the owner, 2026-12-03:
-  the names should make the physics obvious): the operators on (Mzf, Mzm) `_recovery` (no RF),
-  `_saturation` (RF as a rate on each pool), `_instantpulse(Sf, Sm)` (an instantaneous pulse) and
-  `_instantexcitation`, `_blochmcconnell` (the equations' matrix), `_playedpulse` (a pulse played
-  through them, `rf` piecewise or continuous) and `_spoil`, a TR's `_steadystate`; the matrix
-  exponentials `_exp2x2` and `_expaffine` on `_Affine` pairs beside them. The pulses in
-  rfpulses.jl (`RFPulse`, Sf and Sm, Graham's rate, `_symmetricpulse`); Chebyshev tables in a few
-  variables (src/numerics/tables.jl). Each model's sequence (the order of the operators, its
-  approximations, its steady state) stays in its own `signal!`,
-  readable as the sequence; a model's own approximation (Yarnykh's rates, QMTSIR's closed form)
-  stays written out in it.
-- Calculations on images (MTR, MTsat and their corrections), not fitted, not hot paths (the
-  owner, 2026-12-04: "rely on Julia's native type promotion, broadcasting and error handling
-  wherever reasonable ... Keep the essential checks for invalid voxels and singular calculations,
-  and preserve AD compatibility, but avoid defensive programming for every possible input"): each
-  one's equations in its method for numbers, broadcast by its method for arrays; one
-  `oftype(result, NaN)` for an invalid voxel; no type conversions. A required argument is
-  positional, not a lone required keyword (the owner: "does not make sense to have a single kwarg
-  that is required").
-- Units: times in seconds, rates in 1/s, b-values in s/mm², diffusivities in mm²/s, flip angles
-  in degrees, MT offsets and B0 in Hz, RF amplitudes (B1e, B1cw) in µT; B1 relative (1 nominal).
-- Fractions as fractions, 0 to 1, never percent (the owner, 2026-11-27: "fraction for all MTR,
-  PSR, BPF, f in diffusion ... the standard across all of equip"): MTR, MPF, volume fractions
-  (f, fiso, vax, ...); PSR, a ratio, likewise. Percent only in printed summaries.
-- Established numerical libraries wherever possible (the owner, 2026-12-03: "I'd prefer to
-  leverage established numerical libraries wherever possible unless our own implementation
-  provides a meaningful performance or functionality advantage"). EQUIP's own numerical code
-  (src/numerics/: `_plain`, `inner`, the tables; the matrix exponentials in
-  magnetizationtransfer/blochmcconnell.jl, MT's alone) only where a package was measured and
-  ours is meaningfully faster or does what the package cannot (dual numbers, allocations,
-  accuracy); each file says which package and points to the benchmark (docs/architecture.md,
-  "Hand-written numerical tools"). Quadrature nodes from FastGaussQuadrature (`gausslegendre`,
-  `gausschebyshevt`). Before adding a package: its license (EQUIP is MIT; no GPL) and its speed.
-- Dot products as `inner(a, b)` (EQUIP's, src/numerics/inner.jl: in order, inlined; LinearAlgebra's `⋅` is
-  1.75–3× slower on dual numbers of many partials, docs/design.md item 30), never `⋅` or
-  `dot(a, b)` in EQUIP's code; tests may use LinearAlgebra's `⋅` as an independent reference.
-  Otherwise the math as the paper writes it: gᵀDg as `g' * D * g`.
-- Conditions (the owner, 2026-12-05; CONTRIBUTING.md section 5): a short one-line guard is fine,
-  up to about three conditions joined by one operator; beyond that, or `&&` mixed with `||`, a
-  named condition or an `if` block; a check used in several places, or not clear from its parts,
-  a small predicate function named for what it checks; no nested ternaries.
-- Naming: "parameters" are the quantities in the signal equation (T1, PSR, M0, B1, ...), fitted
-  or fixed; the "acquisition" is the protocol (TI, TE, flip angles, ...), never "parameters".
-  Values by name are named tuples (`(B1 = 0.05,)`), everywhere.
-- Match the surrounding code; explain Julia idioms (dispatch, type parameters, closures) when
-  they are not obvious.
+CONTRIBUTING.md holds them (approved, 2026-12-05). The shared physics and tools it refers to, by
+name (the Bloch–McConnell operators, the pulses, `saturationrate`, the tensor weights, the
+hand-written numerical tools and the packages measured against them): docs/architecture.md.
 
 ## Working agreements
 
@@ -160,35 +102,3 @@ history.md. Say a thing in one place and point to it from the others.
   while the next item proceeds.
 - When work ends or a session is about to be replaced, update docs/status.md (and the other
   documents, as "Read first" says where), so a new session can start from them alone.
-
-## Tests
-
-- Read the tests of the area (the file in test/unit or test/integration) before adding one; extend
-  a test set rather than start a parallel one, and do not repeat what another already covers.
-- A real bug fixed gets a regression test that fails without the fix, saying what it guards.
-- Check against something independent of the code: an analytic form or a limit, a published value
-  (paper, table), central differences, an invariance (scaling, reordering, σ), another package's
-  result. A number the implementation produced is a regression value, not a check: say so in a
-  comment and where it was checked, or test the property instead.
-- One configuration per behavior: test a feature on one representative model and precision unless
-  others take a different code path. Loops over many random voxels: one dataset fit and a few
-  assertions on it, not an assertion per voxel.
-- A new built-in model goes in test/setup.jl's `CASES` (true values for every parameter): that
-  gives it the noise-free fits in both precisions, the length checks, `fit!`'s allocation and
-  inference checks.
-- Error messages: one check per error path, matching the name or value the message is about, not
-  its prose.
-- Pitfalls met so far, Julia's and EQUIP's: CONTRIBUTING.md, section 7 (the owner, 2026-12-05).
-  A new one goes there.
-- Run the file or group being changed while developing (`julia -t auto --project=test
-  test/runtests.jl <file or group>`); the full suite (Pkg.test) before committing to a branch to
-  be merged; the validation group before merging into `main` when the change touches what it
-  checks.
-- No timing assertions in tests: speed goes in bench/, compared against a baseline. Allocation
-  checks are fine (deterministic): `@test_noalloc`, which skips them when bounds checks are forced
-  (Julia 1.11's Pkg.test, so CI's 1.11 job runs none of them: an `@inferred` beside one guards
-  there too). Measure inside a function (`fitallocs`, test/setup.jl, or a local
-  `allocs(...) = @allocated ...`): from a test set's scope Julia 1.11 counts boxing the call's
-  result too.
-- New expensive statistical checks (Monte Carlo at large n, convergence studies) go in
-  test/validation/, listed in runtests.jl's `GROUPS.validation`.

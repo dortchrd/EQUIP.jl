@@ -24,7 +24,8 @@ an input in, none in `signal!`, the solver or the crlb kernel; short conditions,
 ternaries (the owner: "ok with this if compact but nested becomes hard to read"); the math
 written as the paper writes it; exports for ordinary work, `public` for occasional tools; the
 test pitfalls met so far. CONTRIBUTING.md holds the rules; this entry only records that they
-were decided. (A draft under the owner's review until approved.)
+were decided. Approved by the owner on 2026-12-05 ("I approve CONTRIBUTING.md"); CLAUDE.md
+points to it for style and tests.
 
 ## 2026-12-04
 
