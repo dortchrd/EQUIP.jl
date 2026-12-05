@@ -24,8 +24,8 @@ correctly rounded, one bit above the old `2π * 42.577478518`: the signals chang
 2.3e-16, relative. The name is the owner's, "recognizable from the MRI literature", for
 `_GAMMA_H`; CONTRIBUTING.md's rule that internal names start with `_` now has the exception,
 physical constants keeping their names from the literature (the owner: "yes add the
-exception"). γ alone would be Base's Euler constant. The pulsed SPGR models and QMTMAMT still convert γ with `oftype`:
-plain `γH` when they are reviewed.
+exception"). γ alone would be Base's Euler constant. The pulsed SPGR models and QMTMAMT still
+convert γ with `oftype`: plain `γH` when they are reviewed.
 
 **A model keeps its acquisition as given; only a fit, crlb or design converts it.** QMTCW's
 keyword constructor converted `offset` and `B1cw` to Float64, because its struct held both as
