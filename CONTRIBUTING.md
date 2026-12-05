@@ -106,6 +106,12 @@ Do not check what Julia already reports at the call: an unknown keyword, a wrong
 `MethodError`), mismatched sizes (`DimensionMismatch`), a matrix that is not positive definite.
 Do not accept an option only to refuse it, and do not check the same input again further down.
 
+**Where the checks go:** in the functions a user calls (a model's constructor, `fit`, `init`,
+`simulate`, `crlb`, `design`, `readdata`). The functions they call trust their inputs. In
+particular, `signal!`, the solver and the crlb kernel check nothing: they run millions of times
+for one map, and every input that reaches them was checked on the way in. Where a model's signal
+is undefined (`QMTSIR` at kmf = 0), its docstring says so and the signal is NaN there.
+
 ```julia
 # kept: without it, a tie to itself would loop
 v === n && throw(ArgumentError("`$n` cannot be tied to itself"))
@@ -161,6 +167,11 @@ end
   keeps it where it is read. No nested
   `a ? b : c ? d : e`: an `if`/`elseif` block.
 - Named inner functions rather than long anonymous ones.
+- **What users see.** A name is exported (`export`, usable after `using EQUIP` without a prefix)
+  only if users call it in ordinary work: the models, `fit`, `simulate`, `crlb`, `design`, the
+  readers and writers. A name users may need now and then (a tool for writing a model, a
+  lineshape) is declared `public`: documented and supported, called as `EQUIP.name`. A name that
+  starts with `_` is internal, free to change, and neither.
 - **Rely on Julia's type promotion**; no conversions (`Float64(x)`) unless a requirement makes
   one necessary. The one standing requirement: a fit computes in the precision asked for
   (Float32 or Float64), so the solver writes `T(...)` where a value enters it.
