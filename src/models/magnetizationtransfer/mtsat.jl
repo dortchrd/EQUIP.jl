@@ -76,9 +76,16 @@ function _mtsat(Smt, Spd, St1; FA, TR)
     A = Spd * St1 * (TR.PD * αt1 / αpd - TR.T1 * αpd / αt1) /
         (TR.PD * αt1 * St1 - TR.T1 * αpd * Spd)
     δ = (A * αmt / Smt - 1) * R1 * TR.MT - αmt^2 / 2
-    valid = Smt > 0 && Spd > 0 && St1 > 0 && all(isfinite, (R1, A, δ))
-    valid || return (MTsat = oftype(δ, NaN), R1 = oftype(R1, NaN), A = oftype(A, NaN))
-    return (MTsat = δ, R1 = R1, A = A)
+    valid_images = Smt > 0 && Spd > 0 && St1 > 0
+    valid_results = all(isfinite, (R1, A, δ))
+
+    if valid_images && valid_results
+        return (MTsat = δ, R1 = R1, A = A)
+    else
+        return (MTsat = oftype(δ, NaN),
+                R1 = oftype(R1, NaN),
+                A = oftype(A, NaN))
+    end
 end
 
 """
