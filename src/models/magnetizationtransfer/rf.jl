@@ -129,6 +129,7 @@ RFPulse(flip::AbstractVector{<:Real}, phase::AbstractVector{<:Real}, duration::R
 blockpulse(flip::Real, duration::Real; phase::Real = 0) = RFPulse([flip], [phase], [duration])
 @doc (@doc RFPulse) blockpulse
 
+# Printed as RFPulse(3 segments, 2.0 ms)
 Base.show(io::IO, p::RFPulse) =
     print(io, "RFPulse(", length(p.flip), length(p.flip) == 1 ? " segment, " : " segments, ",
           round(sum(p.duration) * 1e3; sigdigits = 4), " ms)")
@@ -182,28 +183,32 @@ function gaussianpulse(flip::Real, duration::Real;
                        bw = nothing, hann::Bool = false, raster::Real = 25e-6)
     T = Float64(duration)
     σ² = bw === nothing ? (T / 7.434)^2 : 2 * log(2) / (π * bw)^2
-    envelope(t) = exp(-(t - T / 2)^2 / (2σ²)) * (hann ? 0.5 * (1 - cos(2π * t / T)) : 1.0)
-    return _stockpulse(envelope, flip, T, raster, :gaussianpulse)
+    envelope(t) = exp(-(t - T / 2)^2 / (2σ²))
+    return _stockpulse(envelope, flip, T, raster, hann, :gaussianpulse)
 end
 function sincpulse(flip::Real, duration::Real;
                    tbw::Real = 4, hann::Bool = false, raster::Real = 20e-6)
     T = Float64(duration)
-    envelope(t) = sinc(tbw * (t - T / 2) / T) * (hann ? 0.5 * (1 - cos(2π * t / T)) : 1.0)
-    return _stockpulse(envelope, flip, T, raster, :sincpulse)
+    envelope(t) = sinc(tbw * (t - T / 2) / T)
+    return _stockpulse(envelope, flip, T, raster, hann, :sincpulse)
 end
 @doc (@doc gaussianpulse) sincpulse
 
-# The envelope sampled at the segments' midpoints and scaled so the net flip angle is `flip`:
-# each segment's flip its |amplitude|, its phase 0 or 180° by the amplitude's sign. Both stock
-# envelopes are symmetric about T/2, so the second half is the first's mirror image, exactly (its
-# own samples differ from it only by rounding): a symmetric pulse's mirror segments then share
-# their exponential in QMTMAMT (`_playedpulse`, blochmcconnell.jl)
-function _stockpulse(envelope, flip, T, raster, name)
-    T > 0 && raster > 0 ||
-        throw(ArgumentError("$name: duration and raster must be > 0 (s); got $T, $raster"))
+# The envelope, times a Hann window if `hann`, sampled at the segments' midpoints and scaled so the
+# net flip angle is `flip`: each segment's flip its |amplitude|, its phase 0 or 180° by the
+# amplitude's sign. Both stock envelopes are symmetric about T/2, so the second half is the
+# first's mirror image, exactly (its own samples differ from it only by rounding): a symmetric
+# pulse's mirror segments then share their exponential in QMTMAMT (`_playedpulse`,
+# blochmcconnell.jl)
+function _stockpulse(envelope, flip, T, raster, hann, name)
+    valid = T > 0 && raster > 0
+    valid || throw(ArgumentError("$name: duration and raster must be > 0 (s); got $T, $raster"))
+
     K = max(1, round(Int, T / raster))
     τ = T / K
-    a = [envelope((min(k, K + 1 - k) - 0.5) * τ) for k in 1:K]
+    window(t) = hann ? 0.5 * (1 - cos(2π * t / T)) : 1.0
+    shape(t) = envelope(t) * window(t)
+    a = [shape((min(k, K + 1 - k) - 0.5) * τ) for k in 1:K]
     net = sum(a)                     # > 0: a Gaussian's or a sinc's area over its window
     return RFPulse(abs.(a) .* (flip / net), [x < 0 ? 180.0 : 0.0 for x in a], T)
 end
@@ -275,9 +280,8 @@ end
 
 The fraction of the macromolecular pool's Mz left after `pulse` (an [`RFPulse`](@ref)), Mz/M0
 from Mz = M0 (1: untouched; 0: fully saturated): SIR's `Sm`, as [`inversionefficiency`](@ref)
-is its `Sf`.
-Saturated at the rate π·ω1²·g(Δ), so Sm = exp(−π·g(Δ)·B1²·∫ω1² dt), with g the pool's
-lineshape (`gaussian`, finite on resonance; [`lorentzian`](@ref); `superlorentzian` off
+is its `Sf`. Saturated at the rate π·ω1²·g(Δ), so Sm = exp(−π·g(Δ)·B1²·∫ω1² dt), with g the
+pool's lineshape (`gaussian`, finite on resonance; [`lorentzian`](@ref); `superlorentzian` off
 resonance only) for its T2, `T2m` (s), at the pulse's offset `Δ` (Hz) from the pool's resonance
 (a B0 map). `B1` scales the pulse's amplitude (a B1 map's relative value). Relaxation and
 exchange during the pulse are neglected. Dortch et al., Magn Reson Med 2018: the 1-ms block
@@ -307,8 +311,9 @@ inversionefficiency(composite; B1 = 0.9)                      # −0.999
 ```
 """
 function inversionefficiency(p::RFPulse; B1 = 1, Δ = 0)
-    T = float(promote_type(typeof(B1), typeof(Δ)))
+    T = float(promote_type(typeof(B1), typeof(Δ)))     # the result's type: a dual B1 or B0 passes
     M = SVector{3,T}(0, 0, 1)
+
     @inbounds for k in eachindex(p.flip)
         τ, φ = p.duration[k], deg2rad(p.phase[k])
         ω1 = B1 * deg2rad(p.flip[k]) / τ
@@ -436,12 +441,13 @@ struct _PowerSpectrum
     τ::Float64              # their duration (s)
 end
 function _PowerSpectrum(p::RFPulse)
-    τ, K = p.duration[1], length(p.flip)
+    τ, K = p.duration[1], length(p.flip)            # its segments all as long: `_checkpulse`
     T = K * τ
     a = deg2rad.(p.flip) .* cosd.(p.phase) ./ τ             # each segment's ω1 (rad/s), signed
     h = 1 / (16T)
     F = 100e3 + 16 / T
     f = collect(range(-F + h / 2, F - h / 2; step = h))
+
     # Σₖ ω1ₖ·e^(−2πif·tₖ) with tₖ = (k − ½)·τ: up to a phase, a polynomial in r = e^(−2πifτ), by
     # Horner's rule (one complex exponential a frequency, not one a segment)
     S = map(f) do fi
@@ -452,7 +458,8 @@ function _PowerSpectrum(p::RFPulse)
         end
         abs2(τ * sinc(fi * τ)) * abs2(acc)
     end
-    keep = (S .> 1e-14 * maximum(S)) .| (abs.(f) .<= 16 / T)
+
+    keep = (S .> 1e-14 * maximum(S)) .| (abs.(f) .<= 16 / T)  # where the pulse has power; ±16/T
     return _PowerSpectrum(f[keep], S[keep], h, T, a, τ)
 end
 
@@ -480,15 +487,24 @@ const _GL64_Z, _GL64_W = _gausslegendre01(64)                  # (src/numerics/q
 # Δ (Hz), the singularity subtracted (above); a pulse scaled by s saturates at s²·⟨W⟩
 function _grahamrate(sp::_PowerSpectrum, lineshape, T2, Δ)
     w = 1 / sp.T
-    φ(x) = exp(-x^2 / (2 * w^2))
+    φ(x) = exp(-x^2 / (2 * w^2))                            # the bump at the singularity
     S0, S1 = _spectrumandslope(sp, -Δ)                      # where Δ + f = 0
-    grid = sp.h * sum(i -> (x = Δ + sp.f[i]; (sp.S[i] - (S0 + S1 * x) * φ(x)) * lineshape(T2, x)),
-                      eachindex(sp.f))
+
+    # the grid's sum, with the bump times S's value and slope at the singularity subtracted
+    function subtracted(i)
+        x = Δ + sp.f[i]
+        return (sp.S[i] - (S0 + S1 * x) * φ(x)) * lineshape(T2, x)
+    end
+    grid = sp.h * sum(subtracted, eachindex(sp.f))
+
     # ∫φ·g = 2∫ from 0 to 8w (φ there e^−32), x = 8w·u³: g's log singularity at 0 becomes u²·ln u
     X = 8w
-    Iφ = 2 * sum(i -> _GL64_W[i] * φ(X * _GL64_Z[i]^3) * lineshape(T2, X * _GL64_Z[i]^3) *
-                      3X * _GL64_Z[i]^2,
-                 eachindex(_GL64_Z))
+    function bump(i)
+        u = _GL64_Z[i]
+        return _GL64_W[i] * φ(X * u^3) * lineshape(T2, X * u^3) * 3X * u^2
+    end
+    Iφ = 2 * sum(bump, eachindex(_GL64_Z))
+
     return π / sp.T * (grid + S0 * Iφ)
 end
 
@@ -502,9 +518,9 @@ struct _GrahamTable{L}
     lineshape::L
     c::Matrix{Float64}      # the coefficients, (17, 9): log T2 by row, Δ by column
 end
-const _GT_LOGT2 = (log(1e-6), log(50e-6))
-const _GT_DELTA = (-500.0, 500.0)
-const _GT_DEG = (16, 8)
+const _GT_LOGT2 = (log(1e-6), log(50e-6))      # its range in log T2: 1-50 µs
+const _GT_DELTA = (-500.0, 500.0)              # in Δ (Hz)
+const _GT_DEG = (16, 8)                        # its degrees in each
 function _GrahamTable(sp::_PowerSpectrum, lineshape)
     (nx, ny), (xlo, xhi), (ylo, yhi) = _GT_DEG, _GT_LOGT2, _GT_DELTA
     F = [_grahamrate(sp, lineshape, exp(_fromunit(a, xlo, xhi)), _fromunit(b, ylo, yhi))
@@ -513,8 +529,8 @@ function _GrahamTable(sp::_PowerSpectrum, lineshape)
 end
 function (g::_GrahamTable)(T2, Δ)
     x, y = _tounit(log(T2), _GT_LOGT2...), _tounit(Δ, _GT_DELTA...)
-    (abs(_plain(x)) <= 1 && abs(_plain(y)) <= 1) || return _grahamrate(g.sp, g.lineshape, T2, Δ)
+    intable = abs(_plain(x)) <= 1 && abs(_plain(y)) <= 1
     # the offset is B0's, a map in a fit (a plain number), so it goes innermost: only the outer
     # sum, 17 terms, in dual numbers (T2m fitted)
-    return _chebeval(g.c, (x, y))
+    return intable ? _chebeval(g.c, (x, y)) : _grahamrate(g.sp, g.lineshape, T2, Δ)
 end

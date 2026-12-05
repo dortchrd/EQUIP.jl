@@ -41,9 +41,11 @@ wait for CI before merging this into `main`). lineshapes.jl: `_slG`'s nested che
 condition; the quadrature's steps and two of its lines commented, `2_MAGIC_U` written
 `2 * _MAGIC_U`; values, table and speed unchanged. Then lineshapes.jl and rfpulses.jl merged
 into rf.jl, in four sections (lineshapes; RF pulses; saturation and inversion; numerics), the
-code moved unchanged (decisions.md, 2026-12-05). Next: rf.jl's parts from rfpulses.jl (the
-pulses, Sm and Sf, the power spectrum and Graham's rate) reviewed, then blochmcconnell, sir,
-spgr, mamt.
+code moved unchanged (decisions.md, 2026-12-05). rf.jl's parts from rfpulses.jl: the stock
+pulses' Hann window written once (`_stockpulse`, the envelopes pure shapes); Graham's rate's
+two long anonymous functions named (`subtracted`, `bump`); the stock pulses' and the table's
+checks as named conditions; steps marked and the unclear lines commented; pulses, Sm, Sf, the
+spectrum, the rate, the table and speed unchanged. Next: blochmcconnell, sir, spgr, mamt.
 
 The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
 of named operators); the density is around it. src/ has 15,659 lines (7,245 of code), 261
