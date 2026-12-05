@@ -234,7 +234,8 @@ r = fit(QMTSIREqualR1(; SIR_5POINT...), data; mask, kmf = Free())    # kmf estim
 end
 
 # one TD for every TI, as QMTSIR
-QMTSIREqualR1(TI, TD::Real, magnitude, pulse = nothing) = QMTSIREqualR1(TI, fill(TD, length(TI)), magnitude, pulse)
+QMTSIREqualR1(TI, TD::Real, magnitude, pulse = nothing) =
+    QMTSIREqualR1(TI, fill(TD, length(TI)), magnitude, pulse)
 
 # QMTSIR's parameters without R1m (= R1f) and the start values of TD (0), with the same roles.
 parameters(::Type{<:QMTSIREqualR1}) = (

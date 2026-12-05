@@ -152,7 +152,9 @@ end
 
 ### 5. Layout and types
 
-- Lines of at most 100 characters. A long signature or call: one keyword per line.
+- Lines of about 100 characters at most; go over when breaking a line would read worse (a
+  one-line method a few characters over, an export list, a table). A long signature or call:
+  one keyword per line.
 - **Blank lines mark a function's steps.** One blank line between steps (the inputs checked, the
   computation, the result), none right after the signature or before `end`; the lines of one
   step stay together (mtsat.jl's three closed forms). A function short enough to read at a

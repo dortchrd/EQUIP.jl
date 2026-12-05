@@ -11,6 +11,13 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-05
 
+**Lines of about 100 characters: a target, not a rule.** Nothing checks the limit (no test, no
+formatter: projects that keep a hard limit have JuliaFormatter enforce it), so a hard rule meant
+checking every line by hand, and src/ already had 344 lines over it (median 106), mostly in files
+not yet reviewed. The owner: "should the 100 char thing not be a hard and fast rule?" A line may
+go over when breaking it would read worse (CONTRIBUTING.md, "Layout and types"): QMTSIR's
+one-TD constructor stays on one line at 101; QMTSIREqualR1's, at 115, is split.
+
 **lineshapes.jl and rfpulses.jl are one file, rf.jl.** Both answered one question, what RF does
 to each pool, and each mixed its physics with its numerical machinery (the super-Lorentzian's
 quadrature and table; the power spectrum and Graham's rate table). The owner: "i wonder if
