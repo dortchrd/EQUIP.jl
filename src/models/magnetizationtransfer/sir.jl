@@ -328,8 +328,10 @@ derived(m::QMTSIREqualR1{<:AbstractVector,<:AbstractVector,RFPulse}, p) =       
 #
 # k, a, b and each exponential are computed once, before they are used: the compiler does not
 # merge repeated exponentials, so the same equation written out in one line is much slower.
-# `1 − E_d`, not `-expm1(-R1f·TD)`: the signal adds it to terms of order 1, so expm1's extra
-# precision when R1f·TD is small is lost there anyway, and it costs time with dual numbers.
+# `1 − E_d` as written, not `-expm1(-R1f·TD)`. Julia's `expm1(x)` computes e^x − 1 accurately
+# when x is tiny, where 1 − e^(−x) loses digits (1 minus a number very close to 1). Here that
+# does not matter: the signal then subtracts 1 from it (terms of order 1), so those digits are
+# lost in the sum anyway, and `expm1` is slower with the fit's dual numbers.
 function signal!(out, m::QMTSIREqualR1, p)
     (; TI, TD, magnitude) = m
     (; PSR, R1f, Sf, M0f, kmf) = p
