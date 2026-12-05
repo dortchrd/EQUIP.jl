@@ -22,8 +22,9 @@ packages using one name; the owner found the warning). IrrationalConstants was a
 by SpecialFunctions; it is now in Project.toml, `"0.2"` (0.2.0 tested). Both macros ask for γ
 correctly rounded, one bit above the old `2π * 42.577478518`: the signals change by at most
 2.3e-16, relative. The name is the owner's, "recognizable from the MRI literature", for
-`_GAMMA_H`; it breaks CONTRIBUTING.md's rule that internal names start with `_`. γ alone would
-be Base's Euler constant. The pulsed SPGR models and QMTMAMT still convert γ with `oftype`:
+`_GAMMA_H`; CONTRIBUTING.md's rule that internal names start with `_` now has the exception,
+physical constants keeping their names from the literature (the owner: "yes add the
+exception"). γ alone would be Base's Euler constant. The pulsed SPGR models and QMTMAMT still convert γ with `oftype`:
 plain `γH` when they are reviewed.
 
 **A model keeps its acquisition as given; only a fit, crlb or design converts it.** QMTCW's

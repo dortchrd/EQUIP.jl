@@ -182,7 +182,9 @@ end
   only if users call it in ordinary work: the models, `fit`, `simulate`, `crlb`, `design`, the
   readers and writers. A name users may need now and then (a tool for writing a model, a
   lineshape) is declared `public`: documented and supported, called as `EQUIP.name`. A name that
-  starts with `_` is internal, free to change, and neither.
+  starts with `_` is internal, free to change, and neither. The exception: a physical constant
+  keeps its name from the literature, so the equations read as in the papers (`γH`, the proton's
+  gyromagnetic ratio); internal all the same.
 - **Rely on Julia's type promotion**; no conversions (`Float64(x)`) unless a requirement makes
   one necessary. The one standing requirement: a fit computes in the precision asked for
   (Float32 or Float64), so the solver writes `T(...)` where a value enters it.
