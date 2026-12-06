@@ -604,10 +604,15 @@ function _grahamrate(sp::_PowerSpectrum, lineshape, T2, Δ)
     bump(x) = exp(-x^2 / (2 * w^2))                         # φ
     S0, S1 = _spectrumandslope(sp, -Δ)                      # S₀ and S₁, at the singularity
 
-    # the first integral: the grid's midpoint sum
+    # the first integral: the grid's midpoint sum. At the singularity itself, x = 0 (an offset Δ
+    # on the grid, ±(k + ½)·h: a B0 of 531.25 Hz with a 1-ms pulse), the integrand's limit is 0,
+    # as x²·ln|x|, but the expression is (S's rounding)·∞: so 0 there, its derivatives too
     function subtractedintegrand(i)
         x = Δ + sp.f[i]
-        return (sp.S[i] - (S0 + S1 * x) * bump(x)) * lineshape(T2, x)
+        difference = sp.S[i] - (S0 + S1 * x) * bump(x)
+        integrand = difference * lineshape(T2, x)
+        atsingularity = _plain(x) == 0
+        return atsingularity ? zero(integrand) : integrand
     end
     gridintegral = sp.h * sum(subtractedintegrand, eachindex(sp.f))
 

@@ -69,6 +69,30 @@ rebuild. CI runs on every push, on Julia 1.11 and the latest release.
 - **Names:** the *parameters* are the quantities in the signal equation (T1, PSR, M0, B1), fitted
   or fixed; the *acquisition* is the protocol (TI, TE, flip angles), never "parameters". Values
   by name are named tuples, `(B1 = 0.05,)`.
+- **Code that reads as its mathematics**, throughout EQUIP (the owner, 2026-12-06: "This is the
+  level of readability I'd like throughout EQUIP"; the example is rf.jl's section 4, the
+  super-Lorentzian's G and Graham's rate). A reader goes through a function once, in order, and
+  follows the algorithm without deciphering Julia or going back to the header:
+  - A complicated expression is broken into intermediate quantities named for what they are
+    (`scut`, `wspan`, `scaledgaussian`, `dxdu`, `gridintegral`); a symbol stays where it is the
+    equation's (ω1, T2, Δ, S₀).
+  - Integration limits, transformed coordinates and integrands have names: what is integrated,
+    over what, in which variable.
+  - Conventional multiline functions, explicit loops and assignments, and broadcasting where it
+    reads as the mathematics; not a dense comprehension, a splat or a chain of ternaries where a
+    few lines would say more.
+  - A comment comes immediately before the step it explains: a numerical transformation (a
+    change of variable, a scaling, a cut-off, a subtraction) is explained where it is done. The
+    header keeps the equations and an outline.
+  - More lines are fine when they make the mathematics easier to follow; conciseness alone is
+    not a goal. No new helper or abstraction only for readability (section 2).
+  - Results and speed stay the same. Bit for bit where it can be: keep the order of
+    floating-point operations (`w * a / b`, not `w * (a / b)`) where a table or a derivative
+    would magnify the last bit; otherwise to rounding, with the size stated. Speed is measured
+    with the old and the new code in one process, timed in turn (separate runs in a cloud
+    container vary by about 25%).
+  - Measurements (accuracies against references, timings) live in the bench files and the
+    tests; a comment may give an approximation's accuracy in a few words.
 
 ### 2. Helper functions: physics and plumbing are different
 

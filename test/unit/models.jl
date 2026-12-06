@@ -487,6 +487,17 @@ end
     @test gt(60e-6, 0.0) == EQUIP._grahamrate(gt.sp, superlorentzian, 60e-6, 0.0)
     @test gt(12e-6, 700.0) == EQUIP._grahamrate(gt.sp, superlorentzian, 12e-6, 700.0)
     @test ForwardDiff.derivative(t -> gt(t, -30.0), 12e-6) ≈ ForwardDiff.derivative(t -> EQUIP._grahamrate(gt.sp, superlorentzian, t, -30.0), 12e-6) rtol = 1e-5
+    # an offset on the spectrum's grid, ±(k + ½)·h (h = 62.5 Hz for this 1-ms pulse), puts the
+    # super-Lorentzian's singularity on a grid point: the integrand's limit there, 0, not rounding
+    # times ∞ (the rate was −Inf, its derivative NaN); the rate as 1e-9 Hz away, its derivatives
+    # finite; outside the table's ±500 Hz, a model's signal at such a B0
+    for Δ in (-531.25, 31.25)
+        @test -Δ in gt.sp.f
+        rate(d) = EQUIP._grahamrate(gt.sp, superlorentzian, 12e-6, d)
+        @test rate(Δ) ≈ rate(Δ + 1e-9) rtol = 1e-12
+        @test isfinite(ForwardDiff.derivative(rate, Δ))
+        @test isfinite(ForwardDiff.derivative(t -> EQUIP._grahamrate(gt.sp, superlorentzian, t, Δ), 12e-6))
+    end
     # a pulse's map from a spoiled state (blochmcconnell.jl) by its two numerical methods, the segments'
     # exponentials and the ODE solver: a 12-ms block MT pulse at 6 µT, 5 kHz (one segment, so the
     # solver interpolates nothing); the 4×3 maps agree to the solver's tolerance
@@ -531,6 +542,12 @@ end
     W = mx.graham(θ.T2m, -θ.B0)                                            # the model's rate (its table)
     @test signal(mx, θ) ≈ mamt_rk4(mx, θ; excitation = ex, Wexc = W) rtol = 1e-8
     @test signal(mo, θ) ≈ signal(mx, θ) rtol = 1e-9
+    # a B0 on the excitation's spectral grid (200 µs: h = 312.5 Hz) and outside Graham's table, so
+    # the rate is the sum, with the singularity on a grid point (rf.jl, `_grahamrate`): the signal
+    # as the mean of B0 ± 1e-9 Hz (8e-14 measured; NaN before)
+    @test 781.25 in mx.graham.sp.f
+    atB0(B0) = signal(mx, merge(θ, (B0 = B0,)))
+    @test atB0(781.25) ≈ (atB0(781.25 - 1e-9) + atB0(781.25 + 1e-9)) / 2 rtol = 1e-12
     # the default sinc: the segments merge its 5-µs samples to 20 µs (their mean), the ODE
     # interpolates between the samples (1.75e-6 apart measured at 10°, 7.6e-6 at 30°; unmerged,
     # 9.9e-8; the ODE's own error at its default tolerance, 1e-10, about 2e-9)

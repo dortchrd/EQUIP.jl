@@ -11,6 +11,14 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-06
 
+**Code that reads as its mathematics, throughout EQUIP.** After rf.jl's section 4 (the
+super-Lorentzian's G, Graham's rate) was rewritten with named intermediate quantities, explicit
+loops and each step's comment before its code, the owner: "This is the level of readability I'd
+like throughout EQUIP … More lines of code are fine if they make the underlying mathematics
+easier to understand. Avoid optimizing for conciseness alone", with performance the same. The
+rule, and how results and speed are checked, is CONTRIBUTING.md's "Code that reads as its
+mathematics"; the plan, file by file within the review, is in docs/status.md.
+
 **The free pool turns clockwise; the 7 T composite pulse is a stock pulse.** EQUIP rotated the
 free pool counterclockwise about Ω = (ω1·cos φ, ω1·sin φ, 2πΔ), in `inversionefficiency` and in
 the Bloch–McConnell equations; the Bloch equation dM/dt = γ·M × B turns protons clockwise, with

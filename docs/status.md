@@ -61,7 +61,20 @@ added, `composite7tpulse` (decisions.md, 2026-12-06; no other result changed). T
 section 4, the super-Lorentzian's G and Graham's rate, rewritten for reading in order (the
 owner's request: named intermediate quantities, each step's comment before its code, the
 measurements moved to bench/magnetizationtransfer/mamt_excitation.jl and the tests; no new
-helpers); results bit for bit but Graham's rate (within 6e-16), speed the same. Next:
+helpers); results bit for bit but Graham's rate (within 6e-16), speed the same. Found then
+and fixed: with the super-Lorentzian's singularity exactly on a grid frequency, ±(k + ½)/(16·T)
+(B0 = 531.25 Hz with a 1-ms excitation, outside Graham's table), the rate was −Inf and QMTMAMT's
+signal NaN; the integrand's limit, 0, now (tested).
+
+The owner (2026-12-06) wants that readability throughout EQUIP: CONTRIBUTING.md, "Code that
+reads as its mathematics". The plan: file by file, folded into the review, each with its
+results checked bit for bit (or to rounding, stated) and its speed measured old against new in
+one process, one commit per file for the owner to read: the MT files first, in the review order
+(blochmcconnell, with its five points; sir, spgr, mamt; then rf.jl's sections 1-3, mtr, mtsat,
+cw); then the numerics (numerics/tables.jl, models/rician.jl), diffusion (dispersion.jl's
+Watson series first, then noddi, dki, dti, smt), relaxometry, the fit (levmar, loglinear,
+rician, statistics), the errors (crlb, derivatives, montecarlo, sweep), design (search, design),
+and last the plumbing (interface, setup, io), where there is less mathematics. Next:
 blochmcconnell (its five points, proposed), sir, spgr, mamt. From here the owner makes small,
 cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
 (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only
