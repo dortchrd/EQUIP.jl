@@ -55,11 +55,11 @@ type-stable for Float32 inputs (a test for the first); `_slGscaled`'s `x / 1.0` 
 review done. Then (2026-12-06) the constants moved beside their first use (`_PIVOT_MIN`,
 `_B0THRESHOLD`, dispersion.jl's 16-node rule) and `_checkpulse` to spgr.jl, its only caller; the
 free pool's rotation made clockwise, as the Bloch equation turns protons and as the group's
-RotationMf.m does (its design script, played last-first, gives Sf mirrored in B0), and the 7 T
-composite pulse added, `composite7tpulse` (decisions.md,
-2026-12-06; no other result changed). Next: blochmcconnell (its five points, proposed), sir,
-spgr, mamt. From here the
-owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
+RotationMf.m does (its design script played the pulse last-first, the scanner in order: the
+paper's design maps of Sf were mirrored in B0; Sm is not affected), and the 7 T composite pulse
+added, `composite7tpulse` (decisions.md, 2026-12-06; no other result changed). Next:
+blochmcconnell (its five points, proposed), sir, spgr, mamt. From here the owner makes small,
+cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
 (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only
 comments and layout, the 100-character lines, and the tests where code changed.
 
@@ -317,13 +317,6 @@ protocols (examples/mtr_design.jl, examples/mtsat_design.jl).
    and R1, ihMTsat: design.md item 5); spoiling as played (design.md item 6, "not immediate").
 
 **Open, the owner's to decide:**
-- For pulses with phases other than 0 or 180° off resonance (`composite7tpulse`): whether the
-  scanner plays the 64 segments in the order listed, with EQUIP's signs of RF phase and B0. The
-  group's design script played them last-first (`R = R*Re`), so its Sf(Δ) is EQUIP's Sf(−Δ);
-  each of the three, reversed, mirrors Sf in B0 (decisions.md, 2026-12-06). It matters only
-  where Sf is computed rather than fitted (0.016 at B1 = 0.5 and ±200 Hz; up to 0.14 over B1
-  0.3-1 and ±300 Hz). The owner can track it down in the scanner's pulse file if needed; until
-  then the list is played as written.
 - Which lineshape holds on resonance: with the super-Lorentzian, generalized Bloch gives SIR's
   1-ms block Sm ≈ 0.46 against the Gaussian rate's 0.83, and SIR cannot separate Sm from a fast
   R1m; a measurement to decide it (design.md item 6, "QMTMAMT fast enough to fit", 11).

@@ -30,12 +30,15 @@ result, and EQUIP's with the segments reversed (within 3e-15 over its grid, B1 0
 ±300 Hz; both tested, test/unit/models.jl). So if the scanner plays the list in order, with
 EQUIP's signs of RF phase and B0, EQUIP's Sf holds and the paper's design maps were mirrored in
 B0; if any one of the three is the other way (the order, the phase's sign, the B0 map's sign),
-the maps held and EQUIP's Sf is mirrored (two the other way cancel). Physics cannot say which;
-the scanner's pulse file and its B0 map's sign can (docs/status.md). The size: 5.5 ms, B1 = 0.5,
-Sf −0.853 at +200 Hz and −0.869 at −200 Hz (up to 0.14 apart over B1 0.3–1 and ±300 Hz); none
-on resonance, none in Sm. It reaches a fit only where Sf is computed rather than fitted: QMTSIR
-fits Sf. Scanner pulses that are proprietary stay out of EQUIP: a function from a waveform's
-samples to an `RFPulse` when one is needed, the shapes kept by their users (docs/status.md).
+the maps held and EQUIP's Sf is mirrored (two the other way cancel). The owner: "ours was
+mirrored then … scanner plays them in order"; so EQUIP's Sf stands and the paper's design maps
+were mirrored in B0. The size: 5.5 ms, B1 = 0.5, Sf −0.853 at +200 Hz and −0.869 at −200 Hz (up
+to 0.14 apart over B1 0.3–1 and ±300 Hz); none on resonance, and none in Sm, a product of each
+segment's exp(−R_RF·τ), with R_RF even in Δ. The scanner's signs of RF phase and B0 are left
+unchecked; the owner: "shouldnt matter for Sm. And that is what we care about". Sf reaches a fit
+only where it is computed rather than fitted: QMTSIR fits Sf. Scanner pulses that are
+proprietary stay out of EQUIP: a function from a waveform's samples to an `RFPulse` when one is
+needed, the shapes kept by their users (docs/status.md).
 
 ## 2026-12-05
 
