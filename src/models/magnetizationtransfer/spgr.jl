@@ -151,6 +151,18 @@ function _pulsedspgr(M; offset, ts, TR, FA, B1e = nothing, tm = nothing, mtpulse
     return (Float64.(collect(offset)), b, t, tsv, TRv, per(FA, :FA), lineshape)
 end
 
+# A pulse played as its samples (QMTMAMT's pulses, QMTSledPike's MT pulse and excitation): an
+# RFPulse of equal segments with real amplitudes (phases 0 or 180°), as `_playedpulse`
+# (blochmcconnell.jl) and `_PowerSpectrum` (rf.jl) assume
+function _checkpulse(p, what, name)
+    p isa RFPulse || throw(ArgumentError("$name: the $what is an RFPulse, got $(typeof(p))"))
+    all(≈(p.duration[1]), p.duration) ||
+        throw(ArgumentError("$name: the $what's segments must be of equal duration"))
+    all(φ -> isapprox(mod(φ, 180), 0; atol = 1e-9), p.phase) ||
+        throw(ArgumentError("$name: the $what's phases must be 0 or 180° (a real amplitude)"))
+    return nothing
+end
+
 # The acquisition of a model that plays its pulses (QMTMAMT, QMTSledPike): `_pulsedspgr`'s fields;
 # the MT pulse's shape (the pulse given, or for B1e and tm a block: one segment, scaled to B1e, its
 # flip angle here only setting the shape; held as an RFPulse, one for every image, as QMTSIR holds

@@ -232,21 +232,10 @@ function _stockpulse(envelope, flip, T, raster, hann, name)
 end
 
 # Whether a pulse is symmetric in time, its samples the same backwards (its segments' durations
-# equal: `_checkpulse`, below): its mirror segments then share their exponential when it is played
+# equal: `_checkpulse`, spgr.jl): its mirror segments then share their exponential when it is played
 # (`_playedpulse`, blochmcconnell.jl), half the work
 _symmetricpulse(p::RFPulse) =
     all(k -> p.flip[k] == p.flip[end+1-k] && p.phase[k] == p.phase[end+1-k], 1:length(p.flip)÷2)
-
-# A pulse played as its samples (QMTMAMT's pulses, QMTSledPike's MT pulse and excitation): an
-# RFPulse of equal segments with real amplitudes (phases 0 or 180°)
-function _checkpulse(p, what, name)
-    p isa RFPulse || throw(ArgumentError("$name: the $what is an RFPulse, got $(typeof(p))"))
-    all(≈(p.duration[1]), p.duration) ||
-        throw(ArgumentError("$name: the $what's segments must be of equal duration"))
-    all(φ -> isapprox(mod(φ, 180), 0; atol = 1e-9), p.phase) ||
-        throw(ArgumentError("$name: the $what's phases must be 0 or 180° (a real amplitude)"))
-    return nothing
-end
 
 # --- 3. Saturation and inversion -----------------------------------------------------------------
 # What a pulse does to each pool of a two-pool (qMT) system:
@@ -464,7 +453,7 @@ struct _PowerSpectrum
 end
 
 function _PowerSpectrum(p::RFPulse)
-    τ, K = p.duration[1], length(p.flip)                    # its segments all as long: `_checkpulse`
+    τ, K = p.duration[1], length(p.flip)                    # equal segments: `_checkpulse`, spgr.jl
     T = K * τ
     a = deg2rad.(p.flip) .* cosd.(p.phase) ./ τ             # each segment's ω1 (rad/s), signed
     h = 1 / (16T)
