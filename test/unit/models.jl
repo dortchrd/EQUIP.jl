@@ -531,6 +531,16 @@ end
     end
     dexp(e) = ForwardDiff.derivative(x -> e(EQUIP._blochmcconnell(1500.0, 0.0, 2π * 5e3, x, r) * 25e-6), 50.0)
     @test dexp(H -> toH(EQUIP._expaffine(H[SOneTo(4), SOneTo(4)], H[SOneTo(4), 5]))) ≈ dexp(exp) rtol = 1e-12
+    # a generator that is not finite (an MT pulse exactly on resonance) gives NaN, not an error, in
+    # the generator's own type: a Float32 stays a Float32, a dual a dual
+    Hinf = EQUIP._blochmcconnell(1500.0, 0.0, 0.0, Inf, r)             # W = π·ω1²·g(0), infinite
+    Ainf, binf = Hinf[SOneTo(4), SOneTo(4)], Hinf[SOneTo(4), 5]
+    for T in (Float64, Float32)
+        Ginf = @inferred EQUIP._expaffine(T.(Ainf), T.(binf))
+        @test Ginf isa EQUIP._Affine{4,T} && all(isnan, Ginf.E) && all(isnan, Ginf.c)
+    end
+    Gdual = EQUIP._expaffine(ForwardDiff.Dual.(Ainf, 1.0), binf)
+    @test eltype(Gdual.c) <: ForwardDiff.Dual && all(isnan, ForwardDiff.value.(Gdual.c))
     # the model by either method against RK4 (test/setup.jl: its own integrator, the excitation
     # held segment by segment at the rate QMTMAMT uses), a block excitation (200 µs) and a block MT
     # pulse, near resonance, B1 and B0 away from nominal, the MT pulse off in image 4 (2.2e-10 and

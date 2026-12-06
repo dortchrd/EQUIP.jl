@@ -64,7 +64,18 @@ measurements moved to bench/magnetizationtransfer/mamt_excitation.jl and the tes
 helpers); results bit for bit but Graham's rate (within 6e-16), speed the same. Found then
 and fixed: with the super-Lorentzian's singularity exactly on a grid frequency, ±(k + ½)/(16·T)
 (B0 = 531.25 Hz with a 1-ms excitation, outside Graham's table), the rate was −Inf and QMTMAMT's
-signal NaN; the integrand's limit, 0, now (tested).
+signal NaN; the integrand's limit, 0, now (tested). Then blochmcconnell.jl the same way, with
+the five points proposed for it: the tools in subsections 2a-2c, each Padé degree's polynomials
+written out before its code, the operators written as the header's equations, the measurements
+left to architecture.md and the bench files. Two type fixes with it: the ODE path's sample
+times a vector for any K (a range, or an empty vector for one sample, before: the owner agreed),
+and `_expaffine`'s NaN, for a generator that is not finite, in the generator's type (a Float64
+in a Float32 fit before, so Float32's `_expaffine` inferred a union; tested). The compiled code
+the same in Float64 and with dual numbers, and their results bit for bit (every function, the
+MT signals, Jacobians, Hessians and fits; the ODE path too); speed the same. In Float32 the
+played pulse's map is compiled as Float64's now, the compiler fusing other multiply-adds: within
+3e-7 (a few of Float32's last digits), QMTSledPike's Float32 fits within 4.4e-6, QMTMAMT's
+unchanged; a 200-segment map 13% faster in Float32.
 
 The owner (2026-12-06) wants that readability throughout EQUIP: CONTRIBUTING.md, "Code that
 reads as its mathematics". The plan: file by file, folded into the review, each with its
@@ -74,8 +85,8 @@ one process, one commit per file for the owner to read: the MT files first, in t
 cw); then the numerics (numerics/tables.jl, models/rician.jl), diffusion (dispersion.jl's
 Watson series first, then noddi, dki, dti, smt), relaxometry, the fit (levmar, loglinear,
 rician, statistics), the errors (crlb, derivatives, montecarlo, sweep), design (search, design),
-and last the plumbing (interface, setup, io), where there is less mathematics. Next:
-blochmcconnell (its five points, proposed), sir, spgr, mamt. From here the owner makes small,
+and last the plumbing (interface, setup, io), where there is less mathematics. Next: sir, spgr,
+mamt (blochmcconnell done, 2026-12-06). From here the owner makes small,
 cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
 (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only
 comments and layout, the 100-character lines, and the tests where code changed.
