@@ -81,11 +81,11 @@ The owner (2026-12-06) wants that readability throughout EQUIP: CONTRIBUTING.md,
 reads as its mathematics". The plan: file by file, folded into the review, each with its
 results checked bit for bit (or to rounding, stated) and its speed measured old against new in
 one process, one commit per file for the owner to read: the MT files first, in the review order
-(blochmcconnell, with its five points; sir, spgr, mamt; then rf.jl's sections 1-3, mtr, mtsat,
-cw); then the numerics (numerics/tables.jl, models/rician.jl), diffusion (dispersion.jl's
-Watson series first, then noddi, dki, dti, smt), relaxometry, the fit (levmar, loglinear,
-rician, statistics), the errors (crlb, derivatives, montecarlo, sweep), design (search, design),
-and last the plumbing (interface, setup, io), where there is less mathematics. Next: sir, spgr,
+(blochmcconnell, with its five points; spgr, mamt; then rf.jl's sections 1-3, mtr, mtsat, cw;
+sir.jl, the worked example, already reads so: the owner agreed, 2026-12-06); then the
+numerics (numerics/tables.jl, models/rician.jl), diffusion (dispersion.jl's Watson series first,
+then noddi, dki, dti, smt), relaxometry, the fit (levmar, loglinear, rician, statistics), the errors (crlb, derivatives, montecarlo, sweep), design (search, design),
+and last the plumbing (interface, setup, io), where there is less mathematics. Next: spgr, then
 mamt (blochmcconnell done, 2026-12-06). From here the owner makes small,
 cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
 (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only
