@@ -215,10 +215,13 @@ end
     @test @inferred(inversionefficiency(cmp; B1 = 0.9f0)) isa Float64
     # the 7 T composite inversion pulse (Dortch et al., NeuroImage 2013): 64 equal segments, 5.5 ms
     # by default, as calcSm_compPulse.m lists them; Sf against the group's RotationMf.m (Shen &
-    # Saunders' rotation matrix, J Magn Reson 96:381, turned clockwise) on and off resonance, and
-    # not even in Δ, so the sense of rotation shows; Sm as calcSm_compPulse.m computes it; at
-    # B1 = 0.5 (7 T's, over most of the brain), where a block leaves Mz at 0, a near-perfect
-    # inversion, and Sm 0.760 at the paper's T2m; not a pulse QMTMAMT plays
+    # Saunders' rotation matrix, J Magn Reson 96:381, turned clockwise) applied in time order, on
+    # and off resonance, and not even in Δ, so the sense of rotation shows; the group's design
+    # script, which multiplied R = R·R_k and so played the last segment first, gives EQUIP's Sf at
+    # −Δ, the same as the segments reversed (docs/decisions.md, 2026-12-06); Sm as
+    # calcSm_compPulse.m computes it; at B1 = 0.5 (7 T's, over most of the brain), where a block
+    # leaves Mz at 0, a near-perfect inversion, and Sm 0.760 at the paper's T2m; not a pulse
+    # QMTMAMT plays
     c7 = composite7tpulse()
     @test length(c7.flip) == 64 && sum(c7.duration) ≈ 5.5e-3 && all(==(5.5e-3 / 64), c7.duration)
     @test (c7.flip[1], c7.phase[1], c7.flip[64], c7.phase[64]) == (13.402, -164.4, 14.8433, 175.883)
@@ -231,17 +234,34 @@ end
                 Sa*St+S2b*Ca^2*S2ts           Cb^2*Ct+Sb^2*(Ca^2+Sa^2*Ct)  -Cb*Ca*St+Sb*S2a*S2ts
                -Sb*Ca*St+Cb*S2a*S2ts          Cb*Ca*St+Sb*S2a*S2ts          Sa^2+Ca^2*Ct]
     end
-    function sfmatlab(p; B1, Δ)
+    function segmentrotation(p, k; B1, Δ)  # segment k's matrix, as the design script builds it
+        ω1, τ = B1 * deg2rad(p.flip[k]) / p.duration[k], p.duration[k]
+        return rotationmf(atan(2π * Δ, ω1), deg2rad(p.phase[k]), hypot(ω1, 2π * Δ) * τ)
+    end
+    function sfmatlab(p; B1, Δ)            # in time order: M = R_k·M
         M = [0.0, 0.0, 1.0]
         for k in eachindex(p.flip)
-            ω1, τ = B1 * deg2rad(p.flip[k]) / p.duration[k], p.duration[k]
-            M = rotationmf(atan(2π * Δ, ω1), deg2rad(p.phase[k]), hypot(ω1, 2π * Δ) * τ) * M
+            M = segmentrotation(p, k; B1, Δ) * M
         end
         return M[3]
     end
+    function sfscript(p; B1, Δ)            # as the design script: R = R·R_k, then R(3,3)
+        R = [1.0 0 0; 0 1 0; 0 0 1]
+        for k in eachindex(p.flip)
+            R = R * segmentrotation(p, k; B1, Δ)
+        end
+        return R[3, 3]
+    end
+    grid7t = [(B1, Δ) for B1 in (0.4, 0.6, 0.8, 1.0, 1.2)
+                      for Δ in (-300.0, -100.0, 0.0, 100.0, 300.0)]
     @test maximum(abs(inversionefficiency(c7; B1, Δ) - sfmatlab(c7; B1, Δ))
-                  for B1 in (0.6, 0.8, 1.0, 1.2) for Δ in (-300.0, -100.0, 0.0, 100.0, 300.0)) < 1e-12
+                  for (B1, Δ) in grid7t) < 1e-12
     @test abs(inversionefficiency(c7; Δ = 300.0) - inversionefficiency(c7; Δ = -300.0)) > 0.03
+    c7reversed = RFPulse(reverse(c7.flip), reverse(c7.phase), 5.5e-3)
+    @test maximum(abs(sfscript(c7; B1, Δ) - inversionefficiency(c7; B1, Δ = -Δ))
+                  for (B1, Δ) in grid7t) < 1e-12
+    @test maximum(abs(sfscript(c7; B1, Δ) - inversionefficiency(c7reversed; B1, Δ))
+                  for (B1, Δ) in grid7t) < 1e-12
     tp = 5.5e-3 / 64
     w1 = deg2rad.(c7.flip) / tp
     @test saturationefficiency(c7, 10e-6) ≈

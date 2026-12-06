@@ -13,24 +13,29 @@ the bench/ script that made it, and the entry points there.
 
 **The free pool turns clockwise; the 7 T composite pulse is a stock pulse.** EQUIP rotated the
 free pool counterclockwise about Ω = (ω1·cos φ, ω1·sin φ, 2πΔ), in `inversionefficiency` and in
-the Bloch–McConnell equations, while the group's MATLAB (RotationMf.m, Shen & Saunders' matrix)
-turns it clockwise, as the Bloch equation dM/dt = γ·M × B does for protons with Δ the pool's
-resonance above the RF's frequency (a B0 map's sign). The two agree on resonance and for every
-pulse of real amplitude (Mz and |Mxy| the same at ±Δ), so no result of EQUIP's changed (176 MT
-results within 1e-13, before and after); for a pulse of complex amplitude off resonance, EQUIP's
-Sf(Δ) was RotationMf's Sf(−Δ). The 7 T composite inversion pulse (Dortch et al., NeuroImage
-2013;64:640-649), designed with the group's code, is such a pulse: at 5.5 ms, Sf −0.852 at
-−300 Hz and −0.809 at +300 Hz. The owner chose the clockwise sense ("switch now") and to include
-the pulse ("its published"): `composite7tpulse(duration = 5.5e-3)`, its 64 flip angles and phases
-as calcSm_compPulse.m lists them, tested against RotationMf on and off resonance (test/unit/
-models.jl). Scanner pulses that are proprietary stay out of EQUIP: a function from a waveform's
-samples to an `RFPulse` when one is needed, the shapes kept by their users (docs/status.md). The
-group had not computed the pulse's Sf off resonance; the owner: "implement what is correct based
-on the physics". So: clockwise, Δ the pool's resonance above the RF's frequency, and phase φ
-meaning B1 along (cos φ, sin φ) in the frame turning with the spins. A scanner's RF phase or B0
-map may follow the opposite sign; either swaps Sf(Δ) and Sf(−Δ) for this pulse (5.5 ms, B1 = 0.5:
-−0.853 at +200 Hz, −0.869 at −200 Hz). That reaches a fit only where Sf is computed rather than
-fitted: QMTSIR fits Sf, and Sm is the same at ±Δ.
+the Bloch–McConnell equations; the Bloch equation dM/dt = γ·M × B turns protons clockwise, with
+Δ the pool's resonance above the RF's frequency (a B0 map's sign). The two senses agree on
+resonance and for every pulse of real amplitude (Mz and |Mxy| the same at ±Δ), so no result of
+EQUIP's changed (176 MT results within 1e-13, before and after); for a pulse of complex
+amplitude off resonance, the old Sf(Δ) is the new Sf(−Δ). The 7 T composite inversion pulse
+(Dortch et al., NeuroImage 2013;64:640-649) is such a pulse. The owner chose the clockwise sense
+("switch now"), to include the pulse ("its published") and, the group not having computed its Sf
+off resonance with care, to "implement what is correct based on the physics":
+`composite7tpulse(duration = 5.5e-3)`, its 64 flip angles and phases as calcSm_compPulse.m lists
+them, played in that order, phase φ meaning B1 along (cos φ, sin φ) in the frame turning with
+the spins. The group's matrix (RotationMf.m, Shen & Saunders') is the same clockwise rotation,
+and applied in time order it gives EQUIP's Sf. The group's design script multiplied `R = R*Re`,
+which plays the last segment first: its Sf(Δ) is EQUIP's Sf(−Δ), the old counterclockwise
+result, and EQUIP's with the segments reversed (within 3e-15 over its grid, B1 0.3–1 and
+±300 Hz; both tested, test/unit/models.jl). So if the scanner plays the list in order, with
+EQUIP's signs of RF phase and B0, EQUIP's Sf holds and the paper's design maps were mirrored in
+B0; if any one of the three is the other way (the order, the phase's sign, the B0 map's sign),
+the maps held and EQUIP's Sf is mirrored (two the other way cancel). Physics cannot say which;
+the scanner's pulse file and its B0 map's sign can (docs/status.md). The size: 5.5 ms, B1 = 0.5,
+Sf −0.853 at +200 Hz and −0.869 at −200 Hz (up to 0.14 apart over B1 0.3–1 and ±300 Hz); none
+on resonance, none in Sm. It reaches a fit only where Sf is computed rather than fitted: QMTSIR
+fits Sf. Scanner pulses that are proprietary stay out of EQUIP: a function from a waveform's
+samples to an `RFPulse` when one is needed, the shapes kept by their users (docs/status.md).
 
 ## 2026-12-05
 
