@@ -52,24 +52,15 @@ and [`QMTRamani`](@ref), approximate it and take its parameters.
 m = QMTCW(offset = [1e3, 2e3, 4e3, 8e3, 16e3, 0], B1cw = [fill(2.0, 5); 0])
 ```
 """
-struct QMTCW{A<:AbstractVector,B<:AbstractVector,L} <: MRIModel
-    offset::A           # the irradiation's offset from water (Hz)
-    B1cw::B             # its amplitude (µT); 0: none
-    lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
+@kwdef struct QMTCW{A<:AbstractVector,B<:AbstractVector,L} <: MRIModel
+    offset::A                           # the irradiation's offset from water (Hz)
+    B1cw::B                             # its amplitude (µT); 0: none
+    lineshape::L = superlorentzian      # the macromolecular pool's lineshape, (T2, Δ) -> g
 end
 
-# The keyword constructor, the one users call: B1cw made one value per image, then checked
-function QMTCW(; offset, B1cw, lineshape = superlorentzian)
-    n = length(offset)
-    b = B1cw isa Real ? fill(B1cw, n) : B1cw          # one number: the same for every image
-
-    # the checks: one amplitude per offset, and none negative
-    length(b) == n ||
-        throw(DimensionMismatch("QMTCW: B1cw has $(length(b)) values for $n offsets " *
-                                "(one number, or one per image)"))
-    all(>=(0), b) || throw(ArgumentError("QMTCW: B1cw ≥ 0 (µT); got $(b)"))
-    return QMTCW(offset, b, lineshape)
-end
+# One amplitude for every offset. `@kwdef`'s keyword constructor passes the fields on to the
+# positional constructor; when B1cw is a single number, Julia picks this method (as T1MFA's TR)
+QMTCW(offset, B1cw::Real, lineshape) = QMTCW(offset, fill(B1cw, length(offset)), lineshape)
 
 # The parameters of the two-pool model under saturation, which the pulsed models take as theirs
 # (spgr.jl: `parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`, and Ramani's).

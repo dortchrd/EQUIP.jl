@@ -11,6 +11,20 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-06
 
+**`@kwdef` for a model's keyword constructor wherever the keywords are its fields.** The owner:
+"I'd prefer to use @kwdef wherever the keyword arguments correspond directly to the stored
+fields and no additional construction logic is needed. Custom keyword constructors make sense
+for the pulsed MT models given the alternative acquisition inputs, validation, and
+precomputation"; the goal, consistency with EQUIP's convention (builtin.jl's pattern: `@kwdef`
+and a method that repeats one number for every image). QMTCW was the one model left with a
+constructor of its own and no reason for it: written with Ramani's model (2026-11-27) in the
+pulsed models' style, it once converted its acquisition to Float64, which the decision of
+2026-12-05 removed; what remained repeated `nobs`'s length check and refused a negative B1cw,
+whose signal is |B1cw|'s (saturation goes as ω1²). Now `@kwdef`: the same fields and signals
+(vectors, one number, integers, ranges, a Float32 model); a length mismatch reported by `nobs`
+at the first signal or fit, a negative B1cw no longer refused. The rule: CONTRIBUTING.md, "And
+EQUIP".
+
 **Code that reads as its mathematics, throughout EQUIP.** After rf.jl's section 4 (the
 super-Lorentzian's G, Graham's rate) was rewritten with named intermediate quantities, explicit
 loops and each step's comment before its code, the owner: "This is the level of readability I'd

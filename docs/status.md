@@ -465,10 +465,8 @@ design.md item 6).
 
 ## The owner's own
 
-- Open (2026-12-06), to discuss: the model constructors' consistency (the owner prefers
-  `@kwdef` wherever the keywords are the stored fields and nothing else is built; QMTCW the
-  candidate, proposed in the session), and the MT files' organization (QMTMAMT is an SPGR model
-  too, in its own file).
+- Open (2026-12-06), to discuss: the MT files' organization (QMTMAMT is an SPGR model too, in
+  its own file). (The constructors: QMTCW to `@kwdef`, done; decisions.md.)
 - Open (2026-11-13): Dortch et al. 2018, Fig. 1: did it show the 5-point SIR (kmf fitted), and
   at which SNR? At 10,000 copies crlb predicts the 4-point at SNR 200 within Monte Carlo error,
   but not the 5-point: PSR's SD is 1.28 of crlb's at SNR 200, 1.04 at 400, within error from

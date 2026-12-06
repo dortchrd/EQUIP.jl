@@ -754,7 +754,9 @@ end
     # naming the model it was given to
     @test occursin("QMTRamani: the MT pulse", msg(() -> QMTRamani(offset = [1e3, 0], ts = 0.002, TR = 0.030,
         FA = 10, mtpulse = RFPulse([90, 90], [0, 180], 1e-3), mtflip = [600, 0])))
-    @test occursin("B1cw has 2", msg(() -> QMTCW(offset = [1e3, 2e3, 0.0], B1cw = [1.0, 2.0])))
+    # QMTCW (`@kwdef`): its lengths checked where every signal, fit and crlb starts (`nobs`)
+    @test occursin("B1cw has 2", msg(() -> nobs(QMTCW(offset = [1e3, 2e3, 0.0], B1cw = [1.0, 2.0]))))
+    @test QMTCW(offset = [1e3, 2e3, 0.0], B1cw = 2).B1cw == [2, 2, 2]
     # the pulsed models keep their acquisition as given, integers here (TR too: QMTMAMT's
     # excitation time in TR's floating-point type), with the signals of the same numbers in
     # Float64; a fit converts it to its precision
