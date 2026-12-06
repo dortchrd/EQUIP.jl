@@ -361,8 +361,9 @@ saturationefficiency(blk, 15e-6)              # Sm = 0.831 (Gaussian lineshape, 
 saturationefficiency(cmp, 15e-6)              # 0.690: twice the RF energy, Sm squared
 inversionefficiency(cmp; B1 = 0.9)       # Sf = −0.999, where the block gives −0.951
 inversionefficiency(blk; Δ = 100)        # −0.921, 100 Hz off resonance
-c7 = composite7tpulse()                  # the 7 T composite (Dortch et al., NeuroImage 2013), 5.5 ms
-inversionefficiency(c7; B1 = 0.7)        # −1.000, where the block gives −0.588
+c7 = composite7tpulse()                  # the 7 T composite (Dortch et al. 2013), 5.5 ms
+inversionefficiency(c7; B1 = 0.5)        # −0.999 at half the nominal B1; the block 0.000
+saturationefficiency(c7, 10e-6; B1 = 0.5)     # Sm = 0.760 (the paper's T2m, 10 µs)
 Sm = [saturationefficiency(blk, 15e-6; B1 = b) for b in b1map]            # a map, from a B1 map
 r = fit(QMTSIR(; SIR_5POINT...), data; Sm = Sm)
 ```
@@ -387,7 +388,9 @@ error: PSR moves about 0.18% per 1% of B1 (white matter, the 5-point scheme), th
 Sm is reported with the fit, beside MPF: with a B1 map, an Sm map, the one the lines above make
 by hand (`derived(r).Sm`; `writemaps` writes it), and crlb and montecarlo give its error from
 the inputs' (`crlb(m, θ; snr, uncertain = (B1 = 0.03,)).sd.Sm`: 0.0093 for white matter,
-|dSm/dB1|·0.03).
+|dSm/dB1|·0.03). At 7 T, as Dortch et al. (NeuroImage 2013) made their Sm map:
+`QMTSIR(; TI, TD, pulse = composite7tpulse())` fitted with `T2m = 10e-6` (the paper's; the
+default 15 µs is the 3 T paper's), `B1 = b1map` and `B0 = b0map`.
 
 The lineshapes, g(Δ) in s for an offset Δ in Hz, normalized (∫ g d(2πΔ) = 1): `gaussian(T2, Δ)`
 (Sm's default: finite on resonance), `lorentzian(T2, Δ)` (a liquid), `superlorentzian(T2, Δ)`

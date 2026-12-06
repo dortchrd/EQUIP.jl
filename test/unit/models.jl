@@ -217,7 +217,8 @@ end
     # by default, as calcSm_compPulse.m lists them; Sf against the group's RotationMf.m (Shen &
     # Saunders' rotation matrix, J Magn Reson 96:381, turned clockwise) on and off resonance, and
     # not even in Δ, so the sense of rotation shows; Sm as calcSm_compPulse.m computes it; at
-    # B1 = 0.7, where a block fails, a near-perfect inversion; not a pulse QMTMAMT plays
+    # B1 = 0.5 (7 T's, over most of the brain), where a block leaves Mz at 0, a near-perfect
+    # inversion, and Sm 0.760 at the paper's T2m; not a pulse QMTMAMT plays
     c7 = composite7tpulse()
     @test length(c7.flip) == 64 && sum(c7.duration) ≈ 5.5e-3 && all(==(5.5e-3 / 64), c7.duration)
     @test (c7.flip[1], c7.phase[1], c7.flip[64], c7.phase[64]) == (13.402, -164.4, 14.8433, 175.883)
@@ -245,7 +246,9 @@ end
     w1 = deg2rad.(c7.flip) / tp
     @test saturationefficiency(c7, 10e-6) ≈
           cumprod(exp.(-π * w1 .^ 2 * gaussian(10e-6, 0.0) * tp))[end] rtol = 1e-12
-    @test inversionefficiency(c7; B1 = 0.7) < -0.9999 && inversionefficiency(blk; B1 = 0.7) > -0.6
+    @test inversionefficiency(c7; B1 = 0.5) < -0.999
+    @test abs(inversionefficiency(blk; B1 = 0.5)) < 1e-12
+    @test saturationefficiency(c7, 10e-6; B1 = 0.5) ≈ 0.7604 rtol = 1e-4
     @test_throws ArgumentError QMTMAMT(offset = [2e3, 0.0], mtpulse = c7, mtflip = [500, 0],
                                        ts = 0.002, TR = 0.030, FA = 10)
     # the stock shapes (qMRLab's, from Bernstein et al. 2004): properties, not the formulas again.

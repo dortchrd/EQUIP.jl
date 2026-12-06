@@ -274,10 +274,21 @@ so it is an inversion pulse (`QMTSIR`'s `pulse`, [`inversionefficiency`](@ref),
 keyword scales its flip angles (`sf` in the paper's calcSm_compPulse.m). Off resonance its Sf
 depends on the sign of `Δ`, a B0 map's value.
 
+It inverts best well below its nominal B1, as at 7 T, where B1 was about half the nominal
+value over most of the brain: Sf −0.999 to −1.000 from B1 = 0.4 to 0.7. The paper's duration is
+5.5 ms; at another the flip angles stay and ω1 scales as 1/duration, so a longer pulse saturates
+the macromolecular pool less and inverts less well off resonance (at B1 = 0.5 and T2m = 10 µs:
+Sm 0.61, 0.76 and 0.87 at 3, 5.5 and 11 ms; Sf at ±150 Hz −0.99, −0.95 and −0.48 to −0.58).
+
 ```julia
-p = composite7tpulse()                               # 5.5 ms
-inversionefficiency(p; B1 = 0.7)                     # Sf = −1.000, where a 1-ms block gives −0.588
-saturationefficiency(p, 10e-6; B1 = 0.7)             # Sm = 0.585 (the paper's T2m, Gaussian)
+p = composite7tpulse()                       # 5.5 ms, the paper's
+inversionefficiency(p; B1 = 0.5)             # Sf = −0.999, where a 1-ms block gives 0.000
+saturationefficiency(p, 10e-6; B1 = 0.5)     # Sm = 0.760 (the paper's T2m, 10 µs; Gaussian)
+
+# SIR with Sm made from the pulse in every voxel, from the maps (T2m: the default is 15 µs)
+m = QMTSIR(; TI, TD, pulse = composite7tpulse())
+r = fit(m, data; T2m = 10e-6, B1 = b1map, B0 = b0map)
+derived(r).Sm                                # the Sm map, beside MPF
 ```
 """
 composite7tpulse(duration::Real = 5.5e-3) =
