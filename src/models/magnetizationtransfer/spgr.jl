@@ -416,22 +416,27 @@ end
 
 function QMTSledPike(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, hann = true),
                      tables::Bool = true, kw...)
-    f, shape, graham = _playedpulses(QMTSledPike; mtpulse, excitation, kw...)
-    J = eachindex(f[1])
+    # the acquisition, checked, the MT pulse's shape and the excitation's Graham rate
+    (offset, B1e, tm, ts, TR, FA, lineshape), shape, graham =
+        _playedpulses(QMTSledPike; mtpulse, excitation, kw...)
+    J = eachindex(offset)
 
     # the images' tables built on every thread (independent; seconds for a shaped pulse), or none
     sf = tables ?
-        _SfTables(fetch.([Threads.@spawn _SfTable(shape, f[1][j], f[2][j], f[3][j]) for j in J])) :
-        _SfTables([_SfTable(f[1][j], f[2][j], f[3][j], false, zeros(0, 0, 0)) for j in J])
+        _SfTables(fetch.([Threads.@spawn _SfTable(shape, offset[j], B1e[j], tm[j]) for j in J])) :
+        _SfTables([_SfTable(offset[j], B1e[j], tm[j], false, zeros(0, 0, 0)) for j in J])
 
     # a table that failed its check leaves its image's Sf to the pulse's samples in every signal:
-    # said once, here, not found later as a slow fit
-    failed = [j for j in J if tables && !iszero(f[2][j]) && length(shape.flip) >= 16 && !sf[j].ok]
+    # said once, here, not found later as a slow fit. A table is tried where tables are asked
+    # for, the image has an MT pulse and its shape has 16 samples or more (`_SfTable`)
+    tried(j) = tables && !iszero(B1e[j]) && length(shape.flip) >= 16
+    failed = [j for j in J if tried(j) && !sf[j].ok]
     isempty(failed) || @warn "QMTSledPike: Sf's table for image(s) $(join(failed, ", ")) did " *
         "not pass its check (within 1e-4 of Sf from the pulse's samples); their Sf is computed " *
         "from the samples in every signal, slower"
 
-    return QMTSledPike(f[1:6]..., shape, f[7], excitation, graham, _fwhmfraction(shape), sf)
+    return QMTSledPike(offset, B1e, tm, ts, TR, FA, shape, lineshape, excitation, graham,
+                       _fwhmfraction(shape), sf)
 end
 
 # Sf, the free pool's Mz left by the MT pulse from Mz = 1 (its rotation and T2f alone): the pulse's
