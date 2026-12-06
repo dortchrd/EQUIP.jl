@@ -111,6 +111,20 @@ too, as the samples played in Float32 lost 1.5e-4, the table (evaluated in Float
 Float32 fits of the four tabulated models in the recordings: within 4.9e-7 of the Float64
 fits, from up to 1.1e-3. Float64 results bit for bit.
 
+Then mamt.jl's readability: the QMTMAMT constructor's acquisition named (no `f[1:6]...`
+splat), its excitation kind an `if`/`elseif` block (the nested ternary), its extension check an
+`if` block; `_acquisitionviolation` a loop, as spgr.jl's; the instant excitation's map with Sm
+named; the played excitation's and the MT pulse's amplitudes, saturation and offset named inner
+functions and quantities (no long anonymous functions in `signal!`); the excitation's map
+remade in an `if` block, as the recoveries; the signal's last step named; `mamtsegments`'
+threaded signals a function, its search `all(passes, k:k+2)`; `_resegmented`'s symmetry an
+`if` block (it was `cond && for`), its overlaps and result named; `_withmtpulse` with the B1e
+ratio named; blank lines between steps. Results bit for bit (signals in Float64, Float32 and a
+Float32 model, Jacobians, a Hessian, fits, `:continuous`, the helpers, `mamtsegments`' choices
+and messages, the constructor's messages); `signal!`'s compiled code the same instructions in
+Float64, Float32 and dual numbers (only its stack slots in another order), inferred and
+allocation-free; speed the same (old and new in one process, alternating: every path within 3%).
+
 The owner (2026-12-06) wants that readability throughout EQUIP: CONTRIBUTING.md, "Code that
 reads as its mathematics". The plan: file by file, folded into the review, each with its
 results checked bit for bit (or to rounding, stated) and its speed measured old against new in
@@ -120,8 +134,8 @@ sir.jl, the worked example, already reads so: the owner agreed, 2026-12-06); the
 numerics (numerics/tables.jl, models/rician.jl), diffusion (dispersion.jl's Watson series first,
 then noddi, dki, dti, smt), relaxometry, the fit (levmar, loglinear, rician, statistics), the
 errors (crlb, derivatives, montecarlo, sweep), design (search, design), and last the plumbing
-(interface, setup, io), where there is less mathematics. Next: mamt (blochmcconnell and spgr
-done, 2026-12-06). From here the owner makes small,
+(interface, setup, io), where there is less mathematics. Next: rf.jl's sections 1-3 (blochmcconnell,
+spgr and mamt done, 2026-12-06). From here the owner makes small,
 cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
 (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only
 comments and layout, the 100-character lines, and the tests where code changed.
@@ -183,8 +197,7 @@ names only, unless a change is measured.
 4. Checks and conversions at the user's boundary (sim/noise.jl, fit/setup.jl, design/design.jl,
    errors/scenario.jl and derivatives.jl) under rule 1; `_spec` and `ProtocolDesign` split.
    Found during A3, code changes for this step (CONTRIBUTING.md, section 5, conditions):
-   - nested ternaries: mamt.jl's `exc` in the QMTMAMT constructor (spgr.jl's done,
-     2026-12-06); elsewhere search.jl:247 and 452, crlb.jl:473 and 499, statistics.jl:206,
+   - nested ternaries: spgr.jl's and mamt.jl's done (2026-12-06); elsewhere search.jl:247 and 452, crlb.jl:473 and 499, statistics.jl:206,
      maps.jl:168, dispersion.jl:273, interface.jl:662 (line numbers at 17a72b3);
    - 38 lines with three or more `&&`/`||`; crlb.jl:318's mixed chain;
    - one-line checks nested inside an `if` whose condition they add to (CONTRIBUTING.md,
@@ -452,6 +465,10 @@ design.md item 6).
 
 ## The owner's own
 
+- Open (2026-12-06), to discuss: the model constructors' consistency (the owner prefers
+  `@kwdef` wherever the keywords are the stored fields and nothing else is built; QMTCW the
+  candidate, proposed in the session), and the MT files' organization (QMTMAMT is an SPGR model
+  too, in its own file).
 - Open (2026-11-13): Dortch et al. 2018, Fig. 1: did it show the 5-point SIR (kmf fitted), and
   at which SNR? At 10,000 copies crlb predicts the 4-point at SNR 200 within Monte Carlo error,
   but not the 5-point: PSR's SD is 1.28 of crlb's at SNR 200, 1.04 at 400, within error from
