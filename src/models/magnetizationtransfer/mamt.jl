@@ -53,7 +53,7 @@
 #     the signals within about 2e-9; the steady state amplifies a pulse's error by 1/(1 − λ), about
 #     20). The independent check of the segments, by another numerical method; Float64
 # The excitation played by default (`excitation`, an RFPulse; a 1-ms Hann sinc unless given),
-# scaled to each image's flip angle, on resonance (Δω = −2π·B0), the macromolecular pool
+# scaled to each image's flip angle, on resonance (Δω = 2π·B0), the macromolecular pool
 # saturated meanwhile at Graham's spectral rate (rf.jl; the super-Lorentzian is infinite on
 # resonance); the signal M0f·|Mxy| at its end. `instant = true`: the same excitation taken as
 # instantaneous, the free pool rotated by α and the macromolecular pool saturated by its
@@ -184,7 +184,7 @@ function _excitationmap(e::RFPulse, m, fa, B1, B0, W̄, rates)
     W0 = s^2 * W̄
     # its samples as the segments (the raster the pulse was made on: rf.jl)
     ω1(k) = s * deg2rad(e.flip[k] * cosd(e.phase[k])) / τe
-    return _playedpulse(m.rf, m.tol, ω1, _ -> W0, length(e.flip), τe, -2 * oftype(s, π) * B0,
+    return _playedpulse(m.rf, m.tol, ω1, _ -> W0, length(e.flip), τe, 2 * oftype(s, π) * B0,
                         rates, _symmetricpulse(e))
 end
 # the signal, the transverse magnetization's magnitude at the excitation's end (an instant
@@ -228,12 +228,13 @@ function signal!(out, m::QMTMAMT, p)
         Δ = offset[j] - B0
         # the MT pulse's power-equivalent amplitude (rad/s)
         ω1e = oftype(B1e[j], γH) * B1 * B1e[j]
-        # the MT pulse, its segments' amplitudes ω1e·aₖ, the macromolecular pool saturated at
-        # π·ω1²·g (none without the MT pulse), then spoiled
+        # the MT pulse, its segments' amplitudes ω1e·aₖ, the free pool resonating −Δ above it
+        # (blochmcconnell.jl), the macromolecular pool saturated at π·ω1²·g (none without the MT
+        # pulse), then spoiled
         G = _spoil(_playedpulse(rf, tol, k -> ω1e * oftype(ω1e, mtpulse.flip[k] *
                                                                 cosd(mtpulse.phase[k]) / rms),
                                 ω1 -> saturationrate(ω1, lineshape, T2m, Δ), K, tm[j] / K,
-                                2 * oftype(B1e[j], π) * Δ, rates, mirrored))
+                                -2 * oftype(B1e[j], π) * Δ, rates, mirrored))
         # one TR, played right to left: the excitation (spoiled), free recovery tr, the MT pulse,
         # free recovery ts; z just before the excitation, the signal at its end
         z = _steadystate(Es * G * Er * _spoil(X))

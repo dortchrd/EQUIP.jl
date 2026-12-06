@@ -1,4 +1,4 @@
-# Where the work stands (2026-12-05)
+# Where the work stands (2026-12-06)
 
 The page to read first when coming back: the branches, what is open, what is next, and what waits
 on the owner. The code as it is: [architecture.md](architecture.md). The decisions since the
@@ -52,7 +52,12 @@ checks and its Float64 commented; the precision policy revised (CONTRIBUTING.md,
 decisions.md, 2026-12-05) and a one-voxel `derived` made to return the fit's precision. The
 stock pulses keep the duration as given; `inversionefficiency` and `_spectrumandslope` made
 type-stable for Float32 inputs (a test for the first); `_slGscaled`'s `x / 1.0` explained. rf.jl's
-review done. Next: blochmcconnell (its five points, proposed), sir, spgr, mamt. From here the
+review done. Then (2026-12-06) the constants moved beside their first use (`_PIVOT_MIN`,
+`_B0THRESHOLD`, dispersion.jl's 16-node rule) and `_checkpulse` to spgr.jl, its only caller; the
+free pool's rotation made clockwise, as the Bloch equation turns protons and as the group's
+RotationMf.m does, and the 7 T composite pulse added, `composite7tpulse` (decisions.md,
+2026-12-06; no other result changed). Next: blochmcconnell (its five points, proposed), sir,
+spgr, mamt. From here the
 owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
 (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only
 comments and layout, the 100-character lines, and the tests where code changed.
@@ -298,7 +303,14 @@ protocols (examples/mtr_design.jl, examples/mtsat_design.jl).
 3. The owner's objectives as recipes on what exists (no new API): MTR's SNR, ∂MTR/∂PSR, per
    noise, CNR, B1 and R1 robustness, scan time, SAR (B1e²·tm/TR as a constraint); `tm` searched.
 4. The lab's protocol's crlb with the maps' errors; the scanner's pulses as samples (the lab's MT
-   pulse shapes); Sled & Pike against qMRLab or the lab's MATLAB.
+   pulse shapes); Sled & Pike against qMRLab or the lab's MATLAB. Scanner pulses (the owner,
+   2026-12-06: "some of those pulses are propeatary and cannot be included with equip"): EQUIP
+   gets one function, a waveform's samples (real, signed, or complex) and its duration to an
+   `RFPulse` scaled to a flip angle or a peak B1, as `_stockpulse` builds the stock shapes; no
+   waveform in EQUIP, its tests (synthetic shapes) or its docs; the shapes kept by their users
+   (files read in their own scripts, e.g. `readdlm`); vendor file readers only when one is needed.
+   To decide then: N samples as N segments of T/N (a Philips `linspace(0, pw, N)` lists both
+   ends).
 5. MTR maps written with a provenance sidecar, and `equip mtr` (with MATLAB; waits for CI: it
    touches the command line); MTsat's roadmap (Lipp's 7T pipeline, Rowley's method, the exact A
    and R1, ihMTsat: design.md item 5); spoiling as played (design.md item 6, "not immediate").

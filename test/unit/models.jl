@@ -180,7 +180,8 @@ end
     @test all(isfinite, EQUIP.hessian(mcw, θcw, signal(mcw, θcw) .+ 1e-3; B1 = Free(), B0 = Free()))
     # SIR's Sf, the free pool's Mz after the pulse: a block on resonance, cos(B1·180°); off
     # resonance, the Rabi formula, (Δω² + ω1²·cos(ωτ))/ω²; the composite against a product of
-    # matrix exponentials of the rotations' generators (Ω×), and its tolerance of B1 errors
+    # matrix exponentials of the rotations' generators (dM/dt = M × Ω: clockwise), and its
+    # tolerance of B1 errors
     for B1 in (0.8, 1.0, 1.15)
         @test inversionefficiency(blk; B1) ≈ cosd(180 * B1) atol = 1e-14
     end
@@ -192,7 +193,7 @@ end
         for k in eachindex(p.flip)
             w1, φ = B1 * deg2rad(p.flip[k]) / p.duration[k], deg2rad(p.phase[k])
             Ωx, Ωy, Ωz = w1 * cos(φ), w1 * sin(φ), 2π * Δ
-            M = exp([0 -Ωz Ωy; Ωz 0 -Ωx; -Ωy Ωx 0] * p.duration[k]) * M
+            M = exp([0 Ωz -Ωy; -Ωz 0 Ωx; Ωy -Ωx 0] * p.duration[k]) * M
         end
         return M[3]
     end
@@ -212,6 +213,41 @@ end
     # type-stable in Float32, the pulse's Float64 included in its result's type (CONTRIBUTING.md,
     # Precision; a regression: Union{Float32, Float64})
     @test @inferred(inversionefficiency(cmp; B1 = 0.9f0)) isa Float64
+    # the 7 T composite inversion pulse (Dortch et al., NeuroImage 2013): 64 equal segments, 5.5 ms
+    # by default, as calcSm_compPulse.m lists them; Sf against the group's RotationMf.m (Shen &
+    # Saunders' rotation matrix, J Magn Reson 96:381, turned clockwise) on and off resonance, and
+    # not even in Δ, so the sense of rotation shows; Sm as calcSm_compPulse.m computes it; at
+    # B1 = 0.7, where a block fails, a near-perfect inversion; not a pulse QMTMAMT plays
+    c7 = composite7tpulse()
+    @test length(c7.flip) == 64 && sum(c7.duration) ≈ 5.5e-3 && all(==(5.5e-3 / 64), c7.duration)
+    @test (c7.flip[1], c7.phase[1], c7.flip[64], c7.phase[64]) == (13.402, -164.4, 14.8433, 175.883)
+    @test findall(<(0.1), c7.flip) == [18, 19, 49]
+    function rotationmf(al, be, th)        # RotationMf.m as written: al the axis's tilt from the
+        th = -th                           # xy plane, be its phase, th the angle; clockwise
+        Sa, Sb, St, Ca, Cb, Ct = sin(al), sin(be), sin(th), cos(al), cos(be), cos(th)
+        S2a, S2b, S2ts = sin(2al), sin(2be), sin(th / 2)^2
+        return [Sb^2*Ct+Cb^2*(Ca^2+Sa^2*Ct)  -Sa*St+S2b*Ca^2*S2ts          Sb*Ca*St+Cb*S2a*S2ts
+                Sa*St+S2b*Ca^2*S2ts           Cb^2*Ct+Sb^2*(Ca^2+Sa^2*Ct)  -Cb*Ca*St+Sb*S2a*S2ts
+               -Sb*Ca*St+Cb*S2a*S2ts          Cb*Ca*St+Sb*S2a*S2ts          Sa^2+Ca^2*Ct]
+    end
+    function sfmatlab(p; B1, Δ)
+        M = [0.0, 0.0, 1.0]
+        for k in eachindex(p.flip)
+            ω1, τ = B1 * deg2rad(p.flip[k]) / p.duration[k], p.duration[k]
+            M = rotationmf(atan(2π * Δ, ω1), deg2rad(p.phase[k]), hypot(ω1, 2π * Δ) * τ) * M
+        end
+        return M[3]
+    end
+    @test maximum(abs(inversionefficiency(c7; B1, Δ) - sfmatlab(c7; B1, Δ))
+                  for B1 in (0.6, 0.8, 1.0, 1.2) for Δ in (-300.0, -100.0, 0.0, 100.0, 300.0)) < 1e-12
+    @test abs(inversionefficiency(c7; Δ = 300.0) - inversionefficiency(c7; Δ = -300.0)) > 0.03
+    tp = 5.5e-3 / 64
+    w1 = deg2rad.(c7.flip) / tp
+    @test saturationefficiency(c7, 10e-6) ≈
+          cumprod(exp.(-π * w1 .^ 2 * gaussian(10e-6, 0.0) * tp))[end] rtol = 1e-12
+    @test inversionefficiency(c7; B1 = 0.7) < -0.9999 && inversionefficiency(blk; B1 = 0.7) > -0.6
+    @test_throws ArgumentError QMTMAMT(offset = [2e3, 0.0], mtpulse = c7, mtflip = [500, 0],
+                                       ts = 0.002, TR = 0.030, FA = 10)
     # the stock shapes (qMRLab's, from Bernstein et al. 2004): properties, not the formulas again.
     # The net flip angle is the one asked; on a 5-µs raster by default; the Gaussian truncated at
     # 60 dB (its first segment 1.0e-3 of its peak), or its spectrum's FWHM the `bw` asked (by a
@@ -582,7 +618,7 @@ end
     acq = (offset = [2e3, 5e3, 0.0], mtpulse = gp, mtflip = [500, 800, 0], ts = 0.002, TR = 0.030, FA = 10)
     y = signal(QMTSledPike(; acq..., excitation = nothing), merge(θ, (PSR = 0.0, T2f = 1e6)))
     for j in 1:3
-        Sf = j == 3 ? 1.0 : inversionefficiency(RFPulse(gp.flip .* (acq.mtflip[j] / sum(gp.flip)), gp.phase, gp.duration); B1 = 0.95, Δ = acq.offset[j] - 30.0)
+        Sf = j == 3 ? 1.0 : inversionefficiency(RFPulse(gp.flip .* (acq.mtflip[j] / sum(gp.flip)), gp.phase, gp.duration); B1 = 0.95, Δ = 30.0 - acq.offset[j])
         α, E1, E2 = deg2rad(0.95 * 10), exp(-1.2 * (0.030 - 0.012 - 0.002 + 0.006)), exp(-1.2 * (0.006 + 0.002))
         @test y[j] ≈ sin(α) * (E2 * Sf * (1 - E1) + 1 - E2) / (1 - E2 * Sf * E1 * cos(α)) rtol = 1e-8
     end

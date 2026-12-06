@@ -101,11 +101,14 @@ pulsed-MT model's and Yarnykh's MTR correction's), with `γH` beside it (the pro
 per µT, which makes its ω1 from a B1 in µT; a constant like π, made by IrrationalConstants'
 `@irrational`, so it takes the precision of the number it multiplies), `RFPulse` (Float64:
 stored data), the stock shapes `blockpulse`, `gaussianpulse` and `sincpulse` (the last two
-qMRLab's; on 25-µs and 20-µs rasters by default, the segments a model plays), `inversionefficiency`, `saturationefficiency`,
-`_symmetricpulse`, Graham's rate (all in rf.jl, in four sections: lineshapes, RF pulses,
-saturation and inversion, numerics);
-and the two-pool Bloch–McConnell equations with their solutions, the operators each pulsed
-model's TR is written with (blochmcconnell.jl, in four sections: the equations; the tools that
+qMRLab's; on 25-µs and 20-µs rasters by default, the segments a model plays) and the published
+`composite7tpulse` (Dortch et al., NeuroImage 2013: 64 segments, phases not 0 or 180°, an
+inversion pulse only), `inversionefficiency`, `saturationefficiency`, `_symmetricpulse`,
+Graham's rate (all in rf.jl, in four sections: lineshapes, RF pulses, saturation and inversion,
+numerics); and the two-pool Bloch–McConnell equations with their solutions, the operators each pulsed
+model's TR is written with (the free pool turned clockwise about Ω = (ω1x, ω1y, Δω), Δω the
+free pool's resonance above the RF's frequency, a B0 map's sign, as in `inversionefficiency`;
+blochmcconnell.jl, in four sections: the equations; the tools that
 solve them; the operators on the spoiled state (Mzf, Mzm), from the least of the equations kept to
 the most; a TR). The operators: `_recovery` (no RF: relaxation and exchange), `_saturation` (RF as
 a rate on each pool), `_instantpulse(Sf, Sm)` (an instantaneous pulse) and `_instantexcitation`

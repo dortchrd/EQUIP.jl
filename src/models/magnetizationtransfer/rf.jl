@@ -237,6 +237,52 @@ end
 _symmetricpulse(p::RFPulse) =
     all(k -> p.flip[k] == p.flip[end+1-k] && p.phase[k] == p.phase[end+1-k], 1:length(p.flip)÷2)
 
+# --- 2b. The 7 T composite inversion pulse -------------------------------------------------------
+# Dortch et al., NeuroImage 2013;64:640-649: 64 segments of equal duration, designed to invert the
+# free pool uniformly over the B1 and B0 of the human brain at 7 T, its RF power constrained to
+# limit the macromolecular pool's saturation. Each segment's flip angle (degrees, at B1 = 1) and
+# phase (degrees), in the order played, as calcSm_compPulse.m lists them (row by row). Three
+# segments are near zero (18, 19, 49): the power constraint's, kept as designed.
+const _COMPOSITE7T_FLIP = [
+       13.402,   11.5127,   10.9016,   10.2936,   10.6975,   12.2491,   14.3559,   16.2912,
+      18.1403,   19.1458,   19.5985,   19.6136,   19.3275,   18.8735,   18.4199,   18.3555,
+      18.3904, 0.0438277, 0.0410242,   19.7832,   20.6567,   21.6633,   22.6939,   23.5855,
+      24.2485,   24.5967,   24.4735,   23.9955,   23.2564,   22.6117,   22.0894,   21.6416,
+      21.4135,   21.6053,   22.0667,   22.9694,   23.8643,   24.6755,   25.6727,   26.0248,
+      25.9332,   25.2734,   24.2958,   22.7786,    21.546,   20.3494,   19.3594,   19.0169,
+    0.0439204,   18.9474,   19.3957,   20.0943,   20.9302,   21.7482,   22.2219,   22.0159,
+      20.9151,   19.0366,   16.6266,   13.7381,   11.8496,   11.6415,   12.7614,   14.8433]
+const _COMPOSITE7T_PHASE = [
+      -164.4, -174.654,  158.519,  135.825,  112.792,  91.8596,  73.0292,  54.6285,
+     38.6675,  24.6251,  12.2792,  1.73148,  -7.5045, -16.0175, -24.2155, -32.1668,
+    -39.4829,  143.545,  137.607, -50.0594, -56.8837, -63.2923,  -69.261,  -74.757,
+     -79.739, -84.1907, -88.1259, -91.6031,   -94.32, -96.5891, -98.4867, -99.7875,
+     -100.65, -101.081,  -100.68, -99.8525, -98.6924, -97.2153,  -95.245, -92.9061,
+     -90.005, -86.5152, -82.3649, -77.5482, -72.0741, -65.9375, -59.0529, -52.0762,
+     124.347,  -42.601, -35.5392, -28.3555,  -20.711,  -12.201, -1.99576,  10.7172,
+     26.3764,  45.2246,  67.3821,  91.0792,  116.404,  143.011,  164.707,  175.883]
+
+"""
+    composite7tpulse(duration = 5.5e-3)
+
+The composite inversion pulse of Dortch et al. for SIR at 7 T (NeuroImage 2013;64:640-649), as an
+[`RFPulse`](@ref): 64 segments of equal duration, `duration`/64 (s), each with its flip angle and
+phase from the paper's design: the free pool inverted over a wide range of B1 and B0, the RF
+power constrained to limit the macromolecular pool's saturation. Its phases are not 0 or 180°,
+so it is an inversion pulse (`QMTSIR`'s `pulse`, [`inversionefficiency`](@ref),
+[`saturationefficiency`](@ref)), not one that `QMTMAMT` or `QMTSledPike` plays. Their `B1`
+keyword scales its flip angles (`sf` in the paper's calcSm_compPulse.m). Off resonance its Sf
+depends on the sign of `Δ`, a B0 map's value.
+
+```julia
+p = composite7tpulse()                               # 5.5 ms
+inversionefficiency(p; B1 = 0.7)                     # Sf = −1.000, where a 1-ms block gives −0.588
+saturationefficiency(p, 10e-6; B1 = 0.7)             # Sm = 0.585 (the paper's T2m, Gaussian)
+```
+"""
+composite7tpulse(duration::Real = 5.5e-3) =
+    RFPulse(_COMPOSITE7T_FLIP, _COMPOSITE7T_PHASE, duration)
+
 # --- 3. Saturation and inversion -----------------------------------------------------------------
 # What a pulse does to each pool of a two-pool (qMT) system:
 #
@@ -306,10 +352,12 @@ saturationefficiency(p::RFPulse, T2m; B1 = 1, Δ = 0, lineshape = gaussian) =
     inversionefficiency(pulse; B1 = 1, Δ = 0)
 
 The free pool's Mz/M0 after `pulse` (an [`RFPulse`](@ref)), from Mz = M0: SIR's `Sf` (−1: a
-perfect inversion). Each segment rotates the magnetization about its effective field,
-(ω1·cos φ, ω1·sin φ, 2πΔ) with ω1 = B1·α/τ, by its magnitude times τ: `B1` scales the amplitude
-(a B1 map's relative value) and `Δ` is the offset (Hz) of the pool's resonance from the pulse's
-frequency (a B0 map). Relaxation and exchange during the pulse are neglected.
+perfect inversion). Each segment rotates the magnetization clockwise (the Bloch equation's sense
+for protons) about its effective field, (ω1·cos φ, ω1·sin φ, 2πΔ) with ω1 = B1·α/τ, by its
+magnitude times τ: `B1` scales the amplitude (a B1 map's relative value) and `Δ` is how far the
+pool resonates above the pulse's frequency (Hz: a B0 map's value). The sense and the sign of `Δ`
+matter off resonance for a pulse whose phases are not all 0 or 180°. Relaxation and exchange
+during the pulse are neglected.
 
 ```julia
 inversionefficiency(blockpulse(180, 1e-3); B1 = 0.9)          # cos(162°) = −0.951
@@ -328,8 +376,9 @@ function inversionefficiency(p::RFPulse; B1 = 1, Δ = 0)
         ω = sqrt(inner(Ω, Ω))
         ω == 0 && continue                                  # no field: no rotation
         n, θ = Ω / ω, ω * τ
-        # a rotation about n by θ (Rodrigues): M cos θ + (n × M) sin θ + n (n·M)(1 − cos θ)
-        M = M * cos(θ) + cross(n, M) * sin(θ) + n * (inner(n, M) * (1 - cos(θ)))
+        # clockwise about n by θ, as the Bloch equation turns protons (blochmcconnell.jl, section
+        # 1), by Rodrigues' formula: M cos θ − (n × M) sin θ + n (n·M)(1 − cos θ)
+        M = M * cos(θ) - cross(n, M) * sin(θ) + n * (inner(n, M) * (1 - cos(θ)))
     end
     return M[3]
 end

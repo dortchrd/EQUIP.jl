@@ -293,10 +293,12 @@ end
 # Pulsed-MT SPGR by the two-pool Bloch equations (QMTMAMT's independent reference, either RF solver):
 # Portnoy & Stanisz's Eqs. 1a-1d (Magn Reson Med 2007;58:144) integrated by fourth-order
 # Runge–Kutta, with no matrix exponential and no ODE package, from the model's acquisition (its
-# offsets, B1e, timings and MT pulse shape) and θ, every parameter by name:
-#   dMx/dt  = −Δω·My − Mx/T2f                     dMzf/dt = ω1·My + R1f·(1 − Mzf) − kfm·Mzf + kmf·Mzm
-#   dMy/dt  =  Δω·Mx − ω1·Mzf − My/T2f            dMzm/dt = R1m·(PSR − Mzm) − (W + kmf)·Mzm + kfm·Mzf
-# with W = π·ω1²·g(Δ) during the MT pulse, Δω = 2π·Δ, Δ = offset − B0. One TR as played: the
+# offsets, B1e, timings and MT pulse shape) and θ, every parameter by name, the free pool turned
+# clockwise (blochmcconnell.jl, section 1):
+#   dMx/dt  =  Δω·My − Mx/T2f                     dMzf/dt = −ω1·My + R1f·(1 − Mzf) − kfm·Mzf + kmf·Mzm
+#   dMy/dt  = −Δω·Mx + ω1·Mzf − My/T2f            dMzm/dt = R1m·(PSR − Mzm) − (W + kmf)·Mzm + kfm·Mzf
+# with W = π·ω1²·g(Δ) during the MT pulse, Δ = offset − B0, and Δω = −2π·Δ (the free pool
+# resonating B0 − offset above the pulse). One TR as played: the
 # excitation and spoiling, free recovery, the MT pulse segment by segment (dt = 2.5e-7 s), spoiled,
 # free recovery for ts. The excitation instant by default (the free pool's Mz times cos α:
 # QMTMAMT's), or with `excitation`, a pulse played as its segments, held (on resonance, −B0
@@ -314,8 +316,8 @@ function mamt_rk4(m, θ; dt = 2.5e-7, excitation = nothing, Wexc = 0.0)
     for j in eachindex(out)
         α, Δ = B1 * deg2rad(m.FA[j]), m.offset[j] - B0
         gm = m.lineshape(T2m, Δ)
-        f(x, ω1, Δω, W) = SVector(-Δω * x[2] - x[1] / T2f, Δω * x[1] - ω1 * x[3] - x[2] / T2f,
-                                 ω1 * x[2] + R1f * (1 - x[3]) - kfm * x[3] + kmf * x[4],
+        f(x, ω1, Δω, W) = SVector(Δω * x[2] - x[1] / T2f, -Δω * x[1] + ω1 * x[3] - x[2] / T2f,
+                                 -ω1 * x[2] + R1f * (1 - x[3]) - kfm * x[3] + kmf * x[4],
                                  R1m * (PSR - x[4]) - (W + kmf) * x[4] + kfm * x[3])
         function run(x, ω1, T, h; Δω = 0.0, W = 0.0)
             n = max(1, round(Int, T / h)); h = T / n
@@ -340,7 +342,7 @@ function mamt_rk4(m, θ; dt = 2.5e-7, excitation = nothing, Wexc = 0.0)
             x = SVector(0.0, 0.0, z[1], z[2])
             for k in eachindex(excitation.flip)
                 ω1 = s * deg2rad(excitation.flip[k]) * cosd(excitation.phase[k]) / excitation.duration[k]
-                x = run(x, ω1, excitation.duration[k], dt; Δω = 2π * (-B0), W = s^2 * Wexc)
+                x = run(x, ω1, excitation.duration[k], dt; Δω = 2π * B0, W = s^2 * Wexc)
             end
             return x
         end
@@ -350,7 +352,7 @@ function mamt_rk4(m, θ; dt = 2.5e-7, excitation = nothing, Wexc = 0.0)
             x = run(x, 0.0, m.TR[j] - Te - m.tm[j] - m.ts[j], 1e-5)               # free recovery
             for k in 1:K
                 ω1 = ω1e * amp(k)
-                x = run(x, ω1, τ, dt; Δω = 2π * Δ, W = Wmt(ω1))                   # the MT pulse
+                x = run(x, ω1, τ, dt; Δω = -2π * Δ, W = Wmt(ω1))                  # the MT pulse
             end
             x = SVector(0.0, 0.0, x[3], x[4])                                     # spoiled
             x = run(x, 0.0, m.ts[j], 1e-5)

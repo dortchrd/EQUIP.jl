@@ -394,8 +394,9 @@ function QMTSledPike(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 
 end
 
 # Sf, the free pool's Mz left by the MT pulse from Mz = 1 (its rotation and T2f alone): the pulse's
-# samples, amplitudes ω1e·aₖ/rms (ω1e = γ·B1·B1e), at Δ from the free pool, through the shared pulse
-# map with R1f and exchange zero; its samples as the segments (the raster the pulse was made on)
+# samples, amplitudes ω1e·aₖ/rms (ω1e = γ·B1·B1e), at Δ from the free pool (which resonates −Δ above
+# it: blochmcconnell.jl), through the shared pulse map with R1f and exchange zero; its samples as
+# the segments (the raster the pulse was made on)
 function _sledpikesf(p::RFPulse, ω1e, tm, Δ, T2f)
     K = length(p.flip)
     rms = sqrt(sum(abs2, p.flip) / K)
@@ -403,7 +404,7 @@ function _sledpikesf(p::RFPulse, ω1e, tm, Δ, T2f)
     alone = (R2f = 1 / T2f, R1f = zero(T2f), kfm = zero(T2f), kmf = zero(T2f), R1m = zero(T2f),
              PSR = zero(T2f))
     G = _playedpulse(Val(:piecewise), 0.0, k -> ω1e * oftype(ω1e, a(k)), _ -> zero(T2f), K, tm / K,
-                     2 * oftype(Δ, π) * Δ, alone, _symmetricpulse(p))
+                     -2 * oftype(Δ, π) * Δ, alone, _symmetricpulse(p))
     return G[3, 1]
 end
 

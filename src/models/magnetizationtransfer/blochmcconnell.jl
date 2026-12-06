@@ -27,18 +27,23 @@
 
 # --- 1. The equations -----------------------------------------------------------------------------
 # The free pool (f) and the macromolecular pool (m), each magnetization in units of the free pool's
-# equilibrium M0f (so the equilibria are 1 and PSR). Under RF of amplitude ω1 and phase φ at an
-# offset Δω = 2π·Δ from the free pool's resonance (Portnoy & Stanisz, Magn Reson Med
+# equilibrium M0f (so the equilibria are 1 and PSR). Under RF of amplitude ω1 and phase φ, with
+# the free pool resonating Δω = 2π·Δ above the RF's frequency (Δ: a B0 map's value for a pulse at
+# the scanner's frequency, B0 − f for an MT pulse at offset f) (Portnoy & Stanisz, Magn Reson Med
 # 2007;58:144-155, Eqs. 1a-1d, with the RF's phase; their R = kmf with M0A = 1, M0B = PSR, so
 # R·M0B = kfm):
 #
-#   dMx/dt  = −Δω·My + ω1y·Mzf − R2f·Mx
-#   dMy/dt  =  Δω·Mx − ω1x·Mzf − R2f·My
-#   dMzf/dt =  ω1x·My − ω1y·Mx + R1f·(1 − Mzf) − kfm·Mzf + kmf·Mzm
+#   dMx/dt  =  Δω·My − ω1y·Mzf − R2f·Mx
+#   dMy/dt  = −Δω·Mx + ω1x·Mzf − R2f·My
+#   dMzf/dt =  ω1y·Mx − ω1x·My + R1f·(1 − Mzf) − kfm·Mzf + kmf·Mzm
 #   dMzm/dt =  R1m·(PSR − Mzm) − (W + kmf)·Mzm + kfm·Mzf
 #
-# with ω1x = ω1·cos φ, ω1y = ω1·sin φ (phase 0 along x). The free pool precesses about
-# Ω = (ω1x, ω1y, Δω) and relaxes, so its direct saturation is its own rotation and relaxation. The
+# with ω1x = ω1·cos φ, ω1y = ω1·sin φ (phase 0 along x). The free pool precesses clockwise about
+# Ω = (ω1x, ω1y, Δω), dM/dt = M × Ω, as the Bloch equation dM/dt = γ·M × B turns protons (γ > 0;
+# rf.jl's `inversionefficiency` the same). For a pulse of real amplitude (phases 0 or 180°: every
+# pulse played here) the sense changes no Mz and no |Mxy|, only the signs of Mx and My; for one
+# of complex amplitude, off resonance, the other sense would give Sf(−Δ) for Sf(Δ). The free
+# pool relaxes as it precesses, so its direct saturation is its own rotation and relaxation. The
 # macromolecular pool's transverse magnetization, which decays in T2m ≈ 10 µs, is not followed:
 # the RF saturates its Mz at the rate W = π·ω1²·g(Δ) (rf.jl, with Graham's spectral rate for a
 # pulse near resonance). That is Portnoy & Stanisz's minimal approximation (where it
@@ -242,9 +247,9 @@ end
 # rates: R2f, R1f, kfm, kmf, R1m, PSR.
 @inline function _blochmcconnell(ω1x, ω1y, Δω, W, r)
     (; R2f, R1f, kfm, kmf, R1m, PSR) = r
-    return @SMatrix [-R2f -Δω    ω1y           0                 0
-                      Δω  -R2f  -ω1x           0                 0
-                     -ω1y  ω1x  -(R1f + kfm)   kmf               R1f
+    return @SMatrix [-R2f  Δω   -ω1y           0                 0
+                     -Δω  -R2f   ω1x           0                 0
+                      ω1y -ω1x  -(R1f + kfm)   kmf               R1f
                       0    0     kfm          -(R1m + kmf + W)   R1m * PSR
                       0    0     0             0                 0]
 end
@@ -255,8 +260,8 @@ end
 # affine map from (Mzf, Mzm) to (Mx, My, Mzf, Mzm): three columns of its propagator, from Mzf = 1,
 # from Mzm = 1 (the linear part) and from zero (the offset: recovery and exchange during it), a
 # static 4×3 matrix. The pulse as K samples of its amplitude, `ω1(k)` (rad/s, signed: a real
-# amplitude, phase 0 or 180°), each held for τ, at the offset Δω from the free pool, the
-# macromolecular pool saturated at `W(ω1)`; `r` the rates.
+# amplitude, phase 0 or 180°), each held for τ, the free pool resonating Δω above it (section 1),
+# the macromolecular pool saturated at `W(ω1)`; `r` the rates.
 #
 #   rf = Val(:piecewise): each segment exactly, exp(H·τ) (`_expaffine`, above), their product
 #     in the order played: exact for the pulse as its samples (Portnoy & Stanisz's method; within

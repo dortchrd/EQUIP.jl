@@ -361,6 +361,8 @@ saturationefficiency(blk, 15e-6)              # Sm = 0.831 (Gaussian lineshape, 
 saturationefficiency(cmp, 15e-6)              # 0.690: twice the RF energy, Sm squared
 inversionefficiency(cmp; B1 = 0.9)       # Sf = −0.999, where the block gives −0.951
 inversionefficiency(blk; Δ = 100)        # −0.921, 100 Hz off resonance
+c7 = composite7tpulse()                  # the 7 T composite (Dortch et al., NeuroImage 2013), 5.5 ms
+inversionefficiency(c7; B1 = 0.7)        # −1.000, where the block gives −0.588
 Sm = [saturationefficiency(blk, 15e-6; B1 = b) for b in b1map]            # a map, from a B1 map
 r = fit(QMTSIR(; SIR_5POINT...), data; Sm = Sm)
 ```
@@ -368,11 +370,13 @@ r = fit(QMTSIR(; SIR_5POINT...), data; Sm = Sm)
 An `RFPulse` is segments of constant amplitude: per segment a flip angle (degrees), a phase
 (degrees: 0 along x, 90 along y) and a duration (s), or one duration for the whole pulse, split
 evenly among its segments (a shaped pulse's samples). `inversionefficiency(pulse; B1, Δ)`
-rotates the free pool about each segment's effective field; `saturationefficiency(pulse, T2m; B1, Δ,
+rotates the free pool clockwise about each segment's effective field, as the Bloch equation turns
+protons; `saturationefficiency(pulse, T2m; B1, Δ,
 lineshape)` saturates the macromolecular pool at the rate π·ω1²·g(Δ), so Sm = exp(−π·g(Δ)·∫ω1²dt).
 Both neglect relaxation and exchange during the pulse (the pulse short against T1 and 1/kmf), and
-Sm assumes T2m far shorter than the pulse. `B1` is a B1 map's relative value, `Δ` the offset in
-Hz (a B0 map's).
+Sm assumes T2m far shorter than the pulse. `B1` is a B1 map's relative value, `Δ` how far the
+pool resonates above the pulse's frequency, in Hz (a B0 map's value). For a pulse whose phases
+are not all 0 or 180°, such as `composite7tpulse`, Sf off resonance depends on the sign of `Δ`.
 
 Or give the models the pulse, and Sm is made from it in every voxel: `QMTSIR(; SIR_5POINT...,
 pulse = blockpulse(180, 1e-3))` (also `QMTSIREqualR1`). Sm is then not a parameter: `T2m`

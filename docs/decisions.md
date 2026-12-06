@@ -9,6 +9,23 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-06
+
+**The free pool turns clockwise; the 7 T composite pulse is a stock pulse.** EQUIP rotated the
+free pool counterclockwise about Ω = (ω1·cos φ, ω1·sin φ, 2πΔ), in `inversionefficiency` and in
+the Bloch–McConnell equations, while the group's MATLAB (RotationMf.m, Shen & Saunders' matrix)
+turns it clockwise, as the Bloch equation dM/dt = γ·M × B does for protons with Δ the pool's
+resonance above the RF's frequency (a B0 map's sign). The two agree on resonance and for every
+pulse of real amplitude (Mz and |Mxy| the same at ±Δ), so no result of EQUIP's changed (176 MT
+results within 1e-13, before and after); for a pulse of complex amplitude off resonance, EQUIP's
+Sf(Δ) was RotationMf's Sf(−Δ). The 7 T composite inversion pulse (Dortch et al., NeuroImage
+2013;64:640-649), designed with the group's code, is such a pulse: at 5.5 ms, Sf −0.852 at
+−300 Hz and −0.809 at +300 Hz. The owner chose the clockwise sense ("switch now") and to include
+the pulse ("its published"): `composite7tpulse(duration = 5.5e-3)`, its 64 flip angles and phases
+as calcSm_compPulse.m lists them, tested against RotationMf on and off resonance (test/unit/
+models.jl). Scanner pulses that are proprietary stay out of EQUIP: a function from a waveform's
+samples to an `RFPulse` when one is needed, the shapes kept by their users (docs/status.md).
+
 ## 2026-12-05
 
 **Precision: the fit's, and its intermediates'.** The rule was "a fit computes in the precision

@@ -76,7 +76,7 @@ export QMTYarnykh, QMTRamani, QMTMAMT, QMTSledPike, QMTCW, mamtsegments
 export mtr, b1correctedmtr                                                  # MTR from images (its errors: propagate); its B1 corrections
 export mtsat, b1correctedmtsat, mtsatcalibration                            # MTsat from three FLASH images; its B1 correction and its C
 export lorentzian, gaussian, superlorentzian, superlorentzianextrapolated, saturationrate                # absorption lineshapes; W = π·ω1²·g
-export RFPulse, blockpulse, gaussianpulse, sincpulse                            # pulses: shapes
+export RFPulse, blockpulse, gaussianpulse, sincpulse, composite7tpulse          # pulses: shapes
 export inversionefficiency, saturationefficiency                             # ... and SIR's Sf and Sm
 export simulate, TISSUES, tissue, nominal, compare, Comparison              # simulation
 export Scenario, scenarios, crlb, crlb!, CRLBCache, CRLBResult, montecarlo, MonteCarloResult, Sweep
