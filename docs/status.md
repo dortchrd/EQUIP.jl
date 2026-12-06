@@ -57,7 +57,11 @@ review done. Then (2026-12-06) the constants moved beside their first use (`_PIV
 free pool's rotation made clockwise, as the Bloch equation turns protons and as the group's
 RotationMf.m does (its design script played the pulse last-first, the scanner in order: the
 paper's design maps of Sf were mirrored in B0; Sm is not affected), and the 7 T composite pulse
-added, `composite7tpulse` (decisions.md, 2026-12-06; no other result changed). Next:
+added, `composite7tpulse` (decisions.md, 2026-12-06; no other result changed). Then rf.jl's
+section 4, the super-Lorentzian's G and Graham's rate, rewritten for reading in order (the
+owner's request: named intermediate quantities, each step's comment before its code, the
+measurements moved to bench/magnetizationtransfer/mamt_excitation.jl and the tests; no new
+helpers); results bit for bit but Graham's rate (within 6e-16), speed the same. Next:
 blochmcconnell (its five points, proposed), sir, spgr, mamt. From here the owner makes small,
 cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
 (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only

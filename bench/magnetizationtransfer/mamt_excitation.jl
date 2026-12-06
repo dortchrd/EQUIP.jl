@@ -37,11 +37,17 @@
 #      about half the played signal's time; its grid, against 1/(256·T): the singularity
 #      subtracted, 1/(8·T) 3e-6, 1/(16·T) 4e-7 to 7e-7, 1/(32·T) 5e-8 to 7e-8 (about h³); the plain
 #      midpoint sum, as first built, −9e-3, −4e-3 (+1e-2 at B0 = 30 Hz, a grid point 1.25 Hz from
-#      the singularity), −2e-3 (first order: the super-Lorentzian's log singularity). One pulse's
-#      map, segments and ODE at 1e-10: the excitation 0.08 and 0.15 ms (6e-9 apart), a block MT
-#      pulse at 5 kHz 0.001 and 1.7 ms (2e-9: the free pool's precession about the effective field
-#      sets the solver's steps), the 2400-sample Gaussian 1.1 and 1.9 ms (2e-7: held samples
-#      against interpolated). A free recovery, the 2×2 closed form, 19 ns
+#      the singularity), −2e-3 (first order: the super-Lorentzian's log singularity). Measured
+#      2026-12-06 by a scratch check, not this script: the slope's term of the subtraction
+#      changes the rate only where the grid is not symmetric about the singularity (B0 = 0 and
+#      500 Hz are cell edges at 1/(16·T), where the term sums to zero); at B0 = 30 Hz, 1-ms
+#      pulses, with it and without: the sinc 5.0e-7 and 7.4e-7, a Gaussian 4.2e-7 and 9.9e-7, a
+#      block 9.8e-6 and 1.7e-6. The bump's integral by 64-point Gauss–Legendre (x = 8w·u³): 8e-11
+#      for the super-Lorentzian against 4096 points, rounding for the Gaussian and Lorentzian.
+#      One pulse's map, segments and ODE at 1e-10: the excitation 0.08 and 0.15 ms (6e-9 apart), a
+#      block MT pulse at 5 kHz 0.001 and 1.7 ms (2e-9: the free pool's precession about the
+#      effective field sets the solver's steps), the 2400-sample Gaussian 1.1 and 1.9 ms (2e-7:
+#      held samples against interpolated). A free recovery, the 2×2 closed form, 19 ns
 #   3. played against instant, 1.1% to 2.5% lower: (a) the free pool's relaxation during the
 #      1-ms pulse, 1.2% in every image (1.03-1.21%), which M0f takes (fitted: M0f −1.2%, PSR
 #      +0.1%, T2f +0.2%); (b) the excitation's saturation of the bound pool, at 5.16 /s over the
@@ -139,7 +145,7 @@ acq = (offset = [off; off; 0.0], B1e = [fill(3.0, 5); fill(6.0, 5); 0.0], tm = 0
 mi = QMTMAMT(; acq..., excitation = nothing)                     # the excitation instant
 mp = QMTMAMT(; acq...)                                           # played (the default), the segments
 sp0 = mp.graham.sp
-nosat = EQUIP._GrahamTable(_PowerSpectrum(sp0.f, zero(sp0.S), sp0.h, sp0.T, zero(sp0.a), sp0.τ), superlorentzian)
+nosat = EQUIP._GrahamTable(_PowerSpectrum(sp0.f, zero(sp0.S), sp0.h, sp0.T, zero(sp0.ω1), sp0.τ), superlorentzian)
 m0 = QMTMAMT(mp.offset, mp.B1e, mp.tm, mp.ts, mp.TR, mp.FA, mp.mtpulse, mp.lineshape, mp.excitation, nosat, Val(:piecewise), 1e-10)
 yi, yp, y0 = signal(mi, θw), signal(mp, θw), signal(m0, θw)
 yo, yo12 = signal(QMTMAMT(; acq..., rf = :continuous), θw), signal(QMTMAMT(; acq..., rf = :continuous, tol = 1e-12), θw)

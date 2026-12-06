@@ -399,213 +399,273 @@ end
 #
 #   g(Δ) = T2·G(x),   x = 2π·|Δ|·T2,   G(x) = √(2/π) ∫₀¹ exp(−2x²/s²)/s du,   s = |3u² − 1|,
 #
-# so G is tabulated once (src/numerics/tables.jl), as ln(G·e^(x²/2)) against ln x (close to a
-# line at both ends: G grows as ln(1/x) at small x and falls as e^(−x²/2)/x² at large x), with
-# its first two derivatives, at spacing 0.01 from x = e^(−14) ≈ 8e-7 to e^(3.5) ≈ 33: from 13 Hz
-# at T2 = 10 µs, to G ≈ 1e-237 (no saturation). The table is within 1e-13 of the quadrature, its
-# first derivative 6e-12 and its second 1e-9 (relative), and gives the derivatives in T2 and Δ
-# (a fitted T2m; a B0 map) by the chain rule, much faster than the integral.
-#
-# Outside the table, G by quadrature: on each side of the magic angle u₀ = 1/√3, in
-# w = ln|u − u₀| (the integrand e^(−2x²/s²)/(3(2u₀ ± d)) is then smooth and bounded, where in u it
-# has a peak of width x near u₀), by 128-point Gauss–Legendre, from where the integrand has
-# fallen e^(−80) below its largest. Within 1e-15 of a 25-digit adaptive quadrature (BigFloat,
-# QuadGK) from x = 1e-6 to 20.
+# computed by quadrature (4a) and, for speed, read from a table made once from the quadrature
+# (4b). A pulse that reaches the macromolecular pool near resonance, where G is infinite, saturates
+# it at Graham's rate, the lineshape weighted by the pulse's power spectrum (4c).
 
 # --- 4a. The super-Lorentzian's G(x) by quadrature -----------------------------------------------
-const _MAGIC_U = 1 / sqrt(3)                                    # cos of the magic angle, u₀
-const _SL_Z, _SL_W = _gausslegendre01(128)                      # (src/numerics/quadrature.jl)
-# G(x)·e^(x²/2) = √(2/π)·Σ over the two sides of u₀ of ∫ e^(−2x²(1/s² − 1/4))·d/s dw, with
-# d = |u − u₀| = e^w, s = 3d(2u₀ − d) below u₀ (to u = 0, d = u₀, s = 1) and 3d(2u₀ + d) above
-# (to u = 1, s = 2); d/s = 1/(3(2u₀ ± d)), written so. Scaled by e^(x²/2), G's fall at large x
-# (s = 2, u = 1), so that nothing underflows (G is 1e-152 at x = 26, and the table's second
-# derivative of ln G, made through G², would overflow): the scaled G falls as 1/x² there. The
-# nodes depend on x's plain value only (the range), so a dual x carries its partials through the
-# exponentials alone. x = 0: +Inf (the divergence).
+const _MAGIC_U = 1 / sqrt(3)                                    # u₀ = cos θ at the magic angle
+const _SL_Z, _SL_W = _gausslegendre01(128)                      # nodes and weights on [0, 1]
+
+# G(x)·e^(x²/2) by quadrature: G scaled so that nothing underflows at large x (G is 1e-152 at
+# x = 26). The integral is taken in four steps:
+#
+# 1. Split at the magic angle. Near u₀ = 1/√3, where s = 0, the integrand exp(−2x²/s²)/s has a
+#    narrow peak (of width about x), so the integral is taken on each side of u₀: below, from
+#    u = 0 to u₀, and above, from u₀ to u = 1.
+# 2. Change the variable to w = ln d, with d = |u − u₀| the distance from the magic angle. Then
+#    s = 3d·(2u₀ − d) below and s = 3d·(2u₀ + d) above, du = d·dw, and the integrand in w is
+#    exp(−2x²/s²)·d/s, where d/s = 1/(3(2u₀ ∓ d)) is bounded: smooth in w.
+# 3. Scale by e^(x²/2): exp(−2x²/s²)·e^(x²/2) = exp(−2x²·(1/s² − 1/4)), at most 1, as s ≤ 2.
+# 4. Integrate in w by 128-point Gauss–Legendre, from where the integrand has fallen e^(−80) below
+#    its largest value (closer to u₀ it adds nothing) out to u = 0 or u = 1.
+#
+# The limits are computed from x's plain value: for a dual x, the derivative is then the integral
+# of the integrand's derivative (the limit's own term is e^(−80) smaller). At x = 0, +Inf: the
+# integral diverges.
 function _slGscaled(x)
-    px = _plain(x)
-    # the result's type: x's promoted with the Float64 nodes (Float32 becomes Float64, a dual
-    # stays dual); not float(x), which would start the sum in Float32 and change type inside
-    T = typeof(exp(-2 * (x / 1.0)^2))
-    px == 0 && return T(Inf)
+    T = promote_type(typeof(x), Float64)        # with the Float64 nodes: Float32 to Float64; duals
+    xplain = _plain(x)
+    xplain == 0 && return T(Inf)
 
-    tot = zero(T)
-    # below u₀ (to u = 0: d = u₀, s = 1), then above it (to u = 1: s = 2)
+    total = zero(T)
+    # step 1: below u₀ (side −1: d reaches u₀ at u = 0, where s = 1), then above (side +1: d reaches
+    # 1 − u₀ at u = 1, where s = 2)
     for (side, dmax, smax) in ((-1, _MAGIC_U, 1.0), (1, 1 - _MAGIC_U, 2.0))
-        # the smallest s that matters: where e^(−2x²/s²) is e^(−80) below its largest,
-        # e^(−2x²/smax²); then the d that gives it, s = 3d(2u₀ ± d) solved
-        slo = 1 / sqrt(40 / px^2 + 1 / smax^2)
-        dlo = (slo / 3) / (_MAGIC_U + sqrt(_MAGIC_U^2 + side * slo / 3))
-        a = log(min(dlo, dmax))
-        L = log(dmax) - a
+        # step 4's limits in w. The lower: scut, the s where exp(−2x²/s²) is e^(−80) below its
+        # value at smax (2x²/s² − 2x²/smax² = 80), and dcut, the d where 3d·(2u₀ ± d) = scut,
+        # d = (s/3)/(u₀ + √(u₀² ± s/3)): the quadratic's root, arranged so as not to subtract
+        # nearly equal numbers. The upper: dmax.
+        scut = 1 / sqrt(40 / xplain^2 + 1 / smax^2)
+        dcut = (scut / 3) / (_MAGIC_U + sqrt(_MAGIC_U^2 + side * scut / 3))
+        wlo = log(min(dcut, dmax))
+        whi = log(dmax)
+        wspan = whi - wlo
 
-        # Gauss–Legendre in w = ln d, from a to ln dmax
-        acc = zero(T)
+        # steps 2 to 4: Gauss–Legendre in w, the nodes on [0, 1] mapped to w = wlo + wspan·z
+        weighted = zero(T)
         @inbounds for k in eachindex(_SL_Z)
-            d = exp(a + L * _SL_Z[k])
-            s = 3d * (2 * _MAGIC_U + side * d)
-            acc += _SL_W[k] * exp(-2 * x^2 * (1 / s^2 - 0.25)) / (3 * (2 * _MAGIC_U + side * d))
+            w = wlo + wspan * _SL_Z[k]
+            d = exp(w)                                      # |u − u₀|
+            s = 3d * (2 * _MAGIC_U + side * d)              # |3u² − 1|
+            s_over_d = 3 * (2 * _MAGIC_U + side * d)        # s/d, at least 3u₀
+            scaledgaussian = exp(-2 * x^2 * (1 / s^2 - 0.25))   # exp(−2x²/s²)·e^(x²/2)
+            weighted += _SL_W[k] * scaledgaussian / s_over_d    # weight × integrand
         end
-        tot += L * acc
+        total += wspan * weighted
     end
-    return sqrt(2 / π) * tot
+    return sqrt(2 / π) * total
 end
-# G itself, by quadrature: the table's fallback outside its range
+
+# G itself, by quadrature (the table's fallback outside its range): the scaling undone
 _slGexact(x) = _slGscaled(x) * exp(-x^2 / 2)
 
 # --- 4b. G(x) from the table ---------------------------------------------------------------------
-# ln(G·e^(x²/2)) against t = ln x, with its derivatives in t (nested dual numbers through the
-# quadrature), at t = −14, −13.99, ..., 3.5 (1751 points, 42 kB): close to a line at both ends
-# (ln ln(1/x) at small x, −2t at large)
+# The table holds ln(G·e^(x²/2)) against t = ln x, with its first two derivatives in t, read by
+# quintic Hermite interpolation (src/numerics/tables.jl), which also gives G's first and second
+# derivatives (a fit's in T2m and B0; crlb's second). In t the function is close to a straight
+# line at both ends (it grows as ln(−t) at small x, where G ~ ln(1/x), and falls as −2t at large
+# x, where G ~ e^(−x²/2)/x²), so one uniform spacing serves: 0.01, from t = −14 to 3.5 (1751
+# points; x from 8e-7, 13 Hz at T2 = 10 µs, to 33, where G ≈ 1e-237: no saturation). G from the
+# table is within 1e-12 of the quadrature, its first derivative 1e-10, its second 1e-8 (tested).
+
+# one point of the table: ln(G·e^(x²/2)) at x = e^t and its first two derivatives in t, by dual
+# numbers (nested for the second) through the quadrature
 function _slnode(t)
-    f(t) = log(_slGscaled(exp(t)))
-    f1(t) = ForwardDiff.derivative(f, t)
-    return (f(t), f1(t), ForwardDiff.derivative(f1, t))
+    lnGscaled(t) = log(_slGscaled(exp(t)))
+    slope(t) = ForwardDiff.derivative(lnGscaled, t)
+    curvature = ForwardDiff.derivative(slope, t)
+    return (lnGscaled(t), slope(t), curvature)
 end
 
 const _SL_TABLE = _QuinticTable(_slnode, -14.0, 0.01, 1751)
-const _SL_TTOP = _tabletop(_SL_TABLE)                           # 3.5
+const _SL_TTOP = _tabletop(_SL_TABLE)                           # its last t, 3.5
 
-# G from the table inside it, by quadrature outside (x < 8e-7, x ≥ 33, x = 0, NaN), so the table
-# is never read outside its range
+# G from the table inside its range, by quadrature outside it (x < 8e-7, x ≥ 33, x = 0, NaN), so
+# the table is never read out of range
 @inline function _slG(x)
-    px = _plain(x)
-    intable = px > 0 && _SL_TABLE.x0 <= log(px) < _SL_TTOP
-    return intable ? exp(_interp(_SL_TABLE, log(x)) - x^2 / 2) : _slGexact(x)
+    xplain = _plain(x)
+    intable = xplain > 0 && _SL_TABLE.x0 <= log(xplain) < _SL_TTOP
+    intable || return _slGexact(x)
+
+    t = log(x)
+    lnGscaled = _interp(_SL_TABLE, t)
+    return exp(lnGscaled - x^2 / 2)                 # the scaling undone
 end
 
 # --- 4c. A pulse's power spectrum, and Graham's saturation rate from it --------------------------
 # For a pulse that reaches the macromolecular pool near resonance, where the super-Lorentzian is
-# infinite (an excitation, played by QMTMAMT): Graham's spectral rate (Graham & Henkelman,
-# J Magn Reson Imaging 1997;7:903), the pulse's power spectrum against the lineshape, a constant
-# rate over the pulse,
+# infinite (an excitation, played by QMTMAMT), the saturation rate is Graham's spectral rate
+# (Graham & Henkelman, J Magn Reson Imaging 1997;7:903): the lineshape weighted by the pulse's
+# power spectrum, a constant rate over the pulse,
 #
-#   ⟨W⟩ = (π/T)·∫ |Ω(f)|²·g(Δ + f) df,   Ω(f) = ∫ ω1(t)·e^(−2πift) dt
+#   ⟨W⟩ = (π/T)·∫ S(f)·g(Δ + f) df,   S(f) = |Ω(f)|²,   Ω(f) = ∫ ω1(t)·e^(−2πift) dt
 #
-# (for a long block, its CW rate π·ω1²·g(Δ): Parseval, ∫|Ω|² df = ∫ω1² dt).
-#
-# The spectrum S = |Ω|² of the segments as given (each held for its duration: its exact Fourier
-# transform, ω1ₖ·τ·sinc(fτ)·e^(−2πif·tₖ), tₖ its midpoint), on a uniform grid's midpoints f (Hz),
-# step h = 1/(16·T), out to ±(100 kHz + 16/T): past where the macromolecular pool's lineshape and
-# the pulse's spectrum have both fallen away; kept where the pulse has power (S above 1e-14 of its
-# peak) and within ±16/T, where the singularity's correction below lies. Held in a struct, not as
-# vectors of a model (whose vector fields are one value per image).
-#
-# The integral, the singularity subtracted: the super-Lorentzian is log-singular where Δ + f = 0,
-# so the grid's plain sum converges only as h (0.22% low at h = 1/(32·T)). With
-# φ(x) = exp(−x²/2w²), w = 1/T, a bump at the singularity,
-#
-#   ∫ S(f)·g(Δ + f) df = ∫ [S(f) − (S(−Δ) + S′(−Δ)·x)·φ(x)]·g(x) df + S(−Δ)·∫ φ(x)·g(x) dx,
-#   x = Δ + f
-#
-# (the slope's term integrates to zero: x·φ·g is odd, for a symmetric lineshape). The first
-# integrand vanishes at the singularity as x²·ln|x|, so its sum converges fast (1/(16·T): 4e-7
-# at B0 = 0; without the slope's term, only the value's, 2e-5 at B0 = 500 Hz, where S′ ≠ 0); the
-# second is the lineshape's alone, by Gauss–Legendre (any symmetric lineshape; 8e-11 for the
-# super-Lorentzian, rounding for the others).
+# (for a long block, its CW rate π·ω1²·g(Δ): by Parseval, ∫ S df = ∫ ω1² dt). In three steps:
+# S on a grid, once for a pulse (`_PowerSpectrum`); the integral, with the lineshape's singularity
+# subtracted (`_grahamrate`); and ⟨W⟩ tabulated in T2 and Δ, once for a model, and read at every
+# signal (`_GrahamTable`).
+
+# A pulse's power spectrum on a grid, and its segments, to compute S anywhere (at the singularity,
+# `_grahamrate`). A struct, not vectors held by a model, whose vector fields are one value per
+# image.
 struct _PowerSpectrum
-    f::Vector{Float64}      # Hz
-    S::Vector{Float64}      # |Ω(f)|², rad²
+    f::Vector{Float64}      # the grid's frequencies (Hz)
+    S::Vector{Float64}      # S = |Ω(f)|² there (rad²)
     h::Float64              # the grid's step (Hz)
     T::Float64              # the pulse's duration (s)
-    a::Vector{Float64}      # its segments' ω1 (rad/s), signed: S anywhere (at the singularity)
+    ω1::Vector{Float64}     # its segments' amplitudes (rad/s), signed by their phase, 0 or 180°
     τ::Float64              # their duration (s)
 end
 
+# Step 1: the power spectrum of the pulse as played, each segment held for its duration τ.
+# Segment k, of amplitude ω1ₖ and centred at tₖ = (k − ½)·τ, has the Fourier transform
+# ω1ₖ·τ·sinc(fτ)·e^(−2πif·tₖ) (Julia's sinc(x) = sin(πx)/(πx)), so
+#
+#   Ω(f) = τ·sinc(fτ)·Σₖ ω1ₖ·e^(−2πif·tₖ),   S(f) = |Ω(f)|²
 function _PowerSpectrum(p::RFPulse)
-    τ, K = p.duration[1], length(p.flip)                    # equal segments: `_checkpulse`, spgr.jl
+    # equal segments, phases 0 or 180° (`_checkpulse`, spgr.jl): each ω1 real, signed by its phase
+    τ = p.duration[1]
+    K = length(p.flip)
     T = K * τ
-    a = deg2rad.(p.flip) .* cosd.(p.phase) ./ τ             # each segment's ω1 (rad/s), signed
+    ω1 = deg2rad.(p.flip) .* cosd.(p.phase) ./ τ
+
+    # the grid: the midpoints of cells of width h, out to ±fmax, past where the macromolecular
+    # pool's lineshape and the pulse's spectrum have both fallen away
     h = 1 / (16T)
-    F = 100e3 + 16 / T
-    f = collect(range(-F + h / 2, F - h / 2; step = h))
+    fmax = 100e3 + 16 / T
+    f = collect(range(-fmax + h / 2, fmax - h / 2; step = h))
 
-    # Σₖ ω1ₖ·e^(−2πif·tₖ) with tₖ = (k − ½)·τ: up to a phase, a polynomial in r = e^(−2πifτ), by
-    # Horner's rule (one complex exponential a frequency, not one a segment)
-    S = map(f) do fi
+    # S at one frequency. The sum is, up to a phase that |·|² removes, a polynomial in
+    # r = e^(−2πifτ), Σₖ ω1ₖ·r^(k−1), evaluated by Horner's rule from the last segment: one
+    # complex exponential for each frequency, not one for each segment
+    function powerspectrum(fi)
         r = cis(-2π * fi * τ)
-        acc = complex(a[K])
+        polynomial = complex(ω1[K])
         for k in K-1:-1:1
-            acc = acc * r + a[k]
+            polynomial = polynomial * r + ω1[k]
         end
-        abs2(τ * sinc(fi * τ)) * abs2(acc)
+        return abs2(τ * sinc(fi * τ)) * abs2(polynomial)
     end
+    S = powerspectrum.(f)
 
-    keep = (S .> 1e-14 * maximum(S)) .| (abs.(f) .<= 16 / T)  # where the pulse has power; ±16/T
-    return _PowerSpectrum(f[keep], S[keep], h, T, a, τ)
+    # kept: where the pulse has power, and every frequency within ±16/T, where `_grahamrate`
+    # subtracts its correction whatever S is there
+    haspower = S .> 1e-14 * maximum(S)
+    nearcentre = abs.(f) .<= 16 / T
+    keep = haspower .| nearcentre
+    return _PowerSpectrum(f[keep], S[keep], h, T, ω1, τ)
 end
 
-# The spectrum and its slope at one frequency f (Hz), from the segments:
-# S = (τ·sinc(fτ))²·(C² + D²), C, D = Σₖ ω1ₖ·(cos, sin)(2πf·tₖ) (dual numbers pass: a B0 fitted)
+# S and its slope dS/df at one frequency f (Hz), from the segments rather than the grid: needed
+# at the singularity, f = −Δ, which moves with B0 (a dual number when B0 is fitted). With the
+# sum's real and imaginary parts C and D, and A the segment's factor,
+#
+#   S = A·(C² + D²),               dS/df = A′·(C² + D²) + 2A·(C·C′ + D·D′)
+#   C = Σₖ ω1ₖ·cos(2πf·tₖ),       C′ = −Σₖ ω1ₖ·2πtₖ·sin(2πf·tₖ)
+#   D = Σₖ ω1ₖ·sin(2πf·tₖ),       D′ = Σₖ ω1ₖ·2πtₖ·cos(2πf·tₖ)
+#   A = (τ·sinc(fτ))²,            A′ = 2τ²·sinc(fτ)·cosc(fτ)·τ   (Julia's cosc: sinc's derivative)
 function _spectrumandslope(sp::_PowerSpectrum, f)
     τ = sp.τ
-    C = D = Cp = Dp = zero(f * sp.a[1])         # f times the stored ω1: a dual B0 passes
-    for k in eachindex(sp.a)
-        t = (k - 0.5) * τ
-        sn, cs = sincos(2π * f * t)
-        C += sp.a[k] * cs
-        D += sp.a[k] * sn
-        Cp -= sp.a[k] * 2π * t * sn
-        Dp += sp.a[k] * 2π * t * cs
+    C = D = dC = dD = zero(f * sp.ω1[1])        # f's type times ω1's: a dual f passes
+    for k in eachindex(sp.ω1)
+        tk = (k - 0.5) * τ
+        sn, cs = sincos(2π * f * tk)
+        C += sp.ω1[k] * cs
+        D += sp.ω1[k] * sn
+        dC -= sp.ω1[k] * 2π * tk * sn
+        dD += sp.ω1[k] * 2π * tk * cs
     end
+
     A = (τ * sinc(f * τ))^2
-    Ap = 2τ^2 * sinc(f * τ) * cosc(f * τ) * τ               # cosc: sinc's derivative
-    return A * (C^2 + D^2), Ap * (C^2 + D^2) + 2A * (C * Cp + D * Dp)
+    dA = 2τ^2 * sinc(f * τ) * cosc(f * τ) * τ
+    S = A * (C^2 + D^2)
+    dS = dA * (C^2 + D^2) + 2A * (C * dC + D * dD)
+    return S, dS
 end
 
-const _GL64_Z, _GL64_W = _gausslegendre01(64)               # (src/numerics/quadrature.jl)
+const _GL64_Z, _GL64_W = _gausslegendre01(64)               # nodes and weights on [0, 1]
 
-# Graham's spectral rate ⟨W⟩ of the pulse as given, for a pool of lineshape g and T2 at the offset
-# Δ (Hz), the singularity subtracted (above); a pulse scaled by s saturates at s²·⟨W⟩
+# Step 2: Graham's rate ⟨W⟩ of the pulse as given (scaled by s, it saturates at s²·⟨W⟩), for a
+# pool of lineshape g and T2, at the offset Δ (Hz). In x = Δ + f, the lineshape's offset, the
+# super-Lorentzian is singular at x = 0 (as ln|x|), so the grid's plain sum would converge only as
+# h. Instead S's value and slope there, times a bump φ, are subtracted from S, and the bump's
+# integral is added back:
+#
+#   ∫ S(f)·g(x) df = ∫ [S(f) − (S₀ + S₁·x)·φ(x)]·g(x) df + S₀·∫ φ(x)·g(x) dx,
+#   S₀ = S(−Δ),   S₁ = S′(−Δ),   φ(x) = exp(−x²/(2w²)),   w = 1/T
+#
+# The slope's term integrates to zero (x·φ·g is odd, for a symmetric lineshape); subtracting it as
+# well makes the first integrand vanish at x = 0 as x²·ln|x|, not x·ln|x|, and the grid's sum then
+# converges fast. The second integral holds the lineshape alone: by Gauss–Legendre, after a change
+# of variable that removes its singularity.
 function _grahamrate(sp::_PowerSpectrum, lineshape, T2, Δ)
     w = 1 / sp.T
-    φ(x) = exp(-x^2 / (2 * w^2))                            # the bump at the singularity
-    S0, S1 = _spectrumandslope(sp, -Δ)                      # where Δ + f = 0
+    bump(x) = exp(-x^2 / (2 * w^2))                         # φ
+    S0, S1 = _spectrumandslope(sp, -Δ)                      # S₀ and S₁, at the singularity
 
-    # the grid's sum, with the bump times S's value and slope at the singularity subtracted
-    function subtracted(i)
+    # the first integral: the grid's midpoint sum
+    function subtractedintegrand(i)
         x = Δ + sp.f[i]
-        return (sp.S[i] - (S0 + S1 * x) * φ(x)) * lineshape(T2, x)
+        return (sp.S[i] - (S0 + S1 * x) * bump(x)) * lineshape(T2, x)
     end
-    grid = sp.h * sum(subtracted, eachindex(sp.f))
+    gridintegral = sp.h * sum(subtractedintegrand, eachindex(sp.f))
 
-    # ∫φ·g = 2∫ from 0 to 8w (φ there e^−32), x = 8w·u³: g's log singularity at 0 becomes u²·ln u
-    X = 8w
-    function bump(i)
+    # the second, ∫ φ·g dx: twice the integral from 0 to xmax = 8w (where φ is e^(−32)), in
+    # u ∈ [0, 1] with x = xmax·u³, dx = 3·xmax·u² du: g's singularity, ln x, becomes u²·ln u
+    xmax = 8w
+    function bumpintegrand(i)
         u = _GL64_Z[i]
-        return _GL64_W[i] * φ(X * u^3) * lineshape(T2, X * u^3) * 3X * u^2
+        x = xmax * u^3
+        dxdu = 3xmax * u^2
+        return _GL64_W[i] * bump(x) * lineshape(T2, x) * dxdu
     end
-    Iφ = 2 * sum(bump, eachindex(_GL64_Z))
+    bumpintegral = 2 * sum(bumpintegrand, eachindex(_GL64_Z))
 
-    return π / sp.T * (grid + S0 * Iφ)
+    return π / sp.T * (gridintegral + S0 * bumpintegral)
 end
 
-# Graham's rate as a table, for one pulse and lineshape (a model's excitation): a Chebyshev series
-# in log T2 over 1-50 µs (T2m's bounds) and in Δ over ±500 Hz (a B0 map's usual range), degrees
-# 16 and 8, from 153 rates computed when the model is made; within 1e-6 of the sum above (itself
-# within 1e-6), and far faster to evaluate: the sum took half of a played excitation's signal.
-# Outside its range, the sum. Called as `g(T2, Δ)`; dual numbers pass through the polynomial.
+# Step 3: Graham's rate as a table, for one pulse and lineshape (a model's excitation), since the
+# sum above is too slow for every signal: a Chebyshev series (src/numerics/tables.jl) in ln T2
+# over 1–50 µs (T2m's bounds) and in Δ over ±500 Hz (a B0 map's usual range), of degrees 16 and 8,
+# from the rate at the series' 17 × 9 nodes, computed when the model is made; within the sum's
+# own accuracy, about 1e-6. Outside its range, the sum. Called as `g(T2, Δ)`; dual numbers pass
+# through the polynomial.
 struct _GrahamTable{L}
     sp::_PowerSpectrum      # the pulse's spectrum (for the sum, outside the range)
     lineshape::L
-    c::Matrix{Float64}      # the coefficients, (17, 9): log T2 by row, Δ by column
+    c::Matrix{Float64}      # the series' coefficients, 17 × 9: ln T2 by row, Δ by column
 end
 
-const _GT_LOGT2 = (log(1e-6), log(50e-6))      # its range in log T2: 1-50 µs
+const _GT_LOGT2 = (log(1e-6), log(50e-6))      # its range in ln T2: 1–50 µs
 const _GT_DELTA = (-500.0, 500.0)              # in Δ (Hz)
 const _GT_DEG = (16, 8)                        # its degrees in each
 
 function _GrahamTable(sp::_PowerSpectrum, lineshape)
-    (nx, ny), (xlo, xhi), (ylo, yhi) = _GT_DEG, _GT_LOGT2, _GT_DELTA
-    F = [_grahamrate(sp, lineshape, exp(_fromunit(a, xlo, xhi)), _fromunit(b, ylo, yhi))
-         for a in _chebnodes(nx), b in _chebnodes(ny)]
-    return _GrahamTable(sp, lineshape, _chebcoefficients(F))         # (src/numerics/tables.jl)
+    lnT2lo, lnT2hi = _GT_LOGT2
+    Δlo, Δhi = _GT_DELTA
+    nodesT2 = _chebnodes(_GT_DEG[1])            # the nodes, on [−1, 1]
+    nodesΔ = _chebnodes(_GT_DEG[2])
+
+    rates = zeros(length(nodesT2), length(nodesΔ))
+    for i in eachindex(nodesT2), j in eachindex(nodesΔ)
+        T2 = exp(_fromunit(nodesT2[i], lnT2lo, lnT2hi))
+        Δ = _fromunit(nodesΔ[j], Δlo, Δhi)
+        rates[i, j] = _grahamrate(sp, lineshape, T2, Δ)
+    end
+    return _GrahamTable(sp, lineshape, _chebcoefficients(rates))
 end
 
+# Graham's rate at (T2, Δ): the series inside its range, the sum outside it
 function (g::_GrahamTable)(T2, Δ)
-    x, y = _tounit(log(T2), _GT_LOGT2...), _tounit(Δ, _GT_DELTA...)
-    intable = abs(_plain(x)) <= 1 && abs(_plain(y)) <= 1
-    # the offset is B0's, a map in a fit (a plain number), so it goes innermost: only the outer
-    # sum, 17 terms, in dual numbers (T2m fitted)
-    return intable ? _chebeval(g.c, (x, y)) : _grahamrate(g.sp, g.lineshape, T2, Δ)
+    lnT2lo, lnT2hi = _GT_LOGT2
+    Δlo, Δhi = _GT_DELTA
+    uT2 = _tounit(log(T2), lnT2lo, lnT2hi)      # ln T2 and Δ mapped to [−1, 1]
+    uΔ = _tounit(Δ, Δlo, Δhi)
+    intable = abs(_plain(uT2)) <= 1 && abs(_plain(uΔ)) <= 1
+    intable || return _grahamrate(g.sp, g.lineshape, T2, Δ)
+
+    # T2 first, the outer sum: Δ is B0's, a map in a fit (a plain number), so only the outer sum,
+    # 17 terms, runs in dual numbers (T2m fitted)
+    return _chebeval(g.c, (uT2, uΔ))
 end

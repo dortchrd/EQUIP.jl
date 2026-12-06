@@ -123,7 +123,8 @@ end
     @test gaussian(15e-6, 0.0) ≈ 15e-6 / sqrt(2π) && superlorentzian(12e-6, -3e3) == superlorentzian(12e-6, 3e3)
     # The super-Lorentzian's G(x) = g/T2 at x = 2π|Δ|T2: by quadrature and from the table, against
     # 25-digit values (QuadGK in BigFloat, rtol 1e-25, the u integral split at the magic angle;
-    # computed 2026-11-26), from near resonance to far past the MT offsets used
+    # computed 2026-11-26), from near resonance to far past the MT offsets used (both within 5e-14
+    # of them, measured)
     ref = ((1e-6, 6.40691009505922401299), (1e-2, 2.16392593577816564919), (1.0, 0.0658473493416759753783),
            (5.0, 1.86586916378355878189e-8), (20.0, 4.58179051200014677726e-91))
     @test all(isapprox(EQUIP._slGexact(x), G; rtol = 1e-13) for (x, G) in ref)
