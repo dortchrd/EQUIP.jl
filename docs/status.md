@@ -316,6 +316,9 @@ protocols (examples/mtr_design.jl, examples/mtsat_design.jl).
    and R1, ihMTsat: design.md item 5); spoiling as played (design.md item 6, "not immediate").
 
 **Open, the owner's to decide:**
+- For pulses with phases other than 0 or 180° off resonance (`composite7tpulse`): whether the
+  scanner's RF phase and B0 map follow EQUIP's signs (decisions.md, 2026-12-06). It matters only
+  where Sf is computed rather than fitted. The owner can track it down if needed.
 - Which lineshape holds on resonance: with the super-Lorentzian, generalized Bloch gives SIR's
   1-ms block Sm ≈ 0.46 against the Gaussian rate's 0.83, and SIR cannot separate Sm from a fast
   R1m; a measurement to decide it (design.md item 6, "QMTMAMT fast enough to fit", 11).

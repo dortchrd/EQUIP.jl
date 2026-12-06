@@ -24,7 +24,13 @@ Sf(Δ) was RotationMf's Sf(−Δ). The 7 T composite inversion pulse (Dortch et 
 the pulse ("its published"): `composite7tpulse(duration = 5.5e-3)`, its 64 flip angles and phases
 as calcSm_compPulse.m lists them, tested against RotationMf on and off resonance (test/unit/
 models.jl). Scanner pulses that are proprietary stay out of EQUIP: a function from a waveform's
-samples to an `RFPulse` when one is needed, the shapes kept by their users (docs/status.md).
+samples to an `RFPulse` when one is needed, the shapes kept by their users (docs/status.md). The
+group had not computed the pulse's Sf off resonance; the owner: "implement what is correct based
+on the physics". So: clockwise, Δ the pool's resonance above the RF's frequency, and phase φ
+meaning B1 along (cos φ, sin φ) in the frame turning with the spins. A scanner's RF phase or B0
+map may follow the opposite sign; either swaps Sf(Δ) and Sf(−Δ) for this pulse (5.5 ms, B1 = 0.5:
+−0.853 at +200 Hz, −0.869 at −200 Hz). That reaches a fit only where Sf is computed rather than
+fitted: QMTSIR fits Sf, and Sm is the same at ±Δ.
 
 ## 2026-12-05
 
