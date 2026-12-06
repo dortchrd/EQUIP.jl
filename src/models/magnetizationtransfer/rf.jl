@@ -561,10 +561,10 @@ end
 # at the singularity, f = −Δ, which moves with B0 (a dual number when B0 is fitted). With the
 # sum's real and imaginary parts C and D, and A the segment's factor,
 #
-#   S = A·(C² + D²),               dS/df = A′·(C² + D²) + 2A·(C·C′ + D·D′)
+#   S = A·(C² + D²),             dS/df = A′·(C² + D²) + 2A·(C·C′ + D·D′)
 #   C = Σₖ ω1ₖ·cos(2πf·tₖ),       C′ = −Σₖ ω1ₖ·2πtₖ·sin(2πf·tₖ)
 #   D = Σₖ ω1ₖ·sin(2πf·tₖ),       D′ = Σₖ ω1ₖ·2πtₖ·cos(2πf·tₖ)
-#   A = (τ·sinc(fτ))²,            A′ = 2τ²·sinc(fτ)·cosc(fτ)·τ   (Julia's cosc: sinc's derivative)
+#   A = (τ·sinc(fτ))²,           A′ = 2τ²·sinc(fτ)·cosc(fτ)·τ   (Julia's cosc: sinc's derivative)
 function _spectrumandslope(sp::_PowerSpectrum, f)
     τ = sp.τ
     C = D = dC = dD = zero(f * sp.ω1[1])        # f's type times ω1's: a dual f passes
