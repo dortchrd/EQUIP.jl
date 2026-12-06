@@ -77,6 +77,25 @@ played pulse's map is compiled as Float64's now, the compiler fusing other multi
 3e-7 (a few of Float32's last digits), QMTSledPike's Float32 fits within 4.4e-6, QMTMAMT's
 unchanged; a 200-segment map 13% faster in Float32.
 
+Then spgr.jl, in two commits. First its readability, with the points listed for it:
+`_pulsedspgr`'s MT-pulse checks as four checks that each state their whole condition, before
+the work; QMTSledPike's Sf an `if`/`elseif` block (a named condition: the table was built for
+this image), the excitation's rate, net flip angle (mamt.jl's `_netflip`, no longer summed
+inline) and duration in one `if` block, the cached recoveries in `if` blocks, the free pool's
+saturation named; QMTRamani's steady state with its formula; `_SfTable` in numbered steps, its
+check a loop; `_b1eperdegree`, `_fwhmfraction` and `_acquisitionviolation` with named
+quantities and loops; the failed-table warning without its timing, the tables' measured
+accuracy left to the tests. Results bit for bit (signals in Float64, Float32 and a Float32
+model, Jacobians, fits, the tables, the helpers, the constructors' messages), but for 3 of 343
+Hessian values, one rounding step apart (3e-16): in one process the same new file gave the old
+values in one run and these in another, so the compiler's order of work, not the change, sets
+them. Speed the same (old and new in one process, three runs: each version's best within 1%
+on every path; between runs the copies swung by up to ±33%, the same code included).
+`_sledpikesf` inferred, each of its variables one type, in Float64, Float32 and dual numbers.
+Found, for the owner: a Float32 fit never uses QMTSledPike's Sf tables. `_with_precision`
+converts tm (and B1e, when made from `mtflip`) to Float32, which then differs from the table's
+Float64 key, so every signal computes Sf from the pulse's samples: correct, but slow.
+
 The owner (2026-12-06) wants that readability throughout EQUIP: CONTRIBUTING.md, "Code that
 reads as its mathematics". The plan: file by file, folded into the review, each with its
 results checked bit for bit (or to rounding, stated) and its speed measured old against new in
@@ -86,8 +105,9 @@ sir.jl, the worked example, already reads so: the owner agreed, 2026-12-06); the
 numerics (numerics/tables.jl, models/rician.jl), diffusion (dispersion.jl's Watson series first,
 then noddi, dki, dti, smt), relaxometry, the fit (levmar, loglinear, rician, statistics), the
 errors (crlb, derivatives, montecarlo, sweep), design (search, design), and last the plumbing
-(interface, setup, io), where there is less mathematics. Next: spgr, then mamt (blochmcconnell
-done, 2026-12-06). From here the owner makes small,
+(interface, setup, io), where there is less mathematics. Next: spgr's second commit (the
+acquisition kept as given, with QMTMAMT's struct), then mamt (blochmcconnell and spgr's
+readability done, 2026-12-06). From here the owner makes small,
 cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
 (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only
 comments and layout, the 100-character lines, and the tests where code changed.
@@ -152,22 +172,17 @@ names only, unless a change is measured.
    - nested ternaries: "one number or one per image" in spgr.jl's `per` (`_pulsedspgr`), to be
      written as cw.jl's QMTCW constructor now is (one ternary, then the length check; no shared
      helper; no conversion to Float64, a type parameter per field, and `signal!`'s
-     `oftype(B1e[j], γH)` as plain `γH`: decisions.md, 2026-12-05); QMTSledPike's
-     `Sf` in `signal!`
-     (spgr.jl, a nested ternary with a five-term `&&` chain); mamt.jl's `exc` in the QMTMAMT
-     constructor; elsewhere search.jl:247 and 452, crlb.jl:473 and 499, statistics.jl:206,
+     `oftype(B1e[j], γH)` as plain `γH`: decisions.md, 2026-12-05); mamt.jl's `exc` in the
+     QMTMAMT constructor; elsewhere search.jl:247 and 452, crlb.jl:473 and 499, statistics.jl:206,
      maps.jl:168, dispersion.jl:273, interface.jl:662 (line numbers at 17a72b3);
    - 38 lines with three or more `&&`/`||`; crlb.jl:318's mixed chain;
    - one-line checks nested inside an `if` whose condition they add to (CONTRIBUTING.md,
      Conditions, added 2026-12-05 after mtr.jl's Ropele check): find and rewrite them;
-   - QMTSledPike's `signal!` sums the excitation's net flip angle inline, as mamt.jl's
-     `_netflip` does;
-   - QMTSledPike's warning for a failed Sf table says "about 100× slower" (a timing in a message);
    - type stability with stored Float64 data (CONTRIBUTING.md, "Precision"): rf.jl done
      (`inversionefficiency` and `_spectrumandslope` started their state in the inputs'
      precision, then the pulse's Float64 changed its type; every function now inferred, no
      allocations, in Float64, Float32 and dual numbers of each). The same check for the other
-     files' functions that read stored data, at their reviews (spgr.jl's `_sledpikesf` first):
+     files' functions that read stored data, at their reviews (spgr.jl's `_sledpikesf` done):
      `@inferred` on each input type, and `code_warntype` for a variable that changes type
      inside (a result can be inferred while its sums are not).
 5. Ready to install: from a clean depot on Julia 1.11 and 1.12 (the README's `] dev url`, with
