@@ -92,9 +92,6 @@ values in one run and these in another, so the compiler's order of work, not the
 them. Speed the same (old and new in one process, three runs: each version's best within 1%
 on every path; between runs the copies swung by up to ±33%, the same code included).
 `_sledpikesf` inferred, each of its variables one type, in Float64, Float32 and dual numbers.
-Found, for the owner: a Float32 fit never uses QMTSledPike's Sf tables. `_with_precision`
-converts tm (and B1e, when made from `mtflip`) to Float32, which then differs from the table's
-Float64 key, so every signal computes Sf from the pulse's samples: correct, but slow.
 Second, the acquisition kept as given (decisions.md, 2026-12-05), as QMTCW's: `_pulsedspgr`'s
 `per` one ternary and the length check, no conversion to Float64; a type parameter per field in
 QMTYarnykh, QMTRamani, QMTSledPike and QMTMAMT; plain `γH` in their `signal!`s, and QMTMAMT's
@@ -103,7 +100,16 @@ error for integers; the excitation's time in TR's floating-point type). Results 
 (Float64, dual numbers, a Float32 model: signals, Jacobians, Hessians, fits); an integer
 acquisition gives the Float64 signals and Jacobians exactly, a Float32 one a converted model's
 (tested). A Float64 acquisition with Float32 parameters, which no fit takes, moves within
-4.5e-7: γ now in the parameters' precision. Speed the same.
+4.5e-7: γ now in the parameters' precision. Speed the same. Third, a fix found in the first
+(the owner agreed): a Float32 fit never used QMTSledPike's Sf tables, since `_with_precision`
+converts tm (and B1e, when made from `mtflip`) to Float32, no longer equal to the table's
+Float64 key (Float32(0.012) ≠ 0.012), so every signal played the pulse's samples, in Float32.
+The keys are now compared in the acquisition's floating-point type (tested: tables replaced by
+Sf = 0, the Float32 model's signals are the Float64 model's). For a Gaussian MT pulse, a
+Float32 signal 23× faster (115 to 5 µs) and its Jacobian 39× (778 to 20 µs); more accurate
+too, as the samples played in Float32 lost 1.5e-4, the table (evaluated in Float64) 7e-7. The
+Float32 fits of the four tabulated models in the recordings: within 4.9e-7 of the Float64
+fits, from up to 1.1e-3. Float64 results bit for bit.
 
 The owner (2026-12-06) wants that readability throughout EQUIP: CONTRIBUTING.md, "Code that
 reads as its mathematics". The plan: file by file, folded into the review, each with its

@@ -692,6 +692,14 @@ end
     @test !any(t -> t.ok, QMTSledPike(; acqt..., tables = false).sf.t)
     moved = QMTSledPike([1.5e3, 5e3, 0.0], mt.B1e, mt.tm, mt.ts, mt.TR, mt.FA, mt.mtpulse, mt.lineshape, mt.excitation, mt.graham, mt.τfrac, mt.sf)
     @test signal(moved, θs)[1] == signal(QMTSledPike(; acqt..., offset = [1.5e3, 5e3, 0.0], tables = false), θs)[1]
+    # a Float32 fit's model finds the tables built in Float64, though its acquisition is converted
+    # (tm 0.012 to Float32(0.012), B1e from `mtflip` likewise): with the tables' series replaced by
+    # Sf = 0, its signals are the Float64 model's, not those of Sf from the samples
+    zerotables = [EQUIP._SfTable(t.offset, t.B1e, t.tm, t.ok, zero(t.c)) for t in mt.sf.t]
+    zeroed = QMTSledPike(mt.offset, mt.B1e, mt.tm, mt.ts, mt.TR, mt.FA, mt.mtpulse, mt.lineshape,
+                         mt.excitation, mt.graham, mt.τfrac, EQUIP._SfTables(zerotables))
+    m32, θs32 = EQUIP._with_precision(zeroed, Float32), map(Float32, θs)
+    @test signal(m32, θs32) ≈ signal(zeroed, θs) rtol = 1e-5
     @test !QMTSledPike(; acqb...).sf[1].ok
     # a table that fails its check (a block's Sf oscillates with B1 and B0 past any degree; as 16
     # samples, it is tabulated) is said when the model is made, naming the image

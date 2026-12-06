@@ -528,6 +528,11 @@ function signal!(out, m::QMTSledPike, p)
     else
         W̄, nete, Tp = graham(T2m, -B0), _netflip(excitation), sum(excitation.duration)
     end
+    # a table's key (its image's offset, B1e or tm, in Float64 as built) against an image's
+    # value, compared in the value's floating-point type: a Float32 fit converts the acquisition
+    # (0.012 to Float32(0.012), no longer equal to 0.012) and must still find the tables built
+    # for it
+    matches(key, value) = oftype(float(value), key) == value
     # the free recoveries depend on the parameters and the timings alone: made for the first image,
     # again where an image's differ from the one before (as QMTYarnykh's)
     j1 = firstindex(out)
@@ -553,7 +558,8 @@ function signal!(out, m::QMTSledPike, p)
         # the free pool's saturation by the MT pulse (none without it): its table where the table
         # was built for this image and holds these values, else from the pulse's samples
         tab = sf[j]
-        builtforimage = tab.offset == offset[j] && tab.B1e == B1e[j] && tab.tm == tm[j]
+        builtforimage = matches(tab.offset, offset[j]) && matches(tab.B1e, B1e[j]) &&
+                        matches(tab.tm, tm[j])
         if iszero(B1e[j])
             Sf = one(T)
         elseif tab.ok && builtforimage && _sfinside(T2f, B1, B0)
