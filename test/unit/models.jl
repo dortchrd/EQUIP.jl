@@ -747,6 +747,17 @@ end
     @test occursin("QMTRamani: the MT pulse", msg(() -> QMTRamani(offset = [1e3, 0], ts = 0.002, TR = 0.030,
         FA = 10, mtpulse = RFPulse([90, 90], [0, 180], 1e-3), mtflip = [600, 0])))
     @test occursin("B1cw has 2", msg(() -> QMTCW(offset = [1e3, 2e3, 0.0], B1cw = [1.0, 2.0])))
+    # the pulsed models keep their acquisition as given, integers here (TR too: QMTMAMT's
+    # excitation time in TR's floating-point type), with the signals of the same numbers in
+    # Float64; a fit converts it to its precision
+    acqi = (offset = [1000, 2000, 0], B1e = [4, 8, 0], tm = 0.012, ts = 0, TR = 1, FA = 10)
+    acqf = map(x -> float.(x), acqi)
+    for M in (QMTYarnykh, QMTRamani, QMTSledPike, QMTMAMT)
+        mi = M(; acqi...)
+        @test mi.offset isa Vector{Int} && mi.TR isa Vector{Int}
+        @test signal(mi, nominal(mi)) == signal(M(; acqf...), nominal(mi))
+        @test init(mi; precision = Float32).model.FA isa Vector{Float32}
+    end
 end
 
 @testset "mtr: MTR from an MT image and its reference" begin

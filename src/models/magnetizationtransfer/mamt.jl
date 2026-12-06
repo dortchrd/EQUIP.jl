@@ -115,17 +115,18 @@ mo = QMTMAMT(offset = [1e3, 2e3, 0.0], mtpulse = gaussianpulse(500, 12e-3), mtfl
              ts = 0.002, TR = 0.030, FA = 10, rf = :continuous)
 ```
 """
-struct QMTMAMT{A<:AbstractVector,L,E,S,V} <: MRIModel
-    offset::A           # the MT pulse's offset from water (Hz)
-    B1e::A              # its power-equivalent amplitude (µT): √(∫B1²dt/tm); 0, no MT pulse
-    tm::A               # its duration (s)
-    ts::A               # from its end to the excitation (s)
-    TR::A               # repetition time (s)
-    FA::A               # the excitation's flip angle (degrees)
+struct QMTMAMT{O<:AbstractVector,B<:AbstractVector,M<:AbstractVector,S<:AbstractVector,
+               R<:AbstractVector,F<:AbstractVector,L,E,G,V} <: MRIModel
+    offset::O           # the MT pulse's offset from water (Hz)
+    B1e::B              # its power-equivalent amplitude (µT): √(∫B1²dt/tm); 0, no MT pulse
+    tm::M               # its duration (s)
+    ts::S               # from its end to the excitation (s)
+    TR::R               # repetition time (s)
+    FA::F               # the excitation's flip angle (degrees)
     mtpulse::RFPulse    # its shape: equal segments, real amplitudes (one segment for a block)
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
     excitation::E       # RFPulse (played, scaled to FA), _InstantPulse (instant) or nothing
-    graham::S           # Graham's rate for the excitation, in (T2m, −B0) (rf.jl), or nothing
+    graham::G           # Graham's rate for the excitation, in (T2m, −B0) (rf.jl), or nothing
     rf::V               # how the pulses are played: Val(:piecewise) or Val(:continuous)
     tol::Float64        # the ODE solver's relative and absolute tolerance
 end
@@ -206,8 +207,10 @@ function signal!(out, m::QMTMAMT, p)
     rms = sqrt(sum(abs2, mtpulse.flip) / K)
     mirrored = _symmetricpulse(mtpulse)     # a symmetric pulse: half the exponentials
     W̄ = excitation === nothing ? zero(T2m) : graham(T2m, -B0)   # the excitation's Graham rate
-    # the excitation's time in the TR, when played
-    Te = excitation isa RFPulse ? eltype(TR)(sum(excitation.duration)) : zero(eltype(TR))
+    # the excitation's time in the TR, when played, in TR's floating-point type (Float64 for a TR
+    # given as integers)
+    TRfloat = float(eltype(TR))
+    Te = excitation isa RFPulse ? TRfloat(sum(excitation.duration)) : zero(TRfloat)
     # the excitation's map: made for the first image's flip angle, again where an image's differs
     FAX = first(FA)
     X = _excitationmap(excitation, m, FAX, B1, B0, W̄, rates)
@@ -227,14 +230,14 @@ function signal!(out, m::QMTMAMT, p)
         FA[j] == FAX || (FAX = FA[j]; X = _excitationmap(excitation, m, FAX, B1, B0, W̄, rates))
         Δ = offset[j] - B0
         # the MT pulse's power-equivalent amplitude (rad/s)
-        ω1e = oftype(B1e[j], γH) * B1 * B1e[j]
+        ω1e = γH * B1 * B1e[j]
         # the MT pulse, its segments' amplitudes ω1e·aₖ, the free pool resonating −Δ above it
         # (blochmcconnell.jl), the macromolecular pool saturated at π·ω1²·g (none without the MT
         # pulse), then spoiled
         G = _spoil(_playedpulse(rf, tol, k -> ω1e * oftype(ω1e, mtpulse.flip[k] *
                                                                 cosd(mtpulse.phase[k]) / rms),
                                 ω1 -> saturationrate(ω1, lineshape, T2m, Δ), K, tm[j] / K,
-                                -2 * oftype(B1e[j], π) * Δ, rates, mirrored))
+                                -2 * oftype(Δ, π) * Δ, rates, mirrored))
         # one TR, played right to left: the excitation (spoiled), free recovery tr, the MT pulse,
         # free recovery ts; z just before the excitation, the signal at its end
         z = _steadystate(Es * G * Er * _spoil(X))

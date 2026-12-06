@@ -95,6 +95,15 @@ on every path; between runs the copies swung by up to ±33%, the same code inclu
 Found, for the owner: a Float32 fit never uses QMTSledPike's Sf tables. `_with_precision`
 converts tm (and B1e, when made from `mtflip`) to Float32, which then differs from the table's
 Float64 key, so every signal computes Sf from the pulse's samples: correct, but slow.
+Second, the acquisition kept as given (decisions.md, 2026-12-05), as QMTCW's: `_pulsedspgr`'s
+`per` one ternary and the length check, no conversion to Float64; a type parameter per field in
+QMTYarnykh, QMTRamani, QMTSledPike and QMTMAMT; plain `γH` in their `signal!`s, and QMTMAMT's
+two other lines that assumed a float acquisition (−2π·Δ with π in Δ's type, not B1e's, an
+error for integers; the excitation's time in TR's floating-point type). Results bit for bit
+(Float64, dual numbers, a Float32 model: signals, Jacobians, Hessians, fits); an integer
+acquisition gives the Float64 signals and Jacobians exactly, a Float32 one a converted model's
+(tested). A Float64 acquisition with Float32 parameters, which no fit takes, moves within
+4.5e-7: γ now in the parameters' precision. Speed the same.
 
 The owner (2026-12-06) wants that readability throughout EQUIP: CONTRIBUTING.md, "Code that
 reads as its mathematics". The plan: file by file, folded into the review, each with its
@@ -105,9 +114,8 @@ sir.jl, the worked example, already reads so: the owner agreed, 2026-12-06); the
 numerics (numerics/tables.jl, models/rician.jl), diffusion (dispersion.jl's Watson series first,
 then noddi, dki, dti, smt), relaxometry, the fit (levmar, loglinear, rician, statistics), the
 errors (crlb, derivatives, montecarlo, sweep), design (search, design), and last the plumbing
-(interface, setup, io), where there is less mathematics. Next: spgr's second commit (the
-acquisition kept as given, with QMTMAMT's struct), then mamt (blochmcconnell and spgr's
-readability done, 2026-12-06). From here the owner makes small,
+(interface, setup, io), where there is less mathematics. Next: mamt (blochmcconnell and spgr
+done, 2026-12-06). From here the owner makes small,
 cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
 (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only
 comments and layout, the 100-character lines, and the tests where code changed.
@@ -169,11 +177,8 @@ names only, unless a change is measured.
 4. Checks and conversions at the user's boundary (sim/noise.jl, fit/setup.jl, design/design.jl,
    errors/scenario.jl and derivatives.jl) under rule 1; `_spec` and `ProtocolDesign` split.
    Found during A3, code changes for this step (CONTRIBUTING.md, section 5, conditions):
-   - nested ternaries: "one number or one per image" in spgr.jl's `per` (`_pulsedspgr`), to be
-     written as cw.jl's QMTCW constructor now is (one ternary, then the length check; no shared
-     helper; no conversion to Float64, a type parameter per field, and `signal!`'s
-     `oftype(B1e[j], γH)` as plain `γH`: decisions.md, 2026-12-05); mamt.jl's `exc` in the
-     QMTMAMT constructor; elsewhere search.jl:247 and 452, crlb.jl:473 and 499, statistics.jl:206,
+   - nested ternaries: mamt.jl's `exc` in the QMTMAMT constructor (spgr.jl's done,
+     2026-12-06); elsewhere search.jl:247 and 452, crlb.jl:473 and 499, statistics.jl:206,
      maps.jl:168, dispersion.jl:273, interface.jl:662 (line numbers at 17a72b3);
    - 38 lines with three or more `&&`/`||`; crlb.jl:318's mixed chain;
    - one-line checks nested inside an `if` whose condition they add to (CONTRIBUTING.md,

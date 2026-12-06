@@ -106,8 +106,9 @@ asks; `_with_precision` converts every model to the fit's precision. The owner a
 alone converted ("does type inference not take care of it?"), then "yes use the alternative ...
 we really need float here?". So QMTCW now has a type parameter per field and converts nothing
 (with γH, above, nothing in its `signal!` converts either). Its signals are unchanged to the
-last digit, Float32 and integer acquisitions included. The pulsed SPGR models and QMTMAMT
-convert in `_pulsedspgr`'s `per`: the same change when they are reviewed.
+last digit, Float32 and integer acquisitions included. The pulsed SPGR models and QMTMAMT,
+which converted in `_pulsedspgr`'s `per`, had the same change at their review (2026-12-06;
+status.md).
 
 **QMTSIREqualR1 stays among the models.** The audit had proposed moving it to the `experiments`
 branch, since QMTSIR with its default assumptions (R1m = R1f, both pools saturated by the

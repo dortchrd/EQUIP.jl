@@ -98,13 +98,14 @@ m = QMTYarnykh(offset = [offsets; 0], mtpulse = p, mtflip = [fill(600, 6); 0],
                ts = 0.002, TR = 0.030, FA = 10)
 ```
 """
-struct QMTYarnykh{A<:AbstractVector,L} <: MRIModel
-    offset::A           # the MT pulse's offset from water (Hz)
-    B1e::A              # its power-equivalent amplitude (µT): √(∫B1²dt/tm); 0, no MT pulse
-    tm::A               # its duration (s)
-    ts::A               # from its end to the excitation (s)
-    TR::A               # repetition time (s)
-    FA::A               # the excitation's flip angle (degrees)
+struct QMTYarnykh{O<:AbstractVector,B<:AbstractVector,M<:AbstractVector,S<:AbstractVector,
+                  R<:AbstractVector,F<:AbstractVector,L} <: MRIModel
+    offset::O           # the MT pulse's offset from water (Hz)
+    B1e::B              # its power-equivalent amplitude (µT): √(∫B1²dt/tm); 0, no MT pulse
+    tm::M               # its duration (s)
+    ts::S               # from its end to the excitation (s)
+    TR::R               # repetition time (s)
+    FA::F               # the excitation's flip angle (degrees)
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
 end
 
@@ -118,10 +119,14 @@ function _pulsedspgr(M; offset, ts, TR, FA, B1e = nothing, tm = nothing, mtpulse
                      mtflip = nothing, lineshape = superlorentzian)
     name = nameof(M)
     n = length(offset)
-    # one number for every image, or one per image
-    per(x, k) = x isa Real ? fill(Float64(x), n) : length(x) == n ? Float64.(collect(x)) :
-        throw(DimensionMismatch("$name: $k has $(length(x)) values for $n offsets " *
-                                "(one number, or one per image)"))
+    # one number for every image, or one per image, kept as given (a fit converts the model to
+    # its precision)
+    function per(x, k)
+        v = x isa Real ? fill(x, n) : x
+        length(v) == n || throw(DimensionMismatch("$name: $k has $(length(v)) values for $n " *
+                                                  "offsets (one number, or one per image)"))
+        return v
+    end
     # the checks: the MT pulse in one of its two forms, complete, and not in both
     asamplitude = mtpulse === nothing                       # as B1e and tm
     if asamplitude && (B1e === nothing || tm === nothing)
@@ -156,7 +161,7 @@ function _pulsedspgr(M; offset, ts, TR, FA, B1e = nothing, tm = nothing, mtpulse
         inrange = tmv[j] > 0 && tsv[j] >= 0 && B1ev[j] >= 0
         inrange || throw(ArgumentError("$name: image $j needs tm > 0, ts ≥ 0 and B1e ≥ 0"))
     end
-    return (Float64.(collect(offset)), B1ev, tmv, tsv, TRv, per(FA, :FA), lineshape)
+    return (offset, B1ev, tmv, tsv, TRv, per(FA, :FA), lineshape)
 end
 
 # A pulse played as its samples (QMTMAMT's pulses, QMTSledPike's MT pulse and excitation): an
@@ -233,8 +238,7 @@ function signal!(out, m::QMTYarnykh, p)
             Es, tsp = _recovery(A, M0, ts[j]), ts[j]
         end
         α = B1 * deg2rad(FA[j])
-        # the MT pulse's amplitude (rad/s), γ in the acquisition's precision
-        ω1 = oftype(B1e[j], γH) * B1 * B1e[j]
+        ω1 = γH * B1 * B1e[j]                               # the MT pulse's amplitude (rad/s)
         Δ = offset[j] - B0
         # Yarnykh's approximation: each pool saturated at a constant rate over the pulse, the free
         # pool's direct saturation as a Lorentzian rate (none without the MT pulse)
@@ -271,13 +275,14 @@ flip angle and TR, with an image without the MT pulse (`B1e = 0`) for M0f; VFA i
 same fit, as `QMTYarnykh` takes them, are not for it. The parameters: `QMTCW`'s.
 No exponentials: a 2×2 solve an image.
 """
-struct QMTRamani{A<:AbstractVector,L} <: MRIModel
-    offset::A           # the MT pulse's offset from water (Hz)
-    B1e::A              # its power-equivalent amplitude over its duration (µT); 0, no MT pulse
-    tm::A               # its duration (s)
-    ts::A               # from its end to the excitation (s): not used (Ramani's approximation)
-    TR::A               # repetition time (s)
-    FA::A               # the excitation's flip angle (degrees): not used
+struct QMTRamani{O<:AbstractVector,B<:AbstractVector,M<:AbstractVector,S<:AbstractVector,
+                 R<:AbstractVector,F<:AbstractVector,L} <: MRIModel
+    offset::O           # the MT pulse's offset from water (Hz)
+    B1e::B              # its power-equivalent amplitude over its duration (µT); 0, no MT pulse
+    tm::M               # its duration (s)
+    ts::S               # from its end to the excitation (s): not used (Ramani's approximation)
+    TR::R               # repetition time (s)
+    FA::F               # the excitation's flip angle (degrees): not used
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
 end
 QMTRamani(; kw...) = QMTRamani(_pulsedspgr(QMTRamani; kw...)...)
@@ -293,7 +298,7 @@ function signal!(out, m::QMTRamani, p)
     kfm = kmf * PSR                                         # exchange f→m
     @inbounds for j in eachindex(out, offset, B1e, tm, TR)
         # the CWPE amplitude: the MT pulse's power spread over TR
-        ω1 = sqrt(tm[j] / TR[j]) * oftype(B1e[j], γH) * B1 * B1e[j]
+        ω1 = sqrt(tm[j] / TR[j]) * γH * B1 * B1e[j]
         Δ = offset[j] - B0
         Wf = saturationrate(ω1, lorentzian, T2f, Δ)         # each pool's saturation rate
         Wm = saturationrate(ω1, lineshape, T2m, Δ)
@@ -377,13 +382,14 @@ threads), so a fit never plays the pulse; `tables = false` builds none (made at 
 computing Sf from the pulse's samples: for a script that makes many models, or a protocol search,
 whose candidates differ from the tables' images anyway).
 """
-struct QMTSledPike{A<:AbstractVector,L,E,G} <: MRIModel
-    offset::A           # the MT pulse's offset from water (Hz)
-    B1e::A              # its power-equivalent amplitude (µT); 0, no MT pulse
-    tm::A               # its duration (s)
-    ts::A               # from its end to the excitation (s)
-    TR::A               # repetition time (s)
-    FA::A               # the excitation's flip angle (degrees)
+struct QMTSledPike{O<:AbstractVector,B<:AbstractVector,M<:AbstractVector,S<:AbstractVector,
+                   R<:AbstractVector,F<:AbstractVector,L,E,G} <: MRIModel
+    offset::O           # the MT pulse's offset from water (Hz)
+    B1e::B              # its power-equivalent amplitude (µT); 0, no MT pulse
+    tm::M               # its duration (s)
+    ts::S               # from its end to the excitation (s)
+    TR::R               # repetition time (s)
+    FA::F               # the excitation's flip angle (degrees)
     mtpulse::RFPulse    # its shape: equal segments, real amplitudes (one segment for a block)
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
     excitation::E       # its shape, saturating the macromolecular pool; or nothing
@@ -543,7 +549,7 @@ function signal!(out, m::QMTSledPike, p)
         C = _instantpulse(cos(α), Sm)                       # the excitation, instantaneous
         Δ = offset[j] - B0
         # the MT pulse's power-equivalent amplitude (rad/s)
-        ω1e = oftype(B1e[j], γH) * B1 * B1e[j]
+        ω1e = γH * B1 * B1e[j]
         # the free pool's saturation by the MT pulse (none without it): its table where the table
         # was built for this image and holds these values, else from the pulse's samples
         tab = sf[j]
