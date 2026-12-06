@@ -413,6 +413,13 @@ end
     return hcat(fromMzf, fromMzm, fromzero)
 end
 
+# The ODE method's solve, `_odesolve(f, V0, duration, tstops, tol)`: the state after `duration`
+# seconds of dV/dt = f(V, nothing, t) from V0, stepping on `tstops`, by Tsit5. Declared here
+# without a method; its one method is in the extension (ext/EQUIPOrdinaryDiffEqTsit5Ext.jl), which
+# Julia loads with `using OrdinaryDiffEqTsit5` (QMTMAMT's constructor says so when it is not
+# loaded)
+function _odesolve end
+
 function _playedpulse(::Val{:continuous}, tol, ω1, W, K, τ, Δω, r, _mirrored::Bool = false)
     # (`_mirrored` is not used: the solver follows the pulse as it is)
     # the amplitude at time t: sample k at segment k's middle, t = (k − ½)·τ, interpolated
@@ -441,21 +448,19 @@ function _playedpulse(::Val{:continuous}, tol, ω1, W, K, τ, Δω, r, _mirrored
         dX = H44 * X + hcat(zero(h), zero(h), h)
         return SVector{12}(Tuple(dX))
     end
-    # the states' element type, the generator's (a dual when the rates are), and the start: the
-    # columns from Mzf = 1, from Mzm = 1 and from zero, before the pulse
-    T = eltype(_blochmcconnell(ω1(1), zero(ω1(1)), Δω, W(ω1(1)), r))
-    o, z = one(T), zero(T)
+    # The solver keeps the state in V0's number type, so V0 must already be in the type the
+    # equations produce: a dual when a fit differentiates, a Float32 in a Float32 fit. That is the
+    # generator's element type (the promotion of ω1, Δω, W and the rates), taken from it at the
+    # first sample. The start's values are constant: the identity's columns for Mzf and Mzm, and
+    # zero.
+    numbertype = eltype(_blochmcconnell(ω1(1), zero(ω1(1)), Δω, W(ω1(1)), r))
+    o, z = one(numbertype), zero(numbertype)
     V0 = SVector(z, z, o, z,  z, z, z, o,  z, z, z, z)
     # where the interpolation has kinks, the samples' times (k − ½)·τ; a single sample is held
     # throughout, without any
     kinks = K > 1 ? collect(((1:K) .- 0.5) .* τ) : Float64[]
     return SMatrix{4,3}(Tuple(_odesolve(rhs, V0, K * τ, kinks, tol)))
 end
-
-# The state after T seconds of dV/dt = f(V, nothing, t) from V0, stepping on `tstops`, by Tsit5:
-# the extension's method (ext/EQUIPOrdinaryDiffEqTsit5Ext.jl, loaded with `using
-# OrdinaryDiffEqTsit5`; QMTMAMT's constructor says so when it is not loaded)
-function _odesolve end
 
 # Ideal spoiling after a pulse: its map from a spoiled state (4×3, `_playedpulse`'s or
 # `_instantexcitation`'s) with the transverse magnetization destroyed, the operator on z: the
