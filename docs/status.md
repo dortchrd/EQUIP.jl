@@ -465,8 +465,21 @@ design.md item 6).
 
 ## The owner's own
 
-- Open (2026-12-06), to discuss: the MT files' organization (QMTMAMT is an SPGR model too, in
-  its own file). (The constructors: QMTCW to `@kwdef`, done; decisions.md.)
+- Open (2026-12-07), to settle before any move or rename: pulsed MT comes in two sequences,
+  interleaved (an MT pulse before every excitation, the steady state per TR: what spgr.jl and
+  mamt.jl model, "SPGR") and prepared (a train of N MT pulses, then the acquisition, then
+  recovery: Portnoy & Stanisz's own experiment; not modelled yet), and EQUIP needs models for
+  both (the owner). The approximations of one MT pulse (Yarnykh's, Sled & Pike's, MAMT's; Ramani's
+  becomes QMTCW at the train's mean power) carry over; the sequence does not. Proposed in the
+  session: files by approximation (pulsedmt.jl shared, then yarnykh, ramani, sledpike, mamt, each
+  holding its sequences' models) rather than by sequence; a struct per approximation and
+  sequence, built where needed; the per-pulse operators made functions when the first train
+  model needs them. Asked of the owner: the lab's train protocols (pulses, gaps, the readout:
+  one excitation or a segmented one, the recovery, one offset per train), which approximations
+  trains need, and the layout. On hold until then (the owner): moving files, and renaming
+  `_pulsedspgr` and `_playedpulses` (proposed `_pulsedacquisition`, `_playedacquisition`; with
+  trains, names that say which sequence). (The constructors: QMTCW to `@kwdef`, done;
+  decisions.md.)
 - Open (2026-11-13): Dortch et al. 2018, Fig. 1: did it show the 5-point SIR (kmf fitted), and
   at which SNR? At 10,000 copies crlb predicts the 4-point at SNR 200 within Monte Carlo error,
   but not the 5-point: PSR's SD is 1.28 of crlb's at SNR 200, 1.04 at 400, within error from
