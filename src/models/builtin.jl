@@ -75,9 +75,11 @@ const _DMAX = 4e-3
 # The two versions keep their own structs, `parameters` (names, bounds, starts) and docstrings:
 # those are what users see.
 #
-# On trial, saturation recovery (relaxometry/t1_sr.jl) is written the other way: each version
-# with `@mrimodel` (macro.jl), its signal for one observation in its own quantity, T1 or R1. The
-# rate version's fits are the same; the time version's within the solver's tolerance.
+# Being moved to the other way (saturation recovery and the T2 models so far: t1_sr.jl,
+# t2_decay.jl, t2_biexp_decay.jl): each version written with `@mrimodel` (macro.jl), its signal
+# for one observation in its own quantity (T1 or R1, T2 or R2). The rate versions' fits are the
+# same; the time versions' within the solver's tolerance, 8–15% slower (a division at each
+# observation).
 
 # n values from a to b, evenly spaced on a log scale (for grids of starting values).
 _loggrid(a, b, n) = exp.(range(log(a), log(b); length = n))

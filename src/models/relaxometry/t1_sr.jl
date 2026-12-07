@@ -14,7 +14,8 @@
 Saturation recovery: `S = M0·(1 - exp(-TD/T1))`.
 
 - acquisition: `TD` (s), the delay after saturation, one per observation
-- parameters: `M0`, `T1` (s, at most 5, as [`T1IR`](@ref))
+- parameters: `M0`, `T1` (s, at most 5 by default, as [`T1IR`](@ref)'s; widen with
+  `fit(m, data; T1 = Free(upper = 10))`)
 
 Rate version: [`R1SR`](@ref).
 """
@@ -28,7 +29,7 @@ Rate version: [`R1SR`](@ref).
 [`T1SR`](@ref) with the rate R1 = 1/T1: `S = M0·(1 - exp(-R1·TD))`.
 
 - acquisition: `TD` (s), the delay after saturation, one per observation
-- parameters: `M0`, `R1` (1/s, at least 0.2)
+- parameters: `M0`, `R1` (1/s, at least 0.2 by default; widen with `R1 = Free(lower = 0)`)
 """
 @mrimodel R1SR(TD; M0 = Free(start = :scale, lower = 0),
                    R1 = Free(start = 1.0, lower = _R1MIN)) =

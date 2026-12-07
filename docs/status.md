@@ -151,8 +151,15 @@ written twice): t1_sr.jl with each form written with `@mrimodel`, its own equati
 R1, in place of the time form converting and calling the rate form. R1SR's fits are the same;
 T1SR's within the solver's tolerance (2e-8), its signals within one rounding step, its fits
 1–15% slower (four runs; it divides by T1 at each observation); the length check's message now
-the macro's. The owner looks at it, then decides for t1_ir, t1_mfa, t2_decay and t2_biexp_decay
-(first checking T2Decay's `:loglinear` start and T2BiexpDecay's `relabel` with the macro).
+the macro's. The owner liked it (2026-12-07: "I really like these"; the bounds stay as defaults
+in builtin.jl, each docstring saying how to widen them), so the other files follow: t2_decay.jl
+and t2_biexp_decay.jl done the same way (rate forms bit for bit; time forms within the solver's
+tolerance, 9e-8, the same iterations, 8–13% slower; `:loglinear` and `relabel` work unchanged;
+`relabel`'s chained condition now one named condition). Waiting on the owner for t1_ir.jl and
+t1_mfa.jl: the macro leaves an option's type open, so the command line no longer sees
+`magnitude` as true/false (proposed: an option whose default is `true` or `false` stored as a
+`Bool`, as hand-written models declare it); and one TR or TD is kept as a number, not repeated
+into a vector (proposed: keep it so, one test changed).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
