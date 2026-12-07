@@ -145,10 +145,18 @@ errors (crlb, derivatives, montecarlo, sweep), design (search, design), and last
 (2026-12-07), and pulsed MT's organization and names settled (above); MT closed (the owner,
 2026-12-07: "i think mt is done"), with CI green at aedc2d9 and the validation group run on
 `audit-cleanup` (80 of 80; CI runs it only on `main`). Next: relaxometry (the owner, 2026-12-07),
-before the numerics and diffusion. From here the owner makes small, cosmetic edits in github.dev,
-on `audit-cleanup`; the session pulls them (CONTRIBUTING.md, "Working on a change") and checks
-them: whether the parsed code changed or only comments and layout, the 100-character lines, and
-the tests where code changed.
+before the numerics and diffusion. Its first file is a trial (the owner, 2026-12-07, torn
+between the built-ins' one style and the macro, which suits forms that are the same model
+written twice): t1_sr.jl with each form written with `@mrimodel`, its own equation in T1 or
+R1, in place of the time form converting and calling the rate form. R1SR's fits are the same;
+T1SR's within the solver's tolerance (2e-8), its signals within one rounding step, its fits
+1–15% slower (four runs; it divides by T1 at each observation); the length check's message now
+the macro's. The owner looks at it, then decides for t1_ir, t1_mfa, t2_decay and t2_biexp_decay
+(first checking T2Decay's `:loglinear` start and T2BiexpDecay's `relabel` with the macro).
+
+From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
+pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
+changed or only comments and layout, the 100-character lines, and the tests where code changed.
 
 The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
 of named operators); the density is around it. src/ has 15,659 lines (7,245 of code), 261

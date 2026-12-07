@@ -1,10 +1,11 @@
 # =================================================================================================
-# Saturation recovery: T1SR (time constant) and R1SR (rate)
-# The equation is written once, in R1SR; T1SR converts and calls it (see builtin.jl).
+# Saturation recovery, in two forms: T1SR (the time constant T1) and R1SR (the rate R1 = 1/T1)
 #
-# Tested from the default starts (T1 = 1 s, R1 = 1/s), 200 voxels at SNR 100: both forms recover
-# T1 from 0.05 to 4 s. (The T1 form used to fail for T1 ≤ 0.2 s, stepping to T1 ≈ 0 where the
-# gradient vanishes; the solver now rejects such steps, see src/fit/levmar.jl.)
+#   S = M0·(1 − exp(−TD/T1)) = M0·(1 − exp(−R1·TD)),   TD the delay after saturation
+#
+# Each form written with @mrimodel (macro.jl): its signal for one observation, in its own
+# quantity, and its parameters. The macro writes what a hand-written model has (the struct,
+# `parameters`, `signal!`'s loop); `newmodel(T1SR)` writes it out. Both start at T1 = 1 s.
 # =================================================================================================
 
 """
@@ -17,18 +18,9 @@ Saturation recovery: `S = M0·(1 - exp(-TD/T1))`.
 
 Rate version: [`R1SR`](@ref).
 """
-@kwdef struct T1SR{A<:AbstractVector} <: MRIModel
-    TD::A                               # delays after saturation (s)
-end
-
-parameters(::Type{<:T1SR}) = (
-    M0 = Free(start = :scale, lower = 0),
-    T1 = Free(start = 1.0, lower = _TMIN, upper = _T1MAX),
-)
-
-# The T1 form is the R1 form with R1 = 1/T1: convert, then R1SR's signal (below; see builtin.jl
-# for why the time form calls the rate form).
-signal!(out, m::T1SR, p) = signal!(out, R1SR(m.TD), (; p.M0, R1 = 1 / p.T1))
+@mrimodel T1SR(TD; M0 = Free(start = :scale, lower = 0),
+                   T1 = Free(start = 1.0, lower = _TMIN, upper = _T1MAX)) =
+    M0 * (1 - exp(-TD / T1))
 
 """
     R1SR(; TD)
@@ -38,20 +30,6 @@ signal!(out, m::T1SR, p) = signal!(out, R1SR(m.TD), (; p.M0, R1 = 1 / p.T1))
 - acquisition: `TD` (s), the delay after saturation, one per observation
 - parameters: `M0`, `R1` (1/s, at least 0.2)
 """
-@kwdef struct R1SR{A<:AbstractVector} <: MRIModel
-    TD::A                               # delays after saturation (s)
-end
-
-parameters(::Type{<:R1SR}) = (
-    M0 = Free(start = :scale, lower = 0),
-    R1 = Free(start = 1.0, lower = _R1MIN),
-)
-
-function signal!(out, m::R1SR, p)
-    (; TD) = m
-    (; M0, R1) = p
-    @inbounds for j in eachindex(out, TD)
-        out[j] = M0 * (1 - exp(-R1 * TD[j]))
-    end
-    return out
-end
+@mrimodel R1SR(TD; M0 = Free(start = :scale, lower = 0),
+                   R1 = Free(start = 1.0, lower = _R1MIN)) =
+    M0 * (1 - exp(-R1 * TD))

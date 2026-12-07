@@ -74,6 +74,10 @@ const _DMAX = 4e-3
 #   not, while T1 never reaches 0 (lower bound `_TMIN`), so 1/T1 is always safe.
 # The two versions keep their own structs, `parameters` (names, bounds, starts) and docstrings:
 # those are what users see.
+#
+# On trial, saturation recovery (relaxometry/t1_sr.jl) is written the other way: each version
+# with `@mrimodel` (macro.jl), its signal for one observation in its own quantity, T1 or R1. The
+# rate version's fits are the same; the time version's within the solver's tolerance.
 
 # n values from a to b, evenly spaced on a log scale (for grids of starting values).
 _loggrid(a, b, n) = exp.(range(log(a), log(b); length = n))
