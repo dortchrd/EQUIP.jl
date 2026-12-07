@@ -134,8 +134,9 @@ with its five points; spgr, mamt; rf.jl, mtr, mtsat and cw were already done, th
 numerics (numerics/tables.jl, models/rician.jl), diffusion (dispersion.jl's Watson series first,
 then noddi, dki, dti, smt), relaxometry, the fit (levmar, loglinear, rician, statistics), the
 errors (crlb, derivatives, montecarlo, sweep), design (search, design), and last the plumbing
-(interface, setup, io), where there is less mathematics. The MT files are done (2026-12-07); next:
-numerics/tables.jl. From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
+(interface, setup, io), where there is less mathematics. The MT files' readability is done (2026-12-07);
+open before the next file: pulsed MT's organization and names, interleaved and train ("The
+owner's own", below). Then numerics/tables.jl. From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
 (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only
 comments and layout, the 100-character lines, and the tests where code changed.
 
