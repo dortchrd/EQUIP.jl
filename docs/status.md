@@ -142,10 +142,13 @@ numerics (numerics/tables.jl, models/rician.jl), diffusion (dispersion.jl's Wats
 then noddi, dki, dti, smt), relaxometry, the fit (levmar, loglinear, rician, statistics), the
 errors (crlb, derivatives, montecarlo, sweep), design (search, design), and last the plumbing
 (interface, setup, io), where there is less mathematics. The MT files' readability is done
-(2026-12-07), and pulsed MT's organization and names settled (above). Next: numerics/tables.jl.
-From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
-pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only
-comments and layout, the 100-character lines, and the tests where code changed.
+(2026-12-07), and pulsed MT's organization and names settled (above); MT closed (the owner,
+2026-12-07: "i think mt is done"), with CI green at aedc2d9 and the validation group run on
+`audit-cleanup` (80 of 80; CI runs it only on `main`). Next: relaxometry (the owner, 2026-12-07),
+before the numerics and diffusion. From here the owner makes small, cosmetic edits in github.dev,
+on `audit-cleanup`; the session pulls them (CONTRIBUTING.md, "Working on a change") and checks
+them: whether the parsed code changed or only comments and layout, the 100-character lines, and
+the tests where code changed.
 
 The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
 of named operators); the density is around it. src/ has 15,659 lines (7,245 of code), 261
