@@ -21,8 +21,8 @@
 #   4. A TR: the operators' product in the order played, and its `_steadystate`
 #
 # Each model's sequence (which operators, in what order, with what approximations) is written in
-# its own signal!: QMTYarnykh and QMTSledPike (spgr.jl), QMTMAMT (mamt.jl). QMTSIR (sir.jl) and
-# QMTCW (cw.jl) write these equations' closed forms in their own signal! instead (the
+# its own signal!: QMTYarnykh (yarnykh.jl), QMTSledPike (sledpike.jl), QMTMAMT (mamt.jl). QMTSIR
+# (sir.jl) and QMTCW (cw.jl) write these equations' closed forms in their own signal! instead (the
 # biexponential recovery, faster than the matrices; Henkelman's steady state), readable there
 # against their papers.
 # =================================================================================================
@@ -307,7 +307,7 @@ end
 
 # b. RF as a rate on each pool: saturation at the constant rates W = diag(Wf, Wm) for a time t,
 #    the transverse magnetization not followed (Yarnykh's rectangular MT pulse; Sled & Pike's
-#    macromolecular pool, spgr.jl): M(t) = E·M(0) + (I − E)·Mss, E = exp((A − W)·t), toward the
+#    macromolecular pool, sledpike.jl): M(t) = E·M(0) + (I − E)·Mss, E = exp((A − W)·t), toward the
 #    steady state under the saturation Mss = (W − A)⁻¹·R1·M0 (`r` = R1·M0)
 @inline function _saturation(A, W, r, t)
     E = _exp2x2((A - W) * t)

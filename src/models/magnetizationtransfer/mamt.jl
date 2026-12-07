@@ -1,12 +1,13 @@
 # =================================================================================================
-# QMTMAMT: pulsed MT with a spoiled gradient echo by the two-pool Bloch–McConnell equations in
-# Portnoy & Stanisz's minimal approximation (MAMT; Magn Reson Med 2007;58:144-155); and
-# `mamtsegments`, the MT pulse's segments for fitting
+# QMTMAMT: interleaved pulsed MT by the two-pool Bloch–McConnell equations in Portnoy & Stanisz's
+# minimal approximation (MAMT; Magn Reson Med 2007;58:144-155); and `mamtsegments`, the MT
+# pulse's segments for fitting
 #
-# The reference for spgr.jl's approximations of the same sequence (QMTYarnykh, QMTRamani,
-# QMTSledPike), whose acquisition it takes (`_pulsedspgr`). Written with blochmcconnell.jl's
-# operators: each pulse played through the equations (`_playedpulse`, then `_spoil`), the free
-# recoveries in closed form (`_recovery`), the TR's steady state (`_steadystate`).
+# The reference for the other interleaved models' approximations of the same sequence
+# (QMTYarnykh, QMTRamani, QMTSledPike: pulsedmt.jl), whose acquisition it takes
+# (`_interleavedacquisition`). Written with blochmcconnell.jl's operators: each pulse played
+# through the equations (`_playedpulse`, then `_spoil`), the free recoveries in closed form
+# (`_recovery`), the TR's steady state (`_steadystate`).
 #
 # Its assumptions, the same whichever way the pulses are played (`rf`, piecewise or continuous:
 # how the waveform between samples is read, not the physics):
@@ -142,9 +143,9 @@ function QMTMAMT(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, h
                             "`using OrdinaryDiffEqTsit5` first (EQUIP does not depend on it)"))
     end
 
-    # the acquisition, checked, the MT pulse's shape and the excitation's Graham rate (spgr.jl)
-    (offset, B1e, tm, ts, TR, FA, lineshape), shape, graham =
-        _playedpulses(QMTMAMT; mtpulse, excitation, kw...)
+    # the acquisition, the MT pulse's shape and the excitation's Graham rate, checked (pulsedmt.jl)
+    (offset, B1e, tm, ts, TR, FA, lineshape) = _interleavedacquisition(QMTMAMT; mtpulse, kw...)
+    shape, graham = _playedpulses(QMTMAMT, mtpulse, excitation, lineshape)
 
     # the excitation by its kind: none, instantaneous (its shape kept for its saturation of the
     # macromolecular pool) or played
@@ -174,20 +175,12 @@ end
 # The parameters: QMTCW's, as the other pulsed models
 parameters(::Type{<:QMTMAMT}) = parameters(QMTCW)
 
-# How far a protocol is from one the sequence can play (spgr.jl's `_acquisitionviolation`), with
-# the excitation's time in the TR when it is played: TR ≥ Te + tm + ts
+# The protocol search's rule (pulsedmt.jl), with the excitation's time in the TR when it is
+# played: TR ≥ Te + tm + ts
 function _acquisitionviolation(m::QMTMAMT)
     Te = m.excitation isa RFPulse ? sum(m.excitation.duration) : 0.0
-    total = 0.0
-    for j in eachindex(m.TR)
-        shortfall = Float64(Te + m.tm[j] + m.ts[j] - m.TR[j])   # ≤ 0 when the image can be played
-        total += max(0.0, shortfall)
-    end
-    return total
+    return _interleavedviolation(m, Te)
 end
-
-# A pulse's net flip angle, Σ αₖ·cos φₖ (degrees; its amplitudes real, phases 0 or 180°)
-_netflip(p::RFPulse) = sum(k -> p.flip[k] * cosd(p.phase[k]), eachindex(p.flip))
 
 # The excitation's map from a spoiled state (4×3: to Mx, My, Mzf, Mzm), at the flip angle fa, by
 # its kind, the type of the model's `excitation` (Julia picks the method from the type, so each
@@ -442,7 +435,7 @@ function _resegmented(p::RFPulse, K)
 end
 
 # m with another MT pulse shape: each image's flip angle kept, so its power-equivalent amplitude
-# B1e follows the new shape's (spgr.jl's `_b1eperdegree`)
+# B1e follows the new shape's (`_b1eperdegree`, pulsedmt.jl)
 function _withmtpulse(m::QMTMAMT, p::RFPulse)
     ratio = _b1eperdegree(p, "mamtsegments") / _b1eperdegree(m.mtpulse, "mamtsegments")
     B1e = m.B1e .* ratio

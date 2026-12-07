@@ -163,13 +163,18 @@ the "tried and not adopted" table):
 | | `IVIM` | diffusion/ivim.jl | main |
 | qMT | `QMTSIR`, `QMTSIREqualR1` (selective inversion recovery) | magnetizationtransfer/sir.jl | main |
 | | `QMTCW` (CW saturation; holds the family's parameters and R1f tie) | magnetizationtransfer/cw.jl | main |
-| | `QMTYarnykh`, `QMTRamani` (pulsed MT with SPGR) | magnetizationtransfer/spgr.jl | main |
-| | `QMTSledPike` (Sled & Pike: the free pool's instantaneous saturation Sf, from per-image tables for a shaped pulse; the macromolecular pool's rectangular pulse) | magnetizationtransfer/spgr.jl | main |
-| | `QMTMAMT` (MAMT: the two-pool Bloch–McConnell equations through the MT pulse; the excitation played by default, or instant with `excitation = nothing`; the RF `rf = :piecewise`, the pulses' segments, or `:continuous`, an ODE solver; its operators in magnetizationtransfer/blochmcconnell.jl, the excitation's spectrum and Graham's rate in magnetizationtransfer/rf.jl); `mamtsegments` | magnetizationtransfer/mamt.jl | main |
+| | `QMTYarnykh` (interleaved pulsed MT, Yarnykh: the MT pulse a rectangle of the same energy) | magnetizationtransfer/yarnykh.jl | main |
+| | `QMTRamani` (interleaved pulsed MT, Ramani: CW at the MT pulses' mean power; for now also a train of MT pulses, its TR the pulses' period) | magnetizationtransfer/ramani.jl | main |
+| | `QMTSledPike` (interleaved pulsed MT, Sled & Pike: the free pool's instantaneous saturation Sf, from per-image tables for a shaped pulse; the macromolecular pool's rectangular pulse) | magnetizationtransfer/sledpike.jl | main |
+| | `QMTMAMT` (interleaved pulsed MT, MAMT: the two-pool Bloch–McConnell equations through the MT pulse; the excitation played by default, or instant with `excitation = nothing`; the RF `rf = :piecewise`, the pulses' segments, or `:continuous`, an ODE solver; its operators in magnetizationtransfer/blochmcconnell.jl, the excitation's spectrum and Graham's rate in magnetizationtransfer/rf.jl); `mamtsegments` | magnetizationtransfer/mamt.jl | main |
 | noise | `RicianMean(m)` (any model's Rician mean) | rician.jl | main |
 
-Time and rate forms are separate types (`T2Decay` calls `R2Decay`'s signal). The pulsed-MT models
-share one acquisition constructor (`_pulsedspgr`) and take Henkelman's parameters by delegation
+Time and rate forms are separate types (`T2Decay` calls `R2Decay`'s signal). The four pulsed-MT
+models are interleaved (an MT pulse before every excitation; a train of MT pulses before the
+readout is the other sequence, its models to come: docs/status.md), a file per approximation of
+the MT pulse; what they share is in magnetizationtransfer/pulsedmt.jl: one acquisition
+constructor (`_interleavedacquisition`), the pulses' checks (`_playedpulses`) and the rule
+TR ≥ tm + ts (`_interleavedviolation`). They take Henkelman's parameters by delegation
 (`parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`). MTR and MTsat are calculations,
 not models: `mtr(S, Sref)`, `mtr(y; reference)` and MTR's B1 corrections `b1correctedmtr` (Yarnykh's
 analytical, Ropele's regression) in magnetizationtransfer/mtr.jl (the fuller MTR archived in

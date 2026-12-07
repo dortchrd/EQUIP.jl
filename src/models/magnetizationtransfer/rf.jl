@@ -232,8 +232,8 @@ function _stockpulse(envelope, flip, T, raster, hann, name)
 end
 
 # Whether a pulse is symmetric in time, its samples the same backwards (its segments' durations
-# equal: `_checkpulse`, spgr.jl): its mirror segments then share their exponential when it is played
-# (`_playedpulse`, blochmcconnell.jl), half the work
+# equal: `_checkpulse`, pulsedmt.jl): its mirror segments then share their exponential when it is
+# played (`_playedpulse`, blochmcconnell.jl), half the work
 _symmetricpulse(p::RFPulse) =
     all(k -> p.flip[k] == p.flip[end+1-k] && p.phase[k] == p.phase[end+1-k], 1:length(p.flip)÷2)
 
@@ -524,7 +524,8 @@ end
 #
 #   Ω(f) = τ·sinc(fτ)·Σₖ ω1ₖ·e^(−2πif·tₖ),   S(f) = |Ω(f)|²
 function _PowerSpectrum(p::RFPulse)
-    # equal segments, phases 0 or 180° (`_checkpulse`, spgr.jl): each ω1 real, signed by its phase
+    # equal segments, phases 0 or 180° (`_checkpulse`, pulsedmt.jl): each ω1 real, signed by its
+    # phase
     τ = p.duration[1]
     K = length(p.flip)
     T = K * τ

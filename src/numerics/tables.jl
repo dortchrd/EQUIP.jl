@@ -89,7 +89,7 @@ end
 
 # --- Chebyshev series in a few variables ------------------------------------------------------------
 # For a smooth function of two or three variables a model tabulates once, when it is made (QMTMAMT's
-# and QMTSledPike's Graham rate for the excitation, rf.jl; Sled & Pike's Sf, spgr.jl):
+# and QMTSledPike's Graham rate for the excitation, rf.jl; Sled & Pike's Sf, sledpike.jl):
 #
 #   f(u₁, u₂, ...) ≈ Σ c_ij... · T_i(u₁)·T_j(u₂)···,   each variable mapped to [−1, 1]
 #

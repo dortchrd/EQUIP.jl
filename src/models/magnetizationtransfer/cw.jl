@@ -4,8 +4,8 @@
 #   QMTCW   CW off-resonance irradiation until the steady state (Henkelman et al., Magn Reson
 #           Med 1993): the free pool's Mz in closed form
 #
-# The two-pool model under saturation, which the pulsed-MT models approximate (spgr.jl:
-# Yarnykh's, Ramani's): its parameters, their roles and the R1f tie are defined here, and those
+# The two-pool model under saturation, which the pulsed-MT models approximate (yarnykh.jl,
+# ramani.jl): its parameters, their roles and the R1f tie are defined here, and those
 # models take them as theirs.
 #
 # The steady state under constant saturation W = diag(Wf, Wm), (W − A)·Mss = R1·M0 (A the
@@ -63,7 +63,7 @@ end
 QMTCW(offset, B1cw::Real, lineshape) = QMTCW(offset, fill(B1cw, length(offset)), lineshape)
 
 # The parameters of the two-pool model under saturation, which the pulsed models take as theirs
-# (spgr.jl: `parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`, and Ramani's).
+# (yarnykh.jl: `parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`, and ramani.jl).
 # Julia has no subclasses of a concrete type: a model "inherits" by delegating to this method.
 parameters(::Type{<:QMTCW}) = (
     PSR = Free(start = 0.15, lower = 0, upper = 1),

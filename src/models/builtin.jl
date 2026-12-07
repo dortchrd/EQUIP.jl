@@ -112,8 +112,11 @@ include("magnetizationtransfer/rf.jl")              # lineshapes, RF pulses, sat
 include("magnetizationtransfer/blochmcconnell.jl")  # the two-pool equations and their solutions: the operators the pulsed models' sequences use
 include("magnetizationtransfer/sir.jl")             # QMTSIR, QMTSIREqualR1: selective inversion recovery
 include("magnetizationtransfer/cw.jl")              # QMTCW: two pools under CW saturation; the family's parameters
-include("magnetizationtransfer/spgr.jl")            # QMTYarnykh, QMTRamani, QMTSledPike: pulsed MT with SPGR, approximations
-include("magnetizationtransfer/mamt.jl")            # QMTMAMT: pulsed MT with SPGR, the pulses played (MAMT); mamtsegments
+include("magnetizationtransfer/pulsedmt.jl")        # pulsed MT: its two sequences; what the interleaved models share
+include("magnetizationtransfer/yarnykh.jl")         # QMTYarnykh: interleaved pulsed MT, Yarnykh's model
+include("magnetizationtransfer/ramani.jl")          # QMTRamani: Ramani's (CW at the MT pulses' mean power)
+include("magnetizationtransfer/sledpike.jl")        # QMTSledPike: Sled & Pike's (Sf, and the rectangle over the FWHM)
+include("magnetizationtransfer/mamt.jl")            # QMTMAMT: the pulses played (MAMT); mamtsegments
 include("magnetizationtransfer/derived.jl")         # what the MT models derive: MPF, SIR's Sm
 include("magnetizationtransfer/mtr.jl")             # MTR, calculated from images (not a model); its B1 corrections
 include("magnetizationtransfer/mtsat.jl")           # MTsat, calculated from three FLASH images; its B1 correction's C

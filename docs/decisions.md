@@ -9,6 +9,31 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-07
+
+**Pulsed MT: two sequences, the files by approximation.** Pulsed MT comes in two sequences:
+interleaved, an MT pulse before every excitation of a spoiled gradient echo, the steady state
+over TRs (Yarnykh's, Ramani's and Sled & Pike's experiments, and what EQUIP's four pulsed models
+compute: "SPGR" until now); and a train, N MT pulses, then the readout, then recovery (an MT
+preparation; Portnoy & Stanisz's own experiment). EQUIP needs models for both (the owner). What
+carries over between them is the approximation of one MT pulse (Yarnykh's rectangle, Ramani's
+mean power, Sled & Pike's Sf and rectangle over the FWHM, MAMT's pulse played); the sequence does
+not. So the files go by approximation: spgr.jl split into pulsedmt.jl (what the interleaved
+models share: the acquisition from its keywords, the pulses' checks, B1e from a shape, a pulse's
+net flip angle, the rule TR ≥ tm + ts), yarnykh.jl, ramani.jl and sledpike.jl, beside mamt.jl;
+a train model will go in its approximation's file. The interleaved models keep their names; a
+train model takes a `Train` suffix (`QMTMAMTTrain`, `QMTSledPikeTrain`, `QMTYarnykhTrain`),
+built once the lab's train protocols are known (status.md, "Open: magnetization transfer", item
+6). Until then a train is QMTRamani's, its TR the pulses' period (the owner: "we can us ramani
+for now for train"): Ramani's approximation is the mean power either way, and its docstring says
+how. The helpers named for what they build, as the owner asked ("It's hard to tell from
+names"): `_pulsedspgr` is `_interleavedacquisition`; `_playedpulses` returns the pulses alone
+(the MT pulse's shape, the excitation's Graham table), no longer calling the acquisition's
+constructor itself; the TR rule written once, `_interleavedviolation`, each model's
+`_acquisitionviolation` one line in its own file (a method can name only types already defined,
+so a `Union` of the four cannot live in pulsedmt.jl). Otherwise the code moved unchanged; results
+bit for bit.
+
 ## 2026-12-06
 
 **`@kwdef` for a model's keyword constructor wherever the keywords are its fields.** The owner:

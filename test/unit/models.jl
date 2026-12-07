@@ -456,8 +456,8 @@ end
         up, dn = signal(m, merge(θ, NamedTuple{(name,)}((θ[name] + h,)))), signal(m, merge(θ, NamedTuple{(name,)}((θ[name] - h,))))
         @test J[:, k] ≈ (up .- dn) ./ 2h rtol = 1e-6
     end
-    # the shape's checks (the pulse forms' own are _pulsedspgr's, tested with QMTYarnykh): one
-    # per error path
+    # the shape's checks (the pulse forms' own are _interleavedacquisition's, tested with
+    # QMTYarnykh): one per error path
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
     base = (offset = [1e3, 0.0], mtflip = [500, 0], ts = 0.002, TR = 0.030, FA = 10)
     @test occursin("equal duration", msg(() -> QMTMAMT(; base..., mtpulse = RFPulse([10, 20], [0, 0], [1e-3, 2e-3]))))

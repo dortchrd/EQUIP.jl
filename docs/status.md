@@ -1,4 +1,4 @@
-# Where the work stands (2026-12-06)
+# Where the work stands (2026-12-07)
 
 The page to read first when coming back: the branches, what is open, what is next, and what waits
 on the owner. The code as it is: [architecture.md](architecture.md). The decisions since the
@@ -125,6 +125,13 @@ and messages, the constructor's messages); `signal!`'s compiled code the same in
 Float64, Float32 and dual numbers (only its stack slots in another order), inferred and
 allocation-free; speed the same (old and new in one process, alternating: every path within 3%).
 
+Then pulsed MT's two sequences and its files (decisions.md, 2026-12-07): spgr.jl split by
+approximation into pulsedmt.jl (what the interleaved models share), yarnykh.jl, ramani.jl and
+sledpike.jl, beside mamt.jl; `_pulsedspgr` now `_interleavedacquisition`, `_playedpulses` the
+pulses alone, the TR rule one function (`_interleavedviolation`); QMTRamani's docstring says
+how to use it for a train. Results bit for bit. The train models: "Open: magnetization
+transfer", item 6.
+
 The owner (2026-12-06) wants that readability throughout EQUIP: CONTRIBUTING.md, "Code that
 reads as its mathematics". The plan: file by file, folded into the review, each with its
 results checked bit for bit (or to rounding, stated) and its speed measured old against new in
@@ -134,10 +141,10 @@ with its five points; spgr, mamt; rf.jl, mtr, mtsat and cw were already done, th
 numerics (numerics/tables.jl, models/rician.jl), diffusion (dispersion.jl's Watson series first,
 then noddi, dki, dti, smt), relaxometry, the fit (levmar, loglinear, rician, statistics), the
 errors (crlb, derivatives, montecarlo, sweep), design (search, design), and last the plumbing
-(interface, setup, io), where there is less mathematics. The MT files' readability is done (2026-12-07);
-open before the next file: pulsed MT's organization and names, interleaved and train ("The
-owner's own", below). Then numerics/tables.jl. From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
-(CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only
+(interface, setup, io), where there is less mathematics. The MT files' readability is done
+(2026-12-07), and pulsed MT's organization and names settled (above). Next: numerics/tables.jl.
+From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
+pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only
 comments and layout, the 100-character lines, and the tests where code changed.
 
 The findings (main at b5dcfd6): the physics reads well (the MT `signal!` methods are sequences
@@ -303,7 +310,7 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
    - several variables, Chebyshev series read by Clenshaw's recurrence (`_chebcoefficients`,
      `_chebeval`, src/numerics/tables.jl; nodes from FastGaussQuadrature): Graham's rate in (T2m,
      B0) (rf.jl, `_GrahamTable`, built per excitation) and Sled & Pike's Sf in (T2f, B1, B0)
-     (spgr.jl, `_SfTable`, built per image when the model is made, checked to 1e-4, else Sf from
+     (sledpike.jl, `_SfTable`, built per image when the model is made, checked to 1e-4, else Sf from
      the pulse's samples);
    - a second, separate Chebyshev implementation in rician.jl: `_chebcoeffs` (its own nodes) and
      `_clenshaw2`, for e^(−x)·I₀ and e^(−x)·I₁ in place of SpecialFunctions' `besselix` (Rician
@@ -383,6 +390,15 @@ protocols (examples/mtr_design.jl, examples/mtsat_design.jl).
 5. MTR maps written with a provenance sidecar, and `equip mtr` (with MATLAB; waits for CI: it
    touches the command line); MTsat's roadmap (Lipp's 7T pipeline, Rowley's method, the exact A
    and R1, ihMTsat: design.md item 5); spoiling as played (design.md item 6, "not immediate").
+6. Train models (decisions.md, 2026-12-07): a train of MT pulses, then the readout, then
+   recovery (an MT preparation). Until then QMTRamani, its TR the pulses' period. To come, each
+   in its approximation's file: `QMTMAMTTrain` (the pulses played), `QMTSledPikeTrain`,
+   `QMTYarnykhTrain`, built when the lab's train protocols are known: the pulses and their gaps;
+   the readout, one excitation or a segmented one (TSE, EPI, a FLASH block); the recovery
+   before the next train; one offset per train or several. Then, not before: each
+   approximation's operators for one MT pulse made functions, which the interleaved model's
+   `signal!` and the train's both use; a `_trainacquisition` beside `_interleavedacquisition`,
+   the MT pulse's two forms (B1e and tm, or a shape and its flip angle) shared by the two.
 
 **Open, the owner's to decide:**
 - Which lineshape holds on resonance: with the super-Lorentzian, generalized Bloch gives SIR's
@@ -390,8 +406,8 @@ protocols (examples/mtr_design.jl, examples/mtsat_design.jl).
   R1m; a measurement to decide it (design.md item 6, "QMTMAMT fast enough to fit", 11).
 - The excitation's saturation of the bound pool in Yarnykh's and Ramani's models (QMTMAMT plays
   it; without it PSR comes out 2-12% low against generalized Bloch: design.md item 6).
-- The sequence's structure (an MT pulse every TR, every N excitations, or MT-prepared TSE); which
-  B1 and B0 methods the lab acquires.
+- The sequence's structure (an MT pulse every TR, every N excitations, or MT-prepared TSE: item
+  6, above); which B1 and B0 methods the lab acquires.
 - Whether to tell qMRLab and the Spinal Cord Toolbox that their MTsat mixes Helms' and the
   actual-angle pipelines (5-6% left at B1 = 1.2: design.md item 5).
 - For protocol design with QMTMAMT at the lab's SNR: crlb understates T2f's SD 2.8 times and
@@ -465,21 +481,6 @@ design.md item 6).
 
 ## The owner's own
 
-- Open (2026-12-07), to settle before any move or rename: pulsed MT comes in two sequences,
-  interleaved (an MT pulse before every excitation, the steady state per TR: what spgr.jl and
-  mamt.jl model, "SPGR") and prepared (a train of N MT pulses, then the acquisition, then
-  recovery: Portnoy & Stanisz's own experiment; not modelled yet), and EQUIP needs models for
-  both (the owner). The approximations of one MT pulse (Yarnykh's, Sled & Pike's, MAMT's; Ramani's
-  becomes QMTCW at the train's mean power) carry over; the sequence does not. Proposed in the
-  session: files by approximation (pulsedmt.jl shared, then yarnykh, ramani, sledpike, mamt, each
-  holding its sequences' models) rather than by sequence; a struct per approximation and
-  sequence, built where needed; the per-pulse operators made functions when the first train
-  model needs them. Asked of the owner: the lab's train protocols (pulses, gaps, the readout:
-  one excitation or a segmented one, the recovery, one offset per train), which approximations
-  trains need, and the layout. On hold until then (the owner): moving files, and renaming
-  `_pulsedspgr` and `_playedpulses` (proposed `_pulsedacquisition`, `_playedacquisition`; with
-  trains, names that say which sequence). (The constructors: QMTCW to `@kwdef`, done;
-  decisions.md.)
 - Open (2026-11-13): Dortch et al. 2018, Fig. 1: did it show the 5-point SIR (kmf fitted), and
   at which SNR? At 10,000 copies crlb predicts the 4-point at SNR 200 within Monte Carlo error,
   but not the 5-point: PSR's SD is 1.28 of crlb's at SNR 200, 1.04 at 400, within error from
