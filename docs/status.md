@@ -128,15 +128,14 @@ allocation-free; speed the same (old and new in one process, alternating: every 
 The owner (2026-12-06) wants that readability throughout EQUIP: CONTRIBUTING.md, "Code that
 reads as its mathematics". The plan: file by file, folded into the review, each with its
 results checked bit for bit (or to rounding, stated) and its speed measured old against new in
-one process, one commit per file for the owner to read: the MT files first, in the review order
-(blochmcconnell, with its five points; spgr, mamt; then mtr, mtsat, cw;
-sir.jl, the worked example, already reads so: the owner agreed, 2026-12-06); then the
+one process, one commit per file for the owner to read: the MT files first (blochmcconnell,
+with its five points; spgr, mamt; rf.jl, mtr, mtsat and cw were already done, the owner,
+2026-12-07; sir.jl, the worked example, already reads so: the owner agreed, 2026-12-06); then the
 numerics (numerics/tables.jl, models/rician.jl), diffusion (dispersion.jl's Watson series first,
 then noddi, dki, dti, smt), relaxometry, the fit (levmar, loglinear, rician, statistics), the
 errors (crlb, derivatives, montecarlo, sweep), design (search, design), and last the plumbing
-(interface, setup, io), where there is less mathematics. Next: mtr (blochmcconnell, spgr and mamt
-done, 2026-12-06; rf.jl done, the owner: section 4 rewritten, 1-3 reviewed 2026-12-05). From here the owner makes small,
-cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
+(interface, setup, io), where there is less mathematics. The MT files are done (2026-12-07); next:
+numerics/tables.jl. From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session pulls them
 (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code changed or only
 comments and layout, the 100-character lines, and the tests where code changed.
 
