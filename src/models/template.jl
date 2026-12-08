@@ -200,7 +200,7 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
     unpackm = join([string.(acq); string.(first.(opts))], ", ")
     a1, an = acq[1], acq[end]
     onevalue = length(acq) < 2 ? "" : "# One value of `$an` for every observation can be allowed by a method of its own (as\n" *
-        "# T1MFA does for TR): $name($(join(acq[1:end-1], ", ")), $an::Real$(isempty(opts) ? "" : ", " * join(first.(opts), ", "))) =\n" *
+        "# a model made with @mrimodel does): $name($(join(acq[1:end-1], ", ")), $an::Real$(isempty(opts) ? "" : ", " * join(first.(opts), ", "))) =\n" *
         "#     $name($(join(acq[1:end-1], ", ")), fill($an, length($a1))$(isempty(opts) ? "" : ", " * join(first.(opts), ", ")))\n"
     docbody = doc === nothing ? "TODO: what the model is: the signal equation, its units, the reference." : doc
     origin = frommacro ? "from its @mrimodel definition" : "as a blank model"

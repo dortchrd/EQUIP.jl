@@ -8,7 +8,8 @@
 #
 #   name                         the model type: MyT2(TE = ...) makes one
 #   positional arguments         the acquisition: one value per observation, or one number for
-#                                all (in the body: this observation's value)
+#                                all, repeated once per observation when the model is made
+#                                (in the body: this observation's value)
 #   positional, with a default   options (magnitude = true): in the body, the value as it is
 #   keywords, in order           the parameters, their defaults the default roles:
 #                                  none                 free, its start given in the call
@@ -28,8 +29,7 @@
 # loop, no allocation), and the conversion to the fit's precision; and the definition, kept for
 # `newmodel` (template.jl), which writes it out as plain code. A docstring before `@mrimodel`
 # documents the type. Hooks (`datastart`, `relabel`, `derived`, `fromderived`) are ordinary
-# methods added afterwards, and so is a method for one value of an acquisition field filled into
-# a vector (as T1MFA's TR). A signal that shares work across observations (QMTSIR's rates,
+# methods added afterwards. A signal that shares work across observations (QMTSIR's rates,
 # computed once per voxel) is written by hand, as the built-in models are.
 # =================================================================================================
 
@@ -53,7 +53,8 @@ res = fit(m, data; mask)                    # as any model: crlb, montecarlo, de
 
 - **Acquisition**: the positional arguments, given by name when the model is made
   (`StretchedT2(TE = ...)`), each one value per observation or one number for every
-  observation. In the body, the observation's value.
+  observation, which the model stores repeated once per observation (so a design can vary it:
+  `T1MFA(FA = [...], TR = 0.015)`). In the body, the observation's value.
 - **Options**: positional arguments with a default (`magnitude = true`): optional when the model
   is made; in the body, the value as it is.
 - **Parameters**: the keywords, in order (the order of the outputs). Their defaults are the
@@ -219,15 +220,19 @@ function _mrimodel(ex)
     for f in flags
         ftype[f] = GlobalRef(Core, :Bool)
     end
-    # A directional model (acquisition b and g): g bound to `DiffusionDirections` (SVector{3}s), and an
-    # inner constructor that checks b and g when the model is made (as the built-in ones do)
+    # A directional model (acquisition b and g): g bound to `DiffusionDirections` (SVector{3}s)
     directional = (:b, :g) ⊆ acq
     bounds = [directional && f === :g ? Expr(:<:, t, GlobalRef(E, :DiffusionDirections)) : t
               for (f, t) in zip(tfields, tparams)]
-    inner = directional ?
-        :($name($((Expr(:(::), f, ftype[f]) for f in fields)...)) where {$(tparams...)} =
-              new{$(tparams...)}($((f === :g ? :($E.checkencoding(b, g)) : f for f in fields)...))) :
-        nothing
+    # The constructor (inner, so the only one): an acquisition field given as one number is
+    # repeated once per observation (`_fillacq`, below), as a built-in model's fill method does,
+    # so a design can vary it; a directional model's b and g checked (as the built-in ones are)
+    checkg = directional ? :(g = $E.checkencoding(b, g)) : nothing
+    inner = :(function $name($(fields...))
+                  ($(acq...),) = $E._fillacq(($(acq...),))
+                  $checkg
+                  return new{$((:(typeof($f)) for f in tfields)...)}($(fields...))
+              end)
     structdef = Expr(:struct, false, Expr(:<:, Expr(:curly, name, bounds...), GlobalRef(E, :MRIModel)),
                      Expr(:block, (Expr(:(::), f, ftype[f]) for f in fields)..., inner))
     # The keyword constructor: the acquisition required, the options with their defaults.
@@ -291,4 +296,17 @@ function _checkobs(out, x::AbstractVector, name, model)
 end
 _checkobs(out, x, name, model) = nothing                 # one number for every observation
 _acq_precision(x::Real, ::Type{T}) where {T} = x isa Bool ? x : T(x)
+
+# The acquisition, a field given as one number repeated once per observation, the observations
+# counted by a field given as a vector (`T1MFA(FA = [...], TR = 0.015)`: TR filled). All
+# numbers: nothing to count, left as they are (`_obs` reads a number as every observation's).
+# Nothing given as a number (every fit's and design's model): the fields as they are, decided
+# from their types when compiled, at no cost.
+function _fillacq(acq::Tuple)
+    any(x -> x isa Real, acq) || return acq
+    i = findfirst(x -> x isa AbstractVector, acq)
+    i === nothing && return acq
+    n = length(acq[i])
+    return map(x -> x isa Real ? fill(x, n) : x, acq)
+end
 _acq_precision(x, ::Type{T}) where {T} = _to_precision(x, T)

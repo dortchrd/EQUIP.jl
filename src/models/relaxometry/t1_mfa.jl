@@ -38,11 +38,6 @@ m = T1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015)
     return M0 * sinα * (1 - E1) / (1 - cosα * E1)
 end
 
-# One TR for every flip angle: the keyword constructor passes the fields on to `T1MFA(FA, TR)`;
-# when TR is a single number, Julia picks this method (the most specific), which repeats it once
-# per flip angle.
-T1MFA(FA, TR::Real) = T1MFA(FA, fill(TR, length(FA)))
-
 """
     R1MFA(; FA, TR)
 
@@ -64,5 +59,3 @@ m = R1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015)
     E1 = exp(-R1 * TR)
     return M0 * sinα * (1 - E1) / (1 - cosα * E1)
 end
-
-R1MFA(FA, TR::Real) = R1MFA(FA, fill(TR, length(FA)))    # one TR for every flip angle

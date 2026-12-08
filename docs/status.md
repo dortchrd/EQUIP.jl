@@ -164,7 +164,19 @@ before. Rate forms bit for bit, time forms within the solver's tolerance (4e-8 i
 now (decisions.md, 2026-12-08). Found on the way: since T1SR, `newmodel` on a built-in wrote a
 file that did not load (it used EQUIP's `_TMIN`, `_t1grid` and Statistics' `mean` without
 importing them); it now imports each by name, and every relaxometry model written out loads in
-a bare module with the same fits (T2BiexpDecay's up to its `relabel`, a hook not written). Open for the owner: whether the diffusion models with one
+a bare module with the same fits (T2BiexpDecay's up to its `relabel`, a hook not written).
+On trial (2026-12-08, the owner: "try it for one set of the relaxation files and see if it
+affects performance"): the macro fills. Its model's constructor repeats an acquisition field
+given as one number once per observation, as the fill lines did, so a design can vary it (a
+macro model given one TR could fit but not have its TR designed). t1_mfa.jl's two fill lines
+removed; t1_ir.jl's kept for now (they still work beside it). Measured against the code before:
+fits (Float64, Float32), crlb, the stored fields and two designs identical, bit for bit; fit
+speed, the constructor (280 ns) and the design objective (240–380 ns, no allocation) the same
+within run-to-run noise (two runs each, ±4%). A diffusion model's `b = 1000` fills to its
+directions. A model whose acquisition is all numbers stays as it is (it has no observation
+count, so it never computed a signal; `_obs`'s path for a number is now reached by nothing).
+If the owner keeps it: t1_ir.jl's fill lines go, newmodel writes the fill for real, and the
+docs (architecture.md, decisions.md) follow. Open for the owner: whether the diffusion models with one
 equation per observation (ADCDecay, ADCKurtosis, IVIM) go the same way, or stay as they
 are. Next in the review: the numerics (numerics/tables.jl, models/rician.jl), then diffusion.
 
