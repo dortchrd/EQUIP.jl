@@ -3,14 +3,15 @@
 #
 #   S = S0·[f·exp(−b·D*) + (1 − f)·exp(−b·D)]
 #
-# Two compartments of one voxel: blood moving in randomly oriented capillaries, a pseudo-
-# diffusion with D* about ten times D or more, and tissue water, diffusing with D. At b above a
-# few hundred s/mm² the perfusion term has decayed, so the signal is (1 − f)·S0·exp(−b·D) there;
-# f is the perfusion fraction. No direction: the b-values only, as ADCDecay, and D and D* are
-# numbers, not tensors. The data are one image per b-value, the directions at each b combined:
-# the scanner's trace-weighted image (Siemens' TRACEW: the geometric mean of three orthogonal
-# directions, which for Gaussian diffusion is exp(−b·MD)), as IVIM is usually fitted. A tensor
-# with a perfusion term (IVIM-DTI, in kidney and muscle studies) is not this model.
+# Two compartments of one voxel: blood moving in randomly oriented capillaries, a pseudo-diffusion
+# with D* about ten times D or more, and tissue water, diffusing with D. At b above a few hundred
+# s/mm² the perfusion term has decayed, so the signal is (1 − f)·S0·exp(−b·D) there; f is the
+# perfusion fraction (of the signal: the assumptions, below). No direction: the b-values only, as
+# ADCDecay, and D and D* are numbers, not tensors. The data are one image per b-value, the
+# directions at each b combined: the scanner's trace-weighted image (Siemens' TRACEW: the geometric
+# mean of three orthogonal directions, which for Gaussian diffusion is exp(−b·MD)), as IVIM is
+# usually fitted. A tensor with a perfusion term (IVIM-DTI, in kidney and muscle studies) is not
+# this model.
 #
 # Assumptions: the blood changes direction many times during the diffusion encoding, so its
 # signal decays exponentially in b, as a diffusion (the pseudo-diffusion regime; blood moving
@@ -47,8 +48,9 @@ pseudo-diffusion and tissue water's diffusion,
     S = S0·[f·exp(−b·D*) + (1 − f)·exp(−b·D)]
 
 - acquisition: `b` (s/mm²), the b-values, several below 200 s/mm² (where the perfusion term
-  decays) and several above. `bsplit` (s/mm², 200): where the start's segmented fit (below)
-  divides them
+  decays) and several above
+- option: `bsplit` (s/mm², 200 by default): where the start's segmented fit (below) divides
+  them
 - data: one image per b-value, the directions combined (the scanner's trace-weighted images);
   D and D* are numbers, not tensors
 - free by default: `S0`; `f`, the perfusion fraction (0 to 1); `Dstar`, the pseudo-diffusion
@@ -71,50 +73,63 @@ res = fit(IVIM(b = [0, 10, 20, 50, 100, 200, 400, 600, 800]), data; mask)
                                   D = Free(start = :data, lower = 0, upper = _DMAX)) =
     S0 * (f * iso(b, Dstar) + (1 - f) * iso(b, D))
 
-# The faster component is D*. Only when all three are free: a fixed one pins the labels.
+# The faster component reported as D*, when the components came out swapped. Only when all
+# three are free: a fixed one pins the labels, and swapping would change the signal.
 function relabel(::IVIM, θ)
-    haskey(θ, :f) && haskey(θ, :Dstar) && haskey(θ, :D) || return θ
-    θ.Dstar >= θ.D && return θ
-    return merge(θ, (f = 1 - θ.f, Dstar = θ.D, D = θ.Dstar))
+    allfree = haskey(θ, :f) && haskey(θ, :Dstar) && haskey(θ, :D)
+    if allfree && θ.Dstar < θ.D
+        return merge(θ, (f = 1 - θ.f, Dstar = θ.D, D = θ.Dstar))
+    end
+    return θ
 end
 
-# The segmented fit (the header): sums over the images, no allocation.
+# The segmented fit (the header's three steps), from sums over the images: no allocation.
 function datastart(m::IVIM, y, p)
     (; b, bsplit) = m
     T = eltype(y)
     D0, f0 = T(1e-3), T(0.1)                       # the fallbacks: typical tissue
-    # the signal at the lowest b-value, S(b₀) (the mean of its images)
+
+    # S(b₀), the signal at the lowest b-value (the mean of its images)
     b0 = T(minimum(b))
     s0, n0 = zero(T), 0
     @inbounds for j in eachindex(y, b)
-        b[j] == b0 && (s0 += y[j]; n0 += 1)
+        if b[j] == b0
+            s0 += y[j]
+            n0 += 1
+        end
     end
     s0 /= n0
-    # 1. D: ln y = ln A − b·D at b ≥ bsplit, weighted by y²
+
+    # 1. D: the line ln y = ln A − b·D through the images at b ≥ bsplit, weighted by y², solved
+    #    from the sums of its normal equations (w = y², z = ln y)
     sw = sb = sz = sbb = sbz = zero(T)
     @inbounds for j in eachindex(y, b)
-        (b[j] >= bsplit && y[j] > 0) || continue
-        w, bj, z = y[j]^2, T(b[j]), log(y[j])
-        sw += w; sb += w * bj; sz += w * z; sbb += w * bj^2; sbz += w * bj * z
+        if b[j] >= bsplit && y[j] > 0              # above the split, where ln y exists
+            w, bj, z = y[j]^2, T(b[j]), log(y[j])
+            sw += w; sb += w * bj; sz += w * z; sbb += w * bj^2; sbz += w * bj * z
+        end
     end
     det = sw * sbb - sb^2
     det > eps(T) * sw * sbb || return (f = f0, D = D0, Dstar = 10D0)   # under two b-values
     D = -(sw * sbz - sb * sz) / det
     A = exp((sz + D * sb) / sw)
-    (isfinite(D) && D > 0) || (D = D0)
-    # 2. f from the intercept
+    D = isfinite(D) && D > 0 ? D : D0
+
+    # 2. f from the intercept: A is the tissue's part of S(b₀)
     f = s0 > 0 ? 1 - A / s0 : f0
-    (isfinite(f) && 0 < f < 1) || return (f = f0, D = D, Dstar = 10D)
-    # 3. D*: ln[(y − A·e^(−b·D))/(S(b₀) − A)] = −(b − b₀)·D* below bsplit, through b₀
+    fvalid = isfinite(f) && 0 < f < 1
+    fvalid || return (f = f0, D = D, Dstar = 10D)      # no perfusion signal above the line
+
+    # 3. D*: ln[(y − A·e^(−b·D))/(S(b₀) − A)] = −(b − b₀)·D* below bsplit, a line through b₀
     s, ss = zero(T), zero(T)
     @inbounds for j in eachindex(y, b)
         (b0 < b[j] < bsplit) || continue
         r = (y[j] - A * exp(-T(b[j]) * D)) / (s0 - A)
-        r > 0 || continue
+        r > 0 || continue                          # noise can leave nothing to take a log of
         Δ = T(b[j]) - b0
         s += Δ * log(r); ss += Δ^2
     end
     Dstar = ss > 0 ? -s / ss : 10D
-    (isfinite(Dstar) && Dstar > D) || (Dstar = 10D)
+    Dstar = isfinite(Dstar) && Dstar > D ? Dstar : 10D
     return (f = f, D = D, Dstar = Dstar)
 end

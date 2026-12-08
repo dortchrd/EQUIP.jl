@@ -185,9 +185,13 @@ direction-averaged data not DKI's mean kurtosis), `_DMAX`'s comment in builtin.j
 quotes. The citations checked on PubMed, whose search API answers through www.ncbi.nlm.nih.gov
 (already allowed; `/entrez/eutils/esearch.fcgi`, `esummary.fcgi`, `efetch.fcgi`): ADCDecay's Le
 Bihan 1986 added; Pekar 1992's abstract is on the precision of f, so it now supports that sentence,
-not the segmented fit; Stejskal & Tanner not added (not in PubMed, Crossref blocked). Next:
-dispersion.jl's Watson series, noddi, dki, dti, smt; then the numerics (numerics/tables.jl,
-models/rician.jl).
+not the segmented fit; Stejskal & Tanner not added (not in PubMed, Crossref blocked). The rest of
+the three files then (the owner: "finish those files"): IVIM's `relabel` and `datastart` to
+CONTRIBUTING.md, section 5 (named conditions in place of mixed `&&`/`||`, blank lines between the
+steps, the weighted line's sums explained), its option listed as one, ADCDecay's bound sentence;
+IVIM's starts (200 000, both precisions, every fallback), `relabel` and fits identical, bit for bit,
+no allocation. Next: dispersion.jl's Watson series, noddi, dki, dti, smt; then the numerics
+(numerics/tables.jl, models/rician.jl).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
