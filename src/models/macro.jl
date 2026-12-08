@@ -20,15 +20,17 @@
 #   body                         the signal of one observation
 #
 # What it writes (`@macroexpand` shows it): the struct (a type parameter per field, so any vector
-# or number works; for a directional model, one whose acquisition is `b` and `g`, g's bound
-# `DiffusionDirections` and the inner constructor that checks b and g, as the built-in models have), a
-# keyword constructor, `parameters` for the type, the body as a function of
-# one observation (`_obsignal`), `signal!` calling it in a loop (the lengths checked once, then
-# `@inbounds`: as fast as a hand-written loop, no allocation), and the conversion to the fit's
-# precision; and the definition, kept for `newmodel` (template.jl), which writes it out as plain
-# code. A docstring before `@mrimodel` documents the type. Hooks (`datastart`, `relabel`, `derived`,
-# `fromderived`) are ordinary methods added afterwards. A signal that shares work across observations (QMTSIR's
-# rates, computed once per voxel) is written by hand, as the built-in models are.
+# or number works, except an option whose default is true or false, a Bool; for a directional
+# model, one whose acquisition is `b` and `g`, g's bound `DiffusionDirections` and the inner
+# constructor that checks b and g, as the built-in models have), a keyword constructor,
+# `parameters` for the type, the body as a function of one observation (`_obsignal`), `signal!`
+# calling it in a loop (the lengths checked once, then `@inbounds`: as fast as a hand-written
+# loop, no allocation), and the conversion to the fit's precision; and the definition, kept for
+# `newmodel` (template.jl), which writes it out as plain code. A docstring before `@mrimodel`
+# documents the type. Hooks (`datastart`, `relabel`, `derived`, `fromderived`) are ordinary
+# methods added afterwards, and so is a method for one value of an acquisition field filled into
+# a vector (as T1MFA's TR). A signal that shares work across observations (QMTSIR's rates,
+# computed once per voxel) is written by hand, as the built-in models are.
 # =================================================================================================
 
 """
@@ -207,18 +209,27 @@ function _mrimodel(ex)
     fields = [acq; first.(opts)]
     pnames = first.(pars)
     E = EQUIP                                            # EQUIP's functions, whatever the caller imported
-    tparams = [Symbol("T", i) for i in eachindex(fields)]
+    # The fields' types: an option whose default is true or false is a Bool (as the built-in models'
+    # `magnitude`, which the command line reads as true or false); every other field a type
+    # parameter of its own
+    flags = [o for (o, d) in opts if d isa Bool]
+    tfields = setdiff(fields, flags)
+    tparams = [Symbol("T", i) for i in eachindex(tfields)]
+    ftype = Dict{Symbol,Any}(zip(tfields, tparams))
+    for f in flags
+        ftype[f] = GlobalRef(Core, :Bool)
+    end
     # A directional model (acquisition b and g): g bound to `DiffusionDirections` (SVector{3}s), and an
     # inner constructor that checks b and g when the model is made (as the built-in ones do)
     directional = (:b, :g) ⊆ acq
     bounds = [directional && f === :g ? Expr(:<:, t, GlobalRef(E, :DiffusionDirections)) : t
-              for (f, t) in zip(fields, tparams)]
+              for (f, t) in zip(tfields, tparams)]
     inner = directional ?
-        :($name($((Expr(:(::), f, t) for (f, t) in zip(fields, tparams))...)) where {$(tparams...)} =
+        :($name($((Expr(:(::), f, ftype[f]) for f in fields)...)) where {$(tparams...)} =
               new{$(tparams...)}($((f === :g ? :($E.checkencoding(b, g)) : f for f in fields)...))) :
         nothing
     structdef = Expr(:struct, false, Expr(:<:, Expr(:curly, name, bounds...), GlobalRef(E, :MRIModel)),
-                     Expr(:block, (Expr(:(::), f, t) for (f, t) in zip(fields, tparams))..., inner))
+                     Expr(:block, (Expr(:(::), f, ftype[f]) for f in fields)..., inner))
     # The keyword constructor: the acquisition required, the options with their defaults.
     kwargs = Expr(:parameters, acq..., (Expr(:kw, o, d) for (o, d) in opts)...)
     kwcons = :($name($kwargs) = $name($(fields...)))

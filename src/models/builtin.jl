@@ -12,7 +12,16 @@
 # and the inversion-recovery T1 (`BestOf` 30 values). Override any start in the call, e.g.
 # `T1 = Free(start = 0.8)` (a number or a per-voxel map).
 #
-# Each model follows the same pattern:
+# A model is written one of two ways:
+#
+# - With @mrimodel (macro.jl), when its signal is one equation per observation: the relaxometry
+#   models. The definition gives the acquisition, the options, each parameter with its default
+#   role, and the signal of one observation; the macro writes the struct, the keyword
+#   constructor, `parameters` and `signal!`'s loop. Methods after it: one number standing for
+#   every observation (`T1MFA(FA, TR::Real) = T1MFA(FA, fill(TR, length(FA)))`), and the hooks
+#   (`relabel`, ...).
+# - By hand, when the signal shares work across observations (QMTSIR's exchange rates, computed
+#   once per voxel, as in the other MT models) or needs what the macro does not write:
 #
 #   1. @kwdef struct    fields = the acquisition (one value per observation) and options.
 #                       `@kwdef` gives the keyword constructor, e.g. `QMTSIR(TI = ..., TD = ...)`.
@@ -60,26 +69,14 @@ const _R1MIN = 1 / _T1MAX
 # remove it: `fit(m, data; ADC = Free(upper = Inf))`, `Dxx = Free(upper = Inf)`, ....
 const _DMAX = 4e-3
 
-# Time-constant and rate versions (T1IR and R1IR, T2Decay and R2Decay, ...): the equation is
-# written once, in the rate version. The time version's `signal!` converts (R1 = 1/T1) and calls
-# the rate version's:
-#
-#     signal!(out, m::T1IR, p) = signal!(out, R1IR(m.TI, m.magnitude), (; p.M0, p.Sf, R1 = 1 / p.T1))
-#
-# - `R1IR(m.TI, m.magnitude)` makes a rate model around the same TI vector (no copy, no cost).
-# - `(; p.M0, p.Sf, R1 = ...)` is short for `(M0 = p.M0, Sf = p.Sf, R1 = ...)`.
-# - ForwardDiff carries the derivatives through 1/T1, so the fit is exactly what a loop written
-#   with T1 would give (measured: identical results, bit for bit, within 2% of the speed).
-# - Always time → rate, never rate → time: R1 = 0 (a flat curve) is a valid value but 1/0 is
-#   not, while T1 never reaches 0 (lower bound `_TMIN`), so 1/T1 is always safe.
-# The two versions keep their own structs, `parameters` (names, bounds, starts) and docstrings:
-# those are what users see.
-#
-# Being moved to the other way (saturation recovery and the T2 models so far: t1_sr.jl,
-# t2_decay.jl, t2_biexp_decay.jl): each version written with `@mrimodel` (macro.jl), its signal
-# for one observation in its own quantity (T1 or R1, T2 or R2). The rate versions' fits are the
-# same; the time versions' within the solver's tolerance, 8–15% slower (a division at each
-# observation).
+# Time-constant and rate versions (T1IR and R1IR, T2Decay and R2Decay, ...): each written with
+# @mrimodel, its signal for one observation in its own quantity (T1 or R1, T2 or R2), so each
+# reads as its equation; each has its own `parameters` (names, bounds, starts) and docstring.
+# Until 2026-12-08 the equation was written once, in the rate version, and the time version
+# converted (R1 = 1/T1) and called it (docs/decisions.md): the rate versions' fits are the same
+# as then, bit for bit; the time versions' within the solver's tolerance (TE/T2 rounds unlike
+# (1/T2)·TE), 7–15% slower (a division at each observation, where the conversion made one per
+# voxel).
 
 # n values from a to b, evenly spaced on a log scale (for grids of starting values).
 _loggrid(a, b, n) = exp.(range(log(a), log(b); length = n))

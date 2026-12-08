@@ -98,9 +98,8 @@ end
 # T1MFA's equation; TR may be one number for every flip angle.
 @mrimodel function MacroMFA(FA, TR; M0 = Free(start = :scale, lower = 0),
                             T1 = Free(start = 1.0, lower = 1e-6), B1 = 1.0)
-    R1 = 1 / T1
     sinα, cosα = sincos(B1 * deg2rad(FA))
-    E1 = exp(-R1 * TR)
+    E1 = exp(-TR / T1)
     M0 * sinα * (1 - E1) / (1 - cosα * E1)
 end
 

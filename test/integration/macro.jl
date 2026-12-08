@@ -21,6 +21,7 @@
     @test parameters(TieFormula).k2 isa Fixed{<:Function}
     @test occursin("made with @mrimodel", string(@doc MacroT2Offset))
     @test MacroSIR(TI = TI5, TD = TD5).magnitude && !MacroSIR(TI = TI5, TD = TD5, magnitude = false).magnitude
+    @test fieldtype(MacroSIR, :magnitude) === Bool    # a true/false option: a Bool (the CLI reads it)
     @test resolve(TieFormula(t = [1.0]), (A = 1.0, k1 = 2.0, k2 = 0.5 * 2.0)) == (A = 1.0, k1 = 2.0, k2 = 1.0)
 
     # The same fits as the built-in models, bit for bit (the same equation, per observation),
