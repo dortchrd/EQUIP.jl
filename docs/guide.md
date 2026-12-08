@@ -745,7 +745,8 @@ res = fit(m, data; mask)                 # crlb, montecarlo, simulate, design: a
   methods (`EQUIP.datastart(m::StretchedDecay, y, p) = ...`).
 - When the model outgrows the one-line form, `newmodel(StretchedDecay)` writes it out as a file
   of plain code (the hand-written form below, the body as the signal of one observation, the
-  roles as written, the docstring kept), to edit and `include`: the same fits.
+  roles as written, the docstring kept), to edit and `include`: the same fits. The relaxometry
+  models are made so too: `newmodel(T1IR)` writes T1IR out, a start for a model of your own.
   `newmodel(:Name; acquisition = [:TE], parameters = [:S0, :T2])` writes a blank one, with
   TODOs.
 
@@ -929,11 +930,9 @@ m = StretchedDecay(TE = 0.01:0.01:0.32)  # @kwdef gives the keyword constructor
   `out` would read past the end of `TE` and return garbage instead of an error.
 - **Parametrization.** Fit the quantity you will report (T2 or R2), so standard errors, CRLB and
   Monte Carlo come out directly for it. When both forms of a model exist, they are separate
-  models (`T2Decay`, `R2Decay`) with their own `parameters` and docstrings, but the equation is
-  written once, in the rate form; the time form converts and calls it:
-  `signal!(out, m::T2Decay, p) = signal!(out, R2Decay(m.TE), (; p.S0, R2 = 1 / p.T2))`.
-  Always time → rate: R2 = 0 (a flat curve) is a valid value, but 1/0 is not. Variations such as
-  an added offset are separate models with their own loop.
+  models (`T2Decay`, `R2Decay`), each with its own equation, `parameters` and docstring: EQUIP's
+  are written with `@mrimodel`, each in its own quantity (`S0 * exp(-TE / T2)`,
+  `S0 * exp(-R2 * TE)`). Variations such as an added offset are separate models too.
 - **`nobs`** (the number of observations) works for every model automatically: it is the common
   length of the model's vector fields. A model with other kinds of vector fields can define its
   own method.

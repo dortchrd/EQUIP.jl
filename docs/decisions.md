@@ -9,6 +9,28 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-08
+
+**Relaxometry with `@mrimodel`, each form its own equation.** The relaxometry models (t1_ir.jl,
+t1_sr.jl, t1_mfa.jl, t2_decay.jl, t2_biexp_decay.jl) are written with `@mrimodel`: the signal of
+one observation in its own quantity, `S0 * exp(-TE / T2)` and `S0 * exp(-R2 * TE)`. Until now
+the equation was written once, in the rate form, and the time form converted (R1 = 1/T1) and
+called it. The owner was torn between the built-ins' one style and the macro, which suits forms
+that are the same model written twice. A trial on t1_sr.jl decided it (the owner, 2026-12-07:
+"I really like these"). The rate forms' fits are the same, bit for bit. The time forms' fits
+agree within the solver's tolerance: at most 9e-8 relative in Float64, and in Float32 0.004 CRLB
+sd, the change one rounding of the data makes. They are 7–15% slower (a division at each
+observation). The bounds stay as defaults in builtin.jl, each docstring saying how to widen them
+(the owner: "it's fine to cap as a default. just make it clear it can be adjusted"). Two things
+the hand-written models had are kept. First, an option whose default is `true` or `false`
+(`magnitude`) is a `Bool` field: the macro now declares it so, and the command line reads such a
+field as true or false (the owner: "Do we not have the same thing for the IR case? If not, we
+should"). Second, one TR or TD is filled into a vector by a one-line method after the macro
+(`T1MFA(FA, TR::Real) = T1MFA(FA, fill(TR, length(FA)))`), the line newmodel already suggests,
+rather than a new feature in the macro. Models whose signal shares work across observations
+(QMTSIR, the other MT models) stay hand-written (CONTRIBUTING.md, section 1; builtin.jl's
+header).
+
 ## 2026-12-07
 
 **Pulsed MT: two sequences, the files by approximation.** Pulsed MT comes in two sequences:

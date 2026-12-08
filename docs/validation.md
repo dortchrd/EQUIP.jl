@@ -23,7 +23,8 @@ differ. Real data then checks what simulation leaves out (artifacts, B1 and B0, 
 floor).
 
 **Families, not types.** Models that share their code are validated together: the rate forms with
-the time forms (`R2Decay` with `T2Decay`; `T2Decay` calls it), the NODDI variants with `NODDI`.
+the time forms (`R2Decay` with `T2Decay`: each its own equation, the tests check that they
+agree), the NODDI variants with `NODDI`.
 One representative per family gets the full check, the others a lighter one that their shared
 code allows.
 

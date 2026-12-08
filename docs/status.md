@@ -155,11 +155,18 @@ the macro's. The owner liked it (2026-12-07: "I really like these"; the bounds s
 in builtin.jl, each docstring saying how to widen them), so the other files follow: t2_decay.jl
 and t2_biexp_decay.jl done the same way (rate forms bit for bit; time forms within the solver's
 tolerance, 9e-8, the same iterations, 8–13% slower; `:loglinear` and `relabel` work unchanged;
-`relabel`'s chained condition now one named condition). Waiting on the owner for t1_ir.jl and
-t1_mfa.jl: the macro leaves an option's type open, so the command line no longer sees
-`magnitude` as true/false (proposed: an option whose default is `true` or `false` stored as a
-`Bool`, as hand-written models declare it); and one TR or TD is kept as a number, not repeated
-into a vector (proposed: keep it so, one test changed).
+`relabel`'s chained condition now one named condition). Then t1_ir.jl and t1_mfa.jl
+(2026-12-08), after two points from the owner. An option whose default is `true` or `false`
+(`magnitude`) is now a `Bool` field in a macro model, as in hand-written ones; the command line
+reads it so. One TR or TD is filled into a vector by a one-line method after the macro, as
+before. Rate forms bit for bit, time forms within the solver's tolerance (4e-8 in Float64;
+0.004 CRLB sd in Float32), 7–8% slower; no method ambiguities. Relaxometry is all macro-written
+now (decisions.md, 2026-12-08). Found on the way: since T1SR, `newmodel` on a built-in wrote a
+file that did not load (it used EQUIP's `_TMIN`, `_t1grid` and Statistics' `mean` without
+importing them); it now imports each by name, and every relaxometry model written out loads in
+a bare module with the same fits (T2BiexpDecay's up to its `relabel`, a hook not written). Open for the owner: whether the diffusion models with one
+equation per observation (ADCDecay, ADCKurtosis, IVIM) go the same way, or stay as they
+are. Next in the review: the numerics (numerics/tables.jl, models/rician.jl), then diffusion.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
