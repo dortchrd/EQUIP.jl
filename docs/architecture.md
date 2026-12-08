@@ -170,9 +170,10 @@ the "tried and not adopted" table):
 | noise | `RicianMean(m)` (any model's Rician mean) | rician.jl | main |
 
 Time and rate forms are separate types, each its own equation. The relaxometry models are
-written with `@mrimodel`, the signal of one observation in its own quantity (T1 or R1, T2 or R2),
-with a method after it where one TR or TD stands for every observation (`T1MFA(FA, TR::Real)`);
-the others by hand (builtin.jl's header gives both ways). The four pulsed-MT
+written with `@mrimodel`, the signal of one observation in its own quantity (T1 or R1, T2 or R2);
+the macro's constructor repeats an acquisition field given as one number (one TR, one TD) once
+per observation (`_fillacq`, macro.jl), and `newmodel` writes the same constructor out; the
+others by hand (builtin.jl's header gives both ways). The four pulsed-MT
 models are interleaved (an MT pulse before every excitation; a train of MT pulses before the
 readout is the other sequence, its models to come: docs/status.md), a file per approximation of
 the MT pulse; what they share is in magnetizationtransfer/pulsedmt.jl: one acquisition

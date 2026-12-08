@@ -11,6 +11,20 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-08
 
+**`@mrimodel` fills an acquisition field given as one number.** A macro model's constructor repeats
+an acquisition field given as one number (one TR for all the flip angles, one TD for all the TIs)
+once per observation, in place of the one-line fill method each model wrote. A model given one TR
+fits either way, but only a vector can be designed: `ProtocolDesign` varies vector fields (`shared =
+(:TR,)` keeps such a field one value), and VFA's precision per unit time, for one, depends on TR as
+much as on the flip angles (the owner: "should the macro just auto fill"). It also takes away a line
+that every model with two or more acquisition fields had to remember. Tried first on t1_mfa.jl (the
+owner: "try it for one set of the relaxation files and see if it affects performance"): fits in both
+precisions, crlb, the stored fields and two designs identical, bit for bit; the fits, the
+constructor and the design objective as fast, within run-to-run noise. Kept for every macro model
+(the owner, 2026-12-08: "keep for all"); a diffusion model's `b = 1000` fills to its directions, and
+a model with one acquisition field is unchanged. `newmodel` writes the same constructor out, in
+plain code. In macro.jl (`_fillacq`) and template.jl.
+
 **Relaxometry with `@mrimodel`, each form its own equation.** The relaxometry models (t1_ir.jl,
 t1_sr.jl, t1_mfa.jl, t2_decay.jl, t2_biexp_decay.jl) are written with `@mrimodel`: the signal of
 one observation in its own quantity, `S0 * exp(-TE / T2)` and `S0 * exp(-R2 * TE)`. Until now
@@ -25,9 +39,8 @@ observation). The bounds stay as defaults in builtin.jl, each docstring saying h
 the hand-written models had are kept. First, an option whose default is `true` or `false`
 (`magnitude`) is a `Bool` field: the macro now declares it so, and the command line reads such a
 field as true or false (the owner: "Do we not have the same thing for the IR case? If not, we
-should"). Second, one TR or TD is filled into a vector by a one-line method after the macro
-(`T1MFA(FA, TR::Real) = T1MFA(FA, fill(TR, length(FA)))`), the line newmodel already suggests,
-rather than a new feature in the macro. Models whose signal shares work across observations
+should"). Second, one TR or TD filled into a vector: at first by a one-line method after the
+macro, the same day by the macro itself (the entry above). Models whose signal shares work across observations
 (QMTSIR, the other MT models) stay hand-written (CONTRIBUTING.md, section 1; builtin.jl's
 header).
 

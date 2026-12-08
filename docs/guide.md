@@ -728,7 +728,8 @@ res = fit(m, data; mask)                 # crlb, montecarlo, simulate, design: a
 
 - **The name** becomes the model type; **the positional arguments** its acquisition, given by
   name when the model is made, one value per observation or one number for every observation
-  (in the body, the observation's value); positional arguments **with a default** are options
+  (repeated once per observation when the model is made, so a design can still vary it; in the
+  body, the observation's value); positional arguments **with a default** are options
   (`magnitude = true`).
 - **The keywords** are the parameters, in order, their defaults the default roles: `Free(...)`
   (its start may use the acquisition: `T2 = Free(start = mean(TE))`, `TE` the whole vector); a
@@ -916,7 +917,9 @@ m = StretchedDecay(TE = 0.01:0.01:0.32)  # @kwdef gives the keyword constructor
   vector works, and `init` converts it to plain floats in the working precision. Options with
   defaults (`magnitude::Bool = true`) become optional keywords.
 - **Optional single values.** To let one number stand for every observation, add a one-line
-  method, as `T1MFA` does for TR: `T1MFA(FA, TR::Real) = T1MFA(FA, fill(TR, length(FA)))`.
+  method, as `QMTCW` does for its power: `QMTCW(offset, B1cw::Real, lineshape) =
+  QMTCW(offset, fill(B1cw, length(offset)), lineshape)` (a model made with `@mrimodel` does it
+  itself, for every acquisition field).
 - **Rules for `signal!`.** It must not allocate, and must work for any number type, because the
   fitter passes dual numbers to get derivatives. Unpack `p` by name, never by position: its
   order depends on which parameters are free in a given fit. It never needs to know which

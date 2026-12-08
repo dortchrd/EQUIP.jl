@@ -3,6 +3,8 @@
 # (R1IR, R1IRTD)
 #
 #   T1IR, R1IR       long repetition time: S = M0·[Sf·exp(−TI/T1) + 1 − exp(−TI/T1)]
+#                    (the inversion recovery of Hahn, Phys Rev 1949;76:145, and Drain, Proc Phys
+#                    Soc A 1949;62:301)
 #   T1IRTD, R1IRTD   any delay TD between readout and inversion, modelled explicitly
 #                    (Li et al., Magn Reson Med 2010;64:491, Eq. 1)
 #
@@ -123,11 +125,6 @@ m = T1IRTD(TI = [0.03, 0.1, 0.3, 0.6, 1.2, 2.4], TD = 1.0)     # one TD for all
     return magnitude ? abs(S) : S
 end
 
-# One TD for every TI: the keyword constructor passes the fields on to `T1IRTD(TI, TD, magnitude)`;
-# when TD is a single number, Julia picks this method (the most specific), which repeats it once
-# per TI.
-T1IRTD(TI, TD::Real, magnitude::Bool) = T1IRTD(TI, fill(TD, length(TI)), magnitude)
-
 """
     R1IRTD(; TI, TD, magnitude = true)
 
@@ -152,5 +149,3 @@ T1IRTD(TI, TD::Real, magnitude::Bool) = T1IRTD(TI, fill(TD, length(TI)), magnitu
     S = M0 * (Sf * Mz_td * E + 1 - E)            # Li 2010, Eq. 1
     return magnitude ? abs(S) : S
 end
-
-R1IRTD(TI, TD::Real, magnitude::Bool) = R1IRTD(TI, fill(TD, length(TI)), magnitude)   # one TD

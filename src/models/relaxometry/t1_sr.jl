@@ -3,6 +3,8 @@
 #
 #   S = M0·(1 − exp(−TD/T1)) = M0·(1 − exp(−R1·TD)),   TD the delay after saturation
 #
+# (the method of the first T1 map: Pykett & Mansfield, Phys Med Biol 1978;23:961).
+#
 # Assumptions: the saturation leaves Mz = 0; the signal is proportional to Mz at TD, the
 # readout's own weighting the same at every TD and so in M0 (builtin.jl).
 #

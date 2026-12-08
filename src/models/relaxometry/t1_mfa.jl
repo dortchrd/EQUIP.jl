@@ -4,6 +4,8 @@
 #
 #   S = M0·sin(α)·(1 − E1) / (1 − cos(α)·E1),   E1 = exp(−TR/T1) = exp(−R1·TR),   α = B1·FA
 #
+# (Fram et al., Magn Reson Imaging 1987;5:201), fitted to the signal itself, not linearized.
+#
 # Assumptions: the steady state of a perfectly spoiled gradient echo (no transverse
 # magnetization left at each excitation); the T2* decay to the echo time, the same in every
 # image, in M0 (builtin.jl); B1 the flip angles' scale, 1 unless a B1 map is given.

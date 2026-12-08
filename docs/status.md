@@ -132,60 +132,52 @@ pulses alone, the TR rule one function (`_interleavedviolation`); QMTRamani's do
 how to use it for a train. Results bit for bit. The train models: "Open: magnetization
 transfer", item 6.
 
-The owner (2026-12-06) wants that readability throughout EQUIP: CONTRIBUTING.md, "Code that
-reads as its mathematics". The plan: file by file, folded into the review, each with its
-results checked bit for bit (or to rounding, stated) and its speed measured old against new in
-one process, one commit per file for the owner to read: the MT files first (blochmcconnell,
-with its five points; spgr, mamt; rf.jl, mtr, mtsat and cw were already done, the owner,
-2026-12-07; sir.jl, the worked example, already reads so: the owner agreed, 2026-12-06); then the
-numerics (numerics/tables.jl, models/rician.jl), diffusion (dispersion.jl's Watson series first,
-then noddi, dki, dti, smt), relaxometry, the fit (levmar, loglinear, rician, statistics), the
-errors (crlb, derivatives, montecarlo, sweep), design (search, design), and last the plumbing
-(interface, setup, io), where there is less mathematics. The MT files' readability is done
-(2026-12-07), and pulsed MT's organization and names settled (above); MT closed (the owner,
-2026-12-07: "i think mt is done"), with CI green at aedc2d9 and the validation group run on
-`audit-cleanup` (80 of 80; CI runs it only on `main`). Next: relaxometry (the owner, 2026-12-07),
-before the numerics and diffusion. Its first file is a trial (the owner, 2026-12-07, torn
-between the built-ins' one style and the macro, which suits forms that are the same model
-written twice): t1_sr.jl with each form written with `@mrimodel`, its own equation in T1 or
-R1, in place of the time form converting and calling the rate form. R1SR's fits are the same;
-T1SR's within the solver's tolerance (2e-8), its signals within one rounding step, its fits
-1–15% slower (four runs; it divides by T1 at each observation); the length check's message now
-the macro's. The owner liked it (2026-12-07: "I really like these"; the bounds stay as defaults
-in builtin.jl, each docstring saying how to widen them), so the other files follow: t2_decay.jl
-and t2_biexp_decay.jl done the same way (rate forms bit for bit; time forms within the solver's
-tolerance, 9e-8, the same iterations, 8–13% slower; `:loglinear` and `relabel` work unchanged;
-`relabel`'s chained condition now one named condition). Then t1_ir.jl and t1_mfa.jl
+The owner (2026-12-06) wants that readability throughout EQUIP: CONTRIBUTING.md, "Code that reads as
+its mathematics". The plan: file by file, folded into the review, each with its results checked bit
+for bit (or to rounding, stated) and its speed measured old against new in one process, one commit
+per file for the owner to read: the MT files first (blochmcconnell, with its five points; spgr,
+mamt; rf.jl, mtr, mtsat and cw were already done, the owner, 2026-12-07; sir.jl, the worked example,
+already reads so: the owner agreed, 2026-12-06); then the numerics (numerics/tables.jl,
+models/rician.jl), diffusion (dispersion.jl's Watson series first, then noddi, dki, dti, smt),
+relaxometry, the fit (levmar, loglinear, rician, statistics), the errors (crlb, derivatives,
+montecarlo, sweep), design (search, design), and last the plumbing (interface, setup, io), where
+there is less mathematics. The MT files' readability is done (2026-12-07), and pulsed MT's
+organization and names settled (above); MT closed (the owner, 2026-12-07: "i think mt is done"),
+with CI green at aedc2d9 and the validation group run on `audit-cleanup` (80 of 80; CI runs it only
+on `main`). Next: relaxometry (the owner, 2026-12-07), before the numerics and diffusion. Its first
+file is a trial (the owner, 2026-12-07, torn between the built-ins' one style and the macro, which
+suits forms that are the same model written twice): t1_sr.jl with each form written with
+`@mrimodel`, its own equation in T1 or R1, in place of the time form converting and calling the rate
+form. R1SR's fits are the same; T1SR's within the solver's tolerance (2e-8), its signals within one
+rounding step, its fits 1–15% slower (four runs; it divides by T1 at each observation); the length
+check's message now the macro's. The owner liked it (2026-12-07: "I really like these"; the bounds
+stay as defaults in builtin.jl, each docstring saying how to widen them), so the other files follow:
+t2_decay.jl and t2_biexp_decay.jl done the same way (rate forms bit for bit; time forms within the
+solver's tolerance, 9e-8, the same iterations, 8–13% slower; `:loglinear` and `relabel` work
+unchanged; `relabel`'s chained condition now one named condition). Then t1_ir.jl and t1_mfa.jl
 (2026-12-08), after two points from the owner. An option whose default is `true` or `false`
 (`magnitude`) is now a `Bool` field in a macro model, as in hand-written ones; the command line
-reads it so. One TR or TD is filled into a vector by a one-line method after the macro, as
-before. Rate forms bit for bit, time forms within the solver's tolerance (4e-8 in Float64;
-0.004 CRLB sd in Float32), 7–8% slower; no method ambiguities. Relaxometry is all macro-written
-now (decisions.md, 2026-12-08). Found on the way: since T1SR, `newmodel` on a built-in wrote a
-file that did not load (it used EQUIP's `_TMIN`, `_t1grid` and Statistics' `mean` without
-importing them); it now imports each by name, and every relaxometry model written out loads in
-a bare module with the same fits (T2BiexpDecay's up to its `relabel`, a hook not written).
-On trial (2026-12-08, the owner: "try it for one set of the relaxation files and see if it
-affects performance"): the macro fills. Its model's constructor repeats an acquisition field
-given as one number once per observation, as the fill lines did, so a design can vary it (a
-macro model given one TR could fit but not have its TR designed). t1_mfa.jl's two fill lines
-removed; t1_ir.jl's kept for now (they still work beside it). Measured against the code before:
-fits (Float64, Float32), crlb, the stored fields and two designs identical, bit for bit; fit
-speed, the constructor (280 ns) and the design objective (240–380 ns, no allocation) the same
-within run-to-run noise (two runs each, ±4%). A diffusion model's `b = 1000` fills to its
-directions. A model whose acquisition is all numbers stays as it is (it has no observation
-count, so it never computed a signal; `_obs`'s path for a number is now reached by nothing).
-If the owner keeps it: t1_ir.jl's fill lines go, newmodel writes the fill for real, and the
-docs (architecture.md, decisions.md) follow. Then the relaxometry files' comments brought to
-CONTRIBUTING.md, section 4 (2026-12-08; code and docstrings unchanged, checked on the parsed
-code): the measurements, dates and history out of the headers (docs/design.md keeps them),
-each header's assumptions in (the owner: perfect spoiling for MFA, T2* folded into M0 "along
-with receive gain etc - this is always case for M0", said once in builtin.jl), and the T1 and T2
-bounds' comments in builtin.jl without dates and quotes (`_DMAX`'s waits for the diffusion pass).
-Waiting on the owner: the citations for MFA (Fram 1987, Deoni 2003?) and for the long-TR IR
-form; whether saturation recovery and T2 decay, textbook equations, need one. Open for the owner: whether the diffusion models with one
-equation per observation (ADCDecay, ADCKurtosis, IVIM) go the same way, or stay as they
-are. Next in the review: the numerics (numerics/tables.jl, models/rician.jl), then diffusion.
+reads it so. One TR or TD is filled into a vector by a one-line method after the macro, as before.
+Rate forms bit for bit, time forms within the solver's tolerance (4e-8 in Float64; 0.004 CRLB sd in
+Float32), 7–8% slower; no method ambiguities. Relaxometry is all macro-written now (decisions.md,
+2026-12-08). Found on the way: since T1SR, `newmodel` on a built-in wrote a file that did not load
+(it used EQUIP's `_TMIN`, `_t1grid` and Statistics' `mean` without importing them); it now imports
+each by name, and every relaxometry model written out loads in a bare module with the same fits
+(T2BiexpDecay's up to its `relabel`, a hook not written). The macro now fills (tried on t1_mfa.jl,
+kept for all, the owner, 2026-12-08: decisions.md): its constructor repeats an acquisition field
+given as one number once per observation, so a design can vary it; the fill lines are gone from
+t1_ir.jl and t1_mfa.jl, and `newmodel` writes the same constructor out (a written-out T1IRTD given
+one TD: the same fits). Then the relaxometry files' comments brought to CONTRIBUTING.md, section 4
+(2026-12-08; code and docstrings unchanged, checked on the parsed code): the measurements, dates and
+history out of the headers (docs/design.md keeps them), each header's assumptions in (the owner:
+perfect spoiling for MFA, T2* folded into M0 "along with receive gain etc - this is always case for
+M0", said once in builtin.jl), and the T1 and T2 bounds' comments in builtin.jl without dates and
+quotes (`_DMAX`'s waits for the diffusion pass). Citations from the owner's list (the qMRLab T1
+chapter, qmrlab.org/mooc/t1-mapping): MFA Fram 1987 (fitted to the signal, not linearized), the
+long-TR IR form Hahn 1949 and Drain 1949, the TD form Li 2010, saturation recovery Pykett &
+Mansfield 1978; T2 decay none. Open for the owner: whether the diffusion models with one equation
+per observation (ADCDecay, ADCKurtosis, IVIM) go the same way, or stay as they are. Next in the
+review: the numerics (numerics/tables.jl, models/rician.jl), then diffusion.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

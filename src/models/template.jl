@@ -172,8 +172,8 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
     tvars = ["A$i" for i in eachindex(acq)]
     # Fields: the acquisition, a vector each (a type parameter each, so any vector works); the
     # options with their defaults (typed when the default is a literal).
-    # A directional model (acquisition b and g) as the built-in ones: g of type `DiffusionDirections`, and
-    # the inner constructor that checks b and g when the model is made (`checkencoding`)
+    # A directional model (acquisition b and g) as the built-in ones: g of type
+    # `DiffusionDirections`, checked when the model is made (`checkencoding`)
     directional = (:b, :g) ⊆ acq
     note(a) = directional && a === :b ? "# b-values (s/mm²)" :
               directional && a === :g ? "# gradient direction of each image (a unit SVector{3})" :
@@ -185,12 +185,21 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
         push!(fieldlines, line * " "^max(1, 37 - length(line)) * "# an option")
     end
     curly = join((directional && a === :g ? "$t<:DiffusionDirections" : "$t<:AbstractVector" for (a, t) in zip(acq, tvars)), ", ")
-    if directional                        # the constructor, checking b and g (see `DiffusionDirections`)
-        cargs = join([["$a::$t" for (a, t) in zip(acq, tvars)]; string.(first.(opts))], ", ")
-        cvals = join([[a === :g ? "checkencoding(b, g)" : string(a) for a in acq]; string.(first.(opts))], ", ")
-        push!(fieldlines, "    $name($cargs) where {$(join(tvars, ","))} =
-" *
-                          "        new{$(join(tvars, ","))}($cvals)   # b and g checked (`DiffusionDirections`)")
+    # The constructor, the only one, as @mrimodel writes it: with two or more acquisition fields,
+    # one given as a single number is repeated once per observation; a directional model's b and
+    # g checked. A model with one acquisition field and no directions keeps Julia's own.
+    filled = length(acq) > 1
+    if filled || directional
+        allargs = join([string.(acq); string.(first.(opts))], ", ")
+        acqargs = join(string.(acq), ", ")
+        clines = ["    function $name($allargs)"]
+        filled && push!(clines,
+            "        n = length(first(x for x in ($acqargs) if x isa AbstractVector))   # observations",
+            "        ($acqargs) = map(x -> x isa Real ? fill(x, n) : x, ($acqargs))   # one number: the same for all")
+        directional && push!(clines,
+            "        g = checkencoding(b, g)            # a direction per b-value (`DiffusionDirections`)")
+        push!(clines, "        return new{$(join(("typeof($a)" for a in acq), ", "))}($allargs)", "    end")
+        push!(fieldlines, join(clines, "\n"))
     end
     sig = "$name(; " * join([string.(acq); ["$o = $c" for (o, c) in opts]], ", ") * ")"
     w = maximum(length ∘ string, pnames)
@@ -198,10 +207,6 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
     args = join([string.(acq); string.(first.(opts)); string.(pnames)], ", ")
     callargs = join([["$a[j]" for a in acq]; string.(first.(opts)); string.(pnames)], ", ")
     unpackm = join([string.(acq); string.(first.(opts))], ", ")
-    a1, an = acq[1], acq[end]
-    onevalue = length(acq) < 2 ? "" : "# One value of `$an` for every observation can be allowed by a method of its own (as\n" *
-        "# a model made with @mrimodel does): $name($(join(acq[1:end-1], ", ")), $an::Real$(isempty(opts) ? "" : ", " * join(first.(opts), ", "))) =\n" *
-        "#     $name($(join(acq[1:end-1], ", ")), fill($an, length($a1))$(isempty(opts) ? "" : ", " * join(first.(opts), ", ")))\n"
     docbody = doc === nothing ? "TODO: what the model is: the signal equation, its units, the reference." : doc
     origin = frommacro ? "from its @mrimodel definition" : "as a blank model"
     importlines = join(imports .* "\n")                 # the names it uses beyond `using EQUIP`
@@ -222,13 +227,13 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
 
     $docbody
 
-    - acquisition: $(join(("`$a` (TODO: units)" for a in acq), ", ")), one value per observation$(isempty(opts) ? "" : "\n- options: " * join(("`$o` (default $c)" for (o, c) in opts), ", "))
+    - acquisition: $(join(("`$a` (TODO: units)" for a in acq), ", ")), one value per observation$(filled ? " (a field given as one number: the same for every observation)" : "")$(isempty(opts) ? "" : "\n- options: " * join(("`$o` (default $c)" for (o, c) in opts), ", "))
     - parameters: $(join(("`$n`" for n in pnames), ", "))
     \"\"\"
     @kwdef struct $name{$curly} <: MRIModel
     $(join(fieldlines, "\n"))
     end
-    $onevalue
+
     parameters(::Type{<:$name}) = (
     $(join(rolelines, "\n"))
     )

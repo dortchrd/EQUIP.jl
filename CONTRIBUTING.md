@@ -291,7 +291,8 @@ And EQUIP:
 - Every vector field of a model must have one value per image. A pulse shape is held as an
   `RFPulse` (as QMTSIR's `pulse`), not as a vector of samples.
 - A model's keyword constructor is `@kwdef`'s, with a method that repeats one number for every
-  image (`T1MFA(FA, TR::Real)`), wherever the keywords are the stored fields and nothing else is
+  image (`QMTCW(offset, B1cw::Real, lineshape)`; `@mrimodel` writes it itself), wherever the
+  keywords are the stored fields and nothing else is
   built; the lengths are `nobs`'s to check. A keyword constructor of its own only where the
   model takes inputs it does not store, checks a rule between fields or builds something (the
   pulsed MT models: `mtpulse` and `mtflip`, TR ≥ tm + ts, the Sf tables; `RicianMean`).
