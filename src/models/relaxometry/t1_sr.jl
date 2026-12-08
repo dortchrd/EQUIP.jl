@@ -3,6 +3,9 @@
 #
 #   S = M0·(1 − exp(−TD/T1)) = M0·(1 − exp(−R1·TD)),   TD the delay after saturation
 #
+# Assumptions: the saturation leaves Mz = 0; the signal is proportional to Mz at TD, the
+# readout's own weighting the same at every TD and so in M0 (builtin.jl).
+#
 # Each form written with @mrimodel (macro.jl): its signal for one observation, in its own
 # quantity, and its parameters. The macro writes what a hand-written model has (the struct,
 # `parameters`, `signal!`'s loop); `newmodel(T1SR)` writes it out. Both start at T1 = 1 s.

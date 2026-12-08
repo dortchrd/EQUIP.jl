@@ -176,7 +176,14 @@ within run-to-run noise (two runs each, ±4%). A diffusion model's `b = 1000` fi
 directions. A model whose acquisition is all numbers stays as it is (it has no observation
 count, so it never computed a signal; `_obs`'s path for a number is now reached by nothing).
 If the owner keeps it: t1_ir.jl's fill lines go, newmodel writes the fill for real, and the
-docs (architecture.md, decisions.md) follow. Open for the owner: whether the diffusion models with one
+docs (architecture.md, decisions.md) follow. Then the relaxometry files' comments brought to
+CONTRIBUTING.md, section 4 (2026-12-08; code and docstrings unchanged, checked on the parsed
+code): the measurements, dates and history out of the headers (docs/design.md keeps them),
+each header's assumptions in (the owner: perfect spoiling for MFA, T2* folded into M0 "along
+with receive gain etc - this is always case for M0", said once in builtin.jl), and the T1 and T2
+bounds' comments in builtin.jl without dates and quotes (`_DMAX`'s waits for the diffusion pass).
+Waiting on the owner: the citations for MFA (Fram 1987, Deoni 2003?) and for the long-TR IR
+form; whether saturation recovery and T2 decay, textbook equations, need one. Open for the owner: whether the diffusion models with one
 equation per observation (ADCDecay, ADCKurtosis, IVIM) go the same way, or stay as they
 are. Next in the review: the numerics (numerics/tables.jl, models/rician.jl), then diffusion.
 

@@ -5,6 +5,11 @@
 # below assume this (e.g. T1 starts at 1 s). Flip angles are in degrees; b-values in s/mm², so
 # the ADC is in mm²/s.
 #
+# The parameter that scales the whole signal (S0, M0, M0f) holds everything the model does not
+# compute: proton density, receive gain and coil sensitivity, and any weighting that is the same
+# in every image (T2* to a fixed echo time in a gradient echo, T1 recovery at a fixed TR in a T2
+# decay). Each model's header names the weightings it folds in.
+#
 # Default starting values are mostly fixed numbers. The parameter that scales the whole signal
 # (S0, M0, M0f) is declared `Free(start = :scale)` and starts, voxel by voxel, at the
 # least-squares scale given the other starting values, so raw data (values in the hundreds or thousands) need no
@@ -38,22 +43,19 @@
 
 const _TMIN = 1e-6    # lower bound for time constants, so that t/T stays finite
 
-# Bounds for T2 (and T2*) and R2 in the T2 models (T2Decay, T2DecayOffset, T2BiexpDecay, and
-# their R2 forms): T2 ≤ 2.5 s, above the longest in tissue (CSF, about 2 s; the owner,
-# 2026-11-08), and R2 ≥ 1/2.5 s = 0.4 s⁻¹ (the owner, 2026-11-09: "1/cap for R2 models"), so the
-# two forms of a model give the same answer on the same data. Data that do not decay are best
-# fitted by T2 → ∞ (R2 = 0); without the bound the time form reported convergence at an enormous
-# T2 (about 1e10 s). With it, such voxels end on the bound, where `onbound` flags them. Widen it
-# in a call: `fit(m, data; T2 = Free(upper = 10))`, `fit(m, data; R2 = Free(lower = 0))`.
+# Default bounds for T2 (and T2*) and R2 in the T2 models (T2Decay, T2DecayOffset, T2BiexpDecay,
+# and their R2 forms): T2 ≤ 2.5 s, above the longest in tissue (CSF, about 2 s), and
+# R2 ≥ 1/2.5 s = 0.4 s⁻¹, so the two forms of a model give the same answer on the same data.
+# Data that do not decay are best fitted by T2 → ∞ (R2 = 0): such voxels end on the bound, where
+# `onbound` flags them, instead of running off. Widen it in a call:
+# `fit(m, data; T2 = Free(upper = 10))`, `fit(m, data; R2 = Free(lower = 0))`.
 const _T2MAX = 2.5
 const _R2MIN = 1 / _T2MAX
 
-# The same for T1 and R1 in the T1 models (T1IR, T1IRTD, T1SR, T1MFA and their R1 forms): T1 ≤ 5 s,
-# above CSF's (4.1 s at 3 T, `TISSUES.CSF`), and R1 ≥ 1/5 s = 0.2 s⁻¹ (the owner, 2026-11-09:
-# "make T1 cap 5 sec"). With TIs much shorter than T1 the recovery is almost a straight line,
-# fitted equally by any longer T1, and the fit ran off without it (T1IR in CSF, TIs to 5 s, SNR
-# 10: T1 +290% on average, 4% of voxels not converged; docs/design.md, the tier 2 plan, step 0).
-# Widen it in a call: `T1 = Free(upper = 10)`, `R1 = Free(lower = 0)`.
+# The same for T1 and R1 in the T1 models (T1IR, T1IRTD, T1SR, T1MFA and their R1 forms):
+# T1 ≤ 5 s, above CSF's (4.1 s at 3 T, `TISSUES.CSF`), and R1 ≥ 1/5 s = 0.2 s⁻¹. With TIs much
+# shorter than T1 the recovery is almost a straight line, fitted as well by any longer T1: such
+# voxels end on the bound. Widen it in a call: `T1 = Free(upper = 10)`, `R1 = Free(lower = 0)`.
 const _T1MAX = 5.0
 const _R1MIN = 1 / _T1MAX
 
@@ -71,12 +73,8 @@ const _DMAX = 4e-3
 
 # Time-constant and rate versions (T1IR and R1IR, T2Decay and R2Decay, ...): each written with
 # @mrimodel, its signal for one observation in its own quantity (T1 or R1, T2 or R2), so each
-# reads as its equation; each has its own `parameters` (names, bounds, starts) and docstring.
-# Until 2026-12-08 the equation was written once, in the rate version, and the time version
-# converted (R1 = 1/T1) and called it (docs/decisions.md): the rate versions' fits are the same
-# as then, bit for bit; the time versions' within the solver's tolerance (TE/T2 rounds unlike
-# (1/T2)·TE), 7–15% slower (a division at each observation, where the conversion made one per
-# voxel).
+# reads as its equation; each has its own `parameters` (names, bounds, starts) and docstring
+# (docs/decisions.md).
 
 # n values from a to b, evenly spaced on a log scale (for grids of starting values).
 _loggrid(a, b, n) = exp.(range(log(a), log(b); length = n))

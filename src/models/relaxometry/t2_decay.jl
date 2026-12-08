@@ -9,6 +9,10 @@
 # Also T2* (R2*) from gradient-echo data, in the simple mono-exponential case. Diffusion has its
 # own model, ADCDecay (diffusion/adc_decay.jl): the same equation in b and ADC.
 #
+# Assumptions: one T2 in the voxel; in a multi-echo spin echo, perfect refocusing (with
+# imperfect refocusing pulses the later echoes carry stimulated echoes, which this model takes
+# for slower decay); T1 recovery at the fixed TR in S0 (builtin.jl).
+#
 # Each model written with @mrimodel (macro.jl): its signal for one observation, in its own
 # quantity, and its parameters. Fit the form you will report: each voxel's estimate converts
 # exactly (R2 = 1/T2), but its standard error and averages over voxels do not

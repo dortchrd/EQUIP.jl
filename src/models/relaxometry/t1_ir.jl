@@ -13,23 +13,22 @@
 # quantity, and its parameters. Fit the form you will report, so its standard errors and CRLB
 # come out directly.
 #
-# Magnitude data has local minima: a fit can settle with the signal null in the wrong place.
-# From a single start (T1 = 1 s, R1 = 1/s), 200 voxels at SNR 100, both forms failed in most or
-# all voxels when T1 was very short or very long compared with the TIs (T1IR at 0.05 and 4 s,
-# T1IRTD at 0.05–0.1 s and about half at 4 s; the T1 form also at T1IR 0.1 s and T1IRTD
-# 0.2–0.3 s). So every voxel first tries 30 values of T1 spanning the TIs and starts from the
-# best (`T1 = Free(start = BestOf(_t1grid(TI)), ...)`: computed once per fit, from the model's
-# TIs; `_t1grid` is in builtin.jl, log-spaced from 1/5 of the shortest TI to 5× the longest).
-# Tested with T1 from 0.05 to 4 s at SNR 20 and 100, both forms: at most 2 of 200 voxels failed
-# in any case, for about 1 µs more per voxel. The R1 forms try the same values as rates, so both
+# Assumptions: the inversion multiplies Mz by Sf (an imperfect inversion is in Sf); the signal
+# is proportional to Mz at TI, the readout's own weighting (T2 in a spin echo, its flip angle)
+# the same at every TI and so in M0 (builtin.jl). T1IR: Mz fully recovered before each
+# inversion (TR long against T1). T1IRTD: the readout leaves Mz = Mz_td0·M0 (0: saturated).
+#
+# Magnitude data has local minima: a fit can settle with the signal null in the wrong place,
+# when T1 is very short or very long against the TIs. So every voxel first tries 30 values of T1
+# spanning the TIs and starts from the best (`T1 = Free(start = BestOf(_t1grid(TI)), ...)`:
+# computed once per fit, from the model's TIs; `_t1grid` is in builtin.jl, log-spaced from 1/5
+# of the shortest TI to 5× the longest). The R1 forms try the same values as rates, so both
 # forms start from the same place. A start in the call replaces it: `T1 = Free(start = 0.2)`, a
 # start map, or other values, `T1 = Free(start = BestOf(...))`.
 #
-# Long T1, low SNR (T1IR, T1 = 4 s, TIs up to 3.2 s, SNR 20, 2000 voxels): the two forms agree
-# except in 15 voxels whose noisy data are best fitted with T1 running off to infinity (an almost
-# straight line); both forms stop there with status MaxIterations. Without the grid the forms
-# disagreed in 371 voxels, each stuck in a different local minimum. Since 2026-11-09 T1 is at
-# most 5 s by default (R1 at least 0.2 s⁻¹; builtin.jl), so such voxels end on that bound instead.
+# A T1 long against the TIs makes the recovery almost a straight line, fitted as well by any
+# longer T1: such voxels end on T1's upper bound (5 s by default, R1's lower 0.2 s⁻¹:
+# builtin.jl), where `onbound` flags them.
 # =================================================================================================
 
 

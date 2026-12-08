@@ -4,11 +4,12 @@
 #
 #   S = M0·sin(α)·(1 − E1) / (1 − cos(α)·E1),   E1 = exp(−TR/T1) = exp(−R1·TR),   α = B1·FA
 #
+# Assumptions: the steady state of a perfectly spoiled gradient echo (no transverse
+# magnetization left at each excitation); the T2* decay to the echo time, the same in every
+# image, in M0 (builtin.jl); B1 the flip angles' scale, 1 unless a B1 map is given.
+#
 # Each form written with @mrimodel (macro.jl): its signal for one observation, in its own
-# quantity, and its parameters. Fit the quantity you will report. Tested from the default starts
-# (T1 = 1 s, R1 = 1/s), 200 voxels at SNR 100: both forms recover T1 from 0.05 to 4 s (the T1
-# form used to fail at 0.05 and 0.2 s, stepping to T1 ≈ 0; the solver now rejects such steps).
-# The R1 form needs 1.5–2× more iterations for long T1 (4–20 s).
+# quantity, and its parameters. Fit the quantity you will report.
 # =================================================================================================
 
 """

@@ -10,9 +10,11 @@
 # A hard fit: four strongly correlated parameters, and a mono-exponential curve has many
 # descriptions (with fshort = 0, T2short can be anything; with T2short = T2long, fshort can).
 # The two components can also swap: (fshort, T2short, T2long) and (1 − fshort, T2long, T2short)
-# give the same signal. The fit itself does not keep T2short < T2long (from the default starts
-# the T2 form swapped them in 196 of 200 voxels at SNR 100, the R2 form in none), so after the
-# fit the shorter T2 is reported as T2short (`relabel`, below).
+# give the same signal. The fit itself does not keep T2short < T2long, so after the fit the
+# shorter T2 is reported as T2short (`relabel`, below).
+#
+# Assumptions: as T2Decay's (perfect refocusing; T1 recovery in S0), and two pools that do not
+# exchange water during the echo train.
 # =================================================================================================
 
 """
