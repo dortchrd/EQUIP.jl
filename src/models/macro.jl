@@ -227,10 +227,10 @@ function _mrimodel(ex)
     # The constructor (inner, so the only one): an acquisition field given as one number is
     # repeated once per observation (`_fillacq`, below), as a built-in model's fill method does,
     # so a design can vary it; a directional model's b and g checked (as the built-in ones are)
-    checkg = directional ? :(g = $E.checkencoding(b, g)) : nothing
+    lines = Any[:(($(acq...),) = $E._fillacq(($(acq...),)))]
+    directional && push!(lines, :(g = $E.checkencoding(b, g)))
     inner = :(function $name($(fields...))
-                  ($(acq...),) = $E._fillacq(($(acq...),))
-                  $checkg
+                  $(lines...)
                   return new{$((:(typeof($f)) for f in tfields)...)}($(fields...))
               end)
     structdef = Expr(:struct, false, Expr(:<:, Expr(:curly, name, bounds...), GlobalRef(E, :MRIModel)),
