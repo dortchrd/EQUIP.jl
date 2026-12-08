@@ -29,22 +29,9 @@ Starts at `ADC = 1/mean(b)` and `K = 1`.
 m = ADCKurtosis(b = [0, 500, 1000, 1500, 2000, 2500])
 ```
 """
-@kwdef struct ADCKurtosis{A<:AbstractVector} <: MRIModel
-    b::A                                # b-values (s/mm²)
-end
-
-parameters(::Type{<:ADCKurtosis}) = (
-    S0 = Free(start = :scale, lower = 0),
-    ADC = Free(start = m -> 1 / mean(m.b), lower = 0, upper = _DMAX),   # start from the b-values
-    K = Free(start = 1.0, lower = 0, upper = 3),
-)
-
-function signal!(out, m::ADCKurtosis, p)
-    (; b) = m
-    (; S0, ADC, K) = p
-    @inbounds for j in eachindex(out, b)
-        bD = b[j] * ADC
-        out[j] = S0 * exp(-bD + bD^2 * K / 6)
-    end
-    return out
+@mrimodel function ADCKurtosis(b; S0 = Free(start = :scale, lower = 0),
+                                  ADC = Free(start = 1 / mean(b), lower = 0, upper = _DMAX),
+                                  K = Free(start = 1.0, lower = 0, upper = 3))
+    bD = b * ADC
+    return S0 * exp(-bD + bD^2 * K / 6)
 end

@@ -21,20 +21,6 @@ Starts at `ADC = 1/mean(b)`, which does not depend on the units of `b`.
 m = ADCDecay(b = [0, 250, 500, 750, 1000])
 ```
 """
-@kwdef struct ADCDecay{A<:AbstractVector} <: MRIModel
-    b::A                                # b-values (s/mm²)
-end
-
-parameters(::Type{<:ADCDecay}) = (
-    S0 = Free(start = :scale, lower = 0),
-    ADC = Free(start = m -> 1 / mean(m.b), lower = 0, upper = _DMAX),   # start from the b-values
-)
-
-function signal!(out, m::ADCDecay, p)
-    (; b) = m
-    (; S0, ADC) = p
-    @inbounds for j in eachindex(out, b)
-        out[j] = S0 * exp(-ADC * b[j])
-    end
-    return out
-end
+@mrimodel ADCDecay(b; S0 = Free(start = :scale, lower = 0),
+                      ADC = Free(start = 1 / mean(b), lower = 0, upper = _DMAX)) =
+    S0 * exp(-ADC * b)

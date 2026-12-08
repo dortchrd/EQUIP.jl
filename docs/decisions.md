@@ -11,6 +11,16 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-08
 
+**The diffusion models without directions with `@mrimodel`.** ADCDecay, ADCKurtosis and IVIM, one
+equation per observation each, are written with `@mrimodel`, as the relaxometry models are (the
+owner, 2026-12-08: "start with those three diffusion models with 1 eq per obs", diffusion before the
+numerics). IVIM's `bsplit` is an option; its segmented start (`datastart`) and `relabel` are methods
+after the definition, as before. Measured against the hand-written code: signals, fits (Float64 and
+Float32, iterations too), the log-linear start, the Rician likelihood, crlb, IVIM's start and
+`relabel`, all identical, bit for bit; the fits as fast, within run-to-run noise (two runs, at most
+±3% on the second). Written out with `newmodel`, each loads in a bare module and fits the same (IVIM
+given its starts: its `datastart` is a hook, not written).
+
 **`@mrimodel` fills an acquisition field given as one number.** A macro model's constructor repeats
 an acquisition field given as one number (one TR for all the flip angles, one TD for all the TIs)
 once per observation, in place of the one-line fill method each model wrote. A model given one TR

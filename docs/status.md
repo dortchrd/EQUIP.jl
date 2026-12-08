@@ -175,9 +175,12 @@ M0", said once in builtin.jl), and the T1 and T2 bounds' comments in builtin.jl 
 quotes (`_DMAX`'s waits for the diffusion pass). Citations from the owner's list (the qMRLab T1
 chapter, qmrlab.org/mooc/t1-mapping): MFA Fram 1987 (fitted to the signal, not linearized), the
 long-TR IR form Hahn 1949 and Drain 1949, the TD form Li 2010, saturation recovery Pykett &
-Mansfield 1978; T2 decay none. Open for the owner: whether the diffusion models with one equation
-per observation (ADCDecay, ADCKurtosis, IVIM) go the same way, or stay as they are. Next in the
-review: the numerics (numerics/tables.jl, models/rician.jl), then diffusion.
+Mansfield 1978; T2 decay none. Diffusion next, before the numerics (the owner, 2026-12-08), starting
+with the three models with one equation per observation: ADCDecay, ADCKurtosis and IVIM now written
+with `@mrimodel` (decisions.md, 2026-12-08), their fits the same bit for bit, at the same speed.
+Next: their comments to the standard (CONTRIBUTING.md, section 4), proposed to the owner; then
+dispersion.jl's Watson series, noddi, dki, dti, smt (`_DMAX`'s comment in builtin.jl with them);
+then the numerics (numerics/tables.jl, models/rician.jl).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

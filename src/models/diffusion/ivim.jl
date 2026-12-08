@@ -55,26 +55,12 @@ see its crlb.
 res = fit(IVIM(b = [0, 10, 20, 50, 100, 200, 400, 600, 800]), data; mask)
 ```
 """
-@kwdef struct IVIM{A<:AbstractVector,B<:Real} <: MRIModel
-    b::A                                # b-values (s/mm²)
-    bsplit::B = 200.0                   # the start's split: D from b ≥ bsplit (s/mm²)
-end
-
-parameters(::Type{<:IVIM}) = (
-    S0 = Free(start = :scale, lower = 0),
-    f = Free(start = :data, lower = 0, upper = 1),
-    Dstar = Free(start = :data, lower = 0, upper = 0.2),    # pseudo-diffusion, mm²/s
-    D = Free(start = :data, lower = 0, upper = _DMAX),
-)
-
-function signal!(out, m::IVIM, p)
-    (; b) = m
-    (; S0, f, Dstar, D) = p
-    @inbounds for j in eachindex(out, b)
-        out[j] = S0 * (f * iso(b[j], Dstar) + (1 - f) * iso(b[j], D))
-    end
-    return out
-end
+@mrimodel IVIM(b, bsplit = 200.0;              # bsplit: used by the start only (`datastart`)
+                                  S0 = Free(start = :scale, lower = 0),
+                                  f = Free(start = :data, lower = 0, upper = 1),
+                                  Dstar = Free(start = :data, lower = 0, upper = 0.2),   # mm²/s
+                                  D = Free(start = :data, lower = 0, upper = _DMAX)) =
+    S0 * (f * iso(b, Dstar) + (1 - f) * iso(b, D))
 
 # The faster component is D*. Only when all three are free: a fixed one pins the labels.
 function relabel(::IVIM, θ)
