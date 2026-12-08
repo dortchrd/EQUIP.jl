@@ -158,7 +158,7 @@ end
     # Mistakes
     @test occursin("exists", msg(() -> newmodel(:Roles; acquisition = [:TE], parameters = [:S0], file = f)))
     @test newmodel(:Roles; acquisition = [:TE], parameters = [:S0], file = f, force = true) == f
-    @test occursin("was not made with @mrimodel", msg(() -> newmodel(T2Decay)))
+    @test occursin("was not made with @mrimodel", msg(() -> newmodel(QMTSIR)))
     @test occursin("`t` is used twice", msg(() -> newmodel(:X; acquisition = [:t], parameters = [:t], file = joinpath(dir, "x.jl"))))
     @test occursin("give the acquisition", msg(() -> newmodel(:X; acquisition = Symbol[], parameters = [:a], file = joinpath(dir, "x.jl"))))
     @test occursin("not a Julia name", msg(() -> newmodel("my model"; acquisition = [:t], parameters = [:a])))

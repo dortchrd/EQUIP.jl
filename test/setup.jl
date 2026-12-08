@@ -93,7 +93,7 @@ end
 @mrimodel MacroT2Offset(TE; S0 = Free(start = :scale, lower = 0),
                             T2 = Free(start = mean(TE), lower = 1e-6),
                             C = Free(start = 0.0)) =
-    S0 * exp(-(1 / T2) * TE) + C
+    S0 * exp(-TE / T2) + C
 
 # T1MFA's equation; TR may be one number for every flip angle.
 @mrimodel function MacroMFA(FA, TR; M0 = Free(start = :scale, lower = 0),
