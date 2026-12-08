@@ -12,12 +12,21 @@
 # directions, which for Gaussian diffusion is exp(−b·MD)), as IVIM is usually fitted. A tensor
 # with a perfusion term (IVIM-DTI, in kidney and muscle studies) is not this model.
 #
-# Poorly conditioned at usual SNR (D* very uncertain and correlated with f), which crlb and
-# montecarlo show for a protocol before it is scanned; b-values for IVIM are designed in Lemke
-# et al., Magn Reson Imaging 2011;29:766.
+# Assumptions: the blood changes direction many times during the diffusion encoding, so its
+# signal decays exponentially in b, as a diffusion (the pseudo-diffusion regime; blood moving
+# straight through the encoding, the ballistic regime, decays otherwise); the tissue term
+# Gaussian (b up to about 1000 s/mm²); one T2 and T1 for both compartments, so f is the signal
+# fraction at the sequence's TE and TR, not the blood volume fraction: blood's T2 is longer than
+# most tissues', and f rises with TE (Lemke et al., Magn Reson Med 2010;64:1580); whatever else
+# is the same in every image in S0 (builtin.jl).
 #
-# Each voxel starts from the segmented fit, the published method (e.g. Le Bihan 1988; Pekar et
-# al., Magn Reson Med 1992), as `datastart`:
+# Poorly conditioned at usual SNR (D* very uncertain and correlated with f; a perfusion fraction
+# of 5% needs an SNR of about 400 for 20% precision: Pekar et al., Magn Reson Med 1992;23:122),
+# which crlb and montecarlo show for a protocol before it is scanned; b-values for IVIM are
+# designed in Lemke et al., Magn Reson Imaging 2011;29:766.
+#
+# Each voxel starts from the segmented fit, the published method (e.g. Le Bihan 1988), as
+# `datastart`:
 #   1. D from the images at b ≥ bsplit (200 s/mm² by default): the log-linear fit of ln y on b,
 #      weighted by y², where the perfusion term has gone;
 #   2. f from that fit's intercept A against the signal at the lowest b, S(b₀): f = 1 − A/S(b₀);

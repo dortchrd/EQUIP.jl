@@ -178,9 +178,16 @@ long-TR IR form Hahn 1949 and Drain 1949, the TD form Li 2010, saturation recove
 Mansfield 1978; T2 decay none. Diffusion next, before the numerics (the owner, 2026-12-08), starting
 with the three models with one equation per observation: ADCDecay, ADCKurtosis and IVIM now written
 with `@mrimodel` (decisions.md, 2026-12-08), their fits the same bit for bit, at the same speed.
-Next: their comments to the standard (CONTRIBUTING.md, section 4), proposed to the owner; then
-dispersion.jl's Watson series, noddi, dki, dti, smt (`_DMAX`'s comment in builtin.jl with them);
-then the numerics (numerics/tables.jl, models/rician.jl).
+Their comments then brought to the standard (2026-12-08, the owner: "do all of those and check
+refs"; code unchanged, checked on the parsed code): each header with its equation, citation and
+assumptions (IVIM: f the signal fraction at the TE, rising with TE; ADCKurtosis of
+direction-averaged data not DKI's mean kurtosis), `_DMAX`'s comment in builtin.jl without dates and
+quotes. The citations checked on PubMed, whose search API answers through www.ncbi.nlm.nih.gov
+(already allowed; `/entrez/eutils/esearch.fcgi`, `esummary.fcgi`, `efetch.fcgi`): ADCDecay's Le
+Bihan 1986 added; Pekar 1992's abstract is on the precision of f, so it now supports that sentence,
+not the segmented fit; Stejskal & Tanner not added (not in PubMed, Crossref blocked). Next:
+dispersion.jl's Watson series, noddi, dki, dti, smt; then the numerics (numerics/tables.jl,
+models/rician.jl).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

@@ -1,5 +1,19 @@
 # =================================================================================================
-# Diffusion
+# Mono-exponential diffusion decay: one apparent diffusion coefficient per voxel
+#
+#   S = S0·exp(−b·ADC)
+#
+# (the apparent diffusion coefficient of Le Bihan et al., Radiology 1986;161:401). The same
+# equation as R2Decay (relaxometry/t2_decay.jl), in b and ADC.
+#
+# Assumptions: one Gaussian compartment, so the decay is mono-exponential (in brain, up to about
+# b = 1000 s/mm²; above it the decay slows, ADCKurtosis's case); no perfusion term (the images at
+# b below about 200 s/mm² carry IVIM's, which raises the ADC: leave them out, or fit IVIM); the
+# T2 weighting at the fixed TE, and whatever else is the same in every image, in S0
+# (builtin.jl). The data: one gradient direction, or the trace-weighted image (the geometric
+# mean of three orthogonal directions), whose ADC is the mean diffusivity for Gaussian diffusion.
+#
+# Written with @mrimodel (macro.jl): the signal of one observation, and its parameters.
 # =================================================================================================
 
 """
