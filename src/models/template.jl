@@ -29,7 +29,10 @@ and a first check, commented out. Returns the file's path; an existing file is k
   signal is a TODO (it returns 0 until written).
 - **A model made with [`@mrimodel`](@ref)** (`M`, its type): the code the macro generates,
   written out as plain Julia, the body as the signal of one observation, so the model can grow
-  past the one-line form. Loaded with `include`, it gives the same fits.
+  past the one-line form. Loaded with `include`, it gives the same fits. The names it uses that
+  `using EQUIP` does not give are imported by name (`using EQUIP: _TMIN`, `using Statistics:
+  mean`), so a built-in made with the macro (`newmodel(T1IR)`) can start a model of your own;
+  its hooks (T2BiexpDecay's `relabel`) are not part of the definition and are not written.
 
 ```julia
 newmodel(:StretchedDecay; acquisition = [:TE], parameters = [:S0, :T2, :beta])
@@ -57,7 +60,7 @@ function newmodel(name::Union{Symbol,AbstractString}; acquisition, parameters,
     isempty(dup) || throw(ArgumentError("newmodel: `$(dup[1])` is used twice"))
     pnames = first.(roles)
     body = "return zero($(pnames[1]))           # TODO: the signal of one observation"
-    return _writemodel(file, force, n, acq, opts, optvals, roles, body, nothing, false)
+    return _writemodel(file, force, n, acq, opts, optvals, roles, body, nothing, false, String[])
 end
 newmodel(m::MRIModel; kwargs...) = newmodel(typeof(m); kwargs...)
 function newmodel(M::Type{<:MRIModel}; file::AbstractString = "$(nameof(M)).jl", force::Bool = false)
@@ -72,7 +75,23 @@ function newmodel(M::Type{<:MRIModel}; file::AbstractString = "$(nameof(M)).jl",
     optcode = Pair{Symbol,String}[o => string(d) for (o, d) in opts]
     optvals = Dict{Symbol,Any}(o => d for (o, d) in opts if d isa Union{Bool,Number,String})
     return _writemodel(file, force, name, acq, optcode, optvals, roles, _bodytext(body),
-                       _docstring(M), true)
+                       _docstring(M), true, _imports(src))
+end
+
+# The names a definition uses that `using EQUIP` does not give, as the built-in models' bounds
+# and starts do (`_TMIN`, `_t1grid`, Statistics' `mean`): the written file imports each from
+# the module it belongs to (`using EQUIP: _TMIN, _t1grid`, `using Statistics: mean`).
+function _imports(ex)
+    found = Symbol[]
+    walk(x) = x isa Symbol ? push!(found, x) : x isa Expr ? foreach(walk, x.args) : nothing
+    walk(ex)
+    lines = Dict{Module,Vector{Symbol}}()
+    for s in sort!(unique!(found))
+        isdefined(EQUIP, s) && !isdefined(Base, s) && !Base.isexported(EQUIP, s) || continue
+        v = getfield(EQUIP, s)
+        push!(get!(lines, v isa Union{Function,Type} ? parentmodule(v) : EQUIP, Symbol[]), s)
+    end
+    return sort!(["using $mod: " * join(names, ", ") for (mod, names) in lines])
 end
 
 # The definition @mrimodel keeps for each model it makes (nothing for other models).
@@ -143,7 +162,7 @@ function _docstring(M)
     return isempty(texts) ? nothing : join(texts, "\n\n")
 end
 
-function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, frommacro)
+function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, frommacro, imports)
     isfile(file) && !force && throw(ArgumentError("newmodel: $file exists; give another " *
                                                   "`file`, or `force = true` to replace it"))
     dir = dirname(file)
@@ -185,6 +204,7 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
         "#     $name($(join(acq[1:end-1], ", ")), fill($an, length($a1))$(isempty(opts) ? "" : ", " * join(first.(opts), ", ")))\n"
     docbody = doc === nothing ? "TODO: what the model is: the signal equation, its units, the reference." : doc
     origin = frommacro ? "from its @mrimodel definition" : "as a blank model"
+    importlines = join(imports .* "\n")                 # the names it uses beyond `using EQUIP`
     text = """
     # =================================================================================================
     # $name
@@ -195,7 +215,7 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
 
     using EQUIP
     import EQUIP: parameters, signal!       # the model adds methods to these functions
-    # (and the packages its starts or signal use, e.g. `using Statistics: mean`)
+    $(importlines)# (and the packages its starts or signal use, e.g. `using Statistics: mean`)
 
     \"\"\"
         $sig

@@ -133,6 +133,16 @@ end
                   C = fill(10.0, 4)); snr = 100, noise = :gaussian, rng)
     @test isequal(Base.invokelatest(fit, mw, Yt).params, fit(T2DecayOffset(TE = mw.TE), Yt).params)
     @test occursin("MacroMFA(FA, TR::Real)", read(newmodel(MacroMFA; file = joinpath(dir, "mfa.jl")), String))
+    # a built-in written out loads on its own (a bare module): the EQUIP helpers and Statistics'
+    # `mean` its definition uses imported by name; the same fits
+    f = newmodel(T1IRTD; file = joinpath(dir, "irtd.jl"))
+    @test occursin("using EQUIP: _T1MAX, _TMIN, _t1grid", read(f, String)) && occursin("magnitude::Bool = true", read(f, String))
+    mod = Module(); Base.include(mod, f)
+    ti6 = [0.03, 0.1, 0.3, 0.6, 1.2, 2.4]
+    mw, mi = Base.invokelatest(Base.invokelatest(getproperty, mod, :T1IRTD); TI = ti6, TD = fill(1.0, 6)), T1IRTD(TI = ti6, TD = 1.0)
+    Yi = simulate(mi, (M0 = fill(1000.0, 4), Sf = -0.95, T1 = [0.3, 0.8, 1.3, 2.5], Mz_td0 = 0.0); snr = 100, noise = :rician, rng)
+    @test isequal(Base.invokelatest(fit, mw, Yi).params, fit(mi, Yi).params)
+    @test occursin("using Statistics: mean", read(newmodel(R2Decay; file = joinpath(dir, "r2.jl")), String))
     # a directional model written out with the built-in models' struct: g of type DiffusionDirections, the
     # constructor that checks b and g; loaded, the same signal, and the check kept
     f = newmodel(MacroStickZeppelin; file = joinpath(dir, "sz.jl"))
