@@ -9,6 +9,20 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-09
+
+**`iso` for the multi-compartment models only.** The compartment functions (`iso`, `stick`,
+`zeppelin`) are kept for the multi-compartment models (NODDI, SMT, ball–stick, stick–zeppelin).
+IVIM's signal is now written as its paper and its header write it, `f * exp(-b * Dstar) + (1 - f) *
+exp(-b * D)`, as ADCDecay's and ADCKurtosis's already were, though each term is an `iso` (the owner,
+2026-12-09: "maybe we reserve iso for multicompartment models even though it makes sense for single
+compartment and IVIM"). The equation reads directly, and `iso`, Panagiotaki's ball, is not taken to
+claim an isotropic compartment: ADCDecay along one direction is not one, and IVIM's D* is a
+pseudo-diffusion. `iso(b, D)` is `exp(-b * D)` inlined, so the fits are the same, bit for bit. The
+examples follow (compartments.jl's header shows a ball and stick; the guide's and
+examples/compartments.jl's IVIM is written in exponentials, and named `MyIVIM`, no longer the
+built-in's name); the rule is in CONTRIBUTING.md, section 2.
+
 ## 2026-12-08
 
 **The diffusion models without directions with `@mrimodel`.** ADCDecay, ADCKurtosis and IVIM, one

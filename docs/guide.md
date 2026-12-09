@@ -820,9 +820,9 @@ using EQUIP
                     T2ie = Free(start = 0.08), T2csf = 2.0) =                # CSF's T2 known
     S0 * (fmw * exp(-TE / T2mw) + (1 - fmw - fcsf) * exp(-TE / T2ie) + fcsf * exp(-TE / T2csf))
 
-@mrimodel IVIM(b; S0 = Free(start = :scale, lower = 0), f = Free(start = 0.1, lower = 0, upper = 0.5),
-               Dstar = Free(start = 0.02), D = Free(start = 1e-3, lower = 0)) =
-    S0 * (f * iso(b, Dstar) + (1 - f) * iso(b, D))
+@mrimodel MyIVIM(b; S0 = Free(start = :scale, lower = 0), f = Free(start = 0.1, lower = 0, upper = 0.5),
+                 Dstar = Free(start = 0.02), D = Free(start = 1e-3, lower = 0)) =
+    S0 * (f * exp(-b * Dstar) + (1 - f) * exp(-b * D))    # two exponentials: no compartments needed
 
 @mrimodel SMTwithT2(b, TE; S0 = Free(start = :scale, lower = 0), vax = Free(start = 0.5, lower = 0, upper = 1),
                     Dax = Free(start = 2e-3, lower = 0), T2ax = Free(start = 0.08), T2ex = Free(start = 0.05)) =

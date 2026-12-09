@@ -78,7 +78,7 @@ res = fit(IVIM(b = [0, 10, 20, 50, 100, 200, 400, 600, 800]), data; mask)
                                   f = Free(start = :data, lower = 0, upper = 1),
                                   Dstar = Free(start = :data, lower = 0, upper = 0.2),   # mm²/s
                                   D = Free(start = :data, lower = 0, upper = _DMAX)) =
-    S0 * (f * iso(b, Dstar) + (1 - f) * iso(b, D))
+    S0 * (f * exp(-b * Dstar) + (1 - f) * exp(-b * D))
 
 # The faster component reported as D*, when the components came out swapped. Only when all
 # three are free: a fixed one pins the labels, and swapping would change the signal.

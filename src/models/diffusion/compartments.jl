@@ -20,12 +20,18 @@
 # a model made of them is a multi-compartment model. ("Kernel", in the standard-model and SMI
 # papers, is the signal of one fiber bundle, its compartments together: a stick plus a zeppelin
 # is one; Gong & Yendiki's Eqs. 6–8 use ξ = g·n, as here.)
-# Plain functions, exported by EQUIP (`using EQUIP` brings them), for writing a model as its
-# paper writes it:
+# Plain functions, exported by EQUIP (`using EQUIP` brings them), for writing a multi-compartment
+# model as its paper writes it (ball and stick, direction-averaged):
 #
-#   @mrimodel IVIM(b; S0 = Free(start = :scale, lower = 0), f = Free(start = 0.1, lower = 0, upper = 0.5),
-#                  Dstar = Free(start = 0.02), D = Free(start = 1e-3, lower = 0)) =
-#       S0 * (f * iso(b, Dstar) + (1 - f) * iso(b, D))
+#   @mrimodel PowderBallStick(b; S0 = Free(start = :scale, lower = 0),
+#                             f = Free(start = 0.5, lower = 0, upper = 1),
+#                             d = Free(start = 1.7e-3, lower = 0, upper = 3e-3)) =
+#       S0 * ((1 - f) * iso(b, d) + f * stick(b, d, powder))
+#
+# They are for the multi-compartment models. A model of one or two exponentials writes them as
+# its paper does, `exp(-b * ADC)` (ADCDecay), `f * exp(-b * Dstar) + (1 - f) * exp(-b * D)`
+# (IVIM), though each term is an `iso`: the equation reads directly, and `iso` is not taken to
+# claim an isotropic compartment (ADCDecay along one direction is not one).
 #
 # They are diffusion only. (Microstructure.jl's carry a T2 each, the factor e^(−t/T2) of Gong &
 # Yendiki's Eqs. 1–5, included only with multi-TE data.) Here a compartment's T2 weighting is

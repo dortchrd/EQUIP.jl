@@ -118,6 +118,9 @@ rebuild. CI runs on every push, on Julia 1.11 and the latest release.
   ```
 
 - A helper earns its place by making the caller easier to read, not by saving two lines.
+- The diffusion compartments (`iso`, `stick`, `zeppelin`: compartments.jl) are for the
+  multi-compartment models. A model of one or two exponentials writes them, `exp(-b * ADC)`,
+  `f * exp(-b * Dstar) + (1 - f) * exp(-b * D)` (ADCDecay, IVIM), though each term is an `iso`.
 
 ### 3. Error checks: few, where they matter
 

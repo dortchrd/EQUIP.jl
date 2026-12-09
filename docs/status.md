@@ -190,8 +190,10 @@ the three files then (the owner: "finish those files"): IVIM's `relabel` and `da
 CONTRIBUTING.md, section 5 (named conditions in place of mixed `&&`/`||`, blank lines between the
 steps, the weighted line's sums explained), its option listed as one, ADCDecay's bound sentence;
 IVIM's starts (200 000, both precisions, every fallback), `relabel` and fits identical, bit for bit,
-no allocation. Next: dispersion.jl's Watson series, noddi, dki, dti, smt; then the numerics
-(numerics/tables.jl, models/rician.jl).
+no allocation. Then `iso` kept for the multi-compartment models (decisions.md, 2026-12-09): IVIM's
+signal in exponentials, as its paper writes it, bit for bit; the examples follow. Next:
+dispersion.jl's Watson series, noddi, dki, dti, smt; then the numerics (numerics/tables.jl,
+models/rician.jl).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

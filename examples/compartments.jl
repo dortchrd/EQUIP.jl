@@ -12,7 +12,8 @@
 #   1. T2 decay, exp(-TE / T2): T2 is fitted; the built-in T2Decay's fit, to rounding
 #   2. inversion recovery, magnitude
 #   3. three-pool T2 (myelin water, intra/extracellular water, CSF), CSF's T2 known
-#   4. IVIM: perfusion and diffusion, two isotropic compartments
+#   4. IVIM: perfusion and diffusion, two exponentials, written as the paper writes them (the
+#      compartments are for the multi-compartment models, 5 and 6)
 #   5. SMT with a T2 per compartment, in one line
 #   6. a nerve along a known direction (z): sticks and a zeppelin along each gradient direction,
 #      no spherical mean (the compartments' directional view)
@@ -60,13 +61,13 @@ te48 = collect(0.008:0.008:0.384)                 # 48 echoes, as a multi-echo C
 show_fit("3. three pools (SNR 1000):", fit(ThreePool(TE = te48), simulate(ThreePool(TE = te48), θ; σ = 1.0, noise = :gaussian, rng)), θ)
 
 # --- 4. IVIM: perfusion and diffusion ---------------------------------------------------------------
-@mrimodel IVIM(b; S0 = Free(start = :scale, lower = 0), f = Free(start = 0.1, lower = 0, upper = 0.5),
-               Dstar = Free(start = 0.02, lower = 0.003, upper = 0.1), D = Free(start = 1e-3, lower = 0, upper = 3e-3)) =
-    S0 * (f * iso(b, Dstar) + (1 - f) * iso(b, D))
+@mrimodel MyIVIM(b; S0 = Free(start = :scale, lower = 0), f = Free(start = 0.1, lower = 0, upper = 0.5),
+                 Dstar = Free(start = 0.02, lower = 0.003, upper = 0.1), D = Free(start = 1e-3, lower = 0, upper = 3e-3)) =
+    S0 * (f * exp(-b * Dstar) + (1 - f) * exp(-b * D))
 
 bv = [0.0, 10, 20, 40, 60, 100, 200, 400, 600, 800, 1000]
 θ = (S0 = 1000.0, f = 0.12, Dstar = 0.025, D = 0.9e-3)
-show_fit("4. IVIM:", fit(IVIM(b = bv), simulate(IVIM(b = bv), θ; σ = 1.0, noise = :gaussian, rng)), θ)
+show_fit("4. IVIM:", fit(MyIVIM(b = bv), simulate(MyIVIM(b = bv), θ; σ = 1.0, noise = :gaussian, rng)), θ)
 
 # --- 5. SMT with a T2 per compartment, in one line --------------------------------------------------
 @mrimodel MySMTT2(b, TE; S0 = Free(start = :scale, lower = 0), vax = Free(start = 0.5, lower = 0, upper = 1),
