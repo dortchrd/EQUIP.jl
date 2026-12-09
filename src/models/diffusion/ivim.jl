@@ -34,7 +34,13 @@
 #   3. D* from the images below bsplit: what is left after the tissue term, y − A·exp(−b·D), is
 #      the perfusion term, (S(b₀) − A)·exp(−b·D*); its log-linear fit through b₀.
 # A step the data do not support (fewer than two b-values above the split, nothing left below
-# it) falls back to the parameters' typical values (D 1e-3, f 0.1, D* 10·D).
+# it) falls back to the parameters' typical values (D 1e-3, f 0.1, D* 10·D). Why a start of its
+# own: from one constant start, or a grid over D*, more voxels end at a worse minimum and take
+# more iterations (measured: docs/design.md, "IVIM's start, the segmented fit, measured").
+#
+# The start ignores the parameters fixed in the call (`datastart`'s `p`): with D fixed (from a
+# separate ADC fit, say), the starts of f and D* still come from the data's own line, not that
+# D; the solver corrects them. D* fixed, the simplified IVIM, is unaffected: steps 1 and 2 do not use D*.
 #
 # The components can swap (f, D*, D) ↔ (1 − f, D, D*): `relabel` reports the faster one as D*.
 # =================================================================================================
