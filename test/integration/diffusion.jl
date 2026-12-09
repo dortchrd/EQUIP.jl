@@ -82,13 +82,13 @@
     @test sphericalmean(collect(1.0:4.0), [0, 0, 1000, 1000])[1] == [1.5, 3.5]
     @test_throws DimensionMismatch sphericalmean(data, bvals[1:7])
 
-    # SMTFreeWater: SMT when fiso = 0, free diffusion when 1. SMTT2: SMT times exp(−TE/T2)
+    # SMTFreeWater: SMT when viso = 0, free diffusion when 1. SMTT2: SMT times exp(−TE/T2)
     # when the T2s are equal; at one TE with different T2s, SMT's fraction is T2-weighted
     # (0.664 here, the T2-weighted signal fraction 0.625, the volume fraction 0.45)
     bs = [0.0, 500, 1000, 2000, 3000, 4500]
     t3 = (S0 = 1.0, vax = 0.45, Dax = 1.8e-3)
-    @test signal(SMTFreeWater(b = bs), (; t3..., fiso = 0.0, Diso = 3e-3)) ≈ signal(SMT(b = bs), t3)
-    @test signal(SMTFreeWater(b = bs), (; t3..., fiso = 1.0, Diso = 3e-3)) ≈ exp.(-bs .* 3e-3)
+    @test signal(SMTFreeWater(b = bs), (; t3..., viso = 0.0, Diso = 3e-3)) ≈ signal(SMT(b = bs), t3)
+    @test signal(SMTFreeWater(b = bs), (; t3..., viso = 1.0, Diso = 3e-3)) ≈ exp.(-bs .* 3e-3)
     bt, tt = repeat([0.0, 1000, 2500, 4500], 4), repeat([0.06, 0.1, 0.15, 0.2]; inner = 4)
     mt = SMTT2(b = bt, TE = tt)
     @test signal(mt, (; t3..., T2ax = 0.07, T2ex = 0.07)) ≈ signal(SMT(b = bt), t3) .* exp.(-tt ./ 0.07)
@@ -98,7 +98,7 @@
     # Fits at SNR 500 per shell mean: as precise as crlb says, and their bias small next to
     # it (both variants; the bias of a nonlinear fit from the noise itself, measured at up to
     # 10% of the SD with 20,000 copies: crlb's `bias` is that of wrong fixed values, 0 here)
-    for (mv, tv) in ((SMTFreeWater(b = bs), (; t3..., fiso = 0.2, Diso = 3e-3)),
+    for (mv, tv) in ((SMTFreeWater(b = bs), (; t3..., viso = 0.2, Diso = 3e-3)),
                      (mt, (; t3..., T2ax = 0.09, T2ex = 0.05)))
         Yv = simulate(mv, tv; snr = 500, noise = :gaussian, n = 2000, rng)
         rv, cv = fit(mv, Yv), crlb(mv, tv; snr = 500)

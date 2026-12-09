@@ -173,31 +173,31 @@ with diffusivity `Diso`, as NODDI's (Zhang et al., NeuroImage 2012;61:1000). Fre
 largest confound of SMT in Devan et al. 2020 (Fig. 4: with the two-compartment model, v_ax falls and
 D_ax rises towards free water's as its fraction grows):
 
-    S̄(b) = S0·[(1 − fiso)·(v_ax·S̄_ax + (1 − v_ax)·S̄_ex) + fiso·exp(−b·Diso)]
+    S̄(b) = S0·[(1 − viso)·(v_ax·S̄_ax + (1 − v_ax)·S̄_ex) + viso·exp(−b·Diso)]
 
 with S̄_ax and S̄_ex as in `SMT` (sticks, and a zeppelin with the tortuosity limit).
 
 - acquisition: `b` (s/mm²), one per shell, as for `SMT`
 - free by default: `S0`, `vax` (the intra-axonal fraction of the tissue, without the free water:
-  Devan's "relative intra-axonal volume fraction"), `Dax` (mm²/s), `fiso` (free water's signal
-  fraction, 0 to 1)
+  Devan's "relative intra-axonal volume fraction"; the axons' share of the voxel is
+  (1 − viso)·vax), `Dax` (mm²/s), `viso` (free water's fraction of the signal, 0 to 1, as NODDI's)
 - fixed: `Diso`, 3.0e-3 mm²/s (free water at body temperature); `Diso = Free()` estimates it
 
 Free water makes the fit much less precise: for v_ax 0.45, D_ax 1.8e-3 mm²/s, 20% free water,
 b-values 0–4500 s/mm² in 6 shells, at SNR 50 per shell mean, crlb predicts an SD of 0.10 in vax
-and 0.29 in fiso (SNR 500: 0.01 and 0.03; low b-values, 100–300, help fiso a little). Check a
-protocol with `crlb` before relying on fiso.
+and 0.29 in viso (SNR 500: 0.01 and 0.03; low b-values, 100–300, help viso a little). Check a
+protocol with `crlb` before relying on viso.
 """
 @mrimodel function SMTFreeWater(b; S0 = Free(start = :scale, lower = 0),
                                    vax = Free(start = 0.5, lower = 0, upper = 1),
                                    Dax = Free(start = 2.0e-3, lower = 0, upper = 3.0e-3),  # mm²/s
-                                   fiso = Free(start = 0.1, lower = 0, upper = 1),
+                                   viso = Free(start = 0.1, lower = 0, upper = 1),
                                    Diso = Fixed(3.0e-3; lower = 0, upper = _DMAX))   # as ADC's
     Dperp = (1 - vax) * Dax                       # tortuosity
     Sax = stick(b, Dax, powder)                   # intra-axonal (sticks)
     Sex = zeppelin(b, Dax, Dperp, powder)         # extra-axonal (a zeppelin)
     Siso = iso(b, Diso)                           # free water (isotropic)
-    return S0 * ((1 - fiso) * (vax * Sax + (1 - vax) * Sex) + fiso * Siso)
+    return S0 * ((1 - viso) * (vax * Sax + (1 - vax) * Sex) + viso * Siso)
 end
 
 # -------------------------------------------------------------------------------------------------

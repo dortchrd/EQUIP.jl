@@ -23,6 +23,10 @@ valley, with residuals within 2e-6; in Float32 half differ by more than 1e-4, wi
 water's diffusivity at 37 °C (3.05e-3), a physical limit, since diffusion along an axon is not
 faster than in free water. `_DMAX` (4e-3), the other diffusion models' bound, is a guard against
 runaway fits, set above any real value; its comment in builtin.jl names the exception.
+SMTFreeWater's free-water fraction is `viso`, no longer `fiso`, as NODDI's and the stick–zeppelin's
+(the owner: "Maybe viso?"); `vax` stays the axons' fraction of the tissue, fitted directly, the
+nesting keeping the three fractions' sum at 1 within box bounds, and the voxel's share,
+(1 − viso)·vax, is in the docstring.
 
 **The MT folder keeps its name, `magnetizationtransfer/`.** Asked whether it is too long (the owner,
 2026-12-09: "ok - it stays"): it matches its siblings, `relaxometry/` and `diffusion/`, each the
