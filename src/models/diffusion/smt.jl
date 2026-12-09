@@ -131,26 +131,35 @@ function sphericalmean(data::AbstractArray{<:Real}, b::AbstractVector{<:Real};
     N = size(data, ndims(data))
     length(b) == N || throw(DimensionMismatch("sphericalmean: $(length(b)) b-values for $N " *
                                               "volumes (the last dimension of the data)"))
-    TE === nothing || length(TE) == N || throw(DimensionMismatch("sphericalmean: " *
-        "$(length(TE)) echo times for $N volumes"))
-    # The echo times' groups (one group without TE), then the b-value shells within each.
+    if TE !== nothing && length(TE) != N
+        throw(DimensionMismatch("sphericalmean: $(length(TE)) echo times for $N volumes"))
+    end
+
+    # The volumes' groups: by echo time first (TEs within 1 ms are one; one group without TE),
+    # then the b-value shells within each.
     tegroups = TE === nothing ? [collect(1:N)] : _groups(TE, 1e-3, 1:N)
     groups = reduce(vcat, [_groups(b, tol, g) for g in tegroups])
-    shells = [sum(b[g]) / length(g) for g in groups]
+    shells = [mean(b[g]) for g in groups]
     directions = length.(groups)
-    tes = TE === nothing ? nothing : [sum(TE[g]) / length(g) for g in groups]
+    tes = TE === nothing ? nothing : [mean(TE[g]) for g in groups]
+
+    # Each voxel's mean over each shell's volumes.
     T = float(eltype(data))
-    flat = reshape(data, :, N)
-    means = Matrix{T}(undef, size(flat, 1), length(groups))
+    flat = reshape(data, :, N)                                  # voxels × volumes
+    means = Matrix{T}(undef, size(flat, 1), length(groups))     # voxels × shells
     for (s, g) in enumerate(groups)
-        means[:, s] .= vec(sum(view(flat, :, g); dims = 2)) ./ length(g)
+        means[:, s] .= vec(mean(view(flat, :, g); dims = 2))
     end
     return (means = reshape(means, size(data)[1:end-1]..., length(groups)), b = shells,
             directions = directions, TE = tes)
 end
 
 # The indices `idx` grouped by their values x[idx], in increasing order: a new group where a
-# value is more than `tol` above its group's lowest.
+# value is more than `tol` above its group's lowest (not the previous value's, so b-values that
+# drift slowly do not chain into one shell). With tol = 100:
+#
+#   x = [0, 1000, 5, 2000, 995, 1990]  →  sorted 0, 5 | 995, 1000 | 1990, 2000
+#                                      →  groups [[1, 3], [5, 2], [6, 4]]
 function _groups(x, tol, idx)
     groups = Vector{Int}[]
     for k in idx[sortperm(x[idx])]
