@@ -38,4 +38,4 @@ m = ADCDecay(b = [0, 250, 500, 750, 1000])
 """
 @mrimodel ADCDecay(b; S0 = Free(start = :scale, lower = 0),
                       ADC = Free(start = 1 / mean(b), lower = 0, upper = _DMAX)) =
-    S0 * exp(-ADC * b)
+    S0 * exp(-b * ADC)
