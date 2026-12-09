@@ -11,6 +11,12 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-09
 
+**The MT folder keeps its name, `magnetizationtransfer/`.** Asked whether it is too long (the owner,
+2026-12-09: "ok - it stays"): it matches its siblings, `relaxometry/` and `diffusion/`, each the
+field's full name; it is typed in few places (builtin.jl's includes, the docs' paths); and it
+replaced `qmt/` on purpose (2026-11-29), since MTR and MTsat are not quantitative MT. The one short
+alternative, `mt/`, was not taken.
+
 **`iso` for the multi-compartment models only.** The compartment functions (`iso`, `stick`,
 `zeppelin`) are kept for the multi-compartment models (NODDI, SMT, ball–stick, stick–zeppelin).
 IVIM's signal is now written as its paper and its header write it, `f * exp(-b * Dstar) + (1 - f) *
