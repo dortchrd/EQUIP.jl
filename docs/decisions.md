@@ -11,6 +11,21 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-09
 
+**One way to fill: an inner constructor with `_fillacq`, hand-written models too.** QMTSIR,
+QMTSIREqualR1 and QMTCW let one number stand for every observation by a one-line method on one field
+(`QMTCW(offset, B1cw::Real, lineshape)`), the convention before `@mrimodel` filled (2026-12-08) with
+an inner constructor over every acquisition field. Now they do as the macro does (the owner,
+2026-12-09: "why dont we use this internal constructor method for our own handwritten fills"; asked
+whether the macro should write separate methods instead: no, one method per field is ambiguous when
+two fields are numbers, and an inner constructor runs however the model is made). `_fillacq` moved
+from macro.jl to interface.jl, beside `_with_precision`. Every field fills, so one TI with several
+TDs, or one offset at several amplitudes, is a model now. Not the directional models (asked whether
+every hand-written model should): their b and g come one per image from the .bval and .bvec, and one
+b for every image cannot tell S0 from the diffusivities; the pulsed-MT models already fill every
+field in their own constructor. The models built every way before (vectors, one number, integers,
+ranges, Float32, a pulse, by position) are the same. The guide teaches the constructor `newmodel`
+writes; the rule is in CONTRIBUTING.md.
+
 **Two diffusivity bounds: `_DFREE` for intrinsic diffusivities, `_DMAX` for apparent ones.** Asked
 whether Kaden's bound should be the global maximum (the owner, 2026-12-09: "Change bound to be
 consistent with Kaden ...maybe make that the global max?", then "Yes to all" to the split). A

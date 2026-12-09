@@ -73,11 +73,13 @@ m = QMTSIR(TI = [0.010, 0.050, 0.277, 1.0], TD = 2.5)        # one TD for all
     TD::B                               # delays between readout and inversion (s)
     magnitude::Bool = true
     pulse::P = nothing                  # the inversion pulse: given, Sm is made from it (below)
+    # The only constructor (`@kwdef`'s keyword one calls it): TI or TD given as one number, e.g.
+    # `TD = 2.5`, is the same for every observation (`_fillacq`, interface.jl).
+    function QMTSIR(TI, TD, magnitude, pulse = nothing)
+        TI, TD = _fillacq((TI, TD))
+        return new{typeof(TI),typeof(TD),typeof(pulse)}(TI, TD, magnitude, pulse)
+    end
 end
-
-# `TD = 2.5`: one TD for every TI. (The keyword constructor that `@kwdef` writes calls the
-# positional one, so a number for TD arrives here.)
-QMTSIR(TI, TD::Real, magnitude, pulse = nothing) = QMTSIR(TI, fill(TD, length(TI)), magnitude, pulse)
 
 parameters(::Type{<:QMTSIR}) = (
     PSR = Free(start = 0.1, lower = 0, upper = 1),
@@ -231,11 +233,11 @@ r = fit(QMTSIREqualR1(; SIR_5POINT...), data; mask, kmf = Free())    # kmf estim
     TD::B                               # delays between readout and inversion (s)
     magnitude::Bool = true
     pulse::P = nothing                  # the inversion pulse, as QMTSIR's
+    function QMTSIREqualR1(TI, TD, magnitude, pulse = nothing)   # one TI or TD, as QMTSIR
+        TI, TD = _fillacq((TI, TD))
+        return new{typeof(TI),typeof(TD),typeof(pulse)}(TI, TD, magnitude, pulse)
+    end
 end
-
-# one TD for every TI, as QMTSIR
-QMTSIREqualR1(TI, TD::Real, magnitude, pulse = nothing) =
-    QMTSIREqualR1(TI, fill(TD, length(TI)), magnitude, pulse)
 
 # QMTSIR's parameters without R1m (= R1f) and the start values of TD (0), with the same roles.
 parameters(::Type{<:QMTSIREqualR1}) = (

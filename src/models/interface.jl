@@ -517,6 +517,22 @@ _to_precision(x, ::Type{T}) where {T} = x
 # match, Julia picks the most specific one: a Vector{Bool} matches the second method.
 # `f(xs...)` "splats" a tuple: its elements become separate arguments.
 
+# A model's acquisition fields, a field given as one number repeated once per observation, the
+# observations counted by a field given as a vector (`T1MFA(FA = [...], TR = 0.015)`: TR filled;
+# `QMTSIR(TI = [...], TD = 2.5)`: TD). Every model's constructor that takes one number calls it
+# with its acquisition fields only (a flag such as `magnitude` is a Real too): @mrimodel's, and
+# the inner constructors of QMTSIR, QMTSIREqualR1 and QMTCW. All numbers: nothing to count by,
+# left as they are (a macro model's `_obs` reads a number as every observation's; a hand-written
+# model's vector type parameters refuse them). Nothing given as a number (every fit's and
+# design's model): the fields as they are, decided from their types when compiled, at no cost.
+function _fillacq(acq::Tuple)
+    any(x -> x isa Real, acq) || return acq            # no number given: nothing to do
+    i = findfirst(x -> x isa AbstractVector, acq)
+    i === nothing && return acq                        # all numbers: nothing to count by
+    n = length(acq[i])                                 # the observations, from the first vector
+    return map(x -> x isa Real ? fill(x, n) : x, acq)  # each number repeated n times
+end
+
 # -------------------------------------------------------------------------------------------------
 # Building the complete parameter set
 # -------------------------------------------------------------------------------------------------

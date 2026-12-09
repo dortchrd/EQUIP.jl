@@ -34,7 +34,9 @@
 #                       Each vector field gets its own type parameter (A, B, ...), so a field can
 #                       be any kind of vector (Vector, range, ...) and Julia still knows its
 #                       exact type. `init` converts them to plain float vectors for fitting.
-#   2. fill method      (optional) lets one number stand for every observation, e.g. one TR.
+#   2. inner constructor (optional, inside the struct) lets one number stand for every
+#                       observation, e.g. one TD: `TI, TD = _fillacq((TI, TD))` (interface.jl),
+#                       then `new{...}(...)`, as QMTSIR's.
 #   3. parameters(m)    every parameter with its default role.
 #   4. signal!(out, m, p)
 #                       unpack the model and the parameters by name, then loop over observations

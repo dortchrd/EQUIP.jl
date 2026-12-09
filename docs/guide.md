@@ -917,10 +917,22 @@ m = StretchedDecay(TE = 0.01:0.01:0.32)  # @kwdef gives the keyword constructor
 - **Fields.** Each vector field gets its own type parameter (`A`, `B`, ...), so any kind of
   vector works, and `init` converts it to plain floats in the working precision. Options with
   defaults (`magnitude::Bool = true`) become optional keywords.
-- **Optional single values.** To let one number stand for every observation, add a one-line
-  method, as `QMTCW` does for its power: `QMTCW(offset, B1cw::Real, lineshape) =
-  QMTCW(offset, fill(B1cw, length(offset)), lineshape)` (a model made with `@mrimodel` does it
-  itself, for every acquisition field).
+- **Optional single values.** To let one number stand for every observation (one TD for all
+  the TIs, say), give the struct an inner constructor that repeats it, as `newmodel` writes one
+  and the built-in `QMTSIR` and `QMTCW` have (a model made with `@mrimodel` has it already, for
+  every acquisition field). Inside the struct, after the fields:
+
+  ```julia
+  function MySIR(TI, TD)
+      n = length(first(x for x in (TI, TD) if x isa AbstractVector))   # observations
+      (TI, TD) = map(x -> x isa Real ? fill(x, n) : x, (TI, TD))   # one number: the same for all
+      return new{typeof(TI), typeof(TD)}(TI, TD)
+  end
+  ```
+
+  An inner constructor is the struct's only one, so it runs however the model is made (`@kwdef`'s
+  keyword constructor calls it too). List only the acquisition fields in it: an option such as
+  `magnitude::Bool` is a number too.
 - **Rules for `signal!`.** It must not allocate, and must work for any number type, because the
   fitter passes dual numbers to get derivatives. Unpack `p` by name, never by position: its
   order depends on which parameters are free in a given fit. It never needs to know which

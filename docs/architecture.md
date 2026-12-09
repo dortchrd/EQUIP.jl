@@ -173,8 +173,9 @@ Time and rate forms are separate types, each its own equation. The relaxometry m
 written with `@mrimodel`, the signal of one observation in its own quantity (T1 or R1, T2 or R2),
 and so are the diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, its segmented
 start and `relabel` hooks after it, and the SMT models); the macro's constructor repeats an
-acquisition field given as one number (one TR, one TD) once per observation (`_fillacq`, macro.jl),
-and `newmodel` writes the same constructor out; the others by hand (builtin.jl's header gives both
+acquisition field given as one number (one TR, one TD) once per observation (`_fillacq`,
+interface.jl, which the inner constructors of QMTSIR, QMTSIREqualR1 and QMTCW call too), and
+`newmodel` writes the same constructor out; the others by hand (builtin.jl's header gives both
 ways). The four pulsed-MT models are interleaved (an MT pulse before every excitation; a train of MT
 pulses before the readout is the other sequence, its models to come: docs/status.md), a file per
 approximation of the MT pulse; what they share is in magnetizationtransfer/pulsedmt.jl: one

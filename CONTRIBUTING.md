@@ -293,12 +293,14 @@ And EQUIP:
 
 - Every vector field of a model must have one value per image. A pulse shape is held as an
   `RFPulse` (as QMTSIR's `pulse`), not as a vector of samples.
-- A model's keyword constructor is `@kwdef`'s, with a method that repeats one number for every
-  image (`QMTCW(offset, B1cw::Real, lineshape)`; `@mrimodel` writes it itself), wherever the
-  keywords are the stored fields and nothing else is
-  built; the lengths are `nobs`'s to check. A keyword constructor of its own only where the
-  model takes inputs it does not store, checks a rule between fields or builds something (the
-  pulsed MT models: `mtpulse` and `mtflip`, TR ≥ tm + ts, the Sf tables; `RicianMean`).
+- A model's keyword constructor is `@kwdef`'s, wherever the keywords are the stored fields and
+  nothing else is built; the lengths are `nobs`'s to check. Where a protocol can give an
+  acquisition field as one number (one TD for all the TIs, one amplitude for all the offsets),
+  an inner constructor repeats it once per image: `_fillacq` on the acquisition fields
+  (interface.jl), as QMTSIR's and QMTCW's; `@mrimodel` writes it itself. Not the directional models:
+  their b and g come one per image from the .bval and .bvec. A keyword constructor of its own only
+  where the model takes inputs it does not store, checks a rule between fields or builds something
+  (the pulsed MT models: `mtpulse` and `mtflip`, TR ≥ tm + ts, the Sf tables; `RicianMean`).
 - A new qMT model joins the union `_MTMODELS` (derived.jl), which gives it MPF.
 - A model whose keyword constructor checks a rule between acquisition fields (pulsed MT's
   TR ≥ tm + ts) adds an `_acquisitionviolation` method, so that the protocol search

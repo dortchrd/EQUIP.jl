@@ -56,11 +56,14 @@ m = QMTCW(offset = [1e3, 2e3, 4e3, 8e3, 16e3, 0], B1cw = [fill(2.0, 5); 0])
     offset::A                           # the irradiation's offset from water (Hz)
     B1cw::B                             # its amplitude (µT); 0: none
     lineshape::L = superlorentzian      # the macromolecular pool's lineshape, (T2, Δ) -> g
+    # The only constructor (`@kwdef`'s keyword one calls it): the offset or the amplitude given
+    # as one number is the same for every observation, one amplitude at several offsets or one
+    # offset at several amplitudes (`_fillacq`, interface.jl).
+    function QMTCW(offset, B1cw, lineshape)
+        offset, B1cw = _fillacq((offset, B1cw))
+        return new{typeof(offset),typeof(B1cw),typeof(lineshape)}(offset, B1cw, lineshape)
+    end
 end
-
-# One amplitude for every offset. `@kwdef`'s keyword constructor passes the fields on to the
-# positional constructor; when B1cw is a single number, Julia picks this method (as T1MFA's TR)
-QMTCW(offset, B1cw::Real, lineshape) = QMTCW(offset, fill(B1cw, length(offset)), lineshape)
 
 # The parameters of the two-pool model under saturation, which the pulsed models take as theirs
 # (yarnykh.jl: `parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`, and ramani.jl).

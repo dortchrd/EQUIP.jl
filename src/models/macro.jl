@@ -225,8 +225,9 @@ function _mrimodel(ex)
     bounds = [directional && f === :g ? Expr(:<:, t, GlobalRef(E, :DiffusionDirections)) : t
               for (f, t) in zip(tfields, tparams)]
     # The constructor (inner, so the only one): an acquisition field given as one number is
-    # repeated once per observation (`_fillacq`, below), as a built-in model's fill method does,
-    # so a design can vary it; a directional model's b and g checked (as the built-in ones are)
+    # repeated once per observation (`_fillacq`, interface.jl), as the hand-written models'
+    # constructors do, so a design can vary it; a directional model's b and g checked (as the
+    # built-in ones are)
     lines = Any[:(($(acq...),) = $E._fillacq(($(acq...),)))]
     directional && push!(lines, :(g = $E.checkencoding(b, g)))
     inner = :(function $name($(fields...))
@@ -297,16 +298,4 @@ end
 _checkobs(out, x, name, model) = nothing                 # one number for every observation
 _acq_precision(x::Real, ::Type{T}) where {T} = x isa Bool ? x : T(x)
 
-# The acquisition, a field given as one number repeated once per observation, the observations
-# counted by a field given as a vector (`T1MFA(FA = [...], TR = 0.015)`: TR filled). All
-# numbers: nothing to count, left as they are (`_obs` reads a number as every observation's).
-# Nothing given as a number (every fit's and design's model): the fields as they are, decided
-# from their types when compiled, at no cost.
-function _fillacq(acq::Tuple)
-    any(x -> x isa Real, acq) || return acq
-    i = findfirst(x -> x isa AbstractVector, acq)
-    i === nothing && return acq
-    n = length(acq[i])
-    return map(x -> x isa Real ? fill(x, n) : x, acq)
-end
 _acq_precision(x, ::Type{T}) where {T} = _to_precision(x, T)
