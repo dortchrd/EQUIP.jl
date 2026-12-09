@@ -49,11 +49,10 @@ rebuild. CI runs on every push, on Julia 1.11 and the latest release.
   the paper's notation, with the citation (author, journal, year, equation or table) in the
   file's header. A reader should not have to chase helper functions to see the physics.
 - **The relaxometry models are written with `@mrimodel`** (src/models/macro.jl), and so are the
-  diffusion models without directions (ADCDecay, ADCKurtosis, IVIM): the signal of one
-  observation in its own quantity, so a time form and a rate form each read as their equation
-  (`exp(-TE / T2)`, `exp(-R2 * TE)`). A model whose signal shares work across
-  observations (QMTSIR's exchange rates, once per voxel) is written by hand. builtin.jl's header
-  gives both ways.
+  diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, the SMT models): the signal of
+  one observation in its own quantity, so a time form and a rate form each read as their equation
+  (`exp(-TE / T2)`, `exp(-R2 * TE)`). A model whose signal shares work across observations (QMTSIR's
+  exchange rates, once per voxel) is written by hand. builtin.jl's header gives both ways.
 - **Physics shared by several models is written once**, named for what it is: the two-pool
   Bloch–McConnell operators (magnetizationtransfer/blochmcconnell.jl), the saturation rate
   W = π·ω1²·g (`saturationrate`), the tensor weights DTI and DKI share. Each model's own

@@ -747,8 +747,8 @@ res = fit(m, data; mask)                 # crlb, montecarlo, simulate, design: a
 - When the model outgrows the one-line form, `newmodel(StretchedDecay)` writes it out as a file
   of plain code (the hand-written form below, the body as the signal of one observation, the
   roles as written, the docstring kept), to edit and `include`: the same fits. The relaxometry
-  models are made so too, and ADCDecay, ADCKurtosis and IVIM: `newmodel(T1IR)` writes T1IR out,
-  a start for a model of your own.
+  models are made so too, and ADCDecay, ADCKurtosis, IVIM and the SMT models: `newmodel(T1IR)`
+  writes T1IR out, a start for a model of your own.
   `newmodel(:Name; acquisition = [:TE], parameters = [:S0, :T2])` writes a blank one, with
   TODOs.
 

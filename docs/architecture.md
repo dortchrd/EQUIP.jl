@@ -172,24 +172,23 @@ the "tried and not adopted" table):
 Time and rate forms are separate types, each its own equation. The relaxometry models are
 written with `@mrimodel`, the signal of one observation in its own quantity (T1 or R1, T2 or R2),
 and so are the diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, its segmented
-start and `relabel` hooks after it); the macro's constructor repeats an acquisition field given
-as one number (one TR, one TD) once per observation (`_fillacq`, macro.jl), and `newmodel`
-writes the same constructor out; the others by hand (builtin.jl's header gives both ways). The
-four pulsed-MT
-models are interleaved (an MT pulse before every excitation; a train of MT pulses before the
-readout is the other sequence, its models to come: docs/status.md), a file per approximation of
-the MT pulse; what they share is in magnetizationtransfer/pulsedmt.jl: one acquisition
-constructor (`_interleavedacquisition`), the pulses' checks (`_playedpulses`) and the rule
-TR ≥ tm + ts (`_interleavedviolation`). They take Henkelman's parameters by delegation
-(`parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`). MTR and MTsat are calculations,
-not models: `mtr(S, Sref)`, `mtr(y; reference)` and MTR's B1 corrections `b1correctedmtr` (Yarnykh's
+start and `relabel` hooks after it, and the SMT models); the macro's constructor repeats an
+acquisition field given as one number (one TR, one TD) once per observation (`_fillacq`, macro.jl),
+and `newmodel` writes the same constructor out; the others by hand (builtin.jl's header gives both
+ways). The four pulsed-MT models are interleaved (an MT pulse before every excitation; a train of MT
+pulses before the readout is the other sequence, its models to come: docs/status.md), a file per
+approximation of the MT pulse; what they share is in magnetizationtransfer/pulsedmt.jl: one
+acquisition constructor (`_interleavedacquisition`), the pulses' checks (`_playedpulses`) and the
+rule TR ≥ tm + ts (`_interleavedviolation`). They take Henkelman's parameters by delegation
+(`parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)`). MTR and MTsat are calculations, not
+models: `mtr(S, Sref)`, `mtr(y; reference)` and MTR's B1 corrections `b1correctedmtr` (Yarnykh's
 analytical, Ropele's regression) in magnetizationtransfer/mtr.jl (the fuller MTR archived in
-`experiments`); `mtsat` (Helms' closed forms at the nominal flip angles), `b1correctedmtsat`
-(Helms' residual B1 correction by C) and `mtsatcalibration` (C for a protocol from the pulsed-MT
-models) in magnetizationtransfer/mtsat.jl. Both files alike: each calculation's equations in its
-method for numbers, which the method for arrays broadcasts. Tissue presets (`TISSUES`, e.g.
-`SIR_WM_I`, `DKI_WM`) and protocols (`SIR_5POINT`, `SMT_PROTOCOLS`) are in src/sim/tissues.jl and
-the model files. The command line (`equip fit`) covers the relaxometry, diffusion (not SMT) and SIR models,
+`experiments`); `mtsat` (Helms' closed forms at the nominal flip angles), `b1correctedmtsat` (Helms'
+residual B1 correction by C) and `mtsatcalibration` (C for a protocol from the pulsed-MT models) in
+magnetizationtransfer/mtsat.jl. Both files alike: each calculation's equations in its method for
+numbers, which the method for arrays broadcasts. Tissue presets (`TISSUES`, e.g. `SIR_WM_I`,
+`DKI_WM`) and protocols (`SIR_5POINT`, `SMT_PROTOCOLS`) are in src/sim/tissues.jl and the model
+files. The command line (`equip fit`) covers the relaxometry, diffusion (not SMT) and SIR models,
 not the CW or pulsed-MT ones, nor MTR or MTsat (cli/src/models.jl).
 
 ## Outside src/

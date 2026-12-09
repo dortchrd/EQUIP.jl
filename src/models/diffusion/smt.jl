@@ -9,16 +9,35 @@
 # (Devan 2020, section 2.1):
 #
 #   S̄(b)  = v_ax·S̄_ax + (1 − v_ax)·S̄_ex
-#   S̄_ax  = S0·√π·erf(√(b·D_ax)) / (2√(b·D_ax))                     intra-axonal: sticks (D⊥,in = 0)
+#   S̄_ax  = S0·√π·erf(√(b·D_ax)) / (2√(b·D_ax))                   intra-axonal: sticks (D⊥,in = 0)
 #   S̄_ex  = S0·exp(−b·D⊥,ex)·√π·erf(√(b·(D_ax − D⊥,ex))) / (2√(b·(D_ax − D⊥,ex)))
-#                                                                    extra-axonal: a zeppelin
-#   D⊥,ex = (1 − v_ax)·D_ax                                          the tortuosity limit
+#                                                                  extra-axonal: a zeppelin
+#   D⊥,ex = (1 − v_ax)·D_ax                                        the tortuosity limit
 #
 # The intra- and extra-axonal parallel diffusivities are the same, D_ax. So the parameters are
 # S0, v_ax (the apparent axonal volume fraction) and D_ax. The compartments are EQUIP's
 # (compartments.jl): `stick(b, D_ax, powder)` is S̄_ax/S0, `zeppelin(b, D_ax, D⊥,ex, powder)` is
 # S̄_ex/S0 (its anisotropy D_ax − D⊥,ex = v_ax·D_ax, never negative for v_ax and D_ax in their
-# bounds). Each model below is written out in full, its own `signal!`.
+# bounds). D_ax is at most free water's diffusivity at 37 °C, 3.0e-3 mm²/s, as Kaden 2016
+# constrains it (with 3.05e-3): diffusion along an axon is not faster than in free water. (The
+# other diffusion models' bound, `_DMAX` in builtin.jl, is a looser guard against runaway fits.)
+#
+# Assumptions (Kaden 2016; the biases from Devan 2020's simulations):
+# - sticks: no diffusion across the axons, since clinical gradients cannot detect their
+#   diameters. v_ax is accurate for mean axon diameters of 2.6 to 4.5 µm; at 1.5 µm it is 16%
+#   too high (extra-axonal water restricted almost to zero across the axons is taken for axons),
+#   at 5.5 µm 15% too low;
+# - one parallel diffusivity, D_ax, inside and outside the axons;
+# - the tortuosity limit, a first-order approximation for randomly placed parallel cylinders: at
+#   high fiber density it breaks down, and v_ax is too high;
+# - enough directions in each shell for their mean to be the spherical mean;
+# - two compartments, no free water: CSF or oedema lowers v_ax and pulls D_ax towards free
+#   water's diffusivity (SMTFreeWater adds it);
+# - one echo time: v_ax is the axons' fraction of the signal at that TE, T2-weighted (SMTT2 fits
+#   a T2 per compartment), and myelin water, whose T2 is far shorter than the TE, is not seen.
+#   The rest of the T2 weighting, and the proton density, go in S0.
+#
+# Written with @mrimodel (macro.jl): each model's signal for one shell, and its parameters.
 #
 # The spherical means come from the data first: `sphericalmean` averages the volumes of each
 # shell (b-values within 100 s/mm² of each other are one shell, as in Devan 2020), and the model
@@ -41,14 +60,13 @@ extra-axonal radial diffusivity from the tortuosity limit, D⊥,ex = (1 − v_ax
     S̄_ex(b) = exp(−b·D⊥,ex)·√π·erf(√(b·(D_ax − D⊥,ex))) / (2√(b·(D_ax − D⊥,ex)))   (zeppelin)
 
 In the code these are `stick(b, Dax, powder)` and `zeppelin(b, Dax, Dperp, powder)`, EQUIP's
-compartments.
-
-The fibers' orientations drop out of the spherical mean (crossing, dispersion, undulation).
+compartments. The fibers' orientations (crossing, dispersion, undulation) drop out of the
+spherical mean.
 
 - acquisition: `b` (s/mm²), one per shell: the data are the shells' spherical means
   ([`sphericalmean`](@ref)); a shell at b = 0 gives S0 directly
 - free by default: `S0`, `vax` (the apparent axonal volume fraction, 0 to 1), `Dax` (mm²/s,
-  0 to 3e-3, about free water's diffusivity at body temperature)
+  0 to 3e-3: no faster than free water at body temperature, as Kaden et al. constrain it)
 
 Protocols: [`SMT_PROTOCOLS`](@ref) (Devan 2020, Table 2); tissue values: `SMT_NWM`, `SMT_NAWM`,
 `SMT_T2lesion`, `SMT_cBH` in [`TISSUES`](@ref) (Table 1).
@@ -59,26 +77,13 @@ res = fit(SMT(b = b), means; mask)
 crlb(SMT(b = b), nominal(SMT(b = b), :SMT_cBH); snr = 20, averages = directions)
 ```
 """
-@kwdef struct SMT{A<:AbstractVector} <: MRIModel
-    b::A                                # the shells' b-values (s/mm²)
-end
-
-parameters(::Type{<:SMT}) = (
-    S0 = Free(start = :scale, lower = 0),
-    vax = Free(start = 0.5, lower = 0, upper = 1),
-    Dax = Free(start = 2.0e-3, lower = 0, upper = 3.0e-3),   # mm²/s
-)
-
-function signal!(out, m::SMT, p)
-    (; b) = m
-    (; S0, vax, Dax) = p
+@mrimodel function SMT(b; S0 = Free(start = :scale, lower = 0),
+                          vax = Free(start = 0.5, lower = 0, upper = 1),
+                          Dax = Free(start = 2.0e-3, lower = 0, upper = 3.0e-3))   # mm²/s
     Dperp = (1 - vax) * Dax                       # extra-axonal radial diffusivity (tortuosity)
-    @inbounds for j in eachindex(out, b)
-        Sax = stick(b[j], Dax, powder)                                # intra-axonal (sticks)
-        Sex = zeppelin(b[j], Dax, Dperp, powder)                      # extra-axonal (a zeppelin)
-        out[j] = S0 * (vax * Sax + (1 - vax) * Sex)
-    end
-    return out
+    Sax = stick(b, Dax, powder)                   # intra-axonal (sticks)
+    Sex = zeppelin(b, Dax, Dperp, powder)         # extra-axonal (a zeppelin)
+    return S0 * (vax * Sax + (1 - vax) * Sex)
 end
 
 """
@@ -88,7 +93,7 @@ The five SMT protocols compared by Devan et al., Magn Reson Imaging 2020;74:56, 
 about 100 acquisitions: `b` (s/mm², one per shell) and `directions` (gradient directions in
 each shell). `A` and `B` were optimized there (`A`, 10 shells of 10 directions, shells within
 100 s/mm² merged; `B`, 9 with one fixed at b = 0); `C` is NODDI's optimized protocol (Zhang et
-al., NeuroImage 2012), `D` the protocol of their earlier MS studies, `E` the original SMT
+al., NeuroImage 2012;61:1000), `D` the protocol of their earlier MS studies, `E` the original SMT
 protocol of Kaden et al. 2016, shortened to the same scan time.
 
 ```julia
@@ -164,8 +169,8 @@ end
     SMTFreeWater(; b)
 
 [`SMT`](@ref) with a third compartment: free water (CSF, or oedema from inflammation), isotropic
-with diffusivity `Diso`, as NODDI's (Zhang et al., NeuroImage 2012). Free water was the largest
-confound of SMT in Devan et al. 2020 (Fig. 4: with the two-compartment model, v_ax falls and
+with diffusivity `Diso`, as NODDI's (Zhang et al., NeuroImage 2012;61:1000). Free water was the
+largest confound of SMT in Devan et al. 2020 (Fig. 4: with the two-compartment model, v_ax falls and
 D_ax rises towards free water's as its fraction grows):
 
     S̄(b) = S0·[(1 − fiso)·(v_ax·S̄_ax + (1 − v_ax)·S̄_ex) + fiso·exp(−b·Diso)]
@@ -183,27 +188,16 @@ b-values 0–4500 s/mm² in 6 shells, at SNR 50 per shell mean, crlb predicts an
 and 0.29 in fiso (SNR 500: 0.01 and 0.03; low b-values, 100–300, help fiso a little). Check a
 protocol with `crlb` before relying on fiso.
 """
-@kwdef struct SMTFreeWater{A<:AbstractVector} <: MRIModel
-    b::A                                # the shells' b-values (s/mm²)
-end
-
-parameters(::Type{<:SMTFreeWater}) = (
-    S0 = Free(start = :scale, lower = 0),
-    vax = Free(start = 0.5, lower = 0, upper = 1),
-    Dax = Free(start = 2.0e-3, lower = 0, upper = 3.0e-3),   # mm²/s
-    fiso = Free(start = 0.1, lower = 0, upper = 1),
-    Diso = Fixed(3.0e-3; lower = 0, upper = _DMAX),          # mm²/s; when estimated, as ADC's
-)
-
-function signal!(out, m::SMTFreeWater, p)
-    (; b) = m
-    (; S0, vax, Dax, fiso, Diso) = p
+@mrimodel function SMTFreeWater(b; S0 = Free(start = :scale, lower = 0),
+                                   vax = Free(start = 0.5, lower = 0, upper = 1),
+                                   Dax = Free(start = 2.0e-3, lower = 0, upper = 3.0e-3),  # mm²/s
+                                   fiso = Free(start = 0.1, lower = 0, upper = 1),
+                                   Diso = Fixed(3.0e-3; lower = 0, upper = _DMAX))   # as ADC's
     Dperp = (1 - vax) * Dax                       # tortuosity
-    @inbounds for j in eachindex(out, b)
-        tissue = vax * stick(b[j], Dax, powder) + (1 - vax) * zeppelin(b[j], Dax, Dperp, powder)
-        out[j] = S0 * ((1 - fiso) * tissue + fiso * iso(b[j], Diso))      # free water: isotropic
-    end
-    return out
+    Sax = stick(b, Dax, powder)                   # intra-axonal (sticks)
+    Sex = zeppelin(b, Dax, Dperp, powder)         # extra-axonal (a zeppelin)
+    Siso = iso(b, Diso)                           # free water (isotropic)
+    return S0 * ((1 - fiso) * (vax * Sax + (1 - vax) * Sex) + fiso * Siso)
 end
 
 # -------------------------------------------------------------------------------------------------
@@ -211,8 +205,8 @@ end
     SMTT2(; b, TE)
 
 [`SMT`](@ref) with a T2 for each compartment, for spherical means at several echo times
-(TE-dependent diffusion imaging: Veraart et al., NeuroImage 2018 (TEdDI); McKinnon & Jensen,
-Magn Reson Med 2019, who measured a longer T2 inside axons than outside in healthy white
+(TE-dependent diffusion imaging: Veraart et al., NeuroImage 2018;182:360 (TEdDI); McKinnon & Jensen,
+Magn Reson Med 2019;81:2985, who measured a longer T2 inside axons than outside in healthy white
 matter):
 
     S̄(b, TE) = S0·[v_ax·exp(−TE/T2ax)·S̄_ax(b) + (1 − v_ax)·exp(−TE/T2ex)·S̄_ex(b)]
@@ -227,35 +221,20 @@ the compartments' T2s also removes the coupling between the fraction and D_ax.
 - acquisition: `b` (s/mm²) and `TE` (s), one pair per observation (one shell at one echo time:
   [`sphericalmean`](@ref)`(data, b; TE)`); at least two echo times, to tell the T2s apart
 - free by default: `S0` (the signal at b = 0 and TE = 0), `vax`, `Dax` (mm²/s), `T2ax`, `T2ex`
-  (s, up to 1 s: white matter's compartments are far below; the bound keeps a poorly determined
-  fit from wandering, as it did to hundreds of seconds at SNR 50 without it)
+  (s, up to 1 s: white matter's compartments are far below; without the bound, a poorly
+  determined fit at SNR 50 can wander to hundreds of seconds)
 
 The T2s need a protocol made for them: with 3 echo times from 70 to 130 ms and 4 b-values, at
 SNR 50 per shell mean, crlb predicts an SD of 47% in T2ax and 0.48 in vax (SNR 500: 5% and 0.05).
 `ProtocolDesign` finds better ones.
 """
-@kwdef struct SMTT2{A<:AbstractVector,B<:AbstractVector} <: MRIModel
-    b::A                                # b-values (s/mm²)
-    TE::B                               # echo times (s)
-end
-
-parameters(::Type{<:SMTT2}) = (
-    S0 = Free(start = :scale, lower = 0),
-    vax = Free(start = 0.5, lower = 0, upper = 1),
-    Dax = Free(start = 2.0e-3, lower = 0, upper = 3.0e-3),   # mm²/s
-    T2ax = Free(start = 0.08, lower = _TMIN, upper = 1),      # s
-    T2ex = Free(start = 0.05, lower = _TMIN, upper = 1),      # s
-)
-
-function signal!(out, m::SMTT2, p)
-    (; b, TE) = m
-    (; S0, vax, Dax, T2ax, T2ex) = p
+@mrimodel function SMTT2(b, TE; S0 = Free(start = :scale, lower = 0),
+                                vax = Free(start = 0.5, lower = 0, upper = 1),
+                                Dax = Free(start = 2.0e-3, lower = 0, upper = 3.0e-3),   # mm²/s
+                                T2ax = Free(start = 0.08, lower = _TMIN, upper = 1),      # s
+                                T2ex = Free(start = 0.05, lower = _TMIN, upper = 1))      # s
     Dperp = (1 - vax) * Dax                       # tortuosity
-    R2ax, R2ex = 1 / T2ax, 1 / T2ex               # the rates, once per voxel
-    @inbounds for j in eachindex(out, b, TE)
-        Sax = exp(-TE[j] * R2ax) * stick(b[j], Dax, powder)          # exp(−TE/T2ax)·S̄_ax
-        Sex = exp(-TE[j] * R2ex) * zeppelin(b[j], Dax, Dperp, powder) # exp(−TE/T2ex)·S̄_ex
-        out[j] = S0 * (vax * Sax + (1 - vax) * Sex)
-    end
-    return out
+    Sax = exp(-TE / T2ax) * stick(b, Dax, powder)             # exp(−TE/T2ax)·S̄_ax
+    Sex = exp(-TE / T2ex) * zeppelin(b, Dax, Dperp, powder)   # exp(−TE/T2ex)·S̄_ex
+    return S0 * (vax * Sax + (1 - vax) * Sex)
 end

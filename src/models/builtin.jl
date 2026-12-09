@@ -20,7 +20,7 @@
 # A model is written one of two ways:
 #
 # - With @mrimodel (macro.jl), when its signal is one equation per observation: the relaxometry
-#   models, and the diffusion models without directions (ADCDecay, ADCKurtosis, IVIM). The
+#   models, and the diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, SMT). The
 #   definition gives the acquisition, the options, each parameter with its default role, and the
 #   signal of one observation; the macro writes the struct, the keyword constructor, `parameters`
 #   and `signal!`'s loop; one number given for an acquisition field
@@ -60,10 +60,11 @@ const _R2MIN = 1 / _T2MAX
 const _T1MAX = 5.0
 const _R1MIN = 1 / _T1MAX
 
-# The upper bound for every diffusivity in the diffusion models (ADCDecay's and ADCKurtosis's
-# ADC, IVIM's D, DTI's and DKI's diagonal elements, the compartments' diffusivities): 4e-3 mm²/s,
-# above free water's 3.0e-3 at 37 °C (Pasternak et al., Magn Reson Med 2009;62:717), so no
-# tissue or CSF reaches it. Where the signal falls to the noise (CSF at high b), any larger
+# The upper bound for the diffusivities in the diffusion models (ADCDecay's and ADCKurtosis's
+# ADC, IVIM's D, DTI's and DKI's diagonal elements, the compartments' diffusivities, except the
+# SMT models' D_ax: Kaden's physical bound, free water's 3.0e-3, smt.jl): 4e-3 mm²/s, above free
+# water's 3.0e-3 at 37 °C (Pasternak et al., Magn Reson Med 2009;62:717), so no tissue or CSF
+# reaches it. Where the signal falls to the noise (CSF at high b), any larger
 # diffusivity fits the data as well, and a fit to the Rician mean can run away without it;
 # least-squares fits in tissue are unchanged by it (measured: docs/design.md, the tier 2 plan,
 # step 0). Such voxels end on the bound, where `onbound` flags them. In mm²/s, for b in s/mm² (a

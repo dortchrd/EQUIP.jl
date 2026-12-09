@@ -28,10 +28,10 @@ shared by all classes there (Sm = 0.83, Sf = −1.0; R1m = R1f, QMTSIR's default
 SNR = 200 at thermal equilibrium): `SIR_WM_I`, `SIR_WM_II` (maximum and mean white matter),
 `SIR_GM`, `SIR_lesion` (RRMS lesion).
 
-SMT values in multiple sclerosis (Bagnato et al., Ann Clin Transl Neurol 2019, as summarized by
-Devan et al., Magn Reson Imaging 2020;74:56, Table 1; `vax` as a fraction, `Dax` in mm²/s):
-`SMT_NWM` (normal white matter, internal capsule), `SMT_NAWM` (normal-appearing white matter in
-MS), `SMT_T2lesion` (T2-hyperintense lesion), `SMT_cBH` (chronic black hole, T1-hypointense).
+SMT values in multiple sclerosis (Bagnato et al., Ann Clin Transl Neurol 2019;6:1595, as summarized
+by Devan et al., Magn Reson Imaging 2020;74:56, Table 1; `vax` as a fraction, `Dax` in mm²/s):
+`SMT_NWM` (normal white matter, internal capsule), `SMT_NAWM` (normal-appearing white matter in MS),
+`SMT_T2lesion` (T2-hyperintense lesion), `SMT_cBH` (chronic black hole, T1-hypointense).
 
 Diffusion and kurtosis values in healthy adults at 3 T (Lätt et al., J Magn Reson Imaging
 2013;37:610, Table 1: 36 volunteers, 19–64 years; 15 directions, b = 0, 500, 1000, 2500 and

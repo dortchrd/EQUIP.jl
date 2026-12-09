@@ -11,6 +11,19 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-09
 
+**The SMT models with `@mrimodel`; their D_ax bound is Kaden's.** SMT, SMTFreeWater and SMTT2 are
+diffusion models without directions, one equation per shell, so they are written with the macro, as
+the rule says (CONTRIBUTING.md, section 1), the compartments' signals named alike in each body (the
+owner, 2026-12-09: "Use Sax, Sex, and Siso across all three"). SMT's and SMTFreeWater's fits are the
+same, bit for bit, at the same speed. SMTT2 now reads `exp(-TE / T2ax)`, as its equation does, where
+it worked out 1/T2ax once per voxel: its signals agree within 5e-16 and its fits at the solver's
+tolerance (of 2000 voxels at SNR 50, in Float64 37 differ by more than 1e-8, those far along a flat
+valley, with residuals within 2e-6; in Float32 half differ by more than 1e-4, with residuals within
+2e-3 either way), 2–4% slower. The D_ax bound stays 3.0e-3 mm²/s: Kaden et al. 2016 bound it by free
+water's diffusivity at 37 °C (3.05e-3), a physical limit, since diffusion along an axon is not
+faster than in free water. `_DMAX` (4e-3), the other diffusion models' bound, is a guard against
+runaway fits, set above any real value; its comment in builtin.jl names the exception.
+
 **The MT folder keeps its name, `magnetizationtransfer/`.** Asked whether it is too long (the owner,
 2026-12-09: "ok - it stays"): it matches its siblings, `relaxometry/` and `diffusion/`, each the
 field's full name; it is typed in few places (builtin.jl's includes, the docs' paths); and it
