@@ -40,7 +40,8 @@
 #
 # The start ignores the parameters fixed in the call (`datastart`'s `p`): with D fixed (from a
 # separate ADC fit, say), the starts of f and D* still come from the data's own line, not that
-# D; the solver corrects them. D* fixed, the simplified IVIM, is unaffected: steps 1 and 2 do not use D*.
+# D; the solver corrects them. D* fixed, the simplified IVIM, is unaffected: steps 1 and 2 do
+# not use D*.
 #
 # The components can swap (f, D*, D) ↔ (1 − f, D, D*): `relabel` reports the faster one as D*.
 # =================================================================================================
