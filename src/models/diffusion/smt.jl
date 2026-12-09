@@ -38,11 +38,13 @@
 #
 # Written with @mrimodel (macro.jl): each model's signal for one shell, and its parameters.
 #
-# The spherical means come from the data first: `sphericalmean` averages the volumes of each
-# shell (b-values within 100 s/mm² of each other are one shell, as in Devan 2020), and the model
-# is fitted to one value per shell. A shell's mean over N directions has noise σ/√N: give
-# `averages = directions` to crlb and montecarlo. (A mean of magnitude images keeps the Rician
-# floor: in montecarlo, `averaging = :magnitude`.)
+# The spherical means come from the data first: `sphericalmean` (after the models) averages the
+# volumes of each shell (b-values within 100 s/mm² of each other are one shell, as in Devan
+# 2020), and the model is fitted to one value per shell. A shell's mean over N directions has
+# noise σ/√N: give `averages = directions` to crlb and montecarlo. (A mean of magnitude images
+# keeps the Rician floor: in montecarlo, `averaging = :magnitude`.) It serves any model of
+# direction-averaged data (ADCKurtosis on such data, a model of `powder` compartments), and stays
+# here beside its main user. The protocols are at the end.
 # =================================================================================================
 
 """
@@ -83,93 +85,6 @@ crlb(SMT(b = b), nominal(SMT(b = b), :SMT_cBH); snr = 20, averages = directions)
     Sax = stick(b, Dax, powder)                   # intra-axonal (sticks)
     Sex = zeppelin(b, Dax, Dperp, powder)         # extra-axonal (a zeppelin)
     return S0 * (vax * Sax + (1 - vax) * Sex)
-end
-
-"""
-    SMT_PROTOCOLS
-
-The five SMT protocols compared by Devan et al., Magn Reson Imaging 2020;74:56, Table 2, each
-about 100 acquisitions: `b` (s/mm², one per shell) and `directions` (gradient directions in
-each shell). `A` and `B` were optimized there (`A`, 10 shells of 10 directions, shells within
-100 s/mm² merged; `B`, 9 with one fixed at b = 0); `C` is NODDI's optimized protocol (Zhang et
-al., NeuroImage 2012;61:1000), `D` the protocol of their earlier MS studies, `E` the original SMT
-protocol of Kaden et al. 2016, shortened to the same scan time.
-
-```julia
-P = SMT_PROTOCOLS.A
-m = SMT(b = P.b)
-crlb(m, nominal(m, :SMT_cBH); snr = 20, averages = P.directions)   # SNR of one direction
-```
-"""
-const SMT_PROTOCOLS = (
-    A = (b = [430.0, 990.0, 4230.0], directions = [10, 10, 80]),
-    B = (b = [0.0, 530.0, 3790.0], directions = [10, 10, 80]),
-    C = (b = [0.0, 711.0, 2855.0], directions = [10, 32, 64]),
-    D = (b = [0.0, 1000.0, 2500.0], directions = [10, 45, 45]),
-    E = (b = [0.0, 1000.0, 2000.0, 3000.0], directions = [4, 32, 32, 32]),
-)
-
-"""
-    sphericalmean(data, b; TE = nothing, tol = 100) -> (; means, b, directions, TE)
-
-The spherical mean of diffusion-weighted data: the volumes of each shell averaged, the input of
-[`SMT`](@ref) and its variants. `data` has the volumes along its last dimension (any number of
-dimensions before, as for `fit`), `b` one b-value per volume (s/mm², e.g. from the `.bval` file:
-`info.found[:b]` after [`readdata`](@ref)). Volumes whose b-values are within `tol` of the lowest
-b-value of their shell form one shell (Devan 2020: within 100 s/mm²); b = 0 volumes are a shell
-too. With `TE` (s, one per volume: data at several echo times, for [`SMTT2`](@ref)), a shell is
-one echo time and one b-value: the volumes are grouped by TE first (TEs within 1 ms are one).
-
-Returns a named tuple, in order: the means (the volumes replaced by one value per shell, by
-increasing TE, then b), each shell's b (the mean of its volumes' b-values), its number of
-volumes (`directions`: the `averages` for crlb and montecarlo, since a shell's mean has noise
-σ/√N, and the fit's `weights`), and each shell's TE (`nothing` without `TE`). The first three
-can be taken by position, `means, b, directions = sphericalmean(data, b)`.
-"""
-function sphericalmean(data::AbstractArray{<:Real}, b::AbstractVector{<:Real};
-                       TE::Union{Nothing,AbstractVector{<:Real}} = nothing, tol::Real = 100)
-    N = size(data, ndims(data))
-    length(b) == N || throw(DimensionMismatch("sphericalmean: $(length(b)) b-values for $N " *
-                                              "volumes (the last dimension of the data)"))
-    if TE !== nothing && length(TE) != N
-        throw(DimensionMismatch("sphericalmean: $(length(TE)) echo times for $N volumes"))
-    end
-
-    # The volumes' groups: by echo time first (TEs within 1 ms are one; one group without TE),
-    # then the b-value shells within each.
-    tegroups = TE === nothing ? [collect(1:N)] : _groups(TE, 1e-3, 1:N)
-    groups = reduce(vcat, [_groups(b, tol, g) for g in tegroups])
-    shells = [mean(b[g]) for g in groups]
-    directions = length.(groups)
-    tes = TE === nothing ? nothing : [mean(TE[g]) for g in groups]
-
-    # Each voxel's mean over each shell's volumes.
-    T = float(eltype(data))
-    flat = reshape(data, :, N)                                  # voxels × volumes
-    means = Matrix{T}(undef, size(flat, 1), length(groups))     # voxels × shells
-    for (s, g) in enumerate(groups)
-        means[:, s] .= vec(mean(view(flat, :, g); dims = 2))
-    end
-    return (means = reshape(means, size(data)[1:end-1]..., length(groups)), b = shells,
-            directions = directions, TE = tes)
-end
-
-# The indices `idx` grouped by their values x[idx], in increasing order: a new group where a
-# value is more than `tol` above its group's lowest (not the previous value's, so b-values that
-# drift slowly do not chain into one shell). With tol = 100:
-#
-#   x = [0, 1000, 5, 2000, 995, 1990]  →  sorted 0, 5 | 995, 1000 | 1990, 2000
-#                                      →  groups [[1, 3], [5, 2], [6, 4]]
-function _groups(x, tol, idx)
-    groups = Vector{Int}[]
-    for k in idx[sortperm(x[idx])]
-        if isempty(groups) || x[k] - x[first(groups[end])] > tol
-            push!(groups, [k])
-        else
-            push!(groups[end], k)
-        end
-    end
-    return groups
 end
 
 # -------------------------------------------------------------------------------------------------
@@ -246,3 +161,92 @@ SNR 50 per shell mean, crlb predicts an SD of 47% in T2ax and 0.48 in vax (SNR 5
     Sex = exp(-TE / T2ex) * zeppelin(b, Dax, Dperp, powder)   # exp(−TE/T2ex)·S̄_ex
     return S0 * (vax * Sax + (1 - vax) * Sex)
 end
+
+# -------------------------------------------------------------------------------------------------
+"""
+    sphericalmean(data, b; TE = nothing, tol = 100) -> (; means, b, directions, TE)
+
+The spherical mean of diffusion-weighted data: the volumes of each shell averaged, the input of
+[`SMT`](@ref) and its variants. `data` has the volumes along its last dimension (any number of
+dimensions before, as for `fit`), `b` one b-value per volume (s/mm², e.g. from the `.bval` file:
+`info.found[:b]` after [`readdata`](@ref)). Volumes whose b-values are within `tol` of the lowest
+b-value of their shell form one shell (Devan 2020: within 100 s/mm²); b = 0 volumes are a shell
+too. With `TE` (s, one per volume: data at several echo times, for [`SMTT2`](@ref)), a shell is
+one echo time and one b-value: the volumes are grouped by TE first (TEs within 1 ms are one).
+
+Returns a named tuple, in order: the means (the volumes replaced by one value per shell, by
+increasing TE, then b), each shell's b (the mean of its volumes' b-values), its number of
+volumes (`directions`: the `averages` for crlb and montecarlo, since a shell's mean has noise
+σ/√N, and the fit's `weights`), and each shell's TE (`nothing` without `TE`). The first three
+can be taken by position, `means, b, directions = sphericalmean(data, b)`.
+"""
+function sphericalmean(data::AbstractArray{<:Real}, b::AbstractVector{<:Real};
+                       TE::Union{Nothing,AbstractVector{<:Real}} = nothing, tol::Real = 100)
+    N = size(data, ndims(data))
+    length(b) == N || throw(DimensionMismatch("sphericalmean: $(length(b)) b-values for $N " *
+                                              "volumes (the last dimension of the data)"))
+    if TE !== nothing && length(TE) != N
+        throw(DimensionMismatch("sphericalmean: $(length(TE)) echo times for $N volumes"))
+    end
+
+    # The volumes' groups: by echo time first (TEs within 1 ms are one; one group without TE),
+    # then the b-value shells within each.
+    tegroups = TE === nothing ? [collect(1:N)] : _groups(TE, 1e-3, 1:N)
+    groups = reduce(vcat, [_groups(b, tol, g) for g in tegroups])
+    shells = [mean(b[g]) for g in groups]
+    directions = length.(groups)
+    tes = TE === nothing ? nothing : [mean(TE[g]) for g in groups]
+
+    # Each voxel's mean over each shell's volumes.
+    T = float(eltype(data))
+    flat = reshape(data, :, N)                                  # voxels × volumes
+    means = Matrix{T}(undef, size(flat, 1), length(groups))     # voxels × shells
+    for (s, g) in enumerate(groups)
+        means[:, s] .= vec(mean(view(flat, :, g); dims = 2))
+    end
+    return (means = reshape(means, size(data)[1:end-1]..., length(groups)), b = shells,
+            directions = directions, TE = tes)
+end
+
+# The indices `idx` grouped by their values x[idx], in increasing order: a new group where a
+# value is more than `tol` above its group's lowest (not the previous value's, so b-values that
+# drift slowly do not chain into one shell). With tol = 100:
+#
+#   x = [0, 1000, 5, 2000, 995, 1990]  →  sorted 0, 5 | 995, 1000 | 1990, 2000
+#                                      →  groups [[1, 3], [5, 2], [6, 4]]
+function _groups(x, tol, idx)
+    groups = Vector{Int}[]
+    for k in idx[sortperm(x[idx])]
+        if isempty(groups) || x[k] - x[first(groups[end])] > tol
+            push!(groups, [k])
+        else
+            push!(groups[end], k)
+        end
+    end
+    return groups
+end
+
+# -------------------------------------------------------------------------------------------------
+"""
+    SMT_PROTOCOLS
+
+The five SMT protocols compared by Devan et al., Magn Reson Imaging 2020;74:56, Table 2, each
+about 100 acquisitions: `b` (s/mm², one per shell) and `directions` (gradient directions in
+each shell). `A` and `B` were optimized there (`A`, 10 shells of 10 directions, shells within
+100 s/mm² merged; `B`, 9 with one fixed at b = 0); `C` is NODDI's optimized protocol (Zhang et
+al., NeuroImage 2012;61:1000), `D` the protocol of their earlier MS studies, `E` the original SMT
+protocol of Kaden et al. 2016, shortened to the same scan time.
+
+```julia
+P = SMT_PROTOCOLS.A
+m = SMT(b = P.b)
+crlb(m, nominal(m, :SMT_cBH); snr = 20, averages = P.directions)   # SNR of one direction
+```
+"""
+const SMT_PROTOCOLS = (
+    A = (b = [430.0, 990.0, 4230.0], directions = [10, 10, 80]),
+    B = (b = [0.0, 530.0, 3790.0], directions = [10, 10, 80]),
+    C = (b = [0.0, 711.0, 2855.0], directions = [10, 32, 64]),
+    D = (b = [0.0, 1000.0, 2500.0], directions = [10, 45, 45]),
+    E = (b = [0.0, 1000.0, 2000.0, 3000.0], directions = [4, 32, 32, 32]),
+)
