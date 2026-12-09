@@ -5,32 +5,45 @@
 #   gᵀDg = gx²·Dxx + gy²·Dyy + gz²·Dzz + 2gx·gy·Dxy + 2gx·gz·Dxz + 2gy·gz·Dyz
 #
 # One image per gradient direction: the acquisition is each image's b-value and gradient
-# direction, the vectors b and g (from a .bval and a .bvec by `diffusionencoding`; g[j] = (gx, gy,
-# gz), a unit vector). gᵀDg is
-# the diffusivity along the gradient direction g; along one direction this is ADCDecay with
-# ADC = gᵀDg. D is symmetric, so it has six distinct elements, and each off-diagonal one appears
-# twice in the 3×3 sum (Dxy and Dyx): hence the 2s.
+# direction, the vectors b and g (from a .bval and a .bvec by `diffusionencoding`; g[j] =
+# (gx, gy, gz), a unit vector). gᵀDg is the diffusivity along the gradient direction g; along one
+# direction this is ADCDecay with ADC = gᵀDg. D is symmetric, so it has six distinct elements,
+# and each off-diagonal one appears twice in the 3×3 sum (Dxy and Dyx): hence the 2s.
 #
-# Written out, in the standard format (decided with the owner, docs/design.md, roadmap item 17):
-#   - the six elements are fitted, not eigenvalues and angles: the eigen form is degenerate where
-#     two eigenvalues are equal, its angles wrap, and it needs a relabel. FA, MD, AD and RD are
-#     functions of the six, computed from the fit (`derived`, below; their errors in crlb and
-#     montecarlo come from the same hook, roadmap item 19).
-#   - no `tensor` compartment (2026-11-07): the compartments (iso, stick, zeppelin) are what
-#     biophysical models add together, and a sum of full tensors is hard to fit (two tensors
-#     swap, and parallel ones cannot be told apart); fibers are zeppelins with a direction.
-#   - the diagonal elements, each the diffusivity along an axis, from 0 to 4e-3 mm²/s: not
-#     negative (a diffusivity cannot be: D is positive semi-definite, gᵀDg ≥ 0 for every g, and
-#     the diagonal is gᵀDg along the axes), and at most 4e-3 (`_DMAX`, src/models/builtin.jl:
-#     above free water; the owner, 2026-11-09), so a voxel whose signal is lost in the noise (CSF)
-#     ends on a bound instead of running away. The off-diagonal ones unbounded: they may be
-#     negative, and the eigenvalues being positive is a condition on all six at once, which box
-#     bounds cannot state.
+# Assumptions:
+#   - Gaussian diffusion, one tensor: ln S linear in b, up to about b = 1000 s/mm² in brain;
+#     beyond, the decay bends (ADCKurtosis, DKI).
+#   - one fiber population: where fibers cross, as in about 90% of white-matter voxels (Jeurissen
+#     et al., Hum Brain Mapp 2013;34:2747), the tensor averages them and FA drops.
+#   - no perfusion term: images at b below about 200 s/mm² carry IVIM's and raise the diagonal.
+#   - the T2 weighting at the fixed TE goes in S0.
+#   - b·ggᵀ is each image's B-matrix: the images aligned and corrected for motion and eddy
+#     currents beforehand, the imaging gradients' cross terms neglected.
 #
-# Each voxel starts from the weighted log-linear fit, `:loglinear` (src/fit/loglinear.jl): ln S is
-# linear in ln S0 and the six elements, so EQUIP's Gauss–Newton step on ln y, with the derivatives
-# of this `signal!`, lands on it at once. No start is written here, and none needs tuning; S0 is
-# then set by least squares.
+# The six elements are fitted, not eigenvalues and angles: the eigen form is degenerate where two
+# eigenvalues are equal, its angles wrap, and it needs a relabel. FA, MD, AD, RD and the principal
+# direction are functions of the six, computed from the fit (`derived`, below), their errors in
+# crlb and montecarlo from the same hook. A model of fibers adds zeppelins with directions
+# (compartments.jl), not tensors: a sum of full tensors is hard to fit (two tensors swap, and
+# parallel ones cannot be told apart).
+#
+# The diagonal elements, each the diffusivity along an axis, are bounded from 0 to 4e-3 mm²/s:
+# not negative (D is positive semi-definite: gᵀDg ≥ 0 for every g, and the diagonal is gᵀDg
+# along the axes), and at most `_DMAX` (builtin.jl), above free water's 3.05e-3, which an
+# apparent diffusivity can exceed, so that a voxel whose signal is lost in the noise (CSF) ends
+# on a bound instead of running away. The off-diagonal ones are unbounded: they may be negative,
+# and the eigenvalues being positive is a condition on all six at once, which box bounds cannot
+# state.
+#
+# Each voxel starts from the weighted log-linear fit, `:loglinear` (src/fit/loglinear.jl; Basser,
+# Mattiello and LeBihan, J Magn Reson B 1994;103:247): ln S is linear in ln S0 and the six
+# elements, so the two passes on ln y, OLS then WLS, with the derivatives of this signal, land
+# on it. No start is written here, and none needs tuning; S0 is then set by least squares.
+#
+# Written with @mrimodel (macro.jl): the signal of one image, its direction g an SVector{3}; the
+# macro checks b and g together when the model is made (`checkencoding`, directions.jl). Then
+# `derived` and `fromderived`, the tensor's helpers that DKI shares, and the eigendecomposition
+# with its derivatives.
 # =================================================================================================
 
 """
@@ -46,19 +59,20 @@ gradient direction, the signal decaying with the diffusivity along that directio
   image, from a .bval and a .bvec by [`diffusionencoding`](@ref)
 - free by default: `S0` (the signal at b = 0) and the tensor's six elements `Dxx`, `Dyy`, `Dzz`,
   `Dxy`, `Dxz`, `Dyz` (mm²/s). The diagonal elements from 0 (a diffusivity along an axis is not
-  negative) to 4e-3 mm²/s (above free water's 3.0e-3), so data whose decay is lost in the noise
-  end on a bound (`onbound`); for b in s/mm², `Dxx = Free(upper = Inf)` (and Dyy, Dzz) removes
-  the cap. The off-diagonal ones unbounded: a tensor's eigenvalues being positive is a
-  condition on all six at once, so check it on the results.
+  negative) to 4e-3 mm²/s, above free water's 3.05e-3 (an apparent diffusivity can exceed it),
+  so data whose decay is lost in the noise end on a bound (`onbound`). The bound is for b in
+  s/mm²; with other units, or to remove it: `Dxx = Free(upper = Inf)` (and `Dyy`, `Dzz`). The
+  off-diagonal ones unbounded: a tensor's eigenvalues being positive is a condition on all six
+  at once, so check it on the results.
 
 The data must determine the six: at least six gradient directions, not all in one plane (or on
 one cone), and, for S0, images at a second b-value (b = 0, or a second shell): on one shell
 alone, S0 and the tensor's trace give the same signal change.
 
 Each voxel starts from the log-linear fit, ln S = ln S0 − b·gᵀDg, linear in ln S0 and the six
-elements, in two passes: OLS, then WLS weighted by OLS's predicted signal² (DIPY's WLS; Chung
-et al., NeuroImage 2006): `Free(start = :loglinear)`, which
-EQUIP computes from this signal. When the data cannot give the six, they start at 0.
+elements, in two passes: OLS, then WLS weighted by OLS's predicted signal² (DIPY's WLS; Chung,
+Lu and Henry, NeuroImage 2006;33:531): `Free(start = :loglinear)`, which EQUIP computes from
+this signal. When the data cannot give the six, they start at 0.
 
 A truth for simulation from derived quantities ([`nominal`](@ref), [`fromderived`](@ref)): an
 axially symmetric tensor, from `MD` and `FA` or `AD` and `RD`, and the direction of its axis,
@@ -69,62 +83,25 @@ acq = diffusionencoding("dwi.bval", "dwi.bvec")    # b, g
 res = fit(DTI(; acq...), dwi; mask)
 ```
 """
-@kwdef struct DTI{A<:AbstractVector,G<:DiffusionDirections} <: MRIModel
-    b::A                                # b-values (s/mm²)
-    g::G                                # gradient direction of each image (a unit SVector{3})
-    # The bound G<:DiffusionDirections says what g holds, SVector{3}s of numbers (Julia refuses anything
-    # else when the model is made), and the line below is its constructor (an *inner*
-    # constructor: Julia calls it however the model is made, `DTI(b = ..., g = ...)`, from files,
-    # or rebuilt in the fit's precision), which checks b and g together: a direction per b-value,
-    # unit vectors where b > 50 s/mm² (`checkencoding`, directions.jl). Every directional model
-    # is made so.
-    DTI(b::A, g::G) where {A,G} = new{A,G}(b, checkencoding(b, g))   # checked (directions.jl)
-end
-
-parameters(::Type{<:DTI}) = (
-    S0 = Free(start = :scale, lower = 0),
-    Dxx = Free(start = :loglinear, lower = 0, upper = _DMAX),
-    Dyy = Free(start = :loglinear, lower = 0, upper = _DMAX),
-    Dzz = Free(start = :loglinear, lower = 0, upper = _DMAX),
-    Dxy = Free(start = :loglinear), Dxz = Free(start = :loglinear), Dyz = Free(start = :loglinear),
-)
-
-# gᵀDg over the 9 elements of the symmetric D is a sum over its 6 distinct ones, each times its
-# monomial and the number of index orders that give it (1 for Dxx, 2 for Dxy: Dxy and Dyx), as
-# DKI's `_kurtosisweights` is for W: gᵀDg = inner(_tensorweights(g), _tensorvector(p)). Times b, the
-# weights are a B-matrix row (the log-linear tensor fit's, `_tensorvectors`; and, for b-tensor
-# encoding later, what a b-tensor replaces). Static vectors: no allocation; the same arithmetic, in
-# the same order, as the sum written out (2gx·gy·Dxy is (2gx·gy)·Dxy), summed by `inner`.
-# They take the direction itself, g = (x, y, z), a static vector or a tuple (as `_kurtosisweights`).
-@inline function _tensorweights(g)
-    x, y, z = g
-    return SVector(x^2, y^2, z^2, 2x * y, 2x * z, 2y * z)
-end
-# D's six elements, in the weights' order, from any named tuple that has them (a model's
-# parameters, S0 and V's among them): the one place that order is written, for where it must match
-# `_tensorweights`' (the signal, DTI's and DKI's). The bundle goes in whole and the six are picked
-# by name: the others are not read, and nothing is copied (a named tuple's fields are known when
-# compiling).
-@inline _tensorvector(p) = SVector(p.Dxx, p.Dyy, p.Dzz, p.Dxy, p.Dxz, p.Dyz)
-
-function signal!(out, m::DTI, p)
-    (; b, g) = m
-    (; S0) = p
-    D = _tensorvector(p)                                # D's six, in _tensorweights' order
-    @inbounds for j in eachindex(out, b, g)
-        gDg = inner(_tensorweights(g[j]), D)            # image j's gradient direction, gᵀDg
-        out[j] = S0 * exp(-b[j] * gDg)
-    end
-    return out
+@mrimodel function DTI(b, g; S0 = Free(start = :scale, lower = 0),
+                             Dxx = Free(start = :loglinear, lower = 0, upper = _DMAX),
+                             Dyy = Free(start = :loglinear, lower = 0, upper = _DMAX),
+                             Dzz = Free(start = :loglinear, lower = 0, upper = _DMAX),
+                             Dxy = Free(start = :loglinear),
+                             Dxz = Free(start = :loglinear),
+                             Dyz = Free(start = :loglinear))
+    gx, gy, gz = g                                      # this image's gradient direction
+    gDg = gx^2 * Dxx + gy^2 * Dyy + gz^2 * Dzz + 2gx * gy * Dxy + 2gx * gz * Dxz + 2gy * gz * Dyz
+    return S0 * exp(-b * gDg)
 end
 
 # The quantities read off a tensor (`derived`: the maps beside the six elements): the mean
 # diffusivity MD = tr(D)/3; the fractional anisotropy FA = √(3/2)·‖D − MD·I‖/‖D‖ (Basser &
-# Pierpaoli, J Magn Reson B 1996; Frobenius norms, so no eigenvalues: equal to the eigenvalue
-# form to rounding); the axial diffusivity AD = λ1 and the radial RD = (λ2 + λ3)/2; and the
-# principal eigenvector, e1, as its three components V1x, V1y, V1z (FSL's V1), the fibers'
-# direction. Eigenvalues and eigenvectors from StaticArrays' closed form for a symmetric 3×3
-# matrix (no allocation), their derivatives by perturbation theory (`_symeigen`, below). An
+# Pierpaoli, J Magn Reson B 1996;111:209; Frobenius norms, so no eigenvalues: equal to the
+# eigenvalue form to rounding); the axial diffusivity AD = λ1 and the radial RD = (λ2 + λ3)/2;
+# and the principal eigenvector, e1, as its three components V1x, V1y, V1z (FSL's V1), the
+# fibers' direction. Eigenvalues and eigenvectors from StaticArrays' closed form for a symmetric
+# 3×3 matrix (no allocation), their derivatives by perturbation theory (`_symeigen`, below). An
 # eigenvector's sign is arbitrary (e1 and −e1 are one direction): it is put in the upper
 # hemisphere, z ≥ 0 (then y ≥ 0, then x ≥ 0 on the boundary), as `directionset`'s, so that
 # neighbouring voxels agree. Where λ1 = λ2 (an oblate or isotropic tensor) e1 is not defined:
@@ -144,6 +121,22 @@ derived(::DTI, p) = first(_tensorindices(_tensor(p)))
                      Dxz Dyz Dzz]
 end
 
+# gᵀDg as a dot product, for DKI's signal and the directional models' log-linear start: the
+# weights of D's six distinct elements, each its monomial times the number of index orders that
+# give it (1 for Dxx, 2 for Dxy: Dxy and Dyx), as DKI's `_kurtosisweights` are for W, so that
+# gᵀDg = inner(_tensorweights(g), _tensorvector(p)). Times −b, they are a row of the B-matrix
+# (the log-linear tensor fit's, `_tensorvectors`, multicompartment.jl). They take the direction
+# itself, g = (x, y, z), a static vector or a tuple (as `_kurtosisweights`).
+@inline function _tensorweights(g)
+    x, y, z = g
+    return SVector(x^2, y^2, z^2, 2x * y, 2x * z, 2y * z)
+end
+# D's six elements, in the weights' order, from any named tuple that has them (a model's
+# parameters, S0 and V's among them): the one place that order is written, for DKI's signal. The
+# bundle goes in whole and the six are picked by name: the others are not read, and nothing is
+# copied (a named tuple's fields are known when compiling).
+@inline _tensorvector(p) = SVector(p.Dxx, p.Dyy, p.Dzz, p.Dxy, p.Dxz, p.Dyz)
+
 # The tensor's quantities (above), and its eigenvalues (ascending) and eigenvectors (columns, in
 # the same order), which DKI's kurtosis indices need too.
 @inline function _tensorindices(D)
@@ -152,8 +145,10 @@ end
     MD = tr(D) / 3
     FA = sqrt(oftype(MD, 3) / 2) * norm(D - MD * I) / norm(D)
     top = _equaleigen(λ, 2, 3)                                   # λ1 = λ2: no derivatives
-    q = (MD = MD, FA = FA, AD = _nopartials(λ[3], top), RD = _nopartials((λ[1] + λ[2]) / 2, top),
-         V1x = _nopartials(e1[1], top), V1y = _nopartials(e1[2], top), V1z = _nopartials(e1[3], top))
+    AD = _nopartials(λ[3], top)
+    RD = _nopartials((λ[1] + λ[2]) / 2, top)
+    V1x, V1y, V1z = _nopartials(e1[1], top), _nopartials(e1[2], top), _nopartials(e1[3], top)
+    q = (; MD, FA, AD, RD, V1x, V1y, V1z)
     return q, λ, U
 end
 
@@ -175,6 +170,9 @@ function _axialtensor(M, q::NamedTuple)
     model = nameof(M)
     takes = "MD and FA, or AD and RD, with the direction of the tensor's axis " *
             "(`direction = (x, y, z)`, e.g. `fiberdirection(θ, φ)`)"
+
+    # The quantities given: numbers, one pair of the two (mf: MD and FA; ar: AD and RD), and the
+    # direction of the axis
     for n in keys(q)
         n === :direction || q[n] isa Real || throw(ArgumentError("nominal($model; ...): `$n` " *
             "must be a number (derived quantities make one voxel's truth), got $(repr(q[n]))"))
@@ -188,23 +186,27 @@ function _axialtensor(M, q::NamedTuple)
     haskey(q, :direction) || throw(ArgumentError("nominal($model; ...): give the direction " *
         "of the tensor's axis: `direction = (x, y, z)` (any length), e.g. `fiberdirection(θ, φ)`"))
     d = q.direction
-    (length(d) == 3 && all(x -> x isa Real && isfinite(x), d) && any(!iszero, d)) ||
-        throw(ArgumentError("nominal($model; ...): `direction` must be three finite numbers, " *
-                            "not all 0 (got $(repr(d)))"))
+    isdirection = length(d) == 3 && all(x -> x isa Real && isfinite(x), d) && any(!iszero, d)
+    isdirection || throw(ArgumentError("nominal($model; ...): `direction` must be three finite " *
+                                       "numbers, not all 0 (got $(repr(d)))"))
     n = normalize(SVector{3,Float64}(d...))
+
+    # The eigenvalues: AD along n, RD across it, and their mean MD
     if mf
         MD, FA = float(q.MD), float(q.FA)
-        (MD > 0 && 0 <= FA < 1) || throw(ArgumentError("nominal($model; ...): MD > 0 and " *
-            "0 ≤ FA < 1 (an axially symmetric tensor with FA = 1 has RD = 0: give AD and RD)"))
+        inrange = MD > 0 && 0 <= FA < 1
+        inrange || throw(ArgumentError("nominal($model; ...): MD > 0 and 0 ≤ FA < 1 (an " *
+            "axially symmetric tensor with FA = 1 has RD = 0: give AD and RD)"))
         δ = MD * FA / sqrt(3 - 2FA^2)
         AD, RD = MD + 2δ, MD - δ
     else
         AD, RD = float(q.AD), float(q.RD)
-        (AD > 0 && 0 <= RD <= AD) || throw(ArgumentError("nominal($model; ...): AD > 0 and " *
-            "0 ≤ RD ≤ AD (AD is the largest eigenvalue; an oblate tensor, RD > AD: give its " *
-            "six elements)"))
+        inrange = AD > 0 && 0 <= RD <= AD
+        inrange || throw(ArgumentError("nominal($model; ...): AD > 0 and 0 ≤ RD ≤ AD (AD is " *
+            "the largest eigenvalue; an oblate tensor, RD > AD: give its six elements)"))
         MD = (AD + 2RD) / 3
     end
+
     D = RD * I + (AD - RD) * n * n'
     elements = (Dxx = D[1, 1], Dyy = D[2, 2], Dzz = D[3, 3], Dxy = D[1, 2], Dxz = D[1, 3],
                 Dyz = D[2, 3])
@@ -212,8 +214,16 @@ function _axialtensor(M, q::NamedTuple)
 end
 
 # v or −v, whichever has z > 0 (on the equator y > 0, then x > 0): one sign for one direction.
+# The first nonzero of z, y, x decides.
 @inline function _upperhemisphere(v)
-    flip = v[3] < 0 || (v[3] == 0 && (v[2] < 0 || (v[2] == 0 && v[1] < 0)))
+    x, y, z = v
+    if z != 0
+        flip = z < 0
+    elseif y != 0
+        flip = y < 0
+    else
+        flip = x < 0
+    end
     return flip ? -v : v
 end
 
@@ -247,17 +257,21 @@ const _EIGTOL = 1e-6
 end
 
 @inline function _symeigen(D::SMatrix{3,3,Dual{Tg,V,N}}) where {Tg,V,N}
-    λ, U = _symeigen(map(value, D))
+    λ, U = _symeigen(map(value, D))                     # the values' decomposition
+
     # Uᵀ dD U for each partial k: its diagonal the eigenvalues' derivatives, its off-diagonal
     # elements the eigenvectors' turns, divided by the gaps
     M = ntuple(k -> U' * map(x -> partials(x, k), D) * U, Val(N))
+
     # G[j, i] = 1/(λᵢ − λⱼ), 0 on the diagonal and for an equal pair (element n of a 3×3 matrix,
     # column by column: row (n − 1) % 3 + 1, column (n − 1) ÷ 3 + 1)
     gap(i, j) = _equaleigen(λ, i, j) ? zero(λ[i]) : inv(λ[i] - λ[j])
     G = SMatrix{3,3}(ntuple(n -> gap((n - 1) ÷ 3 + 1, (n - 1) % 3 + 1), Val(9)))
+
+    # The values with their derivatives: dλᵢ = Mᵢᵢ, and duᵢ = Σⱼ uⱼ·Mⱼᵢ/(λᵢ − λⱼ), column i of
+    # U·(M .* G)
     dual(x, ∂) = Dual{Tg}(x, ForwardDiff.Partials(∂))
     λd = SVector{3}(ntuple(i -> dual(λ[i], ntuple(k -> M[k][i, i], Val(N))), Val(3)))
-    # duᵢ = Σⱼ uⱼ·Mⱼᵢ/(λᵢ − λⱼ): column i of U·(M .* G)
     dU = ntuple(k -> U * (M[k] .* G), Val(N))
     Ud = SMatrix{3,3}(ntuple(n -> dual(U[n], ntuple(k -> dU[k][n], Val(N))), Val(9)))
     return λd, Ud

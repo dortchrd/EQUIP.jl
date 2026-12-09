@@ -11,6 +11,21 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-09
 
+**DTI with `@mrimodel`, gᵀDg written out.** DTI is one equation per image, so it is written with the
+macro, which binds `g` to SVector{3}s and writes the `checkencoding` constructor the hand-written
+struct had. Its body writes gᵀDg as the header and Basser 1994 do, gx²·Dxx + … + 2gy·gz·Dyz, not as
+weights against the six elements (roadmap item 30's form, chosen to match DKI's kurtosis terms); the
+owner, asked, judged that match not needed (2026-12-09). DKI keeps its weights (its kurtosis term
+has 15), and `_tensorweights` and `_tensorvector` stay in dti.jl for DKI and the log-linear start's
+B-matrix. Measured against the hand-written DTI in one process: signals, fits (Float64 and Float32,
+iterations too), `derived`, crlb and Rician fits identical, bit for bit; the speed the same within
+run-to-run noise (two runs, −3% to +3%); `newmodel` writes it out, and the written model fits the
+same. CONTRIBUTING.md section 6 now says where each form of gᵀDg applies (`g' * D * g` for a matrix,
+as NODDI's; the six terms for DTI's parameters, 2.8 times faster). The same pass made the header's
+assumptions explicit, completed the citations (checked on PubMed) and named `_axialtensor`'s and
+`_upperhemisphere`'s mixed conditions, with their results (values, error messages, derivatives,
+DKI's, NODDI's and StickZeppelin's fits) identical to a record made before.
+
 **One way to fill: an inner constructor with `_fillacq`, hand-written models too.** QMTSIR,
 QMTSIREqualR1 and QMTCW let one number stand for every observation by a one-line method on one field
 (`QMTCW(offset, B1cw::Real, lineshape)`), the convention before `@mrimodel` filled (2026-12-08) with

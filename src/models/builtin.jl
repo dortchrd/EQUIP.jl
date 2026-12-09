@@ -20,8 +20,8 @@
 # A model is written one of two ways:
 #
 # - With @mrimodel (macro.jl), when its signal is one equation per observation: the relaxometry
-#   models, and the diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, SMT). The
-#   definition gives the acquisition, the options, each parameter with its default role, and the
+#   models, the diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, SMT), and DTI.
+#   The definition gives the acquisition, the options, each parameter with its default role, and the
 #   signal of one observation; the macro writes the struct, the keyword constructor, `parameters`
 #   and `signal!`'s loop; one number given for an acquisition field
 #   (`T1MFA(FA = [...], TR = 0.015)`) is repeated once per observation when the model is made.
