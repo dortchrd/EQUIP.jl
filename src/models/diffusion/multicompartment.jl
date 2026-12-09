@@ -50,8 +50,8 @@ from the directions' average),
 - acquisition: `b` (s/mm²) and the gradient direction `g` (a unit vector) of every image, from a
   .bval and a .bvec by [`diffusionencoding`](@ref)
 - free by default: `S0`; `vax`, the intra-axonal fraction (0 to 1); `Dax`, the axial
-  diffusivity (mm²/s, 0 to 4e-3); `theta` and `phi`, the fiber's polar angle and azimuth
-  (radians, unbounded: reported in the upper hemisphere, z ≥ 0)
+  diffusivity (mm²/s, 0 to 3.05e-3, free water's); `theta` and `phi`, the fiber's polar angle and
+  azimuth (radians, unbounded: reported in the upper hemisphere, z ≥ 0)
 - derived: `Dperp`, the extra-axonal radial diffusivity (1 − vax)·Dax ([`derived`](@ref))
 
 The direction starts from the voxel's diffusion tensor (its log-linear fit, the principal
@@ -73,7 +73,7 @@ end
 parameters(::Type{<:StickZeppelin}) = (
     S0 = Free(start = :scale, lower = 0),
     vax = Free(start = 0.5, lower = 0, upper = 1),
-    Dax = Free(start = 2.0e-3, lower = 0, upper = _DMAX),
+    Dax = Free(start = 2.0e-3, lower = 0, upper = _DFREE),
     theta = Free(start = :data),        # the fiber's direction: from the voxel's tensor,
     phi = Free(start = :data),          #   unbounded (see the header)
 )
@@ -112,8 +112,8 @@ Reson Med 2009).
   ball to be told from the tissue
 - free by default: `S0`; `vax`, the intra-axonal fraction of the tissue (0 to 1; NODDI's `vic`);
   `viso`, the ball's fraction of the voxel (0 to 1); `Dax`, the axial diffusivity (mm²/s, 0 to
-  4e-3); `theta` and `phi`, the fiber's direction (radians, unbounded: reported in the upper
-  hemisphere, z ≥ 0)
+  3.05e-3, free water's); `theta` and `phi`, the fiber's direction (radians, unbounded: reported in
+  the upper hemisphere, z ≥ 0)
 - fixed by default: `Diso` = 3.0e-3 mm²/s, free water at body temperature (NODDI's; Zhang 2012)
 - derived: `Dperp`, the extra-axonal radial diffusivity (1 − vax)·Dax
 
@@ -133,7 +133,7 @@ parameters(::Type{<:StickZeppelinBall}) = (
     S0 = Free(start = :scale, lower = 0),
     vax = Free(start = 0.5, lower = 0, upper = 1),
     viso = Free(start = 0.1, lower = 0, upper = 1),
-    Dax = Free(start = 2.0e-3, lower = 0, upper = _DMAX),
+    Dax = Free(start = 2.0e-3, lower = 0, upper = _DFREE),
     theta = Free(start = :data),
     phi = Free(start = :data),
     Diso = Fixed(3.0e-3; lower = 0, upper = _DMAX),

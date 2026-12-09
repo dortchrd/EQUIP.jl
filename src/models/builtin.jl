@@ -60,16 +60,23 @@ const _R2MIN = 1 / _T2MAX
 const _T1MAX = 5.0
 const _R1MIN = 1 / _T1MAX
 
-# The upper bound for the diffusivities in the diffusion models (ADCDecay's and ADCKurtosis's
-# ADC, IVIM's D, DTI's and DKI's diagonal elements, the compartments' diffusivities, except the
-# SMT models' D_ax: Kaden's physical bound, free water's 3.0e-3, smt.jl): 4e-3 mm²/s, above free
-# water's 3.0e-3 at 37 °C (Pasternak et al., Magn Reson Med 2009;62:717), so no tissue or CSF
-# reaches it. Where the signal falls to the noise (CSF at high b), any larger
-# diffusivity fits the data as well, and a fit to the Rician mean can run away without it;
-# least-squares fits in tissue are unchanged by it (measured: docs/design.md, the tier 2 plan,
-# step 0). Such voxels end on the bound, where `onbound` flags them. In mm²/s, for b in s/mm² (a
-# .bval file's unit); with b in other units, or to remove it:
-# `fit(m, data; ADC = Free(upper = Inf))`, `Dxx = Free(upper = Inf)`, ....
+# Two upper bounds for diffusivities, in mm²/s for b in s/mm² (a .bval file's unit); with b in
+# other units, or to remove one: `fit(m, data; ADC = Free(upper = Inf))`, `Dxx = Free(upper = Inf)`.
+#
+# `_DFREE`, for the intrinsic diffusivity of a compartment in tissue (the SMT models' and the
+# stick–zeppelin models' D_ax, NODDI's D∥ when estimated): 3.05e-3, free water's diffusivity at
+# 37 °C (Mills, J Phys Chem 1973;77:685), a physical limit, as Kaden et al., NeuroImage
+# 2016;139:346, bound their D_ax: diffusion along an axon is not faster than in free water.
+#
+# `_DMAX`, for the apparent diffusivities (ADCDecay's and ADCKurtosis's ADC, IVIM's D, DTI's and
+# DKI's diagonal elements, BallStick's d, free water's Diso when estimated): 4e-3, above free
+# water's, since what speeds the decay (perfusion, CSF pulsation, motion, b-values slightly off,
+# noise) can take an apparent diffusivity past it; a guard against runaway fits, which no tissue
+# or CSF reaches. Where the signal falls to the noise (CSF at high b), any larger diffusivity fits
+# the data as well, and a fit to the Rician mean can run away without it; least-squares fits in
+# tissue are unchanged by it (measured: docs/design.md, the tier 2 plan, step 0). Such voxels end
+# on the bound, where `onbound` flags them.
+const _DFREE = 3.05e-3
 const _DMAX = 4e-3
 
 # Time-constant and rate versions (T1IR and R1IR, T2Decay and R2Decay, ...): each written with

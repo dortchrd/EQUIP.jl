@@ -196,9 +196,11 @@ owner: "i want to do smt next"): its three models with `@mrimodel` (decisions.md
 header's assumptions from Kaden 2016 and Devan 2020, both read in full on PMC (`efetch.fcgi?db=pmc`
 through the same host; Devan's Tables 1 and 2 match the presets and protocols), the citations'
 volumes and pages (Zhang 2012, Veraart 2018, McKinnon & Jensen 2019, Bagnato 2019), the D_ax bound
-cited to Kaden and named in `_DMAX`'s comment. Next: dispersion.jl's Watson series, noddi, dki, dti,
-multicompartment.jl (its stick–zeppelin's D_ax is bounded by `_DMAX`, SMT's by Kaden's 3.0e-3:
-decide there); then the numerics (numerics/tables.jl, models/rician.jl).
+cited to Kaden; SMTFreeWater's free-water fraction renamed `viso`, as NODDI's; two diffusivity
+bounds, `_DFREE` (3.05e-3, free water's) for the intrinsic ones and `_DMAX` (4e-3) for the apparent
+ones (decisions.md, 2026-12-09). Next: dispersion.jl's Watson series, noddi, dki, dti,
+multicompartment.jl (BallStick's `f` beside SMT's `vax` and NODDI's `vic`: a name to look at
+there); then the numerics (numerics/tables.jl, models/rician.jl).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

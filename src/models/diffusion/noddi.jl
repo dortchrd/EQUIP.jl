@@ -73,7 +73,8 @@ tortuosity limit) spread over orientations about μ(θ, φ) by a Watson distribu
   (isotropic); `theta` and `phi`, the mean orientation μ (radians, unbounded: reported in the
   upper hemisphere, z ≥ 0)
 - fixed by default: `Dpar` = 1.7e-3 mm²/s, the intrinsic diffusivity along a neurite (also the
-  zeppelin's parallel one); `Diso` = 3.0e-3 mm²/s, the ball's (Zhang 2012's in vivo values)
+  zeppelin's parallel one); `Diso` = 3.0e-3 mm²/s, the ball's (Zhang 2012's in vivo values);
+  estimated, `Dpar` up to 3.05e-3 (free water's, as an intrinsic diffusivity), `Diso` up to 4e-3
 - derived: `kappa`, the Watson concentration κ = 1/tan(π·ODI/2)
 
 The orientation starts from the voxel's diffusion tensor, as [`StickZeppelin`](@ref)'s. The
@@ -99,7 +100,7 @@ parameters(::Type{<:NODDI}) = (
     ODI = Free(start = 0.3, lower = _ODI_MIN, upper = 1),
     theta = Free(start = :data),
     phi = Free(start = :data),
-    Dpar = Fixed(1.7e-3; lower = 0, upper = _DMAX),
+    Dpar = Fixed(1.7e-3; lower = 0, upper = _DFREE),
     Diso = Fixed(3.0e-3; lower = 0, upper = _DMAX),
 )
 
@@ -225,7 +226,7 @@ parameters(::Type{<:_BinghamNODDIs}) = (
     theta = Free(start = :data),
     phi = Free(start = :data),
     psi = Free(start = :data),
-    Dpar = Fixed(1.7e-3; lower = 0, upper = _DMAX),
+    Dpar = Fixed(1.7e-3; lower = 0, upper = _DFREE),
     Diso = Fixed(3.0e-3; lower = 0, upper = _DMAX),
 )
 

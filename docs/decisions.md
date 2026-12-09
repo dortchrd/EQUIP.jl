@@ -11,6 +11,21 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-09
 
+**Two diffusivity bounds: `_DFREE` for intrinsic diffusivities, `_DMAX` for apparent ones.** Asked
+whether Kaden's bound should be the global maximum (the owner, 2026-12-09: "Change bound to be
+consistent with Kaden ...maybe make that the global max?", then "Yes to all" to the split). A
+compartment's intrinsic diffusivity in tissue (the SMT models' and the stick–zeppelin models' D_ax,
+NODDI's D∥ when estimated) cannot exceed free water's, so it is bounded by `_DFREE` = 3.05e-3 mm²/s
+(Mills 1973, at 37 °C, as Kaden 2016 bound their D_ax). An apparent diffusivity (ADC, IVIM's D,
+DTI's and DKI's diagonal elements, BallStick's d, an estimated Diso) can exceed it (perfusion, CSF
+pulsation, motion, b-values slightly off, noise), so it keeps `_DMAX` = 4e-3, the guard against
+runaway fits (2026-11-09: tissue fits unchanged by it, Rician DTI fits in CSF converging with it); a
+3.05e-3 cap there would put much of CSF on the bound. Fits change only where they touch the bound:
+in tissue, 7 of 2000 SMT fits (all on it) and no stick–zeppelin or NODDI fit (NODDI's D∥ is fixed by
+default); with D_ax near the bound, the fits on it and those whose steps crossed it, at the same
+residual but for 2 of 380 in SMTFreeWater, a poorly determined fit. Both bounds are explained in
+builtin.jl.
+
 **The SMT models with `@mrimodel`; their D_ax bound is Kaden's.** SMT, SMTFreeWater and SMTT2 are
 diffusion models without directions, one equation per shell, so they are written with the macro, as
 the rule says (CONTRIBUTING.md, section 1), the compartments' signals named alike in each body (the
@@ -19,14 +34,13 @@ same, bit for bit, at the same speed. SMTT2 now reads `exp(-TE / T2ax)`, as its 
 it worked out 1/T2ax once per voxel: its signals agree within 5e-16 and its fits at the solver's
 tolerance (of 2000 voxels at SNR 50, in Float64 37 differ by more than 1e-8, those far along a flat
 valley, with residuals within 2e-6; in Float32 half differ by more than 1e-4, with residuals within
-2e-3 either way), 2–4% slower. The D_ax bound stays 3.0e-3 mm²/s: Kaden et al. 2016 bound it by free
-water's diffusivity at 37 °C (3.05e-3), a physical limit, since diffusion along an axon is not
-faster than in free water. `_DMAX` (4e-3), the other diffusion models' bound, is a guard against
-runaway fits, set above any real value; its comment in builtin.jl names the exception.
-SMTFreeWater's free-water fraction is `viso`, no longer `fiso`, as NODDI's and the stick–zeppelin's
-(the owner: "Maybe viso?"); `vax` stays the axons' fraction of the tissue, fitted directly, the
-nesting keeping the three fractions' sum at 1 within box bounds, and the voxel's share,
-(1 − viso)·vax, is in the docstring.
+2e-3 either way), 2–4% slower. SMTT2 keeps the T2 form (asked R2 or T2: the rate is faster by those
+few percent and was bit for bit with the old code; the T2 form reads as the equation and as the
+relaxometry models). The D_ax bound is Kaden's, `_DFREE` (the entry above). SMTFreeWater's
+free-water fraction is `viso`, no longer `fiso`, as NODDI's and the stick–zeppelin's (the owner:
+"Maybe viso?"); `vax` stays the axons' fraction of the tissue, fitted directly, the nesting keeping
+the three fractions' sum at 1 within box bounds, and the voxel's share, (1 − viso)·vax, is in the
+docstring.
 
 **The MT folder keeps its name, `magnetizationtransfer/`.** Asked whether it is too long (the owner,
 2026-12-09: "ok - it stays"): it matches its siblings, `relaxometry/` and `diffusion/`, each the

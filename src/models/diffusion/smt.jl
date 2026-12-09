@@ -18,9 +18,8 @@
 # S0, v_ax (the apparent axonal volume fraction) and D_ax. The compartments are EQUIP's
 # (compartments.jl): `stick(b, D_ax, powder)` is S̄_ax/S0, `zeppelin(b, D_ax, D⊥,ex, powder)` is
 # S̄_ex/S0 (its anisotropy D_ax − D⊥,ex = v_ax·D_ax, never negative for v_ax and D_ax in their
-# bounds). D_ax is at most free water's diffusivity at 37 °C, 3.0e-3 mm²/s, as Kaden 2016
-# constrains it (with 3.05e-3): diffusion along an axon is not faster than in free water. (The
-# other diffusion models' bound, `_DMAX` in builtin.jl, is a looser guard against runaway fits.)
+# bounds). D_ax is at most free water's diffusivity at 37 °C, 3.05e-3 mm²/s (`_DFREE`,
+# builtin.jl), as Kaden 2016 bounds it: diffusion along an axon is not faster than in free water.
 #
 # Assumptions (Kaden 2016; the biases from Devan 2020's simulations):
 # - sticks: no diffusion across the axons, since clinical gradients cannot detect their
@@ -66,7 +65,7 @@ spherical mean.
 - acquisition: `b` (s/mm²), one per shell: the data are the shells' spherical means
   ([`sphericalmean`](@ref)); a shell at b = 0 gives S0 directly
 - free by default: `S0`, `vax` (the apparent axonal volume fraction, 0 to 1), `Dax` (mm²/s,
-  0 to 3e-3: no faster than free water at body temperature, as Kaden et al. constrain it)
+  0 to 3.05e-3: no faster than free water at body temperature, as Kaden et al. bound it)
 
 Protocols: [`SMT_PROTOCOLS`](@ref) (Devan 2020, Table 2); tissue values: `SMT_NWM`, `SMT_NAWM`,
 `SMT_T2lesion`, `SMT_cBH` in [`TISSUES`](@ref) (Table 1).
@@ -79,7 +78,7 @@ crlb(SMT(b = b), nominal(SMT(b = b), :SMT_cBH); snr = 20, averages = directions)
 """
 @mrimodel function SMT(b; S0 = Free(start = :scale, lower = 0),
                           vax = Free(start = 0.5, lower = 0, upper = 1),
-                          Dax = Free(start = 2.0e-3, lower = 0, upper = 3.0e-3))   # mm²/s
+                          Dax = Free(start = 2.0e-3, lower = 0, upper = _DFREE))   # mm²/s
     Dperp = (1 - vax) * Dax                       # extra-axonal radial diffusivity (tortuosity)
     Sax = stick(b, Dax, powder)                   # intra-axonal (sticks)
     Sex = zeppelin(b, Dax, Dperp, powder)         # extra-axonal (a zeppelin)
@@ -190,7 +189,7 @@ protocol with `crlb` before relying on viso.
 """
 @mrimodel function SMTFreeWater(b; S0 = Free(start = :scale, lower = 0),
                                    vax = Free(start = 0.5, lower = 0, upper = 1),
-                                   Dax = Free(start = 2.0e-3, lower = 0, upper = 3.0e-3),  # mm²/s
+                                   Dax = Free(start = 2.0e-3, lower = 0, upper = _DFREE),  # mm²/s
                                    viso = Free(start = 0.1, lower = 0, upper = 1),
                                    Diso = Fixed(3.0e-3; lower = 0, upper = _DMAX))   # as ADC's
     Dperp = (1 - vax) * Dax                       # tortuosity
@@ -230,7 +229,7 @@ SNR 50 per shell mean, crlb predicts an SD of 47% in T2ax and 0.48 in vax (SNR 5
 """
 @mrimodel function SMTT2(b, TE; S0 = Free(start = :scale, lower = 0),
                                 vax = Free(start = 0.5, lower = 0, upper = 1),
-                                Dax = Free(start = 2.0e-3, lower = 0, upper = 3.0e-3),   # mm²/s
+                                Dax = Free(start = 2.0e-3, lower = 0, upper = _DFREE),   # mm²/s
                                 T2ax = Free(start = 0.08, lower = _TMIN, upper = 1),      # s
                                 T2ex = Free(start = 0.05, lower = _TMIN, upper = 1))      # s
     Dperp = (1 - vax) * Dax                       # tortuosity
