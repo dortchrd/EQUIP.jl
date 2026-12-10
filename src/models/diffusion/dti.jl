@@ -109,12 +109,14 @@ parameters(::Type{<:DTI}) = (
     x, y, z = g
     return SVector(x^2, y^2, z^2, 2x * y, 2x * z, 2y * z)
 end
+
 # D's six elements, in the weights' order, from any named tuple that has them (a model's
 # parameters, S0 and V's among them): the one place that order is written, for DTI's and DKI's
 # signals. The bundle goes in whole and the six are picked by name: the others are not read, and
 # nothing is copied (a named tuple's fields are known when compiling).
 @inline _tensorvector(p) = SVector(p.Dxx, p.Dyy, p.Dzz, p.Dxy, p.Dxz, p.Dyz)
 
+# S = S0·exp(−b·gᵀDg), image by image
 function signal!(out, m::DTI, p)
     (; b, g) = m
     (; S0) = p
@@ -156,13 +158,16 @@ end
 # the same order), which DKI's kurtosis indices need too.
 @inline function _tensorindices(D)
     λ, U = _symeigen(D)                                          # values ascending
-    e1 = _upperhemisphere(U[:, 3])
     MD = tr(D) / 3
     FA = sqrt(oftype(MD, 3) / 2) * norm(D - MD * I) / norm(D)
-    top = _equaleigen(λ, 2, 3)                                   # λ1 = λ2: no derivatives
+
+    # AD = λ1 (λ[3], ascending), RD and the principal eigenvector e1: no derivatives where λ1 = λ2
+    top = _equaleigen(λ, 2, 3)
     AD = _nopartials(λ[3], top)
     RD = _nopartials((λ[1] + λ[2]) / 2, top)
+    e1 = _upperhemisphere(U[:, 3])
     V1x, V1y, V1z = _nopartials(e1[1], top), _nopartials(e1[2], top), _nopartials(e1[3], top)
+
     q = (; MD, FA, AD, RD, V1x, V1y, V1z)
     return q, λ, U
 end
@@ -186,18 +191,21 @@ function _axialtensor(M, q::NamedTuple)
     takes = "MD and FA, or AD and RD, with the direction of the tensor's axis " *
             "(`direction = (x, y, z)`, e.g. `fiberdirection(θ, φ)`)"
 
-    # The quantities given: numbers, one pair of the two (mf: MD and FA; ar: AD and RD), and the
-    # direction of the axis
+    # The quantities given are numbers (the direction aside)
     for n in keys(q)
         n === :direction || q[n] isa Real || throw(ArgumentError("nominal($model; ...): `$n` " *
             "must be a number (derived quantities make one voxel's truth), got $(repr(q[n]))"))
     end
+
+    # One pair of the two: mf, MD and FA; ar, AD and RD
     mf, ar = haskey(q, :MD) || haskey(q, :FA), haskey(q, :AD) || haskey(q, :RD)
     mf && ar && throw(ArgumentError("nominal($model; ...): give MD and FA, or AD and RD, not both"))
     mf || ar || throw(ArgumentError("nominal($model; ...): the tensor: give $takes"))
     pair = mf ? (:MD, :FA) : (:AD, :RD)
     all(n -> haskey(q, n), pair) || throw(ArgumentError("nominal($model; ...): give " *
         "$(pair[1]) and $(pair[2]) together (one alone does not fix the tensor)"))
+
+    # The direction of the axis, as the unit vector n
     haskey(q, :direction) || throw(ArgumentError("nominal($model; ...): give the direction " *
         "of the tensor's axis: `direction = (x, y, z)` (any length), e.g. `fiberdirection(θ, φ)`"))
     d = q.direction
@@ -222,6 +230,7 @@ function _axialtensor(M, q::NamedTuple)
         MD = (AD + 2RD) / 3
     end
 
+    # The tensor, D = RD·I + (AD − RD)·nnᵀ, and its six elements
     D = RD * I + (AD - RD) * n * n'
     elements = (Dxx = D[1, 1], Dyy = D[2, 2], Dzz = D[3, 3], Dxy = D[1, 2], Dxz = D[1, 3],
                 Dyz = D[2, 3])
@@ -264,8 +273,10 @@ end
 # work through the recursion: the values' decomposition is itself one of duals.
 # -------------------------------------------------------------------------------------------------
 
-const _EIGTOL = 1e-6
+const _EIGTOL = 1e-6                    # relative: two eigenvalues this close are a pair
 
+# The eigenvalues (ascending) and eigenvectors (the columns, in the same order) of a symmetric
+# 3×3 matrix: for numbers, StaticArrays' closed form; for dual numbers, with their derivatives
 @inline function _symeigen(D::SMatrix{3,3,<:Real})
     E = eigen(Symmetric(D))
     return E.values, E.vectors
@@ -286,10 +297,12 @@ end
     G = @SMatrix [gap(i, j) for j in 1:3, i in 1:3]
 
     # The derivatives for each parameter, dλᵢ = Mᵢᵢ and duᵢ = Σⱼ uⱼ·Mⱼᵢ/(λᵢ − λⱼ) (column i of
-    # U·(M .* G)); then each element with its N derivatives, as dual numbers again
+    # U·(M .* G))
     turn(Mk) = U * (Mk .* G)
     dλ = diag.(M)
     dU = turn.(M)
+
+    # Each element with its N derivatives, as dual numbers again
     λd = Dual{Tg}.(λ, dλ...)
     Ud = Dual{Tg}.(U, dU...)
     return λd, Ud
