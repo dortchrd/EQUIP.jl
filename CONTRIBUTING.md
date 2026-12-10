@@ -213,7 +213,9 @@ end
   adds to. Not `if slope === nothing; mask === nothing && throw(...)`, where the rule (neither
   given) is split across two lines, but `if slope === nothing && mask === nothing; throw(...)`
   on its own, before the work.
-- Named inner functions rather than long anonymous ones.
+- Named inner functions rather than long anonymous ones: not a `map(...) do` block of several
+  lines, but a local function, then broadcast (`quartic.(g)`). `map` stays for a one-expression
+  function and over a NamedTuple (broadcasting over one is an error; `map` keeps the names).
 - **What users see.** A name is exported (`export`, usable after `using EQUIP` without a prefix)
   only if users call it in ordinary work: the models, `fit`, `simulate`, `crlb`, `design`, the
   readers and writers. A name users may need now and then (a tool for writing a model, a

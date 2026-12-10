@@ -258,12 +258,12 @@ end
 function _axialkurtosis(Wpar, Wperp, Wpp, n)
     g = directionset(30; iterations = 0)
     A = [_kurtosisweights(x)[j] for x in g, j in 1:15]
-    w = map(g) do x
+    function quartic(x)                               # the form in direction x
         ξ = inner(x, n)
         ρ2 = 1 - ξ^2                                  # the directions are unit vectors
-        Wpar * ξ^4 + 6Wpp * ξ^2 * ρ2 + Wperp * ρ2^2
+        return Wpar * ξ^4 + 6Wpp * ξ^2 * ρ2 + Wperp * ρ2^2
     end
-    return SVector{15}(A \ w)
+    return SVector{15}(A \ quartic.(g))
 end
 
 # Tabesh et al.'s functions of the eigenvalues, written as DIPY writes them (`_F1m`, `_F2m`,

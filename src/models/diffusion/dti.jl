@@ -272,13 +272,14 @@ const _EIGTOL = 1e-6
 end
 
 @inline function _symeigen(D::SMatrix{3,3,Dual{Tg,V,N}}) where {Tg,V,N}
-    λ, U = _symeigen(map(value, D))                     # the values' decomposition
+    λ, U = _symeigen(value.(D))                         # the values' decomposition
 
     # D's derivatives as N plain matrices, dD/dθₖ, one per parameter (a dual matrix holds them
     # element by element), each turned into the eigenframe: M = Uᵀ·dD/dθₖ·U, its diagonal the
     # eigenvalues' derivatives, its off-diagonal elements the eigenvectors' turns
-    dD = ntuple(k -> map(x -> partials(x, k), D), Val(N))
-    M = map(dDk -> U' * dDk * U, dD)
+    dD = ntuple(k -> partials.(D, k), Val(N))
+    eigenframe(dDk) = U' * dDk * U
+    M = eigenframe.(dD)
 
     # G[j, i] = 1/(λᵢ − λⱼ), 0 on the diagonal and for an equal pair
     gap(i, j) = _equaleigen(λ, i, j) ? zero(λ[i]) : inv(λ[i] - λ[j])
@@ -286,10 +287,11 @@ end
 
     # The derivatives for each parameter, dλᵢ = Mᵢᵢ and duᵢ = Σⱼ uⱼ·Mⱼᵢ/(λᵢ − λⱼ) (column i of
     # U·(M .* G)); then each element with its N derivatives, as dual numbers again
-    dλ = map(diag, M)
-    dU = map(Mk -> U * (Mk .* G), M)
-    λd = map((x, ∂...) -> Dual{Tg}(x, ∂...), λ, dλ...)
-    Ud = map((x, ∂...) -> Dual{Tg}(x, ∂...), U, dU...)
+    turn(Mk) = U * (Mk .* G)
+    dλ = diag.(M)
+    dU = turn.(M)
+    λd = Dual{Tg}.(λ, dλ...)
+    Ud = Dual{Tg}.(U, dU...)
     return λd, Ud
 end
 

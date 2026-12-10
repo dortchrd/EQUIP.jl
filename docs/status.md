@@ -204,10 +204,12 @@ protocols); the hand-written fills (QMTSIR, QMTSIREqualR1, QMTCW) as inner const
 next", then dki): their assumptions and citations, written by hand as a pair on the shared tensor
 weights, after a day with DTI in `@mrimodel` and DKI's macro form measured 13–20% slower
 (decisions.md, 2026-12-10). The nested `ntuple`s and `map`s in `_symeigen` (dti.jl) and DKI's
-`fromderived` written as named steps (the owner, 2026-12-10: "talk about nested maps"), results
-identical. Next: dispersion.jl's Watson series, noddi, multicompartment.jl (BallStick's `f` beside
-SMT's `vax` and NODDI's `vic`: a name to look at there); then the numerics (numerics/tables.jl,
-models/rician.jl).
+`fromderived` written as named steps (the owner, 2026-12-10: "talk about nested maps"), then as
+local functions and broadcasting, with the three `map(...) do` blocks (dki.jl, template.jl,
+montecarlo.jl): CONTRIBUTING.md section 5's "named inner functions" (the owner: "I find map do
+with large anonymous functions harder to read"); results identical. Next: dispersion.jl's Watson
+series, noddi, multicompartment.jl (BallStick's `f` beside SMT's `vax` and NODDI's `vic`: a name to
+look at there); then the numerics (numerics/tables.jl, models/rician.jl).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

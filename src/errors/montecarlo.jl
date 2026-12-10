@@ -303,13 +303,14 @@ function Base.show(io::IO, ::MIME"text/plain", mc::MonteCarloResult)
           c.noisebias === nothing ? "" : "; its bias with the noise's own, to second order", ")")
     header = ("parameter", "true", "mean", "rel bias", "crlb", "SD", "crlb", "SD/crlb",
               "rel RMSE", "crlb")
-    rows = map(collect(keys(mc.sd))) do p
+    function row(p)                          # one per quantity, in the header's columns
         t = mc.mean[p] - mc.bias[p]
         ratio, se_ratio = mc.sd[p] / c.sd[p], mc.se_sd[p] / c.sd[p]
-        (string(p), f(t), f(mc.mean[p]) * " ± " * f2(mc.se_mean[p]), pct(mc.relbias[p]),
-         pct(c.relbias[p]), f(mc.sd[p]) * " ± " * f2(mc.se_sd[p]), f(c.sd[p]),
-         f(ratio) * " ± " * f2(se_ratio), pct(mc.relrmse[p]), pct(c.relrmse[p]))
+        return (string(p), f(t), f(mc.mean[p]) * " ± " * f2(mc.se_mean[p]), pct(mc.relbias[p]),
+                pct(c.relbias[p]), f(mc.sd[p]) * " ± " * f2(mc.se_sd[p]), f(c.sd[p]),
+                f(ratio) * " ± " * f2(se_ratio), pct(mc.relrmse[p]), pct(c.relrmse[p]))
     end
+    rows = row.(collect(keys(mc.sd)))
     w = [maximum(length, (header[j], (r[j] for r in rows)...)) for j in eachindex(header)]
     print(io, "\n  ", rstrip(join((rpad(header[j], w[j]) for j in eachindex(header)), "  ")))
     P = length(_freenames(mc))               # then the model's derived quantities, if any

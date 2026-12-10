@@ -116,12 +116,15 @@ function _mmroletext(n, d, fields, pnames)
         for a in d.args[2:end]
             a isa Expr && a.head === :parameters ? append!(kws, a.args) : push!(kws, a)
         end
-        items = map(kws) do k
+        # each keyword as written; a start computed from the acquisition becomes `m -> ...`
+        function item(k)
             key, v = k.args
-            key === :start && _mmuses(v, fields) ?
-                "start = m -> " * string(_mmsubst(v, fields, :m)) : "$key = $(string(v))"
+            if key === :start && _mmuses(v, fields)
+                return "start = m -> " * string(_mmsubst(v, fields, :m))
+            end
+            return "$key = $(string(v))"
         end
-        return "Free(" * join(items, ", ") * "),"
+        return "Free(" * join(item.(kws), ", ") * "),"
     end
     _mmcalls(d, :Fixed) && return string(d) * ","
     d isa Symbol && d in others && return "Fixed(:$d),                # tie: $n equals $d"
