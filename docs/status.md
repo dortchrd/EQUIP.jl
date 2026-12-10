@@ -200,10 +200,12 @@ cited to Kaden; SMTFreeWater's free-water fraction renamed `viso`, as NODDI's; t
 bounds, `_DFREE` (3.05e-3, free water's) for the intrinsic ones and `_DMAX` (4e-3) for the apparent
 ones (decisions.md, 2026-12-09); smt.jl's order (the models, then `sphericalmean`, then the
 protocols); the hand-written fills (QMTSIR, QMTSIREqualR1, QMTCW) as inner constructors with
-`_fillacq`, now in interface.jl (decisions.md, 2026-12-09); DTI (the owner: "lets do dti next") with
-`@mrimodel`, gᵀDg written out, its assumptions and citations (decisions.md, 2026-12-09). Next:
-dispersion.jl's Watson series, noddi, dki, multicompartment.jl (BallStick's `f` beside SMT's `vax`
-and NODDI's `vic`: a name to look at there); then the numerics (numerics/tables.jl,
+`_fillacq`, now in interface.jl (decisions.md, 2026-12-09); DTI and DKI (the owner: "lets do dti
+next", then dki): their assumptions and citations, written by hand as a pair on the shared tensor
+weights, after a day with DTI in `@mrimodel` and DKI's macro form measured 13–20% slower
+(decisions.md, 2026-12-10). To discuss next (the owner, 2026-12-10: "talk about nested maps later"):
+nested maps. Next: dispersion.jl's Watson series, noddi, multicompartment.jl (BallStick's `f` beside
+SMT's `vax` and NODDI's `vic`: a name to look at there); then the numerics (numerics/tables.jl,
 models/rician.jl).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session

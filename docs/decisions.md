@@ -9,22 +9,42 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-10
+
+**DTI back by hand, a pair with DKI; DKI stays by hand.** Asked whether DKI could be written with
+`@mrimodel` (the owner, 2026-12-10: "maybe we can write as @mrimodel?"), three forms were measured
+against the hand-written DKI (64 images at b = 0, 1000, 2000; 10,000 voxels; best of 8, the forms in
+turn): all identical, bit for bit (signals, fits in Float64 and Float32 with their iterations,
+crlb), but the macro's 13–20% slower in Float64 fits (gᵀDg written out with the kurtosis by its
+weights +16% on one thread, +20% on all; both terms written out +13%, +17%), its signal with
+22-partial derivatives 45% slower: the same arithmetic, compiled less well with 22 parameters in
+each image's function (DTI, with 7, showed no cost). DKI's gᵀDg written out by hand was free in
+Float64 but 5–12% slower in Float32. So DKI stays as it was, both terms by their weights; and then,
+the owner: "just seems odd to write these out and not use them in DTI": DTI goes back to the
+hand-written form of roadmap item 30, the same `signal!` as DKI's without the kurtosis term, gᵀDg as
+`inner(_tensorweights(g), _tensorvector(p))`, which the log-linear start's B-matrix shares. It
+reverses the entry of 2026-12-09 below; the header, assumptions, citations and readability changes
+made then stay. Checked: DTI's results identical to the code before 2026-12-09, bit for bit, and as
+fast; DKI's (signals, fits, crlb, derived, `nominal` and its errors, Tabesh's and Carlson's
+functions) identical to a record made before its readability changes.
+
 ## 2026-12-09
 
-**DTI with `@mrimodel`, gᵀDg written out.** DTI is one equation per image, so it is written with the
-macro, which binds `g` to SVector{3}s and writes the `checkencoding` constructor the hand-written
-struct had. Its body writes gᵀDg as the header and Basser 1994 do, gx²·Dxx + … + 2gy·gz·Dyz, not as
-weights against the six elements (roadmap item 30's form, chosen to match DKI's kurtosis terms); the
-owner, asked, judged that match not needed (2026-12-09). DKI keeps its weights (its kurtosis term
-has 15), and `_tensorweights` and `_tensorvector` stay in dti.jl for DKI and the log-linear start's
-B-matrix. Measured against the hand-written DTI in one process: signals, fits (Float64 and Float32,
-iterations too), `derived`, crlb and Rician fits identical, bit for bit; the speed the same within
-run-to-run noise (two runs, −3% to +3%); `newmodel` writes it out, and the written model fits the
-same. CONTRIBUTING.md section 6 now says where each form of gᵀDg applies (`g' * D * g` for a matrix,
-as NODDI's; the six terms for DTI's parameters, 2.8 times faster). The same pass made the header's
-assumptions explicit, completed the citations (checked on PubMed) and named `_axialtensor`'s and
-`_upperhemisphere`'s mixed conditions, with their results (values, error messages, derivatives,
-DKI's, NODDI's and StickZeppelin's fits) identical to a record made before.
+**DTI with `@mrimodel`, gᵀDg written out** (reversed the next day: 2026-12-10, above). DTI is one
+equation per image, so it is written with the macro, which binds `g` to SVector{3}s and writes the
+`checkencoding` constructor the hand-written struct had. Its body writes gᵀDg as the header and
+Basser 1994 do, gx²·Dxx + … + 2gy·gz·Dyz, not as weights against the six elements (roadmap item 30's
+form, chosen to match DKI's kurtosis terms); the owner, asked, judged that match not needed
+(2026-12-09). DKI keeps its weights (its kurtosis term has 15), and `_tensorweights` and
+`_tensorvector` stay in dti.jl for DKI and the log-linear start's B-matrix. Measured against the
+hand-written DTI in one process: signals, fits (Float64 and Float32, iterations too), `derived`,
+crlb and Rician fits identical, bit for bit; the speed the same within run-to-run noise (two runs,
+−3% to +3%); `newmodel` writes it out, and the written model fits the same. CONTRIBUTING.md section
+6 now says where each form of gᵀDg applies (`g' * D * g` for a matrix, as NODDI's; the six terms for
+DTI's parameters, 2.8 times faster). The same pass made the header's assumptions explicit, completed
+the citations (checked on PubMed) and named `_axialtensor`'s and `_upperhemisphere`'s mixed
+conditions, with their results (values, error messages, derivatives, DKI's, NODDI's and
+StickZeppelin's fits) identical to a record made before.
 
 **One way to fill: an inner constructor with `_fillacq`, hand-written models too.** QMTSIR,
 QMTSIREqualR1 and QMTCW let one number stand for every observation by a one-line method on one field

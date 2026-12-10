@@ -10,8 +10,19 @@
 # ADCKurtosis with ADC = gᵀDg and K = MD²·gᵀWg/ADC². The fit is in V = MD²·W, as DIPY's
 # `dki_design_matrix` writes it: ln S is then linear in all 22 parameters, so the `:loglinear`
 # start is the two-pass WLS exactly, and the kurtosis terms do not carry D's derivatives through
-# MD² (1.8× faster than in W, the same fits: docs/design.md, "DKI in DIPY's parameterization").
+# MD² (faster than in W, the same fits: docs/design.md, "DKI in DIPY's parameterization").
 # Nobody reads W's elements; W = V/MD² is computed with the indices.
+#
+# Assumptions:
+#   - the expansion to second order in b: accurate up to b of 2000 to 3000 s/mm² in brain (Jensen
+#     and Helpern, NMR Biomed 2010;23:698). Past b = 3/(D·K), about 3000 s/mm² for D ≈ 1e-3 mm²/s
+#     and K ≈ 1, the fitted signal would rise with b.
+#   - K measures how far diffusion is from Gaussian, whatever the cause (compartments,
+#     restriction, exchange): not a model of the tissue.
+#   - as DTI's: no perfusion term (images at b below about 200 s/mm² raise D), the T2 weighting at
+#     the fixed TE in S0, and b·ggᵀ each image's B-matrix.
+#   - magnitude data's noise floor at high b raises the apparent K: enough SNR at the highest b,
+#     or `likelihood = :rician`.
 #
 # The indices (`derived`) are DIPY's, computed as its fit methods compute them by default
 # (`fit.mk()`, `fit.ak()`, `fit.rk()`, `fit.mkt()`, DIPY 1.12; checked against its values in
@@ -27,16 +38,18 @@
 # eigenvalue of D is not positive, as DIPY's.
 # Beside them, D's own (DTI's): MD, FA, AD, RD and the principal eigenvector.
 #
-# D's diagonal elements are from 0 to 4e-3 mm²/s, as DTI's (not negative, as a diffusivity;
-# `_DMAX`, src/models/builtin.jl: above free water; the owner, 2026-11-09). The constraints that box bounds cannot state (K ≥ 0 in
-# every direction, the signal not rising with b) are not imposed: check them on the results (examples/dki.jl), or mask; in CSF the
+# D's diagonal elements are from 0 to 4e-3 mm²/s, as DTI's: not negative, as a diffusivity, and at
+# most `_DMAX` (builtin.jl), above free water's 3.05e-3, which an apparent diffusivity can exceed.
+# The constraints that box bounds cannot state (K ≥ 0 in every direction, the signal not rising
+# with b) are not imposed: check them on the results (examples/dki.jl), or mask; in CSF the
 # protocol has no information on kurtosis (docs/design.md, item 17's review).
 # =================================================================================================
 
 """
     DKI(; b, g)
 
-Diffusion kurtosis imaging (Jensen et al., Magn Reson Med 2005), in DIPY's parameterization,
+Diffusion kurtosis imaging (Jensen et al., Magn Reson Med 2005;53:1432), in DIPY's
+parameterization,
 V = MD²·W:
 
     S = S0·exp(−b·gᵀDg + b²·Σᵢⱼₖₗ gᵢgⱼgₖgₗVᵢⱼₖₗ / 6)
@@ -47,14 +60,15 @@ V = MD²·W:
 - free by default: `S0`, D's six elements `Dxx`, `Dyy`, `Dzz`, `Dxy`, `Dxz`, `Dyz` (mm²/s), and
   V's fifteen, `V1111`, `V2222`, `V3333`, `V1112`, `V1113`, `V1222`, `V2223`, `V1333`, `V2333`,
   `V1122`, `V1133`, `V2233`, `V1123`, `V1223`, `V1233` ((mm²/s)²; W = V/MD²). D's diagonal
-  elements from 0 to 4e-3 mm²/s, as [`DTI`](@ref)'s (for b in s/mm²; `Dxx = Free(upper = Inf)`
-  and the others remove the cap); no other bounds.
-  Every element starts from the weighted log-linear fit (`:loglinear`, the two-pass WLS: in V,
+  elements from 0 to 4e-3 mm²/s, as [`DTI`](@ref)'s; no other bounds. The bound is for b in
+  s/mm²; with other units, or to remove it: `Dxx = Free(upper = Inf)` (and `Dyy`, `Dzz`).
+- start: every element from the weighted log-linear fit (`:loglinear`, the two-pass WLS: in V,
   ln S is linear in all of them)
 
 Derived ([`derived`](@ref), written by [`writemaps`](@ref)): MD, FA, AD, RD and the principal
 eigenvector (V1x, V1y, V1z), as DTI's; MK, AK, RK as DIPY's fit methods give them by default
-(Tabesh et al., Magn Reson Med 2011, analytic), and MKT (Hansen et al., Magn Reson Med 2013),
+(Tabesh et al., Magn Reson Med 2011;65:823, analytic), and MKT (Hansen et al., Magn Reson Med
+2013;69:1754),
 each clipped to [−3/7, 10]; MK, AK and RK 0 where an eigenvalue is not positive.
 
 A truth for simulation from derived quantities ([`nominal`](@ref), [`fromderived`](@ref)): D as
@@ -104,15 +118,16 @@ end
 
 # V's fifteen elements from the parameters, in that order: the one place their names are listed
 # (beyond `parameters`), for the signal and `derived` (as `_tensorvector`, dti.jl, for D's six).
-@inline _kurtosisvector(p) = SVector(p.V1111, p.V2222, p.V3333, p.V1112, p.V1113, p.V1222, p.V2223,
-                                     p.V1333, p.V2333, p.V1122, p.V1133, p.V2233, p.V1123, p.V1223, p.V1233)
+@inline _kurtosisvector(p) = SVector(p.V1111, p.V2222, p.V3333, p.V1112, p.V1113, p.V1222,
+                                     p.V2223, p.V1333, p.V2333, p.V1122, p.V1133, p.V2233,
+                                     p.V1123, p.V1223, p.V1233)
 
 function signal!(out, m::DKI, p)
     (; b, g) = m
     (; S0) = p
-    D, V = _tensorvector(p), _kurtosisvector(p)         # D's six and V's fifteen, in the weights' orders
+    D, V = _tensorvector(p), _kurtosisvector(p)         # D's six, V's fifteen: the weights' orders
     @inbounds for j in eachindex(out, b, g)
-        gDg = inner(_tensorweights(g[j]), D)            # image j's gradient direction: gᵀDg (dti.jl)
+        gDg = inner(_tensorweights(g[j]), D)            # image j's direction: gᵀDg (dti.jl)
         gVg = inner(_kurtosisweights(g[j]), V)          #   and Σ gᵢgⱼgₖgₗ·Vᵢⱼₖₗ
         out[j] = S0 * exp(-b[j] * gDg + b[j]^2 * gVg / 6)
     end
@@ -125,7 +140,7 @@ end
 
 const _KMIN = -3 / 7       # DIPY's range for K in MK, AK, RK and MKT (its fit methods' defaults)
 const _KMAX = 10.0
-const _EVALMIN = 2e-7      # mm²/s: below it an eigenvalue is not positive (DIPY's `_positive_evals`)
+const _EVALMIN = 2e-7      # mm²/s: smaller eigenvalues are not positive (DIPY's `_positive_evals`)
 
 function derived(::DKI, p)
     q, λa, R = _tensorindices(_tensor(p))          # D's quantities, as DTI's; eigen, ascending
@@ -148,8 +163,9 @@ function _kurtosisindices(λa, R, W, MD)
     # any two programs; MK and MKT do not depend on the frame.
     λ1, λ2, λ3 = λa[3], λa[2], λa[1]
     e1, e2, e3 = R[:, 3], R[:, 2], R[:, 1]
-    # W in the eigenframe: Ŵᵢᵢᵢᵢ = W(eᵢ, eᵢ, eᵢ, eᵢ), the quartic form, and Ŵᵢᵢⱼⱼ = W(eᵢ, eᵢ, eⱼ, eⱼ),
-    # by polarization of the quartic form: W(u,u,v,v) = [W₄(u+v) + W₄(u−v) − 2W₄(u) − 2W₄(v)]/12
+    # W in the eigenframe: Ŵᵢᵢᵢᵢ = W(eᵢ, eᵢ, eᵢ, eᵢ), the quartic form, and Ŵᵢᵢⱼⱼ =
+    # W(eᵢ, eᵢ, eⱼ, eⱼ), by polarization of the quartic form:
+    # W(u,u,v,v) = [W₄(u+v) + W₄(u−v) − 2W₄(u) − 2W₄(v)]/12
     W4(n) = inner(_kurtosisweights(n), W)
     Wuuvv(u, v) = (W4(u + v) + W4(u - v) - 2W4(u) - 2W4(v)) / 12
     W1111, W2222, W3333 = W4(e1), W4(e2), W4(e3)
@@ -171,7 +187,9 @@ function _kurtosisindices(λa, R, W, MD)
     top, bottom = _equaleigen(λa, 2, 3), _equaleigen(λa, 1, 2)    # λ1 = λ2; λ2 = λ3
     sym23 = !bottom || _symmetricin(W4, Wuuvv, e1, e2, e3)
     sym12 = !top || _symmetricin(W4, Wuuvv, e3, e1, e2)
-    return _nopartials(MK, !(sym23 && sym12)), _nopartials(AK, top), _nopartials(RK, top || !sym23)
+    MKdiff = sym23 && sym12                         # MK's derivatives right
+    RKdiff = !top && sym23                          # RK's
+    return _nopartials(MK, !MKdiff), _nopartials(AK, top), _nopartials(RK, !RKdiff)
 end
 
 # Is W symmetric about k in the plane of u and v (k, u, v orthonormal), as far as MK and RK see
@@ -205,10 +223,11 @@ function fromderived(::Type{<:DKI}, q::NamedTuple)
     given = Tuple(n for n in kurt if haskey(q, n))
     isempty(given) && return t.elements
     sets = "MKT (W isotropic), or MK, AK and RK (W axially symmetric about the direction)"
+    hint = given == (:MK, :RK) ? ": give AK too (the `DKI_` tissue presets have MK and RK only: " *
+                                 "Lätt et al. 2013 did not report AK)" : ""
     given in ((:MKT,), (:MK, :AK, :RK)) ||
         throw(ArgumentError("nominal(DKI; ...): the kurtosis: give $sets; got " *
-            "$(join(given, ", "))" * (given == (:MK, :RK) ? ": give AK too (the `DKI_` tissue " *
-            "presets have MK and RK only: Lätt et al. 2013 did not report AK)" : "")))
+                            "$(join(given, ", "))" * hint))
     for k in given
         _KMIN <= q[k] <= _KMAX || throw(ArgumentError("nominal(DKI; ...): $k = $(q[k]) is " *
             "outside [−3/7, 10], DIPY's range, where `derived` clips it"))
@@ -220,13 +239,16 @@ function fromderived(::Type{<:DKI}, q::NamedTuple)
         t.RD > _EVALMIN || throw(ArgumentError("nominal(DKI; ...): MK, AK and RK need RD above " *
             "$(_EVALMIN) mm²/s (they are 0 where an eigenvalue is not positive)"))
         λa, R = _symeigen(_tensor(t.elements))       # D's eigenframe, as `derived` makes it
-        # MK, AK and RK (in that order) of each of the three shapes: the columns of the map
-        col(j) = SVector(_kurtosisindices(λa, R, _axialkurtosis(ntuple(i -> Float64(i == j), 3)..., t.n), t.MD)...)
+        # MK, AK and RK (in that order) of each of the three shapes, W∥, W⊥ or W∥⊥ alone 1: the
+        # columns of the map
+        shape(j) = _axialkurtosis(ntuple(i -> Float64(i == j), 3)..., t.n)
+        col(j) = SVector(_kurtosisindices(λa, R, shape(j), t.MD)...)
         A = hcat(col(1), col(2), col(3))
         a, b, c = A \ SVector(float(q.MK), float(q.AK), float(q.RK))
     end
     V = t.MD^2 * _axialkurtosis(a, b, c, t.n)
-    return merge(t.elements, NamedTuple{keys(parameters(DKI))[8:22]}(Tuple(V)))
+    vnames = keys(parameters(DKI))[8:22]                # V's fifteen
+    return merge(t.elements, NamedTuple{vnames}(Tuple(V)))
 end
 
 # W's fifteen elements (in `_kurtosisweights`' order) for the quartic form
@@ -278,7 +300,8 @@ function _F2(a, b, c)
         L1, L3 = a, (c + b) / 2
         x = 1 - L1 / L3
         α = x > 0 ? atanh(sqrt(x)) / sqrt(x) : atan(sqrt(-x)) / sqrt(-x)
-        return 6 * (L1 + 2L3)^2 / (144 * L3^2 * (L1 - L3)^2) * (L3 * (L1 + 2L3) + L1 * (L1 - 4L3) * α)
+        return 6 * (L1 + 2L3)^2 / (144 * L3^2 * (L1 - L3)^2) *
+               (L3 * (L1 + 2L3) + L1 * (L1 - 4L3) * α)
     elseif abs(b - c) < b * er && abs(a - b) < b * er
         return zero(a) + 6 / 15
     end
@@ -295,20 +318,20 @@ end
 #   G2(a, b, c) = (a + b + c)² / (3√(bc)·(√b + √c)²)
 # DIPY's values where theirs are accurate (to rounding), and their limits at b = c,
 # (a + 2b)²/(24b²) and (a + 2b)²/(12b²), with no branch. b, c > 0 (`_EVALMIN`).
-_G1(a, b, c) = (s = sqrt(c / b); (a + b + c)^2 * (s + 2) / (18 * b^2 * (1 + s)^2))
+function _G1(a, b, c)
+    s = sqrt(c / b)
+    return (a + b + c)^2 * (s + 2) / (18 * b^2 * (1 + s)^2)
+end
 _G2(a, b, c) = (a + b + c)^2 / (3 * sqrt(b * c) * (sqrt(b) + sqrt(c))^2)
 
 # Carlson's symmetric elliptic integrals, R_F(x, y, z) and R_D(x, y, z) (Carlson, Numer Algorithms
 # 1995;10:13), by the duplication theorem: each step moves the three arguments together by λ and
 # divides by 4, until their spread (Q, scaled by 4⁻ⁿ) is small against their mean, then a Taylor
-# series in the remaining spread. DIPY's `carlson_rf` and `carlson_rd`, but with a tighter
-# tolerance: DIPY's (3e-4 and 1e-4) leave R_F about 1e-6 off, which MK's formula amplifies to
-# 4e-5 (measured, 2026-11-07: DIPY's MK 1.985127 for a tensor whose MK, the sphere average of
-# K(n) by quadrature, is 1.985204). At 1e-8, R_F was still 3e-10 off and MK 9e-9; at 1e-12 the
-# closed form gives the sphere average to 12 digits, for about one more duplication step (the
-# cost per call is a few hundred ns either way). So EQUIP's MK differs from DIPY's by DIPY's
-# error, at most a few 1e-5. Generic in the number
-# type: the loop's test compares values, so dual numbers pass through.
+# series in the remaining spread. DIPY's `carlson_rf` and `carlson_rd`, with a tighter tolerance:
+# DIPY's (3e-4 and 1e-4) leave R_F about 1e-6 off, which MK's formula amplifies to about 4e-5;
+# at 1e-12, MK matches the sphere average of K(n) to 12 digits (docs/design.md, the Carlson
+# tolerance). So EQUIP's MK differs from DIPY's by DIPY's error, at most a few 1e-5. Generic in
+# the number type: the loop's test compares values, so dual numbers pass through.
 function _carlson_rf(x, y, z; errtol = 1e-12)
     xn, yn, zn = x, y, z
     An = (xn + yn + zn) / 3

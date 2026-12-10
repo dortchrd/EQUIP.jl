@@ -40,10 +40,11 @@
 # elements, so the two passes on ln y, OLS then WLS, with the derivatives of this signal, land
 # on it. No start is written here, and none needs tuning; S0 is then set by least squares.
 #
-# Written with @mrimodel (macro.jl): the signal of one image, its direction g an SVector{3}; the
-# macro checks b and g together when the model is made (`checkencoding`, directions.jl). Then
-# `derived` and `fromderived`, the tensor's helpers that DKI shares, and the eigendecomposition
-# with its derivatives.
+# Written by hand, as DKI is (dki.jl), the two a pair: DKI's signal is DTI's plus the kurtosis
+# term, and both compute gᵀDg as the weights against D's six elements (`_tensorweights`,
+# `_tensorvector`, below), which the log-linear start's B-matrix uses too. With @mrimodel, DKI's
+# fits were slower (docs/decisions.md, 2026-12-10). After the signal: `derived`, `fromderived`,
+# and the eigendecomposition with its derivatives.
 # =================================================================================================
 
 """
@@ -83,16 +84,46 @@ acq = diffusionencoding("dwi.bval", "dwi.bvec")    # b, g
 res = fit(DTI(; acq...), dwi; mask)
 ```
 """
-@mrimodel function DTI(b, g; S0 = Free(start = :scale, lower = 0),
-                             Dxx = Free(start = :loglinear, lower = 0, upper = _DMAX),
-                             Dyy = Free(start = :loglinear, lower = 0, upper = _DMAX),
-                             Dzz = Free(start = :loglinear, lower = 0, upper = _DMAX),
-                             Dxy = Free(start = :loglinear),
-                             Dxz = Free(start = :loglinear),
-                             Dyz = Free(start = :loglinear))
-    gx, gy, gz = g                                      # this image's gradient direction
-    gDg = gx^2 * Dxx + gy^2 * Dyy + gz^2 * Dzz + 2gx * gy * Dxy + 2gx * gz * Dxz + 2gy * gz * Dyz
-    return S0 * exp(-b * gDg)
+@kwdef struct DTI{A<:AbstractVector,G<:DiffusionDirections} <: MRIModel
+    b::A                                # b-values (s/mm²)
+    g::G                                # gradient direction of each image (a unit SVector{3})
+    # The inner constructor, which Julia calls however the model is made: b and g checked together
+    DTI(b::A, g::G) where {A,G} = new{A,G}(b, checkencoding(b, g))   # (directions.jl)
+end
+
+parameters(::Type{<:DTI}) = (
+    S0 = Free(start = :scale, lower = 0),
+    Dxx = Free(start = :loglinear, lower = 0, upper = _DMAX),
+    Dyy = Free(start = :loglinear, lower = 0, upper = _DMAX),
+    Dzz = Free(start = :loglinear, lower = 0, upper = _DMAX),
+    Dxy = Free(start = :loglinear), Dxz = Free(start = :loglinear), Dyz = Free(start = :loglinear),
+)
+
+# gᵀDg as a dot product, for DTI's and DKI's signals and the directional models' log-linear start:
+# the weights of D's six distinct elements, each its monomial times the number of index orders that
+# give it (1 for Dxx, 2 for Dxy: Dxy and Dyx), as DKI's `_kurtosisweights` are for W, so that
+# gᵀDg = inner(_tensorweights(g), _tensorvector(p)). Times −b, they are a row of the B-matrix (the
+# log-linear tensor fit's, `_tensorvectors`, multicompartment.jl). They take the direction itself,
+# g = (x, y, z), a static vector or a tuple (as `_kurtosisweights`).
+@inline function _tensorweights(g)
+    x, y, z = g
+    return SVector(x^2, y^2, z^2, 2x * y, 2x * z, 2y * z)
+end
+# D's six elements, in the weights' order, from any named tuple that has them (a model's
+# parameters, S0 and V's among them): the one place that order is written, for DTI's and DKI's
+# signals. The bundle goes in whole and the six are picked by name: the others are not read, and
+# nothing is copied (a named tuple's fields are known when compiling).
+@inline _tensorvector(p) = SVector(p.Dxx, p.Dyy, p.Dzz, p.Dxy, p.Dxz, p.Dyz)
+
+function signal!(out, m::DTI, p)
+    (; b, g) = m
+    (; S0) = p
+    D = _tensorvector(p)                                # D's six, in _tensorweights' order
+    @inbounds for j in eachindex(out, b, g)
+        gDg = inner(_tensorweights(g[j]), D)            # image j's gradient direction, gᵀDg
+        out[j] = S0 * exp(-b[j] * gDg)
+    end
+    return out
 end
 
 # The quantities read off a tensor (`derived`: the maps beside the six elements): the mean
@@ -120,22 +151,6 @@ derived(::DTI, p) = first(_tensorindices(_tensor(p)))
                      Dxy Dyy Dyz
                      Dxz Dyz Dzz]
 end
-
-# gᵀDg as a dot product, for DKI's signal and the directional models' log-linear start: the
-# weights of D's six distinct elements, each its monomial times the number of index orders that
-# give it (1 for Dxx, 2 for Dxy: Dxy and Dyx), as DKI's `_kurtosisweights` are for W, so that
-# gᵀDg = inner(_tensorweights(g), _tensorvector(p)). Times −b, they are a row of the B-matrix
-# (the log-linear tensor fit's, `_tensorvectors`, multicompartment.jl). They take the direction
-# itself, g = (x, y, z), a static vector or a tuple (as `_kurtosisweights`).
-@inline function _tensorweights(g)
-    x, y, z = g
-    return SVector(x^2, y^2, z^2, 2x * y, 2x * z, 2y * z)
-end
-# D's six elements, in the weights' order, from any named tuple that has them (a model's
-# parameters, S0 and V's among them): the one place that order is written, for DKI's signal. The
-# bundle goes in whole and the six are picked by name: the others are not read, and nothing is
-# copied (a named tuple's fields are known when compiling).
-@inline _tensorvector(p) = SVector(p.Dxx, p.Dyy, p.Dzz, p.Dxy, p.Dxz, p.Dyz)
 
 # The tensor's quantities (above), and its eigenvalues (ascending) and eigenvectors (columns, in
 # the same order), which DKI's kurtosis indices need too.

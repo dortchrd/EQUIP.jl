@@ -49,15 +49,17 @@ rebuild. CI runs on every push, on Julia 1.11 and the latest release.
   the paper's notation, with the citation (author, journal, year, equation or table) in the
   file's header. A reader should not have to chase helper functions to see the physics.
 - **The relaxometry models are written with `@mrimodel`** (src/models/macro.jl), and so are the
-  diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, the SMT models) and DTI: the
-  signal of one observation in its own quantity, so a time form and a rate form each read as their
-  equation (`exp(-TE / T2)`, `exp(-R2 * TE)`). A model whose signal shares work across observations
-  (QMTSIR's exchange rates, once per voxel) is written by hand. builtin.jl's header gives both ways.
+  diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, the SMT models): the signal of
+  one observation in its own quantity, so a time form and a rate form each read as their equation
+  (`exp(-TE / T2)`, `exp(-R2 * TE)`). A model whose signal shares work across observations
+  (QMTSIR's exchange rates, once per voxel) is written by hand, and so are DTI and DKI, as a pair:
+  DKI's signal is DTI's plus the kurtosis term, both on the shared tensor weights (with the macro,
+  DKI's 22 parameters made its fits 13–20% slower). builtin.jl's header gives both ways.
 - **Physics shared by several models is written once**, named for what it is: the two-pool
   Bloch–McConnell operators (magnetizationtransfer/blochmcconnell.jl), the saturation rate
-  W = π·ω1²·g (`saturationrate`), the tensor weights (DKI's gᵀDg, the log-linear start's B-matrix).
-  Each model's own sequence (the order of the operators, its approximations, its steady state) stays
-  in its `signal!`. QMTYarnykh's reads as the sequence:
+  W = π·ω1²·g (`saturationrate`), the tensor weights (DTI's and DKI's gᵀDg, the log-linear start's
+  B-matrix). Each model's own sequence (the order of the operators, its approximations, its steady
+  state) stays in its `signal!`. QMTYarnykh's reads as the sequence:
 
   ```julia
   Wf = saturationrate(ω1, lorentzian, T2f, Δ)                # the free pool's direct saturation
@@ -242,10 +244,11 @@ end
   (docs/architecture.md, "Hand-written numerical tools").
 - Before adding a package: its license (EQUIP is MIT: no GPL) and its speed in a fit.
 - Write the math as the paper writes it: gᵀDg as `g' * D * g` (`g'` is g transposed) where D is
-  a matrix (NODDI's extra-neurite tensor), and as the paper's six terms where D's elements are the
-  parameters (DTI: `g' * D * g` would build D for every image, 2.8 times slower); not
-  `inner(g, D * g)`. The one exception, for speed: dot products as `inner(a, b)` (EQUIP's,
-  src/numerics/inner.jl), not `⋅` or `dot`, which are slower on dual numbers.
+  a matrix (NODDI's extra-neurite tensor); where D's elements are the parameters (DTI, DKI), as the
+  weights against the six elements, `inner(_tensorweights(g), _tensorvector(p))`, which the
+  log-linear start's B-matrix shares (`g' * D * g` would build D for every image, 2.8 times
+  slower); not `inner(g, D * g)`. The one exception, for speed: dot products as `inner(a, b)`
+  (EQUIP's, src/numerics/inner.jl), not `⋅` or `dot`, which are slower on dual numbers.
 - **`signal!` takes dual numbers.** The fit gets its derivatives by automatic differentiation
   (ForwardDiff): it calls `signal!` with dual numbers, which carry the derivatives along with the
   values. So a model's code works for any number type: no `Float64(x)`, and no array made with a
