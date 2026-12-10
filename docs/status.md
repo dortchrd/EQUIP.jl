@@ -209,7 +209,9 @@ local functions and broadcasting, with the three `map(...) do` blocks (dki.jl, t
 montecarlo.jl): CONTRIBUTING.md section 5's "named inner functions" (the owner: "I find map do
 with large anonymous functions harder to read"); results identical. DKI's truth from MK, AK and
 RK: AK and RK directly, MK by linearity, refused for an isotropic D, `DKI_CSF` given by MKT = 0
-(decisions.md, 2026-12-10). Next: dispersion.jl's Watson series, noddi, multicompartment.jl
+(decisions.md, 2026-12-10). `directionset` for several shells: each shell's own set, measured
+against sets interleaved across the shells and nested ones (decisions.md, 2026-12-10; its
+docstring). Next: dispersion.jl's Watson series, noddi, multicompartment.jl
 (BallStick's `f` beside SMT's `vax` and NODDI's `vic`: a name to look at there); then the numerics
 (numerics/tables.jl, models/rician.jl).
 

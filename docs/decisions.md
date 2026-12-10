@@ -11,6 +11,27 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-10
 
+**Gradient directions for several shells: each shell's own `directionset`, nothing new.** Asked
+whether `directionset` should spread several shells' directions so that none overlap (the owner,
+2026-12-10), sets made jointly (Caruyer et al., Magn Reson Med 2013;69:1534: each shell even and
+their union even, by repulsion weighted more within a shell than across) were measured against
+the same set on every shell; and, for unequal counts, as a protocol designer may choose them,
+against each shell's own `directionset(N_s)` and nested sets (the smaller shell's inside the
+larger's). crlb at SNR 30 over 300 fiber directions (DTI, DKI, NODDI, StickZeppelin) barely
+moved: means within 1%, the worst cases highest interleaved (DKI's RK +25% and AK +19% at 15 + 15
+directions, b = 1000 and 2000; AK +6% at 30 + 30). The spherical mean's sampling error, which
+crlb does not see, moved a lot: SMT's `vax` off by 0.017 (RMS over the fibers, noise-free) with
+the same 15 on both shells, 0.088 interleaved; with unequal counts (15/30, 30/60, 15/30/45) each
+shell's own set gave 0.010, 0.002 and 0.006, nested or interleaved 0.012–0.053. An error that
+every shell shares cancels in SMT's fit; interleaving makes the shells' errors opposite
+(correlation −0.93 at 30 + 30), and nesting leaves the larger shell less even than its own set.
+Directions that overlap on different shells cost nothing: they measure at different b. So each
+shell takes `directionset(N_s)`, the same set where the counts are equal (its docstring says
+so), and a designer choosing counts per shell builds each candidate that way, with no new API.
+crlb does not see the sampling error, which at 15 directions per shell exceeds SMT's noise (`vax`'s
+SD about 0.01 at SNR 30): an SMT design needs a minimum count per shell, or the archived
+`orientationcovariance` (branch `nerve-smt`, design.md roadmap item 18) in its objective.
+
 **DKI's truth from MK, AK and RK: AK and RK directly, and refused for an isotropic D.**
 `fromderived` made W∥, W⊥ and W∥⊥ by solving the 3×3 map from them to MK, AK and RK in D's
 eigenframe. For the axially symmetric pair, AK = W∥·MD²/AD² and RK = W⊥·MD²/RD², each one number

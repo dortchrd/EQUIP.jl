@@ -106,6 +106,12 @@ end
 and its opposite are the same for diffusion): electrostatic repulsion between the directions and
 their opposites (Jones et al., Magn Reson Med 1999;42:515), as MRtrix's `dirgen` makes them.
 From a Fibonacci spiral, so the same `N` always gives the same set.
+
+For several shells, give each its own set, `directionset(N_s)` for a shell of `N_s` directions,
+and so the same set on shells of equal counts. A spherical mean's sampling error (SMT's) is then
+small on each shell, and shared by shells of equal counts, where it cancels in the fit. Sets
+interleaved across the shells, or one shell's inside another's, give larger sampling errors and
+no better precision (`crlb`); directions that overlap on different shells cost nothing.
 """
 function directionset(N::Integer; iterations::Integer = 2000)
     N >= 1 || throw(ArgumentError("directionset: N ≥ 1"))
