@@ -241,9 +241,9 @@ function fromderived(::Type{<:DKI}, q::NamedTuple)
         λa, R = _symeigen(_tensor(t.elements))       # D's eigenframe, as `derived` makes it
         # MK, AK and RK (in that order) of each of the three shapes, W∥, W⊥ or W∥⊥ alone 1: the
         # columns of the map
-        shape(j) = _axialkurtosis(ntuple(i -> Float64(i == j), 3)..., t.n)
-        col(j) = SVector(_kurtosisindices(λa, R, shape(j), t.MD)...)
-        A = hcat(col(1), col(2), col(3))
+        col(Wpar, Wperp, Wpp) =
+            SVector(_kurtosisindices(λa, R, _axialkurtosis(Wpar, Wperp, Wpp, t.n), t.MD)...)
+        A = hcat(col(1.0, 0.0, 0.0), col(0.0, 1.0, 0.0), col(0.0, 0.0, 1.0))
         a, b, c = A \ SVector(float(q.MK), float(q.AK), float(q.RK))
     end
     V = t.MD^2 * _axialkurtosis(a, b, c, t.n)

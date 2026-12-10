@@ -274,21 +274,22 @@ end
 @inline function _symeigen(D::SMatrix{3,3,Dual{Tg,V,N}}) where {Tg,V,N}
     λ, U = _symeigen(map(value, D))                     # the values' decomposition
 
-    # Uᵀ dD U for each partial k: its diagonal the eigenvalues' derivatives, its off-diagonal
-    # elements the eigenvectors' turns, divided by the gaps
-    M = ntuple(k -> U' * map(x -> partials(x, k), D) * U, Val(N))
+    # D's derivatives as N plain matrices, dD/dθₖ, one per parameter (a dual matrix holds them
+    # element by element), each turned into the eigenframe: M = Uᵀ·dD/dθₖ·U, its diagonal the
+    # eigenvalues' derivatives, its off-diagonal elements the eigenvectors' turns
+    dD = ntuple(k -> map(x -> partials(x, k), D), Val(N))
+    M = map(dDk -> U' * dDk * U, dD)
 
-    # G[j, i] = 1/(λᵢ − λⱼ), 0 on the diagonal and for an equal pair (element n of a 3×3 matrix,
-    # column by column: row (n − 1) % 3 + 1, column (n − 1) ÷ 3 + 1)
+    # G[j, i] = 1/(λᵢ − λⱼ), 0 on the diagonal and for an equal pair
     gap(i, j) = _equaleigen(λ, i, j) ? zero(λ[i]) : inv(λ[i] - λ[j])
-    G = SMatrix{3,3}(ntuple(n -> gap((n - 1) ÷ 3 + 1, (n - 1) % 3 + 1), Val(9)))
+    G = @SMatrix [gap(i, j) for j in 1:3, i in 1:3]
 
-    # The values with their derivatives: dλᵢ = Mᵢᵢ, and duᵢ = Σⱼ uⱼ·Mⱼᵢ/(λᵢ − λⱼ), column i of
-    # U·(M .* G)
-    dual(x, ∂) = Dual{Tg}(x, ForwardDiff.Partials(∂))
-    λd = SVector{3}(ntuple(i -> dual(λ[i], ntuple(k -> M[k][i, i], Val(N))), Val(3)))
-    dU = ntuple(k -> U * (M[k] .* G), Val(N))
-    Ud = SMatrix{3,3}(ntuple(n -> dual(U[n], ntuple(k -> dU[k][n], Val(N))), Val(9)))
+    # The derivatives for each parameter, dλᵢ = Mᵢᵢ and duᵢ = Σⱼ uⱼ·Mⱼᵢ/(λᵢ − λⱼ) (column i of
+    # U·(M .* G)); then each element with its N derivatives, as dual numbers again
+    dλ = map(diag, M)
+    dU = map(Mk -> U * (Mk .* G), M)
+    λd = map((x, ∂...) -> Dual{Tg}(x, ∂...), λ, dλ...)
+    Ud = map((x, ∂...) -> Dual{Tg}(x, ∂...), U, dU...)
     return λd, Ud
 end
 
