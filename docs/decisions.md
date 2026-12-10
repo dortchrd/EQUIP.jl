@@ -11,6 +11,23 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-10
 
+**DKI's truth from MK, AK and RK: AK and RK directly, and refused for an isotropic D.**
+`fromderived` made W∥, W⊥ and W∥⊥ by solving the 3×3 map from them to MK, AK and RK in D's
+eigenframe. For the axially symmetric pair, AK = W∥·MD²/AD² and RK = W⊥·MD²/RD², each one number
+from one index, and W∥⊥ follows from MK, linear in W; the owner proposed it so that the mathematics
+shows (2026-12-10). The two agree to rounding wherever D has a principal direction (FA from 1e-9 to
+0.999, AD 2.9e-3 with RD 3e-6, eight directions, seven sets of indices: V within 8e-14 of its
+largest element). For an isotropic D they did not: its AK and RK are along whichever axes the
+eigensolver returns (the coordinate axes, for MD·I), not `direction`, and the solve built the truth
+around that choice; along (1, 1, 1)/√3 the map was singular (its smallest singular value 1e-16),
+giving a wrong truth without an error, and near it a W with elements around 1e5 that gave the
+indices back but would overflow a signal. The owner: "I would rather have a physically meaningful
+restriction than preserve behavior that depends on the eigensolver's arbitrary choice of direction."
+So MK, AK and RK are refused where AD = RD to `_EIGTOL` (FA below about 6e-7), the test `derived`
+makes to give AK and RK no derivatives; MKT or V's elements are taken there. DIPY has no such
+construction (its simulations build W from Gaussian compartments, `multi_tensor_dki`). The `DKI_CSF`
+preset, MK = AK = RK = 0 for an isotropic D, is now MKT = 0: the same truth, W = 0.
+
 **DTI back by hand, a pair with DKI; DKI stays by hand.** Asked whether DKI could be written with
 `@mrimodel` (the owner, 2026-12-10: "maybe we can write as @mrimodel?"), three forms were measured
 against the hand-written DKI (64 images at b = 0, 1000, 2000; 10,000 voxels; best of 8, the forms in

@@ -71,8 +71,9 @@ eigenvector (V1x, V1y, V1z), as DTI's; MK, AK, RK as DIPY's fit methods give the
 
 A truth for simulation from derived quantities ([`nominal`](@ref), [`fromderived`](@ref)): D as
 DTI's (axially symmetric, from `MD` and `FA` or `AD` and `RD`, and `direction`), and W from `MKT`
-alone (isotropic) or from `MK`, `AK` and `RK` (axially symmetric about the same axis), or V's
-elements as parameters: `nominal(DKI; S0 = 1000, AD = 1.7e-3, RD = 0.35e-3, direction = (1, 0, 0),
+alone (isotropic) or from `MK`, `AK` and `RK` (axially symmetric about the same axis; D then
+not isotropic, AD ≠ RD: an isotropic D has no axis for AK and RK), or V's elements as
+parameters: `nominal(DKI; S0 = 1000, AD = 1.7e-3, RD = 0.35e-3, direction = (1, 0, 0),
 MK = 1.0, AK = 0.8, RK = 1.3)`.
 
 ```julia
@@ -218,9 +219,12 @@ end
 #     (K(n) = MD²·MKT/D(n)², so MK ≠ MKT where D is anisotropic: examples/dki.jl);
 #   - MK, AK and RK: W axially symmetric about the same axis, three numbers in the axis' frame,
 #     W∥ = Ŵ1111, W⊥ = Ŵ2222 = Ŵ3333 = 3Ŵ2233 and W∥⊥ = Ŵ1122 = Ŵ1133, its quartic form
-#     W∥ξ⁴ + 6W∥⊥ξ²ρ² + W⊥ρ⁴ (ξ = g·n, ρ² = |g|² − ξ²). For a fixed D, MK, AK and RK are linear
-#     in W (`_kurtosisindices`), so the three come from a 3×3 solve: AK from W∥ alone, RK from
-#     W⊥ alone, MK from all three.
+#     W∥ξ⁴ + 6W∥⊥ξ²ρ² + W⊥ρ⁴ (ξ = g·n, ρ² = |g|² − ξ²). In D's eigenframe AK = W∥·MD²/AD² and
+#     RK = W⊥·MD²/RD² (Tabesh et al.'s G1 and G2 where λ2 = λ3 = RD), each one number from one
+#     index; MK is linear in W for a fixed D (`_kurtosisindices`), so W∥⊥ is what MK needs
+#     beyond them. D needs a principal direction: AD ≠ RD, by `_equaleigen`, the test `derived`
+#     makes. An isotropic D has none: its AK and RK are along whichever axes the eigensolver
+#     returns, not `direction`, so they are refused there (MKT or V's elements instead).
 #   - neither: V's fifteen elements from the call (`V1111 = ...`).
 # V = MD²·W. The values must be within DIPY's range [−3/7, 10] (`derived` clips them), and MK,
 # AK, RK need RD above `_EVALMIN` (they are 0 below it).
@@ -250,13 +254,18 @@ function fromderived(::Type{<:DKI}, q::NamedTuple)
     else
         t.RD > _EVALMIN || throw(ArgumentError("nominal(DKI; ...): MK, AK and RK need RD above " *
             "$(_EVALMIN) mm²/s (they are 0 where an eigenvalue is not positive)"))
+        _equaleigen((t.RD, t.RD, t.AD), 2, 3) && throw(ArgumentError("nominal(DKI; ...): AK and " *
+            "RK need a principal direction, and this D is isotropic (AD = RD to $(_EIGTOL) of " *
+            "AD): give MKT (W isotropic) or V's elements in place of MK, AK and RK"))
+
+        # W∥ from AK and W⊥ from RK (above); W∥⊥ from MK, linear in W:
+        # MK(a, b, c) = MK(a, b, 0) + c·MK(0, 0, 1)
+        a = float(q.AK) * (t.AD / t.MD)^2
+        b = float(q.RK) * (t.RD / t.MD)^2
         λa, R = _symeigen(_tensor(t.elements))       # D's eigenframe, as `derived` makes it
-        # MK, AK and RK (in that order) of each of the three shapes, W∥, W⊥ or W∥⊥ alone 1: the
-        # columns of the map
-        col(Wpar, Wperp, Wpp) =
-            SVector(_kurtosisindices(λa, R, _axialkurtosis(Wpar, Wperp, Wpp, t.n), t.MD)...)
-        A = hcat(col(1.0, 0.0, 0.0), col(0.0, 1.0, 0.0), col(0.0, 0.0, 1.0))
-        a, b, c = A \ SVector(float(q.MK), float(q.AK), float(q.RK))
+        meankurtosis(Wpar, Wperp, Wpp) =
+            first(_kurtosisindices(λa, R, _axialkurtosis(Wpar, Wperp, Wpp, t.n), t.MD))
+        c = (float(q.MK) - meankurtosis(a, b, 0.0)) / meankurtosis(0.0, 0.0, 1.0)
     end
 
     V = t.MD^2 * _axialkurtosis(a, b, c, t.n)

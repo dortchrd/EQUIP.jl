@@ -101,7 +101,7 @@ const TISSUES = (
     DKI_WM = (MD = 0.66e-3, FA = 0.51, MK = 1.27, AK = 1.22, RK = 1.40),
     # Free water as a truth (not a measurement): isotropic, Gaussian, MD 3.0e-3 mm²/s at body
     # temperature (Pasternak et al., Magn Reson Med 2009); a direction is still given in the call.
-    DKI_CSF = (MD = 3.0e-3, FA = 0.0, MK = 0.0, AK = 0.0, RK = 0.0),
+    DKI_CSF = (MD = 3.0e-3, FA = 0.0, MKT = 0.0),
 )
 
 """

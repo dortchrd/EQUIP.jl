@@ -1038,7 +1038,8 @@ names each and lists what `nominal` takes for every parameter.
 A model with derived quantities can take them in place of its parameters (its `fromderived`).
 DTI and DKI: an axially symmetric tensor, from MD and FA, or AD and RD, and the direction of its
 axis; DKI's kurtosis from MKT alone (W isotropic) or from MK, AK and RK (W axially symmetric
-about the same axis), or V's elements as parameters. `derived` gives them back:
+about the same axis, which D then needs: AD ≠ RD), or V's elements as parameters. `derived` gives
+them back:
 
 ```julia
 θ = nominal(DTI; S0 = 1000, MD = 0.8e-3, FA = 0.7, direction = fiberdirection(0.3, 1.2))

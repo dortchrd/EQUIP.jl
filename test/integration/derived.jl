@@ -117,6 +117,15 @@ end
     @test maximum(ring) - minimum(ring) < 1e-10 * maximum(abs, ring)
     @test occursin("the kurtosis: give MKT", msg(() -> nominal(DKI; AD = 1.7e-3, RD = 0.35e-3, direction = n, MK = 1.0)))
     @test occursin("outside [−3/7, 10]", msg(() -> nominal(DKI; AD = 1.7e-3, RD = 0.35e-3, direction = n, MK = 11.0, AK = 1.0, RK = 1.0)))
+    # MK, AK and RK need a principal direction: an isotropic D (to `_EIGTOL`) is refused, MKT
+    # taken; just above the tolerance, the round trip along (1, 1, 1), where the eigensolver's
+    # own axes for an isotropic D made the indices' map singular
+    for D in ((MD = 0.8e-3, FA = 0.0), (AD = 1e-3, RD = 1e-3), (MD = 0.8e-3, FA = 1e-7))
+        @test occursin("need a principal direction", msg(() -> nominal(DKI; D..., direction = (1, 1, 1), MK = 1.0, AK = 0.8, RK = 1.3)))
+        @test derived(mk, nominal(DKI; S0 = 1000.0, D..., direction = (1, 1, 1), MKT = 0.9)).MKT ≈ 0.9 rtol = 1e-12
+    end
+    d3 = derived(mk, nominal(DKI; S0 = 1000.0, MD = 0.8e-3, FA = 1e-5, direction = (1, 1, 1), MK = 1.0, AK = 0.8, RK = 1.3))
+    @test all(k -> isapprox(d3[k], (MK = 1.0, AK = 0.8, RK = 1.3)[k]; rtol = 1e-8), (:MK, :AK, :RK))
     @test occursin("no value for `V1111`", msg(() -> nominal(DKI; AD = 1.7e-3, RD = 0.35e-3, direction = n)))
     # the eigensolver's derivatives (perturbation theory, `_symeigen`): DTI's quantities against
     # central differences for a rotated tensor with distinct eigenvalues, and for an exactly
