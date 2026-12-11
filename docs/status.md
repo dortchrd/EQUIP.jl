@@ -585,6 +585,10 @@ TR (TD) is one value, not per image: fits 16–24% faster (decisions.md, 2026-12
 check against the image before (QMTYarnykh's free recoveries, an `if` around two lines, as the
 measured T1 copies did), or in general design.md item 28's distinct values, found when the
 model is made, which `@mrimodel` could apply to any acquisition field.
+The time forms' division at each observation (T2Decay, T2DecayOffset, T2BiexpDecay, T1IR,
+T1IRTD, T1SR, T1MFA): `@hoist R2 = 1 / T2` and the body in the rate, `main`'s results again bit
+for bit; Float64 fits 6–9% faster, Float32 about the same, a signal 12–20% (decisions.md,
+2026-12-11; the owner, 2026-12-11: "leave them as is", left open to future optimization).
 
 ## The owner's own
 

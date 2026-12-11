@@ -11,6 +11,20 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-11
 
+**The time forms keep their division.** T2Decay, T1SR and the other time forms compute
+`exp(-TE / T2)`, a division at each observation; `main` converted once (R2 = 1/T2) and
+multiplied. bench/speed.jl against `main` showed their fits 9–16% slower; measured again, the
+current form against a copy with `@hoist R2 = 1 / T2` in one process, interleaved, 15 rounds
+twice, on 2000 voxels at SNR 50 (32 echoes; 6 delays): Float64 fits 7–9% faster with `@hoist`
+(T2Decay, about 0.25 µs a voxel) and 6–7% (T1SR), Float32 fits within the noise (−1% to +4%;
+−4% to −6%), one signal 12–32% and 12–13%. The copies give `main`'s fits bit for bit in both
+precisions; the current forms differ from them by rounding (Float64 3e-16 and 1e-13 relative,
+Float32 at most 9e-5 and 2.4e-4, median 0; every voxel converged in each). For a whole brain
+(128 × 128 × 60, 40% in the mask: 393,216 voxels) the gain is about 0.1 s on one core for
+T2Decay in Float64, 0.03 s for T1SR, nothing in Float32: less than a run's own variation here.
+The owner: "leave them as is", the bodies read as the paper's equations; on the roadmap, open
+to future optimization (status.md, "Recorded, not ranked").
+
 **NODDI: two models, WatsonNODDI and BinghamNODDI, each with `extraneurite`.** NODDI was four
 models written by hand (NODDI, NODDIConvolved, BinghamNODDI, BinghamNODDIConvolved), each pair
 differing only in the extra-neurite space: the zeppelin of the tensor averaged over the
