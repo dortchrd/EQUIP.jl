@@ -240,9 +240,9 @@ models' display, the error messages and the macro's expansions identical to befo
 is left for the numerics, which it belongs to (history and dates in its comments, two nested
 ternaries). bench/speed.jl against `main` after it (2026-12-11, two rounds each, 4 threads): as fast
 within the container's noise, except the time forms' division at each observation, accepted
-with relaxometry's `@mrimodel` (decisions.md, 2026-12-07): T2Decay's and T2DecayOffset's fits 11–16% slower,
-T2BiexpDecay's 11%, T1SR's 9%; the rate forms, QMTSIR, crlb, the sweep, Monte Carlo, leakage
-and the design unchanged. Next: the numerics (numerics/tables.jl, models/rician.jl).
+with relaxometry's `@mrimodel` (decisions.md, 2026-12-07): T2Decay's and T2DecayOffset's fits
+11–16% slower, T2BiexpDecay's 11%, T1SR's 9%; the rate forms, QMTSIR, crlb, the sweep, Monte
+Carlo, leakage and the design unchanged. Next: the numerics (numerics/tables.jl, models/rician.jl).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
