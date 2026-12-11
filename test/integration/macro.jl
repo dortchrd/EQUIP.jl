@@ -153,6 +153,9 @@ end
     txt = read(f, String)
     @test occursin("T2 = Free(start = m -> mean(m.TE), lower = 1.0e-6)", txt)
     @test occursin("made with @mrimodel", txt)                  # its docstring kept
+    # a docstring without a signature: the signature added before it, and nothing after it
+    @test occursin("\"\"\"\n    MacroT2Offset(; TE)\n\nT2 decay with an offset, made with " *
+                   "@mrimodel: the same as T2DecayOffset.\n\"\"\"\n", txt)
     mw = Base.invokelatest(Base.invokelatest(getproperty, load(f), :MacroT2Offset); TE = collect(0.01:0.01:0.32))
     Yt = simulate(T2DecayOffset(TE = mw.TE), (S0 = fill(1000.0, 4), T2 = [0.05, 0.07, 0.09, 0.11],
                   C = fill(10.0, 4)); snr = 100, noise = :gaussian, rng)
@@ -184,6 +187,9 @@ end
     @test occursin("`@hoist` lines\n    n = fiberdirection(theta, phi)\n" *
                    "    Dperp = (1 - vax) * Dax\n    @inbounds", txt)
     @test occursin("using EQUIP: _DFREE", txt)
+    # a docstring that begins with its signature: written once, as it is (no TODO fields after it)
+    @test occursin("\"\"\"\n    StickZeppelin(; b, g)\n\nOne fiber bundle", txt)
+    @test count("StickZeppelin(; b, g)", txt) == 1 && !occursin("TODO: units", txt)
     mod = Module(); Base.include(mod, f)
     Msz = Base.invokelatest(getproperty, mod, :StickZeppelin)
     @test Base.invokelatest(signal, Base.invokelatest(Msz; DWI_ACQ...), tsz) ==
@@ -195,6 +201,8 @@ end
     mod = load(f)
     mb = Base.invokelatest(Base.invokelatest(getproperty, mod, :BlankIR); TI = [0.1, 1.0], TD = [2.0, 2.0])
     @test mb.magnitude === true && Base.invokelatest(nobs, mb) == 2
+    @test occursin("\"\"\"\n    BlankIR(; TI, TD, magnitude = true)\n\nTODO: what the model is", read(f, String))
+    @test occursin("- acquisition: `TI` (TODO: units), `TD` (TODO: units)", read(f, String))
     @test keys(Base.invokelatest(parameters, mb)) == (:M0, :T1)
     @test Base.invokelatest(signal, mb, (M0 = 1.0, T1 = 1.0)) == [0.0, 0.0]
     f = newmodel(:Roles; acquisition = [:TE], file = joinpath(dir, "roles.jl"),

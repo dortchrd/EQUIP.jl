@@ -219,7 +219,21 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
                  "    # once for all observations: the definition's `@hoist` lines\n    " *
                  hoisted * "\n"
     unpackm = join([string.(acq); string.(first.(opts))], ", ")
-    docbody = doc === nothing ? "TODO: what the model is: the signal equation, its units, the reference." : doc
+    # The docstring: the definition's as it is, its signature first (added when it has none); for
+    # a model without one, its signature, a TODO and its fields
+    if doc === nothing
+        acqnote = join(("`$a` (TODO: units)" for a in acq), ", ") * ", one value per observation" *
+                  (filled ? " (a field given as one number: the same for every observation)" : "")
+        optnote = isempty(opts) ? "" :
+                  "\n- options: " * join(("`$o` (default $c)" for (o, c) in opts), ", ")
+        docblock = "    $sig\n\nTODO: what the model is: the signal equation, its units, the " *
+                   "reference.\n\n- acquisition: $acqnote$optnote\n- parameters: " *
+                   join(("`$n`" for n in pnames), ", ")
+    elseif startswith(doc, "$name(")                   # its own signature, indented
+        docblock = "    " * doc
+    else
+        docblock = "    $sig\n\n$doc"
+    end
     origin = frommacro ? "from its @mrimodel definition" : "as a blank model"
     importlines = join(imports .* "\n")                 # the names it uses beyond `using EQUIP`
     text = """
@@ -235,12 +249,7 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
     $(importlines)# (and the packages its starts or signal use, e.g. `using Statistics: mean`)
 
     \"\"\"
-        $sig
-
-    $docbody
-
-    - acquisition: $(join(("`$a` (TODO: units)" for a in acq), ", ")), one value per observation$(filled ? " (a field given as one number: the same for every observation)" : "")$(isempty(opts) ? "" : "\n- options: " * join(("`$o` (default $c)" for (o, c) in opts), ", "))
-    - parameters: $(join(("`$n`" for n in pnames), ", "))
+    $docblock
     \"\"\"
     @kwdef struct $name{$curly} <: MRIModel
     $(join(fieldlines, "\n"))
