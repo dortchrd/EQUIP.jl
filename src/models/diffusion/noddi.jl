@@ -44,9 +44,10 @@
 # μ); Tariq 2016 is its source.
 # =================================================================================================
 
-# The models' ODI: its lower bound, κ = 64 (the NODDI toolbox's largest concentration), and κ
-# from ODI = (2/π)·arctan(1/κ): κ = cot(π·ODI/2), 0 at ODI = 1
+# ODI's lower bound: κ = 64, the NODDI toolbox's largest concentration
 const _ODI_MIN = 2 / π * atan(1 / 64)
+
+# κ from ODI = (2/π)·arctan(1/κ): κ = cot(π·ODI/2), 0 at ODI = 1
 @inline _kappa(ODI) = cot(oftype(float(ODI), π) * ODI / 2)
 
 # =================================================================================================
@@ -127,7 +128,8 @@ NODDI with anisotropic orientation dispersion, the Bingham distribution (Tariq e
 NeuroImage 2016;133:207): neurites that fan more in one plane than across it, as where fibers
 fan out or bend,
 
-    S = S0·[(1 − viso)·(vic·A_ic + (1 − vic)·A_ec) + viso·exp(−b·Diso)],   B(n) ∝ exp(κ(μ·n)² + β(μβ·n)²)
+    S = S0·[(1 − viso)·(vic·A_ic + (1 − vic)·A_ec) + viso·exp(−b·Diso)]
+    B(n) ∝ exp(κ(μ·n)² + β(μβ·n)²)
 
 - acquisition: as [`WatsonNODDI`](@ref)'s (`b`, `g`; two shells or more)
 - option: `extraneurite`, as WatsonNODDI's: [`tensoraverage`](@ref), the zeppelin's tensor
@@ -185,6 +187,7 @@ function derived(::BinghamNODDI, p)
     β = f * κ
     c = 2 / oftype(κ, π)
     _, τ1, τ2, τ3 = _binghammoments(κ, β)
+
     return (kappa = κ, beta = β, ODIP = c * atan(one(κ), κ - β),
             ODItot = c * atan(one(κ), sqrt(κ * (κ - β))), DAB = c * atan(f, 1 - f),
             DAT = (τ2 - τ3) / τ1)
@@ -195,11 +198,14 @@ end
 function datastart(m::BinghamNODDI, y, p)
     T = eltype(y)
     U = _tensorvectors(m, y)
+    # without a tensor (too few directions, say), μ along x
     U === nothing && return (theta = T(π) / 2, phi = zero(T), psi = zero(T))
-    n = _upperhemisphere(U[:, 3])
+
+    n = _upperhemisphere(U[:, 3])                                # μ: the principal eigenvector
     θ, φ = acos(clamp(n[3], -one(T), one(T))), atan(n[2], n[1])
+
     _, eθ, eφ = _binghamaxes(θ, φ, zero(T))                      # ψ = 0: μβ = e_θ, μ3 = e_φ
-    v = U[:, 2]
+    v = U[:, 2]                                                  # μβ: the second eigenvector
     return (theta = θ, phi = φ, psi = mod(atan(inner(v, eφ), inner(v, eθ)), T(π)))
 end
 
@@ -208,10 +214,12 @@ end
 function relabel(::BinghamNODDI, θ)
     hasangles = haskey(θ, :theta) && haskey(θ, :phi) && haskey(θ, :psi)
     hasangles || return θ
+
     μ, μβ, _ = _binghamaxes(θ.theta, θ.phi, θ.psi)
-    u = _upperhemisphere(μ)
+    u = _upperhemisphere(μ)                                      # μ, in the upper hemisphere
     t, f = acos(clamp(u[3], -one(u[3]), one(u[3]))), atan(u[2], u[1])
-    _, eθ, eφ = _binghamaxes(t, f, zero(t))
+
+    _, eθ, eφ = _binghamaxes(t, f, zero(t))                      # μβ's angle about the new μ
     ψ = mod(atan(inner(μβ, eφ), inner(μβ, eθ)), oftype(t, π))
     return merge(θ, (theta = t, phi = f, psi = ψ))
 end
