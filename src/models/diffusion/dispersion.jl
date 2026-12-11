@@ -316,8 +316,8 @@ end
 #   ∫ = 2π·∫₋₁¹ e^(r·T/2)·I0(r·q) dz,   r = 1 − z²,  T = κ − β,  q = √(T²/4 + κβ(1 − ξ²))
 #
 # by Gauss–Legendre, the normalization (β = 0) on the same nodes, every exponential relative to
-# e^κ, and I0 scaled (`_i01e`, the Rician code's Chebyshev series, exact derivatives on dual
-# numbers).
+# e^κ, and I0 scaled (`_i01e`, src/numerics/bessel.jl: Chebyshev series, exact derivatives on
+# dual numbers).
 # -------------------------------------------------------------------------------------------------
 
 # The nodes and weights on [0, 1] for the z integral, Watson's and Bingham's (`_gausslegendre01`,

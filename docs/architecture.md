@@ -42,6 +42,7 @@ The choices everything else follows from (reasons in design.md, "Fitting pipelin
 ```
 numerics/ duals.jl: _plain      inner.jl: inner      tables.jl: quintic Hermite and Chebyshev tables
           quadrature.jl: _gausslegendre01 (the Gauss–Legendre rule, FastGaussQuadrature's)
+          bessel.jl: _i01e (e^(−x)·I₀ and e^(−x)·I₁, Chebyshev series fitted to besselix)
   │
 models/   a model: its acquisition (a struct), parameters(m) (roles, starts, bounds), signal!(out, m, p)
   │
@@ -95,7 +96,9 @@ Shared pieces a model may use: `inner(a, b)` (src/numerics/inner.jl, every dot p
 own dual-number rule: the super-Lorentzian's G, the Watson stick's kₗ, the Rician factor R) and Chebyshev series in a
 few variables (src/numerics/tables.jl, `_chebcoefficients`, `_chebeval`: the Graham rate's and Sled &
 Pike's Sf tables); the Gauss–Legendre rule on [0, 1], `_gausslegendre01` (src/numerics/quadrature.jl,
-FastGaussQuadrature's nodes, made once: the dispersed stick's, the super-Lorentzian's, Graham's rate); the diffusion
+FastGaussQuadrature's nodes, made once: the dispersed stick's, the super-Lorentzian's, Graham's
+rate); the scaled Bessel functions e^(−x)·I₀ and e^(−x)·I₁, `_i01e` (src/numerics/bessel.jl: the
+Rician functions and fit, Bingham's and Watson's quadratures); the diffusion
 compartments `iso`, `stick`, `zeppelin`, `powder` (src/models/diffusion/compartments.jl), their
 dispersed views `watson`, `bingham` and the averaged tensor's signal `tensoraverage`
 (dispersion.jl), `fiberdirection`, `uniformdirections`,
@@ -147,6 +150,7 @@ the "tried and not adopted" table):
 | `inner` | numerics/inner.jl | LinearAlgebra's `⋅` (StaticArrays' method) | 3× faster on duals of many partials (`⋅` calls a scalar `dot` per term and reorders with `@simd`) | bench/dot/dot.jl, bench/dot/inline.jl |
 | `_QuinticTable` | numerics/tables.jl | DataInterpolations (QuinticHermiteSpline, the same method), Interpolations (cubic spline) | 2.5-4.6× faster with a fit's dual numbers than DataInterpolations' (as accurate); Interpolations' misses the second derivatives crlb uses (6.9e-4, 0.78) | bench/tables_interpolations.jl |
 | `_chebeval` | numerics/tables.jl | FastChebInterp | 8.7× faster in a fit (fixed variables kept plain); no FFTW (GPL) | bench/tables_fastchebinterp.jl |
+| `_i01e` | numerics/bessel.jl | SpecialFunctions' `besselix` (AMOS); tables.jl's own Chebyshev sum | Rician-mean fits 17-28× faster than through `besselix`, exact derivatives on dual numbers; its two series in one loop, against tables.jl's `_clenshaw`: Rician fits 13-18% and BinghamNODDI's 31-35% faster | design.md, tier 2, "Step 1, measured"; decisions.md, 2026-12-11 |
 | `_exp2x2` | magnetizationtransfer/blochmcconnell.jl | StaticArrays' 2×2 `exp` | accurate near equal eigenvalues (StaticArrays': 3e-3 in Float32 where a fit can go) | bench/magnetizationtransfer/exp2x2_staticarrays.jl |
 | `_expaffine`, `_Affine` | magnetizationtransfer/blochmcconnell.jl | StaticArrays' 5×5 `exp`, ExponentialUtilities | 1.7-2× faster with duals; no allocations | bench/magnetizationtransfer/mamt_expu.jl |
 | the Levenberg–Marquardt solver | fit/levmar.jl | LsqFit, NonlinearSolve, FastLevenbergMarquardt | EQUIP's core (small fits, allocation-free, both precisions) | bench/solvers.jl |
@@ -274,7 +278,7 @@ regression value, not a check (CLAUDE.md, Tests).
 | StaticArrays' 5×5 `exp` at large \|Hτ\| | 5e-15 (1 kHz) to 2.5e-13 (100 kHz) | BigFloat |
 | `_expaffine`, a segment's exponential on (4×4, vector) | 2.6e-18 to 4.7e-15 at every Padé degree and with squarings; derivatives 1.4e-16 | StaticArrays' 5×5 `exp` (2026-11-30) |
 | QMTMAMT's mirrored product (a symmetric pulse) | 1e-13 | the plain product in order |
-| Rician functions (Chebyshev Bessel fits, src/models/rician.jl) | 3e-14 | `besselix` (AMOS) |
+| the Bessel functions' Chebyshev series (`_i01e`, src/numerics/bessel.jl) | 3e-14 | `besselix` (AMOS) |
 | `inner` against LinearAlgebra's `⋅` | the last bits | (the order of the sum) |
 
 **Known model approximations** (physics, not numerics): Yarnykh's pulsed MT is above MAMT near

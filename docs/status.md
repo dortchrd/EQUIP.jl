@@ -245,9 +245,11 @@ with relaxometry's `@mrimodel` (decisions.md, 2026-12-07): T2Decay's and T2Decay
 rate forms, QMTSIR, crlb, the sweep, Monte Carlo, leakage and the design unchanged. Then the
 numerics' comments and layout (2026-12-11: tables.jl, quadrature.jl, inner.jl, duals.jl,
 rician.jl; dates, timings and bench pointers out, the reasons pointing to design.md; Simpson's
-weights once, `_simpsonweight` in quadrature.jl; the Rician values bit for bit). Next: the
-numerics' structure, item 6 below (rician.jl's own Chebyshev series beside tables.jl's first),
-the owner's to decide.
+weights once, `_simpsonweight` in quadrature.jl; the Rician values bit for bit). Then the
+numerics' structure, item 6 below: the Bessel functions keep their own Chebyshev code (tables.jl's
+measured slower in fits), moved from rician.jl to src/numerics/bessel.jl unchanged (2026-12-11,
+decisions.md; the values bit for bit). Next: the rest of item 6 (one pattern for ranges, checks
+and fallbacks; the reasons said once), the owner's to decide; then validation.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
@@ -418,9 +420,11 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
      B0) (rf.jl, `_GrahamTable`, built per excitation) and Sled & Pike's Sf in (T2f, B1, B0)
      (sledpike.jl, `_SfTable`, built per image when the model is made, checked to 1e-4, else Sf from
      the pulse's samples);
-   - a second, separate Chebyshev implementation in rician.jl: `_chebcoeffs` (its own nodes) and
-     `_clenshaw2`, for e^(−x)·I₀ and e^(−x)·I₁ in place of SpecialFunctions' `besselix` (Rician
-     fits 7-105× faster);
+   - a second, separate Chebyshev implementation for e^(−x)·I₀ and e^(−x)·I₁ in place of
+     SpecialFunctions' `besselix` (Rician fits 7-105× faster): `_chebcoeffs` (its own nodes) and
+     `_clenshaw2` (two series in one loop), in src/numerics/bessel.jl since 2026-12-11, kept apart
+     from tables.jl's (decisions.md, 2026-12-11: tables.jl's sum made Rician fits 13-18% and
+     BinghamNODDI's 31-35% slower);
    - Gauss–Legendre (`_gausslegendre01`, src/numerics/quadrature.jl, FastGaussQuadrature's
      nodes): the super-Lorentzian outside its table, the Watson dispersion's fallback, Graham's
      spectral sums;
@@ -431,9 +435,10 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
    table (FastChebInterp: 8.7× slower in a fit, FFTW a GPL dependency); architecture.md,
    "Hand-written numerical tools". Not measured: ApproxFun (its license, its dependencies, FFTW
    among them or not, and its speed with dual numbers, under the owner's rule for packages). For
-   the audit: whether fewer methods would do (rician.jl's Chebyshev onto tables.jl's at least),
-   one pattern for ranges, checks and fallbacks, where each lives (src/numerics/ or the model
-   file), and the reasons said once. Measured in whole fits on 2026-12-04 (the owner: "Before
+   the audit: whether fewer methods would do (the Bessel functions' Chebyshev onto tables.jl's:
+   measured, kept apart, 2026-12-11), one pattern for ranges, checks and fallbacks, where each
+   lives (src/numerics/ or the model file; the Bessel functions moved to src/numerics/), and the
+   reasons said once. Measured in whole fits on 2026-12-04 (the owner: "Before
    committing to maintaining our own interpolation routines ... benchmark actual model fitting
    times"; bench/tables_packages_fits.jl, its header the figures; design.md item 30, "The tables
    against the packages again, in fits"): keep EQUIP's Chebyshev tables (in QMTSledPike's fit
@@ -442,7 +447,7 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
    EQUIP's interpolant, with dual numbers passed in NODDIConvolved (now WatsonNODDI with
    `extraneurite = zeppelin`) 1.66× slower, with EQUIP's chain rule 5-9% slower there and nothing measurable elsewhere, for 20 more packages and about
    25 lines of EQUIP's basis gone: the owner's choice, deferred (2026-12-04: "Peak hours for now.
-   Just note it."). The Rician duplicate of the Chebyshev code is apart from that choice.
+   Just note it."). The Bessel functions' Chebyshev code is apart from that choice.
 
 **Housekeeping, the owner's:** delete the merged branches (Branches, below). Testing on the
 owner's computer is still blocked (no Remote Control folder).

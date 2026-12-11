@@ -116,6 +116,10 @@ end
 # outermost in dual numbers. Each user keeps its own ranges and what to do outside them. Not
 # FastChebInterp's, which makes every coordinate a dual number and depends on FFTW, a GPL library
 # (docs/design.md, item 30).
+#
+# The Bessel functions have their own Chebyshev series of one variable (numerics/bessel.jl): two
+# series of one point summed in one loop, since they run at every observation of a Rician fit and
+# every node of Bingham's quadrature (docs/decisions.md, 2026-12-11).
 
 # the n + 1 nodes from FastGaussQuadrature (as the Gauss–Legendre rule's, numerics/quadrature.jl),
 # reversed: the package's ascend, the coefficient sum below takes them descending, k = 0 first

@@ -18,79 +18,9 @@
 # magnitudes (a spherical mean over directions is one), the mean of NEX Rician values has the
 # same mean E|y| at σ (the floor stays) and the variance Var|y|/NEX.
 #
-# Everything here rests on two Bessel functions, scaled: e^(−x)·I₀(x) and e^(−x)·I₁(x) (`_i01e`).
-# Not SpecialFunctions' `besselix`, which calls the AMOS Fortran library and on dual numbers (a
-# fit's derivatives) differentiates through more calls: a fit of the Rician mean spent nearly all
-# its time there (docs/design.md, tier 2, "Step 1, measured"). So here:
-#   - they are Chebyshev series, fitted when EQUIP is precompiled to `besselix` itself (no
-#     constants typed in: the method of Cephes and SciPy's i0e and i1e), equal to it within
-#     3e-14 (relative, x from 0 to 10⁶; tested);
-#   - on dual numbers they follow their exact derivatives, d/dx[e^(−x)I₀] = e^(−x)(I₁ − I₀) and
-#     d/dx[e^(−x)I₁] = e^(−x)(I₀ − I₁ − I₁/x) (from I₀′ = I₁, I₁′ = I₀ − I₁/x), computed from the
-#     same two values, so a dual number costs one evaluation, at any nesting (crlb's Hessians);
-#   - R(s), the information's factor, is tabulated once from its quadrature.
+# Everything here rests on two Bessel functions, scaled: e^(−x)·I₀(x) and e^(−x)·I₁(x) (`_i01e`,
+# src/numerics/bessel.jl). R(s), the information's factor, is tabulated once from its quadrature.
 # =================================================================================================
-
-# -------------------------------------------------------------------------------------------------
-# The scaled modified Bessel functions e^(−x)·I₀(x), e^(−x)·I₁(x), for x ≥ 0
-
-# Chebyshev coefficients of f on [−1, 1] from its values at n Chebyshev points: interpolation,
-# which for a smooth f converges as fast as the best polynomial of that degree (Trefethen,
-# Approximation Theory and Approximation Practice, SIAM 2013, ch. 4). Run while EQUIP is
-# precompiled; the coefficients are then constants of the package.
-function _chebcoeffs(f, n)
-    θ = [π * (j + 0.5) / n for j in 0:n-1]
-    fx = f.(cos.(θ))
-    c = [2 / n * sum(fx[j+1] * cos(k * θ[j+1]) for j in 0:n-1) for k in 0:n-1]
-    c[1] /= 2
-    return Tuple(c)
-end
-
-# Two Chebyshev series at one point t ∈ [−1, 1], by Clenshaw's recurrence, in one loop.
-@inline function _clenshaw2(a::NTuple{N,Float64}, b::NTuple{N,Float64}, t::Float64) where {N}
-    a1, a2, b1, b2 = 0.0, 0.0, 0.0, 0.0
-    t2 = 2t
-    @inbounds for k in N:-1:2
-        a1, a2 = muladd(t2, a1, -a2) + a[k], a1
-        b1, b2 = muladd(t2, b1, -b2) + b[k], b1
-    end
-    return muladd(t, a1, -a2) + a[1], muladd(t, b1, -b2) + b[1]
-end
-
-# x ∈ [0, 8] as t = x/4 − 1, with I₁ as e^(−x)·I₁(x)/x (so that it is accurate relative to its
-# size near 0, where I₁ ≈ x/2); x ∈ [8, ∞) as t = 16/x − 1, with √x·e^(−x)·I(x), which tends to
-# 1/√(2π). 26 and 24 terms: more give no better agreement.
-const _I0E_LO = _chebcoeffs(t -> besselix(0, 4(t + 1)), 26)
-const _I1E_LO = _chebcoeffs(t -> (x = 4(t + 1); besselix(1, x) / x), 26)
-const _I0E_HI = _chebcoeffs(t -> (x = 16 / (t + 1); sqrt(x) * besselix(0, x)), 24)
-const _I1E_HI = _chebcoeffs(t -> (x = 16 / (t + 1); sqrt(x) * besselix(1, x)), 24)
-
-# (e^(−x)·I₀(x), e^(−x)·I₁(x)) for x ≥ 0; as SpecialFunctions' (besselix(0, x), besselix(1, x)).
-# Computed in Float64 and returned in x's precision, as SpecialFunctions does for Float32, so a
-# Float32 value is the series' rounded.
-function _i01e(x::Real)
-    x < 0 && throw(DomainError(x, "the scaled Bessel functions are used here for x ≥ 0 only"))
-    T = typeof(float(x))
-    z = Float64(x)
-    if z <= 8
-        p, q = _clenshaw2(_I0E_LO, _I1E_LO, z / 4 - 1)
-        return T(p), T(z * q)
-    end
-    p, q = _clenshaw2(_I0E_HI, _I1E_HI, 16 / z - 1)
-    s = 1 / sqrt(z)
-    return T(s * p), T(s * q)
-end
-
-# On a dual number (ForwardDiff): the values at its value, and the exact derivatives above times
-# its partials. Its value may itself be a dual number (nested, for second derivatives): the same
-# method then runs on it. I₁(x)/x is 1/2 at x = 0.
-function _i01e(x::Dual{Tag}) where {Tag}
-    v = value(x)
-    i0, i1 = _i01e(v)
-    r = iszero(ForwardDiff.value(v)) ? one(i1) / 2 : i1 / v
-    p = partials(x)
-    return Dual{Tag}(i0, (i1 - i0) * p), Dual{Tag}(i1, (i0 - i1 - r) * p)
-end
 
 # -------------------------------------------------------------------------------------------------
 """

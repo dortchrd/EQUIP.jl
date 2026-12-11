@@ -11,6 +11,22 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-11
 
+**The Bessel functions keep their own Chebyshev code, in src/numerics/bessel.jl.** EQUIP had two
+Chebyshev implementations: tables.jl's (nodes from FastGaussQuadrature, coefficients in any
+number of variables, `_clenshaw` one series at a time; Graham's rate, Sled & Pike's Sf) and
+rician.jl's for e^(−x)·I₀ and e^(−x)·I₁ (`_chebcoeffs`, `_clenshaw2`: the two series of one point
+in one loop). Moving the Bessel functions onto tables.jl's code was measured in one process, the
+versions taking turns, 1 thread: a call 47–51% slower (28 → 43 ns; a dual number 35 → 52 ns),
+Rician fits of T2Decay 13% (`:mean`) and 18% (`:ml`) slower, BinghamNODDI fits 31–35% (its stick
+and moments call them at 16 nodes); WatsonNODDI's unchanged (its series, at these b-values).
+tables.jl's coefficients with rician.jl's loop cost nothing measurable but saved only 8 lines,
+changed every value in the last bits (Rician fits by up to 2e-8, R(s) 2e-12) and were slightly
+less accurate (5.5e-14 against `besselix`, rician.jl's 3.3e-14). So both stay, the reason in
+tables.jl's header; the Bessel functions, used by the Rician code and by Bingham's and Watson's
+quadratures, moved from rician.jl to src/numerics/bessel.jl unchanged (the values bit for bit;
+`_besselratio`, the Rician moments' alone, stays). The owner: "yes, keep both and move them to
+bessel.jl".
+
 **The time forms keep their division.** T2Decay, T1SR and the other time forms compute
 `exp(-TE / T2)`, a division at each observation; `main` converted once (R2 = 1/T2) and
 multiplied. bench/speed.jl against `main` showed their fits 9–16% slower; measured again, the

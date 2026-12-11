@@ -42,9 +42,10 @@ using CommonSolve: init
 import StatsAPI: fit, fit!, nobs, fitted, residuals   # owner of these names (StatsBase, GLM, ...)
 import StatsAPI: informationmatrix, vcov, stderror    # crlb and montecarlo results; fits
 import StatsAPI: dof, dof_residual, rss, loglikelihood, aic, aicc, bic   # fit statistics
-using SpecialFunctions: erf, erfi, besselix, dawson   # spherical means (erfi: D⊥ > D∥); NODDI's Watson
-                                              # mean (dawson); Rician noise: the
-                                              # reference its Bessel series are fitted to (loaded by ForwardDiff anyway)
+using SpecialFunctions: erf, erfi, besselix, dawson   # spherical means (erfi: D⊥ > D∥); Watson's
+                                                      # mean cos² (dawson); the Bessel series are
+                                                      # fitted to besselix (bessel.jl); loaded by
+                                                      # ForwardDiff anyway
 import IrrationalConstants                 # @irrational: γH, the proton's γ, a constant like π
 import MRImages                            # data files: NIfTI with BIDS sidecars, MATLAB (MAT)
 using MRImages: MRImage, readimage, writeimage, readvalues, readbvec, samegeometry, filestem,
@@ -100,6 +101,7 @@ include("numerics/duals.jl")           # _plain: a number's value through its du
 include("numerics/inner.jl")           # inner: EQUIP's dot product, ordered and inlined
 include("numerics/tables.jl")          # tables: quintic Hermite (one variable), Chebyshev (a few)
 include("numerics/quadrature.jl")      # _gausslegendre01: the Gauss–Legendre rule on [0, 1] (FastGaussQuadrature's)
+include("numerics/bessel.jl")          # _i01e: e^(−x)·I₀(x) and e^(−x)·I₁(x), Chebyshev series
 include("models/interface.jl")         # MRIModel, Free, Fixed, parameters, signal!, signal, nobs
 include("models/macro.jl")             # @mrimodel: a model from a function of one observation
 include("models/template.jl")          # newmodel: a model file to edit, blank or from @mrimodel
