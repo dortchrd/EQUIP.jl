@@ -11,6 +11,26 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-11
 
+**`@hoist` in `@mrimodel`; StickZeppelin, StickZeppelinBall and BallStick made with it.** An
+`@mrimodel` body is the signal of one observation, and the compiler does not move a function's
+call (`sin`, `cos`, `exp`) out of the loop over the observations, only arithmetic: a fiber's
+direction from its angles, written in the body, was computed for every image, and the
+multi-compartment models' fits took about twice as long (+110%, StickZeppelin), so the three were
+written by hand. `@hoist name = expression`, or a `@hoist begin ... end` block, at the start of
+the body marks values computed once for all observations: from the parameters, the options and
+earlier `@hoist` names, not the acquisition, checked when the model is defined (an error names
+the acquisition field used, a line that is not an assignment, a name already the model's, a
+`@hoist` after the first per-observation line, one outside `@mrimodel`). The macro writes them
+into a `_hoisted` method that `signal!` calls before the loop, their values passed to the body;
+`newmodel` writes them at the top of `signal!`. Explicit rather than found by the macro, so the
+reader sees which lines run once (the owner: "i would just want to maybe have it be more
+explicit so user knows. maybe add an @hoist macro?"); one block, not a mark per line. The three
+models, moved onto it: signals, Jacobians, crlb, derived values and fits of 300 voxels in Float64
+and Float32 the same as by hand, bit for bit; fits of 2000 voxels old against new in one process,
+one thread, two runs, −10% to +6%, within noise; the struct, the constructor and the hooks as
+before. The owner: "All right, move forward with the hoist." Not for the T1 models (the entry
+below): there the shared value uses the acquisition (TR, TD).
+
 **T1MFA, R1MFA, T1IRTD and R1IRTD keep exp(−TR/T1) (exp(−TD/T1)) inside the per-image body.**
 With one TR (TD), the usual protocol, the exponential is the same for every image, but the
 constructor stores one number as a vector of equal values (`_fillacq`, so that a protocol design

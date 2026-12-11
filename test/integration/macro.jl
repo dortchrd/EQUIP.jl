@@ -71,15 +71,30 @@
     @test fit(mn, yn; k = Free(start = 1.0)).params.k ≈ 1.5
 
     # A directional model (acquisition b and g), as the built-in ones: g an SVector{3} per image
-    # in the body; the same signal as StickZeppelin (whose own is checked written out in
-    # diffusion.jl); fitted in Float32 too; g typed and checked when the model is made
+    # in the body; the same signal as StickZeppelin, bit for bit (whose direction is a `@hoist`
+    # line, below; its signal checked written out in diffusion.jl); fitted in Float32 too; g
+    # typed and checked when the model is made
     msz = MacroStickZeppelin(; DWI_ACQ...)
     tsz = (S0 = 1000.0, vax = 0.6, Dax = 1.9e-3, theta = 0.7, phi = 0.3)
-    @test signal(msz, tsz) ≈ signal(StickZeppelin(; DWI_ACQ...), tsz) rtol = 1e-12
+    @test signal(msz, tsz) == signal(StickZeppelin(; DWI_ACQ...), tsz)
     rz = fit(msz, simulate(msz, map(x -> fill(x, 20), tsz); snr = 100, noise = :gaussian, rng = MersenneTwister(3)); precision = Float32)
     @test eltype(rz.params.vax) == Float32 && all(isconverged, rz.status)
     @test occursin("SVector{3", msg(() -> MacroStickZeppelin(b = DWI_ACQ.b, g = [Vector(x) for x in DWI_ACQ.g])))
     @test occursin("image 2", msg(() -> MacroStickZeppelin(b = DWI_ACQ.b, g = 2 .* DWI_ACQ.g)))
+
+    # `@hoist` lines: computed once per signal (a call counted), from an option and the
+    # parameters, two names from one line; the same signal as the equation; fitted; no allocation
+    th = collect(0.1:0.1:2.0)
+    mh = HoistDecay(t = th)
+    HOISTCALLS[] = 0
+    yh = signal(mh, (A = 1.5, k = 0.7))
+    @test yh == [2.0 * 1.5 * exp(-0.7 * t) for t in th] && HOISTCALLS[] == 1
+    @test signal(HoistDecay(t = th, scale = 3.0), (A = 1.5, k = 0.7)) ==
+          [3.0 * 1.5 * exp(-0.7 * t) for t in th]
+    @test fit(mh, yh).params.k ≈ 0.7
+    ch = init(mh)
+    fit!(ch, yh)
+    @test_noalloc fitallocs(ch, yh) == 0
 
     # Lengths checked once against the output
     @test occursin("MacroSIR: `TD` has 4 values for 5 observations",
@@ -98,6 +113,16 @@
     @test occursin("tied to itself", mmerr(:(@mrimodel A10(t; a = a) = a)))
     @test occursin("write a function definition", mmerr(:(@mrimodel A11)))
     @test occursin("where", mmerr(:(@mrimodel A12(t; a) where {T} = a)))
+    @test occursin("uses `t`, which changes from one observation to the next",
+                   mmerr(:(@mrimodel H1(t; a) = (@hoist c = a * t; c))))
+    @test occursin("write assignments", mmerr(:(@mrimodel H2(t; a) = (@hoist a + 1; a * t))))
+    @test occursin("assign to a name", mmerr(:(@mrimodel H3(t; a) = (@hoist c[1] = a; a * t))))
+    @test occursin("`@hoist` comes first",
+                   mmerr(:(@mrimodel H4(t; a) = (c = a; @hoist d = a; c * d * t))))
+    @test occursin("`a` is already the model's",
+                   mmerr(:(@mrimodel H5(t; a) = (@hoist a = 2a; a * t))))
+    @test occursin("only `@hoist` lines", mmerr(:(@mrimodel H6(t; a) = (@hoist c = a))))
+    @test occursin("only at the start of an @mrimodel body", mmerr(:(@hoist c = 1)))
 end
 
 @testset "newmodel: a model file, blank or from an @mrimodel definition" begin
@@ -152,6 +177,17 @@ end
     tsz = (S0 = 1000.0, vax = 0.6, Dax = 1.9e-3, theta = 0.7, phi = 0.3)
     @test Base.invokelatest(signal, Base.invokelatest(Msz; DWI_ACQ...), tsz) == signal(MacroStickZeppelin(; DWI_ACQ...), tsz)
     @test occursin("image 2", msg(() -> Base.invokelatest(Msz; b = DWI_ACQ.b, g = 2 .* DWI_ACQ.g)))
+    # a model with `@hoist` lines (the built-in StickZeppelin): the lines written at the top of
+    # `signal!`, its bound's name imported; loaded on its own, the same signal
+    f = newmodel(StickZeppelin; file = joinpath(dir, "szh.jl"))
+    txt = read(f, String)
+    @test occursin("`@hoist` lines\n    n = fiberdirection(theta, phi)\n" *
+                   "    Dperp = (1 - vax) * Dax\n    @inbounds", txt)
+    @test occursin("using EQUIP: _DFREE", txt)
+    mod = Module(); Base.include(mod, f)
+    Msz = Base.invokelatest(getproperty, mod, :StickZeppelin)
+    @test Base.invokelatest(signal, Base.invokelatest(Msz; DWI_ACQ...), tsz) ==
+          signal(StickZeppelin(; DWI_ACQ...), tsz)
 
     # A blank model: it loads, its roles are there, its signal is a TODO (zeros)
     f = newmodel(:BlankIR; acquisition = [:TI, :TD], parameters = [:M0, :T1],

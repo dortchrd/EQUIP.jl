@@ -740,8 +740,15 @@ res = fit(m, data; mask)                 # crlb, montecarlo, simulate, design: a
   one observation. The macro writes the struct, its keyword constructor, `parameters` and a
   `signal!` that calls the body for each observation; `@macroexpand` shows the code. A fit
   allocates nothing and runs as fast as the hand-written models: `QMTSIR` written this way, per
-  observation, gives the same fits bit for bit, at the same speed (the compiler moves the work
-  that does not depend on the observation out of the loop).
+  observation, gives the same fits bit for bit, at the same speed (the compiler moves the
+  arithmetic that does not depend on the observation out of the loop).
+- **`@hoist` lines**, at the start of the body, are computed once for all observations instead
+  of once per each: for work that does not depend on the observation and is not plain
+  arithmetic, a function's call (`sin`, `cos`, `exp`, a distribution), which the compiler does
+  not move out of the loop by itself. One line, `@hoist n = fiberdirection(theta, phi)`, or a
+  block, `@hoist begin ... end`; they may use the parameters, the options and earlier `@hoist`
+  names, not the acquisition, and `@mrimodel` checks them when the model is defined. A fiber's
+  direction is the usual case (below, with the directions).
 - A docstring before `@mrimodel` documents the model; hooks are added afterwards as ordinary
   methods (`EQUIP.datastart(m::StretchedDecay, y, p) = ...`).
 - When the model outgrows the one-line form, `newmodel(StretchedDecay)` writes it out as a file
@@ -773,7 +780,7 @@ cosine comes from two helpers, not compartments themselves:
 
 | helper | gives |
 |---|---|
-| `fiberdirection(θ, φ)` | a fiber's unit direction n = (sinθ·cosφ, sinθ·sinφ, cosθ), an `SVector{3}` like `g[j]`; once per voxel, before the loop over images |
+| `fiberdirection(θ, φ)` | a fiber's unit direction n = (sinθ·cosφ, sinθ·sinφ, cosθ), an `SVector{3}` like `g[j]`; once per voxel: a `@hoist` line, or before the loop over images in a `signal!` by hand |
 | `uniformdirections(N)` | N gradient directions spread evenly over the sphere (electrostatic repulsion), to simulate a scheme |
 | `inner(g[j], n)` | ξ, the cosine between image j's gradient direction g[j] (a unit `SVector{3}`) and the fiber n: EQUIP's dot product, summed in order, inlined, nothing allocated, on static vectors and tuples; LinearAlgebra's `g[j] ⋅ n` (`using LinearAlgebra`; EQUIP does not export it) gives the same, but is slower on the dual numbers of a fit with many parameters and of crlb |
 
@@ -790,9 +797,9 @@ distribution with κ → ∞, and `powder` is κ = 0, so the three are one famil
 
 `stick(b, D, w(g[j]))` and `zeppelin(b, D∥, D⊥, w(g[j]))` take it as they take `powder`, the two
 distributions alike: each holds its axes and takes the image's gradient direction. Make the
-distribution once per voxel, before the loop over images. Each image then costs a short sum,
-whatever its b-value (the stick's part of the series is tabulated in b·D once, with its first two
-derivatives, and interpolated by quintic Hermite): about 3 µs for a 63-image NODDI signal, the same when the b-values vary by direction as scanners write them. A
+distribution once per voxel (a `@hoist` line), not once per image. Each image then costs a short
+sum, whatever its b-value (the stick's part of the series is tabulated in b·D once, with its first
+two derivatives, and interpolated by quintic Hermite): about 3 µs for a 63-image NODDI signal, the same when the b-values vary by direction as scanners write them. A
 view averages the *signal*. NODDI's extra-neurite space instead
 averages the zeppelin's *tensor* (Zhang 2012, Eq. 5), an approximation: `watsontensor(D∥, D⊥, w)`
 gives that tensor's diffusivities, again a zeppelin along μ, `zeppelin(b, D∥ₑ, D⊥ₑ, ξ)`.
@@ -878,10 +885,25 @@ another program made, only in the same frame. Scalar maps (FA, MD, NDI, ODI, ...
 on it. Each direction map's sidecar says so (`"DirectionFrame": "bvec"`). A conversion to
 scanner coordinates is on the roadmap.
 
-With fiber angles, write `signal!` by hand and compute the direction once per voxel,
-`n = fiberdirection(θ, φ)`, then `ξ = inner(g[j], n)` for each image: an
-`@mrimodel` body runs once per image, so its sines and cosines would be computed for every image,
-and the fit takes about twice as long (examples/directional_models.jl times both).
+With fiber angles, compute the direction once per voxel with a `@hoist` line, and the cosine
+`ξ = inner(g, n)` for each image. Without `@hoist` the body's sines and cosines are computed for
+every image, and the fit takes about twice as long (examples/directional_models.jl times both).
+The built-in `StickZeppelin`, `StickZeppelinBall` and `BallStick` are written this way
+(src/models/diffusion/multicompartment.jl):
+
+```julia
+@mrimodel function MyStickZeppelin(b, g; S0 = Free(start = :scale, lower = 0),
+                                   vax = Free(start = 0.5, lower = 0, upper = 1),
+                                   Dax = Free(start = 2e-3, lower = 0, upper = 3e-3),
+                                   theta = Free(start = 1.0), phi = Free(start = 0.0))
+    @hoist begin                                # once for all images
+        n = fiberdirection(theta, phi)          # the fiber's direction
+        Dperp = (1 - vax) * Dax                 # the tortuosity limit
+    end
+    ξ = inner(g, n)                             # this image's cosine, gradient to fiber
+    return S0 * (vax * stick(b, Dax, ξ) + (1 - vax) * zeppelin(b, Dax, Dperp, ξ))
+end
+```
 
 ### By hand
 

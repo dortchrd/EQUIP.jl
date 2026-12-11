@@ -144,6 +144,19 @@ end
     S0 * (vax * stick(b, Dax, ξ) + (1 - vax) * zeppelin(b, Dax, (1 - vax) * Dax, ξ))
 end
 
+# `@hoist` lines: an option and the parameters, two names from one line, and a call counted
+# (once per signal, not once per observation)
+const HOISTCALLS = Ref(0)
+_counted(x) = (HOISTCALLS[] += 1; x)
+@mrimodel function HoistDecay(t, scale = 2.0; A = Free(start = 1.0),
+                              k = Free(start = 1.0, lower = 0))
+    @hoist begin
+        r = _counted(k)
+        a, c = scale * A, -r
+    end
+    a * exp(c * t)
+end
+
 # A tie by a formula of another parameter, and a free parameter with no start (given in the call).
 # T2Decay's equation written as a user writes it, relaxation as its equation, T2 fitted
 @mrimodel BlockT2(TE; S0 = Free(start = :scale, lower = 0), T2 = Free(start = 0.05, lower = 1e-6)) =

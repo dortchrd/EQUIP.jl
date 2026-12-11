@@ -56,7 +56,7 @@ using MRImages: MRImage, readimage, writeimage, readvalues, readbvec, samegeomet
 export MRIModel, Free, Fixed, BestOf, parameters, defaults                  # model interface
 export resolve, signal!, signal, nobs                                       # values and signals
 export datastart, relabel, derived, fromderived                                      # optional hooks
-export @mrimodel, newmodel                                                  # a model in one step; a file
+export @mrimodel, @hoist, newmodel                                          # a model in one step; a file
 export iso, stick, zeppelin, powder                                         # compartments, and their spherical-mean view
 export watson, bingham, watsontensor, binghamtensor                         # ... and their dispersed views
 export inner                                                                # EQUIP's dot product: ξ = inner(g[j], n)

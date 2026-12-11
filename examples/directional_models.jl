@@ -13,9 +13,10 @@
 # computed in the model, because it joins the acquisition (g) and the parameters (n); the
 # compartments take it as a number: `n = fiberdirection(θ, φ)` once per voxel, `ξ = inner(g, n)`
 # (Julia's dot) for each image, g = (gx[j], gy[j], gz[j]). The stick + zeppelin is built in
-# (`StickZeppelin`, src/models/diffusion/multicompartment.jl, since 2026-11-23), written by hand for that
-# reason: written with `@mrimodel`, whose body runs once per image, its sines and cosines are
-# computed for every image and its fit takes about twice as long (both are timed at the end).
+# (`StickZeppelin`, src/models/diffusion/multicompartment.jl), with `@mrimodel` and n as a `@hoist`
+# line, computed once per voxel: without `@hoist`, the body (which runs once per image) computes
+# n's sines and cosines for every image, and the fit takes about twice as long (both are timed at
+# the end).
 # DTI is built in (src/models/diffusion/dti.jl), written out the same way. A stick and
 # a zeppelin are tensors (D = D∥·nnᵀ; D = D⊥·I + (D∥ − D⊥)·nnᵀ): checked below.
 #
@@ -36,9 +37,9 @@ acq = diffusionencoding(bval, bvec)                         # (b, g), checked;
 
 # --- 1. stick + zeppelin along one fiber direction n(θ, φ): EQUIP's `StickZeppelin` --------------
 # S0·[vax·stick(b, Dax, ξ) + (1 − vax)·zeppelin(b, Dax, (1 − vax)·Dax, ξ)], ξ = inner(g, n(theta, phi)),
-# n computed once per voxel in its `signal!` (`EQUIP.signal!(out, ::StickZeppelin, p)`).
+# n computed once per voxel, a `@hoist` line of its `@mrimodel` definition.
 
-# the same model with the macro: the body is one image's signal, so n is computed for every image
+# the same model without `@hoist`: the body is one image's signal, so n is computed for every image
 @mrimodel function StickZeppelinMacro(b, g; S0 = Free(start = :scale, lower = 0),
                                       vax = Free(start = 0.5, lower = 0, upper = 1),
                                       Dax = Free(start = 2.0e-3, lower = 0, upper = 4.0e-3),
@@ -95,8 +96,9 @@ rd0 = fit(m, Y)                                                      # fitted, f
         mean(rd0.params.vax), std(rd0.params.vax), median(angerr.(rd0.params.theta, rd0.params.phi, 1:nv)))
 mm = StickZeppelinMacro(; acq...)
 rm = fit(mm, Y; theta = Free(start = θd), phi = Free(start = φd))
-println("the macro's version gives the same fits: ", maximum(abs.(rm.params.vax .- rs.params.vax)) < 1e-8)
+println("without `@hoist`, the same fits: ", maximum(abs.(rm.params.vax .- rs.params.vax)) < 1e-8)
 t = minimum(@elapsed(fit(m, Y; theta = Free(start = θd), phi = Free(start = φd))) for _ in 1:5) / nv * 1e6
 tm = minimum(@elapsed(fit(mm, Y; theta = Free(start = θd), phi = Free(start = φd))) for _ in 1:5) / nv * 1e6
-@printf("fit time, µs per voxel (5 parameters, 132 images, %d threads): by hand %.1f, with the macro %.1f\n",
+@printf("fit time, µs per voxel (5 parameters, 132 images, %d threads): with `@hoist` (built in) %.1f, \
+        without %.1f\n",
         Threads.nthreads(), t, tm)

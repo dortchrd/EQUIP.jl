@@ -60,7 +60,8 @@ function newmodel(name::Union{Symbol,AbstractString}; acquisition, parameters,
     isempty(dup) || throw(ArgumentError("newmodel: `$(dup[1])` is used twice"))
     pnames = first.(roles)
     body = "return zero($(pnames[1]))           # TODO: the signal of one observation"
-    return _writemodel(file, force, n, acq, opts, optvals, roles, body, nothing, false, String[])
+    return _writemodel(file, force, n, acq, opts, optvals, roles, body, nothing, false, String[],
+                       "", Symbol[])
 end
 newmodel(m::MRIModel; kwargs...) = newmodel(typeof(m); kwargs...)
 function newmodel(M::Type{<:MRIModel}; file::AbstractString = "$(nameof(M)).jl", force::Bool = false)
@@ -71,11 +72,13 @@ function newmodel(M::Type{<:MRIModel}; file::AbstractString = "$(nameof(M)).jl",
     name, acq, opts, pars, body = _mmparse(Base.remove_linenums!(deepcopy(src)))
     fields = [acq; first.(opts)]
     pnames = first.(pars)
+    hoisted, hnames, body = _mmhoist(body, acq, [fields; pnames])   # `@hoist` lines, if any
     roles = Pair{Symbol,String}[n => _mmroletext(n, d, fields, pnames) for (n, d) in pars]
     optcode = Pair{Symbol,String}[o => string(d) for (o, d) in opts]
     optvals = Dict{Symbol,Any}(o => d for (o, d) in opts if d isa Union{Bool,Number,String})
     return _writemodel(file, force, name, acq, optcode, optvals, roles, _bodytext(body),
-                       _docstring(M), true, _imports(src))
+                       _docstring(M), true, _imports(src), _bodytext(Expr(:block, hoisted...)),
+                       hnames)
 end
 
 # The names a definition uses that `using EQUIP` does not give, as the built-in models' bounds
@@ -165,7 +168,8 @@ function _docstring(M)
     return isempty(texts) ? nothing : join(texts, "\n\n")
 end
 
-function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, frommacro, imports)
+function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, frommacro, imports,
+                     hoisted, hnames)
     isfile(file) && !force && throw(ArgumentError("newmodel: $file exists; give another " *
                                                   "`file`, or `force = true` to replace it"))
     dir = dirname(file)
@@ -207,8 +211,13 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
     sig = "$name(; " * join([string.(acq); ["$o = $c" for (o, c) in opts]], ", ") * ")"
     w = maximum(length ∘ string, pnames)
     rolelines = ["    " * rpad(string(n), w) * " = " * r for (n, r) in roles]
-    args = join([string.(acq); string.(first.(opts)); string.(pnames)], ", ")
-    callargs = join([["$a[j]" for a in acq]; string.(first.(opts)); string.(pnames)], ", ")
+    args = join([string.(acq); string.(first.(opts)); string.(pnames); string.(hnames)], ", ")
+    callargs = join([["$a[j]" for a in acq]; string.(first.(opts)); string.(pnames);
+                     string.(hnames)], ", ")
+    # the `@hoist` lines, at the top of `signal!`: once for all observations
+    hoistlines = isempty(hnames) ? "" :
+                 "    # once for all observations: the definition's `@hoist` lines\n    " *
+                 hoisted * "\n"
     unpackm = join([string.(acq); string.(first.(opts))], ", ")
     docbody = doc === nothing ? "TODO: what the model is: the signal equation, its units, the reference." : doc
     origin = frommacro ? "from its @mrimodel definition" : "as a blank model"
@@ -241,9 +250,9 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
     $(join(rolelines, "\n"))
     )
 
-    # The signal of one observation. Work that is the same for every observation (rates that depend
-    # only on the parameters, say) can move out of it, to the top of `signal!`, done once per
-    # voxel; inlined, the compiler often moves it there itself.
+    # The signal of one observation. Work that is the same for every observation and is not plain
+    # arithmetic (a direction from its angles: sin, cos; exp) belongs at the top of `signal!`,
+    # done once for all observations: the compiler does not move a function call out of the loop.
     @inline function $fn($args)
         $body
     end
@@ -251,7 +260,7 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
     function signal!(out, m::$name, p)
         (; $unpackm) = m$(" "^max(1, 28 - length(unpackm)))# the acquisition, by name
         (; $(join(pnames, ", "))) = p$(" "^max(1, 28 - length(join(pnames, ", "))))# the parameters, by name (never by position)
-        @inbounds for j in eachindex(out, $(join(acq, ", ")))    # checks once that the lengths match
+    $(hoistlines)    @inbounds for j in eachindex(out, $(join(acq, ", ")))    # checks once that the lengths match
             out[j] = $fn($callargs)
         end
         return out

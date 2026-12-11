@@ -85,7 +85,10 @@ Optional hooks: `datastart(m, y, p)` (starts from the data), `relabel`, `derived
 (quantities reported after the parameters, e.g. DTI's FA, qMT's MPF; with their errors by the
 delta method), `fromderived` (`nominal(m; MPF = 0.12)`). `signal(m, θ)`, `resolve`, `nobs` and
 `defaults` are built on these. A model in one step: `@mrimodel` (src/models/macro.jl, from a
-function of one observation); as a file to edit: `newmodel` (src/models/template.jl).
+function of one observation; its `@hoist` lines, at the start of the body, computed once for all
+observations by a generated `_hoisted` method and passed to the body as arguments); as a file to
+edit: `newmodel` (src/models/template.jl, which writes the `@hoist` lines at the top of
+`signal!`).
 
 Shared pieces a model may use: `inner(a, b)` (src/numerics/inner.jl, every dot product); `_QuinticTable`
 (src/numerics/tables.jl, a function of one variable tabulated with its first two derivatives, with its
@@ -173,7 +176,10 @@ the "tried and not adopted" table):
 Time and rate forms are separate types, each its own equation. The relaxometry models are written
 with `@mrimodel`, the signal of one observation in its own quantity (T1 or R1, T2 or R2), and so are
 the diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, its segmented start and
-`relabel` hooks after it, and the SMT models); DTI and DKI are written by hand, as a pair (DKI's
+`relabel` hooks after it, and the SMT models) and the multi-compartment ones (StickZeppelin,
+StickZeppelinBall, BallStick: the fiber's direction, and D⊥, `@hoist` lines, computed once per
+voxel before the loop, by `_hoisted`; their `derived`, `datastart` and `relabel` hooks after
+them); DTI and DKI are written by hand, as a pair (DKI's
 signal is DTI's plus the kurtosis term, both on the tensor weights, `_tensorweights` against
 `_tensorvector`); the macro's constructor repeats an acquisition field given as one number (one TR,
 one TD) once per observation (`_fillacq`, interface.jl, which the inner constructors of QMTSIR,

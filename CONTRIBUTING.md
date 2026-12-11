@@ -49,9 +49,13 @@ rebuild. CI runs on every push, on Julia 1.11 and the latest release.
   the paper's notation, with the citation (author, journal, year, equation or table) in the
   file's header. A reader should not have to chase helper functions to see the physics.
 - **The relaxometry models are written with `@mrimodel`** (src/models/macro.jl), and so are the
-  diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, the SMT models): the signal of
-  one observation in its own quantity, so a time form and a rate form each read as their equation
-  (`exp(-TE / T2)`, `exp(-R2 * TE)`). A model whose signal shares work across observations
+  diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, the SMT models) and the
+  multi-compartment ones (StickZeppelin, StickZeppelinBall, BallStick): the signal of one
+  observation in its own quantity, so a time form and a rate form each read as their equation
+  (`exp(-TE / T2)`, `exp(-R2 * TE)`). Work the same for every observation that is a function's
+  call (a fiber's direction: `sin`, `cos`) goes in `@hoist` lines at the start of the body,
+  computed once; the compiler does not move a call out of the loop by itself, only plain
+  arithmetic. A model whose signal shares work across observations
   (QMTSIR's exchange rates, once per voxel) is written by hand, and so are DTI and DKI, as a pair:
   DKI's signal is DTI's plus the kurtosis term, both on the shared tensor weights (with the macro,
   DKI's 22 parameters made its fits 13–20% slower). builtin.jl's header gives both ways.

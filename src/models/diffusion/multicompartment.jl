@@ -18,9 +18,10 @@
 #   zeppelin(b, D∥, D⊥, ξ) = exp(−b·D⊥ − b·(D∥ − D⊥)·ξ²), iso(b, D) = exp(−b·D)
 #
 # The acquisition is DTI's: each image's b and gradient direction, b and g (from a .bval and a
-# .bvec by `diffusionencoding`). The models are written by hand, n once per voxel and
-# ξ = inner(g[j], n) per image: with `@mrimodel`, whose body runs once per image, n's sines and
-# cosines would be computed for every image, and the compiler does not move them out of the loop.
+# .bvec by `diffusionencoding`). The models are written with `@mrimodel` (macro.jl), the body
+# one image's signal, ξ = inner(g, n) per image; n and D⊥, the same for every image, are its
+# `@hoist` lines, computed once per voxel (the compiler does not move n's sines and cosines out of
+# the loop over the images by itself).
 #
 # The direction, two angles:
 #   - its start, from the voxel's own diffusion tensor (`datastart`, `_tensordirection` below):
@@ -64,32 +65,17 @@ acq = diffusionencoding("dwi.bval", "dwi.bvec")
 res = fit(StickZeppelin(; acq...), dwi; mask)
 ```
 """
-@kwdef struct StickZeppelin{A<:AbstractVector,G<:DiffusionDirections} <: MRIModel
-    b::A                                # b-values (s/mm²)
-    g::G                                # gradient direction of each image (a unit SVector{3})
-    # The inner constructor, which Julia calls however the model is made: b and g checked together
-    StickZeppelin(b::A, g::G) where {A,G} = new{A,G}(b, checkencoding(b, g))   # (directions.jl)
-end
-
-parameters(::Type{<:StickZeppelin}) = (
-    S0 = Free(start = :scale, lower = 0),
-    vax = Free(start = 0.5, lower = 0, upper = 1),
-    Dax = Free(start = 2.0e-3, lower = 0, upper = _DFREE),
-    theta = Free(start = :data),        # the fiber's direction: from the voxel's tensor,
-    phi = Free(start = :data),          #   unbounded (see the header)
-)
-
-# S = S0·[vax·stick + (1 − vax)·zeppelin] along n(θ, φ), image by image
-function signal!(out, m::StickZeppelin, p)
-    (; b, g) = m
-    (; S0, vax, Dax, theta, phi) = p
-    n = fiberdirection(theta, phi)                          # once per voxel
-    Dperp = (1 - vax) * Dax                                 # the tortuosity limit
-    @inbounds for j in eachindex(out, b, g)
-        ξ = inner(g[j], n)                                  # the cosine, gradient to fiber
-        out[j] = S0 * (vax * stick(b[j], Dax, ξ) + (1 - vax) * zeppelin(b[j], Dax, Dperp, ξ))
+@mrimodel function StickZeppelin(b, g; S0 = Free(start = :scale, lower = 0),
+                                 vax = Free(start = 0.5, lower = 0, upper = 1),
+                                 Dax = Free(start = 2.0e-3, lower = 0, upper = _DFREE),
+                                 theta = Free(start = :data),   # the fiber's direction: from the
+                                 phi = Free(start = :data))     #   voxel's tensor, unbounded
+    @hoist begin
+        n = fiberdirection(theta, phi)                          # the fiber's direction
+        Dperp = (1 - vax) * Dax                                 # the tortuosity limit
     end
-    return out
+    ξ = inner(g, n)                                             # the cosine, gradient to fiber
+    return S0 * (vax * stick(b, Dax, ξ) + (1 - vax) * zeppelin(b, Dax, Dperp, ξ))
 end
 
 # D⊥ from the tortuosity limit; the direction's start from the voxel's tensor, and the fitted
@@ -128,35 +114,20 @@ The direction starts from the voxel's diffusion tensor, as [`StickZeppelin`](@re
 res = fit(StickZeppelinBall(; diffusionencoding("dwi.bval", "dwi.bvec")...), dwi; mask)
 ```
 """
-@kwdef struct StickZeppelinBall{A<:AbstractVector,G<:DiffusionDirections} <: MRIModel
-    b::A                                # b-values (s/mm²)
-    g::G                                # gradient direction of each image (a unit SVector{3})
-    # The inner constructor, which Julia calls however the model is made: b and g checked together
-    StickZeppelinBall(b::A, g::G) where {A,G} = new{A,G}(b, checkencoding(b, g))   # (directions.jl)
-end
-
-parameters(::Type{<:StickZeppelinBall}) = (
-    S0 = Free(start = :scale, lower = 0),
-    vax = Free(start = 0.5, lower = 0, upper = 1),
-    viso = Free(start = 0.1, lower = 0, upper = 1),
-    Dax = Free(start = 2.0e-3, lower = 0, upper = _DFREE),
-    theta = Free(start = :data),
-    phi = Free(start = :data),
-    Diso = Fixed(3.0e-3; lower = 0, upper = _DMAX),
-)
-
-# StickZeppelin's tissue, (1 − viso) of the voxel, and the ball, viso: image by image
-function signal!(out, m::StickZeppelinBall, p)
-    (; b, g) = m
-    (; S0, vax, viso, Dax, theta, phi, Diso) = p
-    n = fiberdirection(theta, phi)
-    Dperp = (1 - vax) * Dax
-    @inbounds for j in eachindex(out, b, g)
-        ξ = inner(g[j], n)
-        tissue = vax * stick(b[j], Dax, ξ) + (1 - vax) * zeppelin(b[j], Dax, Dperp, ξ)
-        out[j] = S0 * ((1 - viso) * tissue + viso * iso(b[j], Diso))
+@mrimodel function StickZeppelinBall(b, g; S0 = Free(start = :scale, lower = 0),
+                                     vax = Free(start = 0.5, lower = 0, upper = 1),
+                                     viso = Free(start = 0.1, lower = 0, upper = 1),
+                                     Dax = Free(start = 2.0e-3, lower = 0, upper = _DFREE),
+                                     theta = Free(start = :data),
+                                     phi = Free(start = :data),
+                                     Diso = Fixed(3.0e-3; lower = 0, upper = _DMAX))
+    @hoist begin
+        n = fiberdirection(theta, phi)
+        Dperp = (1 - vax) * Dax
     end
-    return out
+    ξ = inner(g, n)
+    tissue = vax * stick(b, Dax, ξ) + (1 - vax) * zeppelin(b, Dax, Dperp, ξ)   # StickZeppelin's
+    return S0 * ((1 - viso) * tissue + viso * iso(b, Diso))
 end
 
 # As StickZeppelin's: D⊥, the direction's start and the fitted direction's report
@@ -187,31 +158,14 @@ the data do not support them) are not modelled.
 res = fit(BallStick(; diffusionencoding("dwi.bval", "dwi.bvec")...), dwi; mask)
 ```
 """
-@kwdef struct BallStick{A<:AbstractVector,G<:DiffusionDirections} <: MRIModel
-    b::A                                # b-values (s/mm²)
-    g::G                                # gradient direction of each image (a unit SVector{3})
-    # The inner constructor, which Julia calls however the model is made: b and g checked together
-    BallStick(b::A, g::G) where {A,G} = new{A,G}(b, checkencoding(b, g))   # (directions.jl)
-end
-
-parameters(::Type{<:BallStick}) = (
-    S0 = Free(start = :scale, lower = 0),
-    f = Free(start = 0.5, lower = 0, upper = 1),
-    d = Free(start = 1.0e-3, lower = 0, upper = _DMAX),
-    theta = Free(start = :data),
-    phi = Free(start = :data),
-)
-
-# S = S0·[(1 − f)·iso + f·stick] along n(θ, φ), image by image
-function signal!(out, m::BallStick, p)
-    (; b, g) = m
-    (; S0, f, d, theta, phi) = p
-    n = fiberdirection(theta, phi)
-    @inbounds for j in eachindex(out, b, g)
-        ξ = inner(g[j], n)
-        out[j] = S0 * ((1 - f) * iso(b[j], d) + f * stick(b[j], d, ξ))
-    end
-    return out
+@mrimodel function BallStick(b, g; S0 = Free(start = :scale, lower = 0),
+                             f = Free(start = 0.5, lower = 0, upper = 1),
+                             d = Free(start = 1.0e-3, lower = 0, upper = _DMAX),
+                             theta = Free(start = :data),
+                             phi = Free(start = :data))
+    @hoist n = fiberdirection(theta, phi)
+    ξ = inner(g, n)
+    return S0 * ((1 - f) * iso(b, d) + f * stick(b, d, ξ))
 end
 
 # The direction's start from the voxel's tensor; the fitted direction reported in the upper

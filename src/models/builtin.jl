@@ -20,12 +20,13 @@
 # A model is written one of two ways:
 #
 # - With @mrimodel (macro.jl), when its signal is one equation per observation: the relaxometry
-#   models, and the diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, SMT). The
-#   definition gives the acquisition, the options, each parameter with its default role, and the
-#   signal of one observation; the macro writes the struct, the keyword constructor, `parameters`
-#   and `signal!`'s loop; one number given for an acquisition field
-#   (`T1MFA(FA = [...], TR = 0.015)`) is repeated once per observation when the model is made.
-#   The hooks (`relabel`, ...) are methods after it.
+#   models, the diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, SMT), and
+#   StickZeppelin, StickZeppelinBall and BallStick, their fiber's direction a `@hoist` line
+#   (computed once for all observations). The definition gives the acquisition, the options, each
+#   parameter with its default role, and the signal of one observation; the macro writes the
+#   struct, the keyword constructor, `parameters` and `signal!`'s loop; one number given for an
+#   acquisition field (`T1MFA(FA = [...], TR = 0.015)`) is repeated once per observation when the
+#   model is made. The hooks (`relabel`, ...) are methods after it.
 # - By hand, when the signal shares work across observations (QMTSIR's exchange rates, computed
 #   once per voxel, as in the other MT models), or needs what the macro does not write, or as a
 #   pair (DTI and DKI: DKI's signal is DTI's plus the kurtosis term, on the tensor weights they
