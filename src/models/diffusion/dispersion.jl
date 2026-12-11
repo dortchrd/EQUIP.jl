@@ -52,7 +52,8 @@ vector, `fiberdirection(θ, φ)`; κ ≥ 0: 0 is isotropic, a large κ concentra
 ODI = (2/π)·arctan(1/κ)), as a compartment's view: `w = watson(κ, μ)` once per voxel, then
 `stick(b, D, w(g))` and `zeppelin(b, D∥, D⊥, w(g))` for an image with gradient direction g (a
 model's `g[j]`): the compartment's signal averaged over the distribution, as
-[`bingham`](@ref)'s view is used. The average depends on the cosine ξ = g·μ alone (the
+[`bingham`](@ref)'s view is used ([`tensoraverage`](@ref) takes the same view: the zeppelin's
+tensor averaged instead). The average depends on the cosine ξ = g·μ alone (the
 distribution is symmetric about μ), which `w(g)` makes; `w(ξ)`, a number, is the same view from
 the cosine itself (one fixed angle, or a cosine the model has made already), and `watson(κ)`,
 without an axis, takes only cosines. Accurate to 2e-8 for κ up to 64.
@@ -80,21 +81,25 @@ struct Watson{T,R,M}
     τ::T
     μ::M
 end
+
 # A view: the distribution, and the cosine between the gradient and its axis
 struct WatsonView{W<:Watson,X}
     dist::W
     ξ::X
 end
+
 # From the cosine itself (a number: a dual one too), or from the gradient direction g (an
 # SVector{3}, a model's g[j]), its cosine with the axis made here
 @inline (w::Watson)(ξ::Real) = WatsonView(w, ξ)
 @inline (w::Watson)(g::StaticVector{3}) = WatsonView(w, inner(g, _watsonaxis(w)))
+
 # The axis; without one, an error that says how to give it
 @inline _watsonaxis(w::Watson) = w.μ
 @noinline _watsonaxis(::Watson{T,R,Nothing}) where {T,R} =
     throw(ArgumentError("this Watson distribution has no axis: make it with `watson(κ, μ)` to " *
                         "give it gradient directions, or give it the cosine ξ = inner(g, μ)"))
 
+# The distribution from κ alone (cosines only), or from κ and the axis μ
 @inline watson(κ) = Watson(κ, _watsoncoeffs(κ), _watsoncos2(κ), nothing)
 @inline watson(κ, μ) = Watson(κ, _watsoncoeffs(κ), _watsoncos2(κ), SVector{3}(μ[1], μ[2], μ[3]))
 
@@ -107,7 +112,8 @@ end
     abs(β) <= _WATSON_βMAX && return _jacobisum(_shellcoeffs(β, w.w), 2ξ^2 - 1)
     return _watsonstick(β, ξ, w.κ) / _watsonnorm(w.κ)
 end
-# the zeppelin averaged over W: every direction sees D⊥, the excess D∥ − D⊥ is a stick's
+
+# The zeppelin averaged over W: every direction sees D⊥, the excess D∥ − D⊥ is a stick's
 @inline zeppelin(b, Dpar, Dperp, v::WatsonView) = exp(-b * Dperp) * stick(b, Dpar - Dperp, v)
 
 """
@@ -125,6 +131,31 @@ watsontensor(1.7e-3, 0.7e-3, watson(5.0))   # (D∥ₑ, D⊥ₑ), the trace kept
 @inline watsontensor(Dpar, Dperp, w::Watson) =
     (Dperp + (Dpar - Dperp) * w.τ, Dperp + (Dpar - Dperp) * (1 - w.τ) / 2)
 
+"""
+    tensoraverage(b, D∥, D⊥, view)
+
+The signal of a zeppelin (D∥ along a fiber, D⊥ across it) whose diffusion *tensor* is averaged
+over the view's distribution of fiber directions, seen along the view's gradient direction:
+`view` is `w(g)` ([`watson`](@ref)) or `B(g)` ([`bingham`](@ref)). NODDI's extra-neurite space
+(Zhang et al., NeuroImage 2012, Eq. 5; Tariq et al., NeuroImage 2016, for Bingham), and the
+default `extraneurite` of [`WatsonNODDI`](@ref) and [`BinghamNODDI`](@ref). [`zeppelin`](@ref)
+with the same view averages the zeppelin's *signal* instead; the two take the same arguments.
+
+```julia
+w = watson(5.0)
+tensoraverage(1000.0, 1.7e-3, 0.7e-3, w(0.8))   # along a gradient at cosine 0.8 to the axis
+zeppelin(1000.0, 1.7e-3, 0.7e-3, w(0.8))        # the zeppelin's signal averaged instead
+```
+"""
+function tensoraverage end
+
+# The averaged tensor's signal over W: a zeppelin along μ (`watsontensor`), seen at the view's
+# cosine
+@inline function tensoraverage(b, Dpar, Dperp, v::WatsonView)
+    Dpare, Dperpe = watsontensor(Dpar, Dperp, v.dist)
+    return zeppelin(b, Dpare, Dperpe, v.ξ)
+end
+
 # τ(κ) = ⟨(μ·n)²⟩ under the Watson distribution: below κ = 1 the ratio of two power series,
 # Σκᵏ/(k!(2k+3)) / Σκᵏ/(k!(2k+1)) (to k = 20, the terms then below 1e-19); above, Dawson's
 # function
@@ -138,6 +169,7 @@ function _watsoncos2(κ)
         end
         return num / den
     end
+
     s = sqrt(κ)
     return 1 / (2s * dawson(s)) - 1 / (2κ)
 end
@@ -207,6 +239,7 @@ end
     k = zero(MVector{_WATSON_NL,T})
     d1 = zero(MVector{_WATSON_NL,T})
     d2 = zero(MVector{_WATSON_NL,T})
+
     @inbounds for j in eachindex(_STICK_V)
         v2 = _STICK_V[j]^2
         e = exp(-β * v2)
@@ -230,6 +263,8 @@ end
 # after: threads read it at once, nothing writes it.
 const _STICK_TABLE = _QuinticTable(_stickk, 0.0, 0.05, ceil(Int, _WATSON_βMAX / 0.05) + 3)
 const _STICK_TOP = _tabletop(_STICK_TABLE)                     # the table's last point, 12.85
+
+# kₗ(β) read from the table
 @inline _stickkinterp(β) = _interp(_STICK_TABLE, β)
 
 # (2l + 1)/2, l even
@@ -237,17 +272,19 @@ const _SERIES_FAC = SVector{_WATSON_NL}(ntuple(i -> (4(i - 1) + 1) / 2, Val(_WAT
 
 # the series coefficients, (2l + 1)/2 · kₗ(β) · wₗ/w₀: kₗ from the table where 0 ≤ β < 12.85, and
 # made exactly anywhere else (β < 0, a zeppelin with D∥ < D⊥; past the table; NaN), so the table
-# is never read outside its range; `_shellcoeffsexact` always exactly (the tests' check)
+# is never read outside its range
 @inline function _shellcoeffs(β, w)
     pβ = _plain(β)
     k = 0 <= pβ < _STICK_TOP ? _stickkinterp(β) : first(_stickk(β))
     return _SERIES_FAC .* k .* w
 end
+
+# ... with kₗ always made exactly (the tests' check of the table)
 @inline _shellcoeffsexact(β, w) = _SERIES_FAC .* first(_stickk(β)) .* w
 
 # The series has even l only, so it is summed in z = 2ξ² − 1: P₂ₙ(ξ) = Pₙ^(0,−1/2)(z), the Jacobi
 # polynomials, whose recurrence is Pₙ = (Aₙz + Bₙ)·Pₙ₋₁ − Cₙ·Pₙ₋₂ (the standard one at a = 0,
-# b = −1/2)
+# b = −1/2), the coefficients over their common denominator Dₙ
 _jacobiD(n) = 2n * (n - 0.5) * (2n - 2.5)
 const _JA = ntuple(n -> (2n - 1.5) * (2n - 0.5) * (2n - 2.5) / _jacobiD(n), _WATSON_NL + 1)
 const _JB = ntuple(n -> -0.25 * (2n - 1.5) / _jacobiD(n), _WATSON_NL + 1)
@@ -301,6 +338,7 @@ const _WATSON_Z, _WATSON_W = _gausslegendre01(16)
     end
     return s
 end
+
 # ... at β = 0 (T/2 + q = κ, q = κ/2): its normalization
 @inline function _watsonnorm(κ)
     s = zero(κ)
@@ -323,7 +361,7 @@ and fanning toward μβ (a unit vector perpendicular to μ), 0 ≤ β ≤ κ: β
 β = κ spread evenly in the plane of μ and μβ (Tariq et al., NeuroImage 2016). As a view:
 `B = bingham(κ, β, μ, μβ)` once per voxel, then `stick(b, D, B(g))` and `zeppelin(b, D∥, D⊥, B(g))`
 for an image with gradient direction `g` (three components): the compartment's signal averaged
-over the distribution.
+over the distribution ([`tensoraverage`](@ref) takes the same view).
 
 ```julia
 B = bingham(5.0, 2.0, [0.0, 0.0, 1.0], [1.0, 0.0, 0.0])   # about z, fanning toward x
@@ -345,18 +383,33 @@ struct Bingham{T,V,Q,R}
     den::R                            # (R may be wider than T: Float64 nodes in a Float32 fit)
     m::NTuple{3,R}
 end
+
 # A view: the distribution, and the gradient direction g
 struct BinghamView{B<:Bingham,G}
     dist::B
     g::G
 end
+
+# From the gradient direction g (any three components: a model's g[j], a vector)
 @inline (B::Bingham)(g) = BinghamView(B, SVector{3}(g[1], g[2], g[3]))
 
+# The distribution from κ, β and its axes: μ3, the form Q, the normalization and the moments
 @inline function bingham(κ, β, μ, μβ)
     κ, β = promote(κ, β)
     μv, μβv = SVector{3}(μ[1], μ[2], μ[3]), SVector{3}(μβ[1], μβ[2], μβ[3])
     den, mx, my, mz = _binghammoments(κ, β)
     return Bingham(κ, β, μv, μβv, cross(μv, μβv), κ * μv * μv' + β * μβv * μβv', den, (mx, my, mz))
+end
+
+# The axes from angles (the models' parameters): μ(θ, φ); μβ at the angle ψ about μ, from e_θ;
+# μ3 = μ × μβ
+@inline function _binghamaxes(theta, phi, psi)
+    st, ct, sp, cp = sin(theta), cos(theta), sin(phi), cos(phi)
+    μ = SVector(st * cp, st * sp, ct)
+    eθ = SVector(ct * cp, ct * sp, -st)
+    eφ = SVector(-sp, cp, zero(sp))
+    sψ, cψ = sin(psi), cos(psi)
+    return μ, cψ * eθ + sψ * eφ, cψ * eφ - sψ * eθ
 end
 
 # The stick averaged over B: 1 at b = 0; by the quadrature (below), the stick's term b·D·ggᵀ
@@ -366,7 +419,8 @@ end
     iszero(b) && return one(B.den * b * D)
     return _binghamstick(B.Q - (b * D) * g * g', B.κ) / B.den
 end
-# the zeppelin averaged over B, as over W: every direction sees D⊥, the excess is a stick's
+
+# The zeppelin averaged over B, as over W: every direction sees D⊥, the excess is a stick's
 @inline zeppelin(b, Dpar, Dperp, v::BinghamView) = exp(-b * Dperp) * stick(b, Dpar - Dperp, v)
 
 """
@@ -386,15 +440,15 @@ binghamtensor(1.7e-3, 0.7e-3, bingham(5.0, 2.0, [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]
     return Dperp * I + (Dpar - Dperp) * (mx * B.μ * B.μ' + my * B.μβ * B.μβ' + mz * B.μ3 * B.μ3')
 end
 
-# The axes from angles (the models' parameters): μ(θ, φ); μβ at the angle ψ about μ, from e_θ;
-# μ3 = μ × μβ
-@inline function _binghamaxes(theta, phi, psi)
-    st, ct, sp, cp = sin(theta), cos(theta), sin(phi), cos(phi)
-    μ = SVector(st * cp, st * sp, ct)
-    eθ = SVector(ct * cp, ct * sp, -st)
-    eφ = SVector(-sp, cp, zero(sp))
-    sψ, cψ = sin(psi), cos(psi)
-    return μ, cψ * eθ + sψ * eφ, cψ * eφ - sψ * eθ
+# The averaged tensor's signal over B, exp(−b·gᵀDg) along g (`binghamtensor`'s D, of three
+# eigenvalues): gᵀDg from its eigenvectors μ, μβ, μ3 and the moments along them, three dot
+# products an image (the matrix itself would be made again for every image)
+@inline function tensoraverage(b, Dpar, Dperp, v::BinghamView)
+    B, g = v.dist, v.g
+    mx, my, mz = B.m
+    spread = mx * inner(g, B.μ)^2 + my * inner(g, B.μβ)^2 + mz * inner(g, B.μ3)^2
+    gDg = Dperp * inner(g, g) + (Dpar - Dperp) * spread
+    return exp(-b * gDg)
 end
 
 # -------------------------------------------------------------------------------------------------
@@ -419,6 +473,7 @@ end
          M[1, 2]^2 - M[1, 3]^2 - M[2, 3]^2
     h = (tr - 3λ3) / 2
     Q = max(h^2 - (c2 - 2λ3 * tr + 3λ3^2), zero(h))             # q²
+
     s = zero(h)
     if _plain(Q) < 1e-12
         # q at 0 (two eigenvalues equal at the top: ODI = 1, or b = 0): I0 by its series in q²,
@@ -430,6 +485,7 @@ end
         end
         return s
     end
+
     q = sqrt(Q)
     @inbounds for k in eachindex(_WATSON_Z)
         r = 1 - _WATSON_Z[k]^2
@@ -456,6 +512,7 @@ end
 @inline function _smallesteig(M::SMatrix{3,3,Dual{Tg,V,N}}) where {Tg,V,N}
     Mv = map(value, M)
     λ = _smallesteig(Mv)
+
     A = Mv - λ * I
     r1, r2, r3 = A[1, :], A[2, :], A[3, :]
     c1, c2, c3 = cross(r1, r2), cross(r1, r3), cross(r2, r3)
@@ -470,9 +527,11 @@ end
     end
     nc = max(n1, n2, n3)
     u = iszero(nc) ? _anyeigvec(Mv, λ) : c / sqrt(nc)
+
     return Dual{Tg}(λ, ntuple(k -> u' * map(x -> partials(x, k), M) * u, Val(N)))
 end
-# where every cross product vanishes (λ3 a double or triple eigenvalue), the decomposition's own
+
+# Where every cross product vanishes (λ3 a double or triple eigenvalue), the decomposition's own
 _anyeigvec(Mv, λ) = (U = last(_symeigen(Mv)); U[:, 1])
 
 # The normalization (eigenvalues κ, β, 0: z along μ3), and the moments ⟨x²⟩, ⟨y²⟩, ⟨z²⟩ along μ,
@@ -497,42 +556,4 @@ _anyeigvec(Mv, λ) = (U = last(_symeigen(Mv)); U[:, 1])
     mz2 = sz / s0
     d = sd / s0                                                  # ⟨x²⟩ − ⟨y²⟩
     return s0, (1 - mz2 + d) / 2, (1 - mz2 - d) / 2, mz2
-end
-
-# =================================================================================================
-# The averaged tensor's signal: NODDI's extra-neurite space
-# =================================================================================================
-
-"""
-    tensoraverage(b, D∥, D⊥, view)
-
-The signal of a zeppelin (D∥ along a fiber, D⊥ across it) whose diffusion *tensor* is averaged
-over the view's distribution of fiber directions, seen along the view's gradient direction:
-`view` is `w(g)` ([`watson`](@ref)) or `B(g)` ([`bingham`](@ref)). NODDI's extra-neurite space
-(Zhang et al., NeuroImage 2012, Eq. 5; Tariq et al., NeuroImage 2016, for Bingham), and the
-default `extraneurite` of [`WatsonNODDI`](@ref) and [`BinghamNODDI`](@ref). [`zeppelin`](@ref)
-with the same view averages the zeppelin's *signal* instead; the two take the same arguments.
-
-```julia
-w = watson(5.0)
-tensoraverage(1000.0, 1.7e-3, 0.7e-3, w(0.8))   # along a gradient at cosine 0.8 to the axis
-zeppelin(1000.0, 1.7e-3, 0.7e-3, w(0.8))        # the zeppelin's signal averaged instead
-```
-"""
-function tensoraverage end
-
-# Over W the averaged tensor is a zeppelin along μ (`watsontensor`), seen at the view's cosine
-@inline function tensoraverage(b, Dpar, Dperp, v::WatsonView)
-    Dpare, Dperpe = watsontensor(Dpar, Dperp, v.dist)
-    return zeppelin(b, Dpare, Dperpe, v.ξ)
-end
-# Over B it has three eigenvalues (`binghamtensor`): its signal along g, exp(−b·gᵀDg), with gᵀDg
-# from the tensor's eigenvectors μ, μβ, μ3 and the moments along them, three dot products an
-# image (the matrix itself would be made again for every image)
-@inline function tensoraverage(b, Dpar, Dperp, v::BinghamView)
-    B, g = v.dist, v.g
-    mx, my, mz = B.m
-    spread = mx * inner(g, B.μ)^2 + my * inner(g, B.μβ)^2 + mz * inner(g, B.μ3)^2
-    gDg = Dperp * inner(g, g) + (Dpar - Dperp) * spread
-    return exp(-b * gDg)
 end

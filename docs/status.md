@@ -220,7 +220,10 @@ docstrings and layout; `_upperdirection`'s condition named; checked again after 
 moved to CONTRIBUTING's pitfalls (a blank line or a comment drops a docstring). dispersion.jl
 and noddi.jl to the standard, and the four NODDIs made two, WatsonNODDI and BinghamNODDI, each
 with the option `extraneurite = tensoraverage` (new, in dispersion.jl) or `zeppelin`, a function
-as QMTCW's `lineshape`; the command line takes it by name (decisions.md, 2026-12-11). Open there:
+as QMTCW's `lineshape`; the command line takes it by name (decisions.md, 2026-12-11); then
+dispersion.jl's layout gone over again (blank lines and comments; `tensoraverage` beside each
+distribution's tensor, `_binghamaxes` beside `bingham`), and `newmodel` writing a definition's
+docstring once, as it is (its signature had been written twice). Open there:
 the angles from a unit vector, written out four times (multicompartment.jl twice, noddi.jl
 twice), a helper beside `fiberdirection`; BallStick's `f` beside SMT's `vax` and NODDI's `vic`
 (Behrens writes f). Work left to the compiler to hoist (the owner, 2026-12-11): it moves
