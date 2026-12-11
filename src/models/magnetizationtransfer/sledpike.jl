@@ -255,8 +255,9 @@ function signal!(out, m::QMTSledPike, p)
         Sm = excitation === nothing ? one(T) : exp(-(B1 * FA[j] / nete)^2 * W̄ * Tp)
         C = _instantpulse(cos(α), Sm)                       # the excitation, instantaneous
 
+        # the MT pulse's offset from the water resonance (Hz, after B0) and its power-equivalent
+        # amplitude (rad/s)
         Δ = offset[j] - B0
-        # the MT pulse's power-equivalent amplitude (rad/s)
         ω1e = γH * B1 * B1e[j]
 
         # the free pool's saturation by the MT pulse (none without it): its table where the table

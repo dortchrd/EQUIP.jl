@@ -142,11 +142,13 @@ end
 # exp(X) for a static 2×2 matrix X (above)
 @inline function _exp2x2(X::SMatrix{2,2})
     X11, X21, X12, X22 = X                              # column-major order
+
     # the eigenvalues τ ± δ
     τ = (X11 + X22) / 2
     halfdifference = (X11 - X22) / 2
     δ² = halfdifference^2 + X12 * X21
     coshδ, sinhδ_over_δ = _coshsinhc(δ²)
+
     # e^τ·[cosh δ·I + (sinh δ/δ)·(X − τI)], entry by entry
     eτ = exp(τ)
     E11 = eτ * (coshδ + sinhδ_over_δ * (X11 - τ))
@@ -382,6 +384,7 @@ end
         b = H[SOneTo(4), 5] * τ                         # recovery toward equilibrium
         return _expaffine(A, b)
     end
+
     if mirrored && K > 1
         # A symmetric pulse: segment K + 1 − k is segment k, so its map, h = K ÷ 2 pairs and for
         # odd K a middle segment between them,
@@ -405,6 +408,7 @@ end
             G = segment(k) * G
         end
     end
+
     # the map from a spoiled state: G's columns for Mzf and Mzm (its linear part's third and
     # fourth), and its offset, the map of zero
     fromMzf = G.E[SOneTo(4), 3]
@@ -436,6 +440,7 @@ function _playedpulse(::Val{:continuous}, tol, ω1, W, K, τ, Δω, r, _mirrored
             return (1 - fraction) * ω1(k) + fraction * ω1(k + 1)
         end
     end
+
     # the three columns side by side, X (12 states): the generator H = [H₄₄ h; 0 0] moves the
     # columns from Mzf = 1 and Mzm = 1 by H₄₄ alone, and the column from zero by H₄₄ and the
     # recovery column h
@@ -448,6 +453,7 @@ function _playedpulse(::Val{:continuous}, tol, ω1, W, K, τ, Δω, r, _mirrored
         dX = H44 * X + hcat(zero(h), zero(h), h)
         return SVector{12}(Tuple(dX))
     end
+
     # The solver keeps the state in V0's number type, so V0 must already be in the type the
     # equations produce: a dual when a fit differentiates, a Float32 in a Float32 fit. That is the
     # generator's element type (the promotion of ω1, Δω, W and the rates), taken from it at the
@@ -456,6 +462,7 @@ function _playedpulse(::Val{:continuous}, tol, ω1, W, K, τ, Δω, r, _mirrored
     numbertype = eltype(_blochmcconnell(ω1(1), zero(ω1(1)), Δω, W(ω1(1)), r))
     o, z = one(numbertype), zero(numbertype)
     V0 = SVector(z, z, o, z,  z, z, z, o,  z, z, z, z)
+
     # where the interpolation has kinks, the samples' times (k − ½)·τ; a single sample is held
     # throughout, without any
     kinks = K > 1 ? collect(((1:K) .- 0.5) .* τ) : Float64[]
