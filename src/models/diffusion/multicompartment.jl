@@ -1,16 +1,17 @@
 # =================================================================================================
 # Multi-compartment models along one direction, every image (no spherical mean): StickZeppelin,
-# StickZeppelinBall and BallStick. "Multi-compartment": compartments added together, each a fraction of the water
-# (Panagiotaki et al., NeuroImage 2012, whose taxonomy names them by their compartments); the
-# compartments are EQUIP's (compartments.jl). The direction is the stick's, a fiber bundle's
-# orientation in the papers ("fibre orientation", Behrens et al. 2003): a voxel's, not a tract.
+# StickZeppelinBall and BallStick. "Multi-compartment": compartments added together, each a
+# fraction of the water (Panagiotaki et al., NeuroImage 2012, whose taxonomy names them by their
+# compartments); the compartments are EQUIP's (compartments.jl). The direction is the stick's, a
+# fiber bundle's orientation in the papers ("fibre orientation", Behrens et al. 2003): a voxel's,
+# not a tract.
 #
-#   StickZeppelin   S = S0·[vax·stick(b, Dax, ξ) + (1 − vax)·zeppelin(b, Dax, D⊥, ξ)],
-#                   D⊥ = (1 − vax)·Dax (the tortuosity limit)
+#   StickZeppelin      S = S0·[vax·stick(b, Dax, ξ) + (1 − vax)·zeppelin(b, Dax, D⊥, ξ)],
+#                      D⊥ = (1 − vax)·Dax (the tortuosity limit)
 #   StickZeppelinBall  S = S0·[(1 − viso)·(vax·stick(b, Dax, ξ) + (1 − vax)·zeppelin(b, Dax, D⊥, ξ))
-#                          + viso·iso(b, Diso)],  D⊥ = (1 − vax)·Dax: StickZeppelin with a ball (CSF),
-#                   NODDI without dispersion (its κ → ∞)
-#   BallStick       S = S0·[(1 − f)·iso(b, d) + f·stick(b, d, ξ)]          (Behrens et al., 2003)
+#                             + viso·iso(b, Diso)],   D⊥ = (1 − vax)·Dax: StickZeppelin with a
+#                      ball (CSF), NODDI without dispersion (its κ → ∞)
+#   BallStick          S = S0·[(1 − f)·iso(b, d) + f·stick(b, d, ξ)]        (Behrens et al., 2003)
 #
 #   ξ = g·n, the cosine between image j's gradient direction g[j] (a unit vector) and the fiber's
 #   n = (sin θ cos φ, sin θ sin φ, cos θ) (`fiberdirection`); stick(b, D, ξ) = exp(−b·D·ξ²),
@@ -18,19 +19,18 @@
 #
 # The acquisition is DTI's: each image's b and gradient direction, b and g (from a .bval and a
 # .bvec by `diffusionencoding`). The models are written by hand, n once per voxel and
-# ξ = inner(g[j], n) per image: written with `@mrimodel`, whose body runs once per image, the sines and
-# cosines are computed for every image, and the fit took about twice as long (examples/
-# directional_models.jl, where these were sketched; docs/design.md, roadmap item 17).
+# ξ = inner(g[j], n) per image: with `@mrimodel`, whose body runs once per image, n's sines and
+# cosines would be computed for every image, and the compiler does not move them out of the loop.
 #
 # The direction, two angles:
 #   - its start, from the voxel's own diffusion tensor (`datastart`, `_tensordirection` below):
-#     the log-linear tensor fit (weighted by y², a few µs), its principal eigenvector. A fiber's
-#     direction is what DTI gets right even where the tensor is the wrong model;
+#     the log-linear tensor fit (weighted by y²), its principal eigenvector. A fiber's direction
+#     is what DTI gets right even where the tensor is the wrong model;
 #   - no bounds: the signal depends on ξ² only, so n and −n are one fiber and the angles repeat
 #     every π and 2π. A bound would stop a fit at an angle where the signal does not stop (a fiber
 #     near the z axis, θ near 0, moves through it). After the fit, `relabel` reports the one
-#     direction in the upper hemisphere, z ≥ 0 (as DTI's V1 and `uniformdirections`), θ in [0, π/2]
-#     and φ in (−π, π];
+#     direction in the upper hemisphere, z ≥ 0 (as DTI's V1 and `uniformdirections`), θ in
+#     [0, π/2] and φ in (−π, π];
 #   - at θ = 0 the azimuth φ has no effect (the fiber along z): its map is noise there, as any
 #     azimuth's is. The derivative is 0, and the solver's damping copes.
 # =================================================================================================
@@ -67,7 +67,8 @@ res = fit(StickZeppelin(; acq...), dwi; mask)
 @kwdef struct StickZeppelin{A<:AbstractVector,G<:DiffusionDirections} <: MRIModel
     b::A                                # b-values (s/mm²)
     g::G                                # gradient direction of each image (a unit SVector{3})
-    StickZeppelin(b::A, g::G) where {A,G} = new{A,G}(b, checkencoding(b, g))   # checked (directions.jl)
+    # The inner constructor, which Julia calls however the model is made: b and g checked together
+    StickZeppelin(b::A, g::G) where {A,G} = new{A,G}(b, checkencoding(b, g))   # (directions.jl)
 end
 
 parameters(::Type{<:StickZeppelin}) = (
@@ -78,18 +79,21 @@ parameters(::Type{<:StickZeppelin}) = (
     phi = Free(start = :data),          #   unbounded (see the header)
 )
 
+# S = S0·[vax·stick + (1 − vax)·zeppelin] along n(θ, φ), image by image
 function signal!(out, m::StickZeppelin, p)
     (; b, g) = m
     (; S0, vax, Dax, theta, phi) = p
     n = fiberdirection(theta, phi)                          # once per voxel
     Dperp = (1 - vax) * Dax                                 # the tortuosity limit
     @inbounds for j in eachindex(out, b, g)
-        ξ = inner(g[j], n)                                        # the cosine, gradient to fiber
+        ξ = inner(g[j], n)                                  # the cosine, gradient to fiber
         out[j] = S0 * (vax * stick(b[j], Dax, ξ) + (1 - vax) * zeppelin(b[j], Dax, Dperp, ξ))
     end
     return out
 end
 
+# D⊥ from the tortuosity limit; the direction's start from the voxel's tensor, and the fitted
+# direction reported in the upper hemisphere (below)
 derived(::StickZeppelin, p) = (Dperp = (1 - p.vax) * p.Dax,)
 datastart(m::StickZeppelin, y, p) = _tensordirection(m, y)
 relabel(::StickZeppelin, θ) = _upperdirection(θ)
@@ -100,7 +104,8 @@ relabel(::StickZeppelin, θ) = _upperdirection(θ)
 [`StickZeppelin`](@ref) with a ball, free water (CSF) in the voxel as well: three compartments,
 the tissue's two along n(θ, φ) and an isotropic one with the free diffusivity,
 
-    S  = S0·[(1 − viso)·(vax·exp(−b·Dax·ξ²) + (1 − vax)·exp(−b·D⊥ − b·(Dax − D⊥)·ξ²)) + viso·exp(−b·Diso)]
+    S  = S0·[(1 − viso)·(vax·exp(−b·Dax·ξ²) + (1 − vax)·exp(−b·D⊥ − b·(Dax − D⊥)·ξ²))
+             + viso·exp(−b·Diso)]
     D⊥ = (1 − vax)·Dax,   ξ = g·n
 
 [`NODDI`](@ref) without orientation dispersion (its limit ODI → 0, κ → ∞), with the axial
@@ -124,9 +129,10 @@ res = fit(StickZeppelinBall(; diffusionencoding("dwi.bval", "dwi.bvec")...), dwi
 ```
 """
 @kwdef struct StickZeppelinBall{A<:AbstractVector,G<:DiffusionDirections} <: MRIModel
-    b::A
-    g::G
-    StickZeppelinBall(b::A, g::G) where {A,G} = new{A,G}(b, checkencoding(b, g))   # checked (directions.jl)
+    b::A                                # b-values (s/mm²)
+    g::G                                # gradient direction of each image (a unit SVector{3})
+    # The inner constructor, which Julia calls however the model is made: b and g checked together
+    StickZeppelinBall(b::A, g::G) where {A,G} = new{A,G}(b, checkencoding(b, g))   # (directions.jl)
 end
 
 parameters(::Type{<:StickZeppelinBall}) = (
@@ -139,6 +145,7 @@ parameters(::Type{<:StickZeppelinBall}) = (
     Diso = Fixed(3.0e-3; lower = 0, upper = _DMAX),
 )
 
+# StickZeppelin's tissue, (1 − viso) of the voxel, and the ball, viso: image by image
 function signal!(out, m::StickZeppelinBall, p)
     (; b, g) = m
     (; S0, vax, viso, Dax, theta, phi, Diso) = p
@@ -152,6 +159,7 @@ function signal!(out, m::StickZeppelinBall, p)
     return out
 end
 
+# As StickZeppelin's: D⊥, the direction's start and the fitted direction's report
 derived(::StickZeppelinBall, p) = (Dperp = (1 - p.vax) * p.Dax,)
 datastart(m::StickZeppelinBall, y, p) = _tensordirection(m, y)
 relabel(::StickZeppelinBall, θ) = _upperdirection(θ)
@@ -180,9 +188,10 @@ res = fit(BallStick(; diffusionencoding("dwi.bval", "dwi.bvec")...), dwi; mask)
 ```
 """
 @kwdef struct BallStick{A<:AbstractVector,G<:DiffusionDirections} <: MRIModel
-    b::A
-    g::G
-    BallStick(b::A, g::G) where {A,G} = new{A,G}(b, checkencoding(b, g))   # checked (directions.jl)
+    b::A                                # b-values (s/mm²)
+    g::G                                # gradient direction of each image (a unit SVector{3})
+    # The inner constructor, which Julia calls however the model is made: b and g checked together
+    BallStick(b::A, g::G) where {A,G} = new{A,G}(b, checkencoding(b, g))   # (directions.jl)
 end
 
 parameters(::Type{<:BallStick}) = (
@@ -193,6 +202,7 @@ parameters(::Type{<:BallStick}) = (
     phi = Free(start = :data),
 )
 
+# S = S0·[(1 − f)·iso + f·stick] along n(θ, φ), image by image
 function signal!(out, m::BallStick, p)
     (; b, g) = m
     (; S0, f, d, theta, phi) = p
@@ -204,6 +214,8 @@ function signal!(out, m::BallStick, p)
     return out
 end
 
+# The direction's start from the voxel's tensor; the fitted direction reported in the upper
+# hemisphere
 datastart(m::BallStick, y, p) = _tensordirection(m, y)
 relabel(::BallStick, θ) = _upperdirection(θ)
 
@@ -220,23 +232,30 @@ function _tensordirection(m, y)
     n = _upperhemisphere(U[:, 3])                          # the largest eigenvalue's vector
     return (theta = acos(clamp(n[3], -one(T), one(T))), phi = atan(n[2], n[1]))
 end
+
 # The voxel's log-linear tensor's eigenvectors (columns, eigenvalues ascending), or nothing
 function _tensorvectors(m, y)
     (; b, g) = m
     T = eltype(y)
+
+    # the weighted normal equations, image by image; each row [1, −b·w(g)], a B-matrix row
+    # (dti.jl), weighted by y²
     A = zero(SMatrix{7,7,T})
     r = zero(SVector{7,T})
     @inbounds for j in eachindex(y, b, g)
         y[j] > 0 || continue
         bj = T(b[j])
-        row = SVector{7,T}(1, (-bj .* _tensorweights(T.(g[j])))...)   # [1, −b·w(g)]: a B-matrix row (dti.jl)
+        row = SVector{7,T}(1, (-bj .* _tensorweights(T.(g[j])))...)
         w = y[j]^2
         A += w * row * row'
         r += (w * log(y[j])) * row
     end
+
     L, ok = _cholesky(A)
     ok || return nothing
     c = _chol_solve(L, r)
+
+    # c = (ln S0, Dxx, Dyy, Dzz, Dxy, Dxz, Dyz): the tensor, then its eigenvectors
     D = SMatrix{3,3,T}(c[2], c[5], c[6], c[5], c[3], c[7], c[6], c[7], c[4])
     all(isfinite, D) || return nothing
     _, U = _symeigen(D)
@@ -247,7 +266,9 @@ end
 # signal, which depends on ξ² only), θ in [0, π/2], φ in (−π, π]. Only when both angles are free:
 # a fixed one pins the labels.
 function _upperdirection(θ)
-    haskey(θ, :theta) && haskey(θ, :phi) || return θ
+    bothfree = haskey(θ, :theta) && haskey(θ, :phi)
+    bothfree || return θ
+
     n = _upperhemisphere(fiberdirection(θ.theta, θ.phi))
     return merge(θ, (theta = acos(clamp(n[3], -one(n[3]), one(n[3]))), phi = atan(n[2], n[1])))
 end

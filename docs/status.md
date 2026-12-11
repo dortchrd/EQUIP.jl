@@ -214,9 +214,12 @@ measured against sets interleaved across the shells and nested ones (decisions.m
 directions.jl to the standard (its header's history out, the docstrings rewrapped and completed,
 the force a local function, broadcast: the same sets, bit for bit), and `directionset` renamed
 `uniformdirections`; `cond(c)` with J₀'s columns scaled to unit length, not by the true values
-(decisions.md, 2026-12-11). Next: dispersion.jl's Watson series, noddi,
-multicompartment.jl (BallStick's `f` beside SMT's `vax` and NODDI's `vic`: a name to look at
-there); then the numerics (numerics/tables.jl, models/rician.jl).
+(decisions.md, 2026-12-11). compartments.jl and multicompartment.jl to the standard (comments,
+docstrings and layout; `_upperdirection`'s condition named). Held: dispersion.jl and noddi.jl
+(the owner, 2026-12-11: "hold off on noddi related stuff bc I have ideas"). Open there: the
+angles from a unit vector, written out four times (multicompartment.jl twice, noddi.jl twice), a
+helper beside `fiberdirection`; BallStick's `f` beside SMT's `vax` and NODDI's `vic` (Behrens
+writes f). Next: the numerics (numerics/tables.jl, models/rician.jl).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
