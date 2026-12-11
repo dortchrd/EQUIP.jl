@@ -11,6 +11,33 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-11
 
+**NODDI: two models, WatsonNODDI and BinghamNODDI, each with `extraneurite`.** NODDI was four
+models written by hand (NODDI, NODDIConvolved, BinghamNODDI, BinghamNODDIConvolved), each pair
+differing only in the extra-neurite space: the zeppelin of the tensor averaged over the
+distribution (Zhang 2012), or the zeppelin's signal averaged over it. That choice is now an
+option that takes a function, as QMTCW's `lineshape`: `extraneurite = tensoraverage` (the
+default, the paper's) or `zeppelin`. The distribution stays in the model's name, because Bingham
+adds two parameters (betafraction, psi): one model would need its parameters to depend on an
+option (as QMTSIR's on its pulse), written by hand, its full parameters listed only once a model
+is made, and the command line would have to make the model before reading its flags. As two,
+each is an `@mrimodel` of about ten lines, the distribution in an `@hoist` line, read against its
+own paper. The owner: "i think noddi is too compliated - 4 models"; "should we call it
+WatsonNODDI and BinghamNODDI then?" (NODDI alone is no longer a model; WatsonNODDI's docstring
+opens with NODDI's name). `tensoraverage(b, D∥, D⊥, view)` (dispersion.jl) gives the averaged
+tensor's signal for both views; over Bingham it projects g on the tensor's eigenvectors (three
+dot products an image), not the 3×3 tensor rebuilt for every image, which the compiler did not
+move out of the loop (fits +8% to +42%). Results: WatsonNODDI with either option and BinghamNODDI
+with `zeppelin` bit for bit with the old models (signals in Float64 and Float32, Jacobians, crlb,
+derived values, fits of 200 voxels in both precisions); BinghamNODDI's default to rounding (its
+signals within 5e-16, relative, Jacobians 3e-13, crlb 1e-14; Float64 fits within 5e-8, the same
+iterations; Float32 fits within 6e-4, betafraction and psi, median 1e-6). Speed, old against new in one process, 1 thread (a noisy container, two runs):
+WatsonNODDI's fits within the noise (−6% to +14%; one signal −13% to +12%), BinghamNODDI's
+default −1% (Float64) and −14% (Float32), with `zeppelin` −29% to +6%. The command line takes the function by name (`--extraneurite zeppelin`, `_FUNCTIONS` in
+cli/src/models.jl), and the results' record holds the name. dispersion.jl brought to the
+standard at the same time: ordered by distribution (Watson, then Bingham, each followed by how
+its stick is computed), the header an outline of the methods, dates, history and timings out of
+the comments.
+
 **`_meanexp`: its series below |a| = 0.005, not 0.05.** The spherical means' integral
 ∫₀¹ exp(−a·ξ²) dξ (the stick's and the zeppelin's `powder` view, the SMT models') switched from
 erf (erfi) to its six-term Taylor series at |a| = 0.05, where the series' first term left out is

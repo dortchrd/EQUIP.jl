@@ -18,13 +18,13 @@ viso = 0.3 .* rand(rng, N); csf = rand(rng, N) .< 0.1; viso[csf] .= 0.9
      Dpar = fill(1.7e-3, N), Diso = fill(3e-3, N))
 println("| model | b-values | whole brain | µs a voxel | iterations | converged |")
 println("|---|---|---:|---:|---:|---:|")
-for M in (NODDI, NODDIConvolved), (lab, b) in (("exact", bexact), ("as scanners write them", bjit))
-    m = M(; diffusionencoding(b, G)...)
+for f in (tensoraverage, zeppelin), (lab, b) in (("exact", bexact), ("as scanners write them", bjit))
+    m = WatsonNODDI(; diffusionencoding(b, G)..., extraneurite = f)
     Y = simulate(m, θ; snr = 30, noise = :rician, rng = MersenneTwister(9))
     fit(m, Y[1:100, :])
     t = minimum(@elapsed(r = fit(m, Y)) for _ in 1:2)
     r = fit(m, Y)
-    @printf("| %s | %s | %.1f s | %.0f | %.1f | %.1f%% |\n", nameof(M), lab, t, 1e6t / N, mean(r.iterations),
+    @printf("| WatsonNODDI, %s | %s | %.1f s | %.0f | %.1f | %.1f%% |\n", nameof(f), lab, t, 1e6t / N, mean(r.iterations),
             100mean(isconverged.(r.status)))
     flush(stdout)
 end

@@ -166,7 +166,7 @@ end
     # constructor): g must hold SVector{3}s, a direction per b-value, unit vectors where b > 50
     g2 = [SVector{3}(2 .* c) for c in eachcol(G)]
     @test occursin("image 5", msg(() -> StickZeppelin(b = bv, g = g2))) && occursin("unit vectors", msg(() -> DTI(b = bv, g = g2)))
-    @test occursin("one direction per image", msg(() -> NODDI(b = bv[1:63], g = acq.g)))
+    @test occursin("one direction per image", msg(() -> WatsonNODDI(b = bv[1:63], g = acq.g)))
     @test msg(() -> DTI(b = bv, g = [Vector(c) for c in eachcol(G)])) |> e -> occursin("SVector{3", e)
     @test DTI(b = [0.0], g = [SVector(0.0, 0.0, 0.0)]).g[1] == zeros(3)        # any direction at b = 0
     # from the files, as dcm2niix writes them
@@ -278,10 +278,10 @@ end
     @test_noalloc fitallocs(c, y) == 0
 end
 
-@testset "NODDI: Watson-dispersed sticks and zeppelin, a ball (Zhang 2012)" begin
+@testset "WatsonNODDI: Watson-dispersed sticks and zeppelin, a ball (Zhang 2012)" begin
     rng = MersenneTwister(14)
     acq = DWI_ACQ; bv = acq.b
-    m = NODDI(; acq...)
+    m = WatsonNODDI(; acq...)
     # the dispersed stick against a 2-D quadrature over the sphere in μ's frame (u = μ·n, the
     # azimuth ψ about μ; Gauss–Legendre in u, the trapezoid rule in ψ, which is exact to rounding
     # for a periodic integrand): the 1-D form's 16 nodes (the signal's above the series' range)
@@ -307,7 +307,7 @@ end
     gs = uniformdirections(6)
     bh = repeat([500.0, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000], 6)
     Gh = reduce(hcat, [collect(gs[i]) for i in repeat(1:6; inner = 10)])
-    mh = NODDI(; diffusionencoding(bh, Gh)...)
+    mh = WatsonNODDI(; diffusionencoding(bh, Gh)...)
     for (κ, th) in ((0.5, 0.3), (12.0, 1.1), (64.0, 0.6))
         ph = (S0 = 1.0, vic = 1.0, viso = 0.0, ODI = 2 / π * atan(1 / κ), theta = th, phi = 0.4, Dpar = 1.7e-3, Diso = 3.0e-3)
         μh = fiberdirection(th, 0.4)
@@ -316,7 +316,7 @@ end
     end
     # the images' order does not change their signals (the shells' coefficients kept by b)
     perm = randperm(MersenneTwister(1), length(bh))
-    mp = NODDI(; diffusionencoding(bh[perm], Gh[:, perm])...)
+    mp = WatsonNODDI(; diffusionencoding(bh[perm], Gh[:, perm])...)
     pp = (S0 = 1.0, vic = 0.6, viso = 0.1, ODI = 0.2, theta = 0.7, phi = 0.3, Dpar = 1.7e-3, Diso = 3.0e-3)
     @test signal(mp, pp) == signal(mh, pp)[perm]
     # τ = ⟨(μ·n)²⟩, the series below κ = 1 and Dawson's above, against quadrature (both sides of 1)
@@ -325,8 +325,8 @@ end
         @test EQUIP._watsoncos2(κ) ≈ sum(w .* x .^ 2 .* exp.(κ .* (x .^ 2 .- 1))) / sum(w .* exp.(κ .* (x .^ 2 .- 1))) rtol = 1e-12
     end
     # ODI = 1 (κ = 0, isotropic): the sticks' spherical mean, √π·erf(√(bD∥))/(2√(bD∥)), and the
-    # zeppelin's tensor averaged to isotropic, D⊥ + (D∥ − D⊥)/3 (NODDI averages the tensor, not
-    # the signal: Zhang 2012, Eq. 5)
+    # zeppelin's tensor averaged to isotropic, D⊥ + (D∥ − D⊥)/3 (by default the tensor is averaged,
+    # not the signal: Zhang 2012, Eq. 5)
     t1 = (S0 = 1000.0, vic = 0.5, viso = 0.2, ODI = 1.0, theta = 0.7, phi = 0.3, Dpar = 1.7e-3, Diso = 3.0e-3)
     Dp = 0.5 * 1.7e-3
     sp = stick.(bv, 1.7e-3, Ref(powder))
@@ -359,11 +359,11 @@ end
     @test derived(r).kappa ≈ @. 1 / tan(π * r.params.ODI / 2)
     cc = init(m); y = signal(m, tw); fit!(cc, y)
     @test_noalloc fitallocs(cc, y) == 0
-    # NODDIConvolved: the zeppelin's signal averaged, as the sticks' is. At ODI = 1 both
-    # compartments' spherical means, powder's closed forms (erf); at every image at least NODDI's
+    # extraneurite = zeppelin: the zeppelin's signal averaged, as the sticks' is. At ODI = 1 both
+    # compartments' spherical means, powder's closed forms (erf); at every image at least the
     # tensor-averaged signal (Jensen: ⟨e^(−bD)⟩ ≥ e^(−b⟨D⟩)), equal at b = 0; fitted at SNR 100
     # within crlb's spread, its own fit allocation-free
-    msg = NODDIConvolved(; acq...)
+    msg = WatsonNODDI(; acq..., extraneurite = zeppelin)
     zp = zeppelin.(bv, 1.7e-3, Dp, Ref(powder))
     @test signal(msg, t1) ≈ (@. 1000 * (0.8 * (0.5 * sp + 0.5 * zp) + 0.2 * exp(-bv * 3e-3))) rtol = 1e-7
     ss, st = signal(msg, tw), signal(m, tw)
@@ -383,10 +383,10 @@ end
 @testset "BinghamNODDI: NODDI's dispersion fanning in one plane (Tariq 2016)" begin
     rng = MersenneTwister(15)
     acq = DWI_ACQ; bv = acq.b
-    m, mw = BinghamNODDI(; acq...), NODDI(; acq...)
+    m, mw = BinghamNODDI(; acq...), WatsonNODDI(; acq...)
     tb = (S0 = 1000.0, vic = 0.6, viso = 0.1, ODI = 0.2, betafraction = 0.5, theta = 0.7, phi = 0.3, psi = 0.8, Dpar = 1.7e-3, Diso = 3.0e-3)
-    # β = 0 is Watson: NODDI's signal, whatever ψ (its series against this file's quadrature and
-    # eigenvalues: two computations)
+    # β = 0 is Watson: WatsonNODDI's signal, whatever ψ (its series against this file's quadrature
+    # and eigenvalues: two computations)
     tw = (S0 = 1000.0, vic = 0.6, viso = 0.1, ODI = 0.2, theta = 0.7, phi = 0.3, Dpar = 1.7e-3, Diso = 3.0e-3)
     @test signal(m, merge(tb, (betafraction = 0.0, psi = 2.2))) ≈ signal(mw, tw) rtol = 1e-7
     # the dispersed stick and the averaged tensor's moments against a 2-D quadrature over the
@@ -470,10 +470,10 @@ end
     @test d.DAB ≈ @. 2 / π * atan(d.beta / (d.kappa - d.beta))
     cc = init(m); y = signal(m, tb); fit!(cc, y)
     @test_noalloc fitallocs(cc, y) == 0
-    # BinghamNODDIConvolved: the zeppelin's signal averaged over B; at β = 0 NODDIConvolved's, at
-    # every image at least the tensor-averaged BinghamNODDI's (Jensen); allocation-free
-    mbs = BinghamNODDIConvolved(; acq...)
-    @test signal(mbs, merge(tb, (betafraction = 0.0,))) ≈ signal(NODDIConvolved(; acq...), tw) rtol = 1e-7
+    # extraneurite = zeppelin: the zeppelin's signal averaged over B; at β = 0 WatsonNODDI's with
+    # the same option, at every image at least the tensor-averaged signal (Jensen); allocation-free
+    mbs = BinghamNODDI(; acq..., extraneurite = zeppelin)
+    @test signal(mbs, merge(tb, (betafraction = 0.0,))) ≈ signal(WatsonNODDI(; acq..., extraneurite = zeppelin), tw) rtol = 1e-7
     @test all(signal(mbs, tb) .>= signal(m, tb) .- 1e-9)
     cs = init(mbs); fit!(cs, y)
     @test isconverged(fit!(cs, y))

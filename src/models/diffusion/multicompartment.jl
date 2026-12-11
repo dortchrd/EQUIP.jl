@@ -94,7 +94,7 @@ the tissue's two along n(θ, φ) and an isotropic one with the free diffusivity,
              + viso·exp(−b·Diso)]
     D⊥ = (1 − vax)·Dax,   ξ = g·n
 
-[`NODDI`](@ref) without orientation dispersion (its limit ODI → 0, κ → ∞), with the axial
+[`WatsonNODDI`](@ref) without orientation dispersion (its limit ODI → 0, κ → ∞), with the axial
 diffusivity fitted: a fiber bundle's model where partial volume with CSF matters (near the
 ventricles, in atrophy), as the free-water models do for the tensor (Pasternak et al., Magn
 Reson Med 2009).

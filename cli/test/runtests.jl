@@ -247,12 +247,20 @@ end
         @test rawmap(out("c_Dperp.nii.gz")) ≈ Float32.(derived(rz).Dperp)
         @test run("fit", "BallStick", path("dti.nii.gz"), "--out", out("d_")).code == 0
         @test rawmap(out("d_f.nii.gz")) ≈ Float32.(fit(BallStick(; acq...), data).params.f)
-        @test run("fit", "NODDI", path("dti.nii.gz"), "--out", out("n_")).code == 0
-        @test rawmap(out("n_ODI.nii.gz")) ≈ Float32.(fit(NODDI(; acq...), data).params.ODI)
+        @test run("fit", "WatsonNODDI", path("dti.nii.gz"), "--out", out("n_")).code == 0
+        @test rawmap(out("n_ODI.nii.gz")) ≈ Float32.(fit(WatsonNODDI(; acq...), data).params.ODI)
         @test run("fit", "BinghamNODDI", path("dti.nii.gz"), "--out", out("bn_")).code == 0
         @test rawmap(out("bn_betafraction.nii.gz")) ≈ Float32.(fit(BinghamNODDI(; acq...), data).params.betafraction)
-        @test run("fit", "NODDIConvolved", path("dti.nii.gz"), "--out", out("ns_")).code == 0
-        @test rawmap(out("ns_vic.nii.gz")) ≈ Float32.(fit(NODDIConvolved(; acq...), data).params.vic)
+        # an option that takes a function, by its name: NODDI's other extra-neurite average,
+        # recorded by name in the sidecar; a name not offered, an error naming those that are
+        r = run("fit", "WatsonNODDI", path("dti.nii.gz"), "--extraneurite", "zeppelin", "--out", out("ns_"))
+        @test r.code == 0
+        mz = WatsonNODDI(; acq..., extraneurite = zeppelin)
+        @test rawmap(out("ns_vic.nii.gz")) ≈ Float32.(fit(mz, data).params.vic)
+        @test JSON.parsefile(out("ns_vic.json"))["Acquisition"]["extraneurite"] == "zeppelin"
+        r = run("fit", "WatsonNODDI", path("dti.nii.gz"), "--extraneurite", "stick", "--out", out("nx_"))
+        @test r.code != 0 && occursin("tensoraverage or zeppelin", r.err)
+        @test occursin("tensoraverage or zeppelin", run("fit", "WatsonNODDI", "--help").out)
         # help: the gradients from the files; the start described
         r = run("fit", "DTI", "--help")
         @test r.code == 0 && occursin("--bvec", r.out) && occursin(".bval and .bvec", r.out) &&

@@ -152,6 +152,7 @@ end
 # A field's value as a flag holds it: numbers as a comma list (shortest exact form), a Bool.
 _valuestring(v::AbstractVector) = join(repr.(Float64.(v)), ',')
 _valuestring(v::Real) = repr(v isa Bool ? v : Float64(v))
+_valuestring(f::Function) = String(nameof(f))                  # an option's function, by name
 
 function _precision(s)
     s in ("Float64", "64", "double") && return Float64

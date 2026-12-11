@@ -75,16 +75,18 @@ end
         # DTI and DKI, the way they are called: the gradient directions from the FSL .bval and
         # .bvec beside the data (dcm2niix's), and their derived maps (MD, FA, ..., MK, ...)
         dwi = joinpath(dir, "dwi.nii.gz")
-        for (M, truth) in ((DTI, _DTI_TRUTH), (DKI, _DKI_TRUTH),
-                           (StickZeppelin, (S0 = 1.0, vax = 0.6, Dax = 1.9e-3, theta = π / 2, phi = 0.0)),
-                           (StickZeppelinBall, (S0 = 1.0, vax = 0.6, viso = 0.1, Dax = 1.9e-3, theta = π / 2, phi = 0.0)),
-                           (BallStick, (S0 = 1.0, f = 0.5, d = 1.2e-3, theta = π / 2, phi = 0.0)),
-                           (NODDI, (S0 = 1.0, vic = 0.6, viso = 0.1, ODI = 0.2, theta = π / 2, phi = 0.0)),
-                           (BinghamNODDI, (S0 = 1.0, vic = 0.6, viso = 0.1, ODI = 0.2, betafraction = 0.5, theta = π / 2, phi = 0.0, psi = 0.5)),
-                           (NODDIConvolved, (S0 = 1.0, vic = 0.6, viso = 0.1, ODI = 0.2, theta = π / 2, phi = 0.0)),
-                           (BinghamNODDIConvolved, (S0 = 1.0, vic = 0.6, viso = 0.1, ODI = 0.2, betafraction = 0.5, theta = π / 2, phi = 0.0, psi = 0.5)))
+        θw = (S0 = 1.0, vic = 0.6, viso = 0.1, ODI = 0.2, theta = π / 2, phi = 0.0)
+        θb = merge(θw, (betafraction = 0.5, psi = 0.5))
+        zeppelin = ("--extraneurite", "zeppelin")                  # NODDI's other average
+        for (M, truth, flags) in ((DTI, _DTI_TRUTH, ()), (DKI, _DKI_TRUTH, ()),
+                                  (StickZeppelin, (S0 = 1.0, vax = 0.6, Dax = 1.9e-3, theta = π / 2, phi = 0.0), ()),
+                                  (StickZeppelinBall, (S0 = 1.0, vax = 0.6, viso = 0.1, Dax = 1.9e-3, theta = π / 2, phi = 0.0), ()),
+                                  (BallStick, (S0 = 1.0, f = 0.5, d = 1.2e-3, theta = π / 2, phi = 0.0), ()),
+                                  (WatsonNODDI, θw, ()), (WatsonNODDI, θw, zeppelin),
+                                  (BinghamNODDI, θb, ()), (BinghamNODDI, θb, zeppelin))
             _writedwi(dwi, M, truth)
-            equip(["fit", String(nameof(M)), dwi, "--out", joinpath(dir, "$(nameof(M))_")]; io = quiet, err = quiet)
+            equip(["fit", String(nameof(M)), dwi, flags..., "--out", joinpath(dir, "$(nameof(M))_")];
+                  io = quiet, err = quiet)
         end
         equip(["fit", "DTI", "--help"]; io = quiet, err = quiet)
         # A sidecar's EchoTime, a mask, the statistics' maps, --save and --config, --help, a mistake

@@ -24,7 +24,7 @@ floor).
 
 **Families, not types.** Models that share their code are validated together: the rate forms with
 the time forms (`R2Decay` with `T2Decay`: each its own equation, the tests check that they
-agree), the NODDI variants with `NODDI`.
+agree), the NODDI variants with `WatsonNODDI`.
 One representative per family gets the full check, the others a lighter one that their shared
 code allows.
 
@@ -52,7 +52,7 @@ with reference software are not yet run for any model, so no model has passed st
 | Diffusion tensor | `DTI`, `DKI` | ✓ | ◐ | the tensor's signal written out; DKI's MK, AK, RK as DIPY defines them; the log-linear start. crlb against simulated fits, the Rician fits, the second-order bias (validation). To do: DIPY on simulated data | – | – |
 | Spherical mean | `SMT`, `SMTFreeWater`, `SMTT2` | ✓ | ◐ | the compartments' spherical means against Gauss–Legendre quadrature and Kaden's closed forms; Devan et al. 2020's protocols. crlb against simulated fits. To do: Kaden's SMT tool | – | – |
 | Multi-compartment | `StickZeppelin`, `StickZeppelinBall`, `BallStick` | ✓ | ◐ | the compartments against quadrature and closed forms; an `@mrimodel` copy. Simulated fits against crlb | – | – |
-| NODDI | `NODDI`, `NODDIConvolved`, `BinghamNODDI`, `BinghamNODDIConvolved` | ✓ | ◐ | the Watson series against quadrature; the powder limit (ODI = 1); Bingham at β = 0 equal to Watson's; Tariq et al. 2016's indices against their Table 1. Simulated fits against crlb. To do: AMICO and the NODDI toolbox | – | – |
+| NODDI | `WatsonNODDI`, `BinghamNODDI` (each `extraneurite = tensoraverage` or `zeppelin`) | ✓ | ◐ | the Watson series against quadrature; the powder limit (ODI = 1); Bingham at β = 0 equal to Watson's; Tariq et al. 2016's indices against their Table 1. Simulated fits against crlb. To do: AMICO and the NODDI toolbox | – | – |
 | IVIM | `IVIM` | ◐ | ◐ | the segmented start; noise-free recovery. To do: a written-out check; DIPY's IVIM | – | – |
 | SIR qMT | `QMTSIR`, `QMTSIREqualR1` | ✓ | ◐ | the matrix form (Dortch et al. 2018, Eq. 1), an RK4 of Li's Eq. 2; the one-line form against the matrix form. Dortch 2018's Fig. 1 and Table 2 (Monte Carlo against crlb; the design). To do: the lab's MATLAB and qMRLab's `qmt_sirfse` on simulated data | – | – |
 | CW qMT | `QMTCW` | ✓ | ◐ | Henkelman's closed form against the two-pool linear system; the free pool alone against Bloch's CW steady state. Noise-free recovery | – | – |

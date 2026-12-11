@@ -55,7 +55,8 @@ function cmd_design(words; io::IO = stdout, err::IO = stderr)
     haskey(lvl, :snr) && lvl.snr isa AbstractVector &&
         throw(ArgumentError("`equip design` takes one noise level (--snr 200)"))
     has(a, "acquisition") || throw(ArgumentError("give what to optimize, with its bounds: " *
-        "--acquisition $(join(("$k=lower..upper" for k in _flagfields(M) if fieldtype(M, k) !== Bool), ","))"))
+        "--acquisition $(join(("$k=lower..upper" for k in _flagfields(M)
+                               if fieldtype(M, k) !== Bool && !haskey(_FUNCTIONS, k)), ","))"))
     acquisition = _bounds(value(a, "acquisition"), M)
     shared = has(a, "shared") ? Tuple(Symbol.(split(value(a, "shared"), ','))) : ()
     scantime = _scantime(a, M)

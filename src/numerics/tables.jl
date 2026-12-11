@@ -20,9 +20,9 @@
 #
 # Dual numbers (a fit's derivatives; crlb's nested ones) take the table's own chain rule: the
 # value and the derivative at the plain value, then the partials, so the interpolation's
-# arithmetic stays in plain numbers (the dual arithmetic through the basis had cost a
-# NODDIConvolved fit 25%). The tables are read-only: held in a struct with indexing and no
-# assignment, so nothing in EQUIP can write them, and every thread reads them at once.
+# arithmetic stays in plain numbers, not dual arithmetic through the basis. The tables are
+# read-only: held in a struct with indexing and no assignment, so nothing in EQUIP can write them,
+# and every thread reads them at once.
 # =================================================================================================
 
 # a vector that can be read and not written

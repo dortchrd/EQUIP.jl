@@ -1163,7 +1163,7 @@ end
 end
 
 @testset "Dispersed views: watson and bingham, between one direction and powder" begin
-    @test Set(names(EQUIP)) ⊇ Set([:watson, :bingham, :watsontensor, :binghamtensor])
+    @test Set(names(EQUIP)) ⊇ Set([:watson, :bingham, :watsontensor, :binghamtensor, :tensoraverage])
     # the view averages the signal over the distribution: at κ = 0 every direction equally, the
     # spherical mean (powder), whatever the cosine ξ; the stick, and the zeppelin with D⊥ < D∥
     # and D⊥ > D∥ (a negative excess: the series of exp(+|β|v²)), against powder's closed forms
@@ -1235,6 +1235,15 @@ end
     @test tr(D3) ≈ 2e-3 + 2 * 0.5e-3
     Dp6, Dq6 = watsontensor(2e-3, 0.5e-3, watson(6.0))
     @test binghamtensor(2e-3, 0.5e-3, Bw) ≈ Dq6 * I + (Dp6 - Dq6) * μ * μ' rtol = 1e-8
+    # tensoraverage: the averaged tensor's signal along the view's gradient, the same view as
+    # zeppelin's; over W the zeppelin of watsontensor at the cosine, over B exp(−b·gᵀDg); the two
+    # agree at β = 0; at b = 0, 1
+    w6 = watson(6.0, μ)
+    @test tensoraverage(2500.0, 2e-3, 0.5e-3, w6(g)) == zeppelin(2500.0, Dp6, Dq6, g ⋅ μ)
+    B6 = bingham(6.0, 3.0, μ, μβ)
+    @test tensoraverage(2500.0, 2e-3, 0.5e-3, B6(g)) ≈ exp(-2500.0 * (g' * D3 * g)) rtol = 1e-14
+    @test tensoraverage(2500.0, 2e-3, 0.5e-3, Bw(g)) ≈ tensoraverage(2500.0, 2e-3, 0.5e-3, w6(g)) rtol = 1e-8
+    @test tensoraverage(0.0, 2e-3, 0.5e-3, w6(g)) == 1 && tensoraverage(0.0, 2e-3, 0.5e-3, B6(g)) == 1
     # Float32 stays Float32 where the view's own numbers are
     @test stick(1000f0, 1.7f-3, watson(5f0)(0.5f0)) isa Real
 end

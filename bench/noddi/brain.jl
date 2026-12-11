@@ -18,7 +18,7 @@ for (plabel, bv, G) in (let g = uniformdirections(30)
     viso = 0.3 .* rand(rngb, N); csf = rand(rngb, N) .< 0.1; viso[csf] .= 0.9
     θ = (S0 = fill(1000.0, N), vic = 0.3 .+ 0.5 .* rand(rngb, N), viso = viso, ODI = 0.05 .+ 0.65 .* rand(rngb, N),
          theta = acos.(getindex.(dirsb, 3)), phi = atan.(getindex.(dirsb, 2), getindex.(dirsb, 1)), Dpar = fill(1.7e-3, N), Diso = fill(3e-3, N))
-    Yb = simulate(NODDI(; acqp...), θ; snr = 30, noise = :rician, rng = rngb)
+    Yb = simulate(WatsonNODDI(; acqp...), θ; snr = 30, noise = :rician, rng = rngb)
     for (label, M) in models
         mb = M(; acqp...)
         fit(mb, Yb[1:100, :])

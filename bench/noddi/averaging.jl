@@ -3,10 +3,10 @@
 # signal (dmipy; the Standard Model's convolution). How far the signals differ, and what fitting
 # one to data made by the other does to vic, ODI and viso (SNR 100, 2000 voxels, 4 threads).
 using EQUIP, Random, Statistics, Printf, LinearAlgebra, StaticArrays
-# the signal-averaged one is built in: NODDIConvolved (first written here, as NODDISignal)
+# the signal-averaged one is built in: WatsonNODDI's extraneurite = zeppelin
 g = uniformdirections(30)
 acq = diffusionencoding([fill(0.0, 3); fill(1000.0, 30); fill(2500.0, 30)], reduce(hcat, [fill([0.0, 0.0, 0.0], 3); collect.(g); collect.(g)]))
-mt, ms = NODDI(; acq...), NODDIConvolved(; acq...)
+mt, ms = WatsonNODDI(; acq...), WatsonNODDI(; acq..., extraneurite = zeppelin)
 println("the extra-neurite signal alone (vic 0.5, viso 0), largest difference over the 63 images, relative to the signal:")
 for odi in (0.05, 0.15, 0.3, 0.5, 0.8)
     p = (S0 = 1.0, vic = 0.5, viso = 0.0, ODI = odi, theta = 0.7, phi = 0.3, Dpar = 1.7e-3, Diso = 3e-3)

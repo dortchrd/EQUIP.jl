@@ -182,4 +182,5 @@ _jsonvalue(v::AbstractVector{<:Real}) = collect(v)
 _jsonvalue(v::AbstractVector{<:StaticVector}) = [collect(x) for x in v]    # g: [x, y, z] per image
 _jsonvalue(p::RFPulse) = Dict("flip" => p.flip, "phase" => p.phase, "duration" => p.duration)   # its segments
 _jsonvalue(::Val{S}) where {S} = String(S)         # an option held as a type (QMTMAMT's rf): "piecewise"
+_jsonvalue(f::Function) = String(nameof(f))       # a function option (extraneurite): its name
 _jsonvalue(v) = repr(v)

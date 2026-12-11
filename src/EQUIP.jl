@@ -58,7 +58,7 @@ export resolve, signal!, signal, nobs                                       # va
 export datastart, relabel, derived, fromderived                                      # optional hooks
 export @mrimodel, @hoist, newmodel                                          # a model in one step; a file
 export iso, stick, zeppelin, powder                                         # compartments, and their spherical-mean view
-export watson, bingham, watsontensor, binghamtensor                         # ... and their dispersed views
+export watson, bingham, watsontensor, binghamtensor, tensoraverage          # ... dispersed views
 export inner                                                                # EQUIP's dot product: ξ = inner(g[j], n)
 export fiberdirection                                                       # a fiber's direction, for its view ξ = inner(g[j], n)
 export DiffusionDirections, checkencoding                                   # a directional model's g: its type, its check
@@ -69,7 +69,7 @@ export onbound
 export T1IR, R1IR, T1IRTD, R1IRTD, T1SR, R1SR, T1MFA, R1MFA                # relaxometry models
 export T2Decay, R2Decay, T2DecayOffset, R2DecayOffset, T2BiexpDecay, R2BiexpDecay
 export ADCDecay, ADCKurtosis, DTI, DKI, SMT, SMTFreeWater, SMTT2, SMT_PROTOCOLS  # diffusion models
-export StickZeppelin, StickZeppelinBall, BallStick, NODDI, NODDIConvolved, BinghamNODDI, BinghamNODDIConvolved, IVIM
+export StickZeppelin, StickZeppelinBall, BallStick, WatsonNODDI, BinghamNODDI, IVIM
 export sphericalmean, uniformdirections
 export QMTSIR, QMTSIREqualR1, SIR_5POINT, SIR_4POINT, SIR_16POINT           # qMT models
 export QMTYarnykh, QMTRamani, QMTMAMT, QMTSledPike, QMTCW, mamtsegments

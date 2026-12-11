@@ -217,19 +217,20 @@ the force a local function, broadcast: the same sets, bit for bit), and `directi
 (decisions.md, 2026-12-11). compartments.jl and multicompartment.jl to the standard (comments,
 docstrings and layout; `_upperdirection`'s condition named; checked again after `@hoist`);
 `_meanexp`'s series below 0.005 (decisions.md, 2026-12-11); `function stick end`'s explanation
-moved to CONTRIBUTING's pitfalls (a blank line or a comment drops a docstring). Held:
-dispersion.jl and noddi.jl (the owner, 2026-12-11: "hold off on noddi related stuff bc I have
-ideas"). Open there: the
-angles from a unit vector, written out four times (multicompartment.jl twice, noddi.jl twice), a
-helper beside `fiberdirection`; BallStick's `f` beside SMT's `vax` and NODDI's `vic` (Behrens
-writes f). Work left to the compiler to hoist (the owner, 2026-12-11): it moves arithmetic out of
-a loop, not function calls. QMTMAMT's lineshape now once per image (decisions.md, 2026-12-11);
-blank lines between steps in mamt.jl, blochmcconnell.jl and sledpike.jl. The T1 models stay as
-they are for now, on the roadmap to revisit (decisions.md, 2026-12-11; "Recorded, not ranked",
-below). `@hoist` added to `@mrimodel`, and StickZeppelin, StickZeppelinBall and BallStick made
-with it, the same as by hand bit for bit and as fast (decisions.md, 2026-12-11); template.jl's
-comment on the compiler corrected with it. Next: the numerics (numerics/tables.jl,
-models/rician.jl).
+moved to CONTRIBUTING's pitfalls (a blank line or a comment drops a docstring). dispersion.jl
+and noddi.jl to the standard, and the four NODDIs made two, WatsonNODDI and BinghamNODDI, each
+with the option `extraneurite = tensoraverage` (new, in dispersion.jl) or `zeppelin`, a function
+as QMTCW's `lineshape`; the command line takes it by name (decisions.md, 2026-12-11). Open there:
+the angles from a unit vector, written out four times (multicompartment.jl twice, noddi.jl
+twice), a helper beside `fiberdirection`; BallStick's `f` beside SMT's `vax` and NODDI's `vic`
+(Behrens writes f). Work left to the compiler to hoist (the owner, 2026-12-11): it moves
+arithmetic out of a loop, not function calls. QMTMAMT's lineshape now once per image
+(decisions.md, 2026-12-11); blank lines between steps in mamt.jl, blochmcconnell.jl and
+sledpike.jl. The T1 models stay as they are for now, on the roadmap to revisit (decisions.md,
+2026-12-11; "Recorded, not ranked", below). `@hoist` added to `@mrimodel`, and StickZeppelin,
+StickZeppelinBall and BallStick made with it, the same as by hand bit for bit and as fast
+(decisions.md, 2026-12-11); template.jl's comment on the compiler corrected with it. Next: the
+numerics (numerics/tables.jl, models/rician.jl).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
@@ -421,8 +422,8 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
    against the packages again, in fits"): keep EQUIP's Chebyshev tables (in QMTSledPike's fit
    ChebyshevApprox 2.8× slower and 673 KB allocated a voxel, FastChebInterp 2.3× and GPL; crlb's
    Hessians 4.8× and 7.6×); for the quintic tables DataInterpolations' QuinticHermiteSpline is
-   EQUIP's interpolant, with dual numbers passed in NODDIConvolved 1.66× slower, with EQUIP's
-   chain rule 5-9% slower there and nothing measurable elsewhere, for 20 more packages and about
+   EQUIP's interpolant, with dual numbers passed in NODDIConvolved (now WatsonNODDI with
+   `extraneurite = zeppelin`) 1.66× slower, with EQUIP's chain rule 5-9% slower there and nothing measurable elsewhere, for 20 more packages and about
    25 lines of EQUIP's basis gone: the owner's choice, deferred (2026-12-04: "Peak hours for now.
    Just note it."). The Rician duplicate of the Chebyshev code is apart from that choice.
 

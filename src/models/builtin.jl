@@ -111,16 +111,17 @@ include("relaxometry/t2_biexp_decay.jl")  # T2BiexpDecay, R2BiexpDecay: two T2 c
 include("diffusion/directions.jl")      # checkencoding, fiberdirection, uniformdirections
 include("diffusion/compartments.jl")    # the compartments: iso, stick, zeppelin and their view
                                         # powder (exported), for the diffusion models below
-include("diffusion/dispersion.jl")      # their dispersed views: watson, bingham (signal averaged over
-                                        # a distribution of directions); NODDI's integrals
+include("diffusion/dispersion.jl")      # their dispersed views: watson, bingham (signal averaged
+                                        # over a distribution of directions), tensoraverage; NODDI's
+                                        # integrals
 include("diffusion/adc_decay.jl")       # ADCDecay
 include("diffusion/adc_kurtosis.jl")    # ADCKurtosis: diffusion with kurtosis, one direction
 include("diffusion/dti.jl")             # DTI: the diffusion tensor, one image per gradient direction
 include("diffusion/dki.jl")             # DKI: diffusion kurtosis (V = MD²·W), MK, AK, RK as DIPY's
 include("diffusion/smt.jl")             # SMT, SMTFreeWater, SMTT2: the spherical mean technique; sphericalmean
 include("diffusion/multicompartment.jl") # StickZeppelin, StickZeppelinBall, BallStick: compartments along a direction, every image
-include("diffusion/noddi.jl")           # NODDI, NODDIConvolved, BinghamNODDI, BinghamNODDIConvolved:
-                                        #   sticks and a zeppelin dispersed (Watson, Bingham), a ball
+include("diffusion/noddi.jl")           # WatsonNODDI, BinghamNODDI: sticks and a zeppelin dispersed
+                                        #   (Watson, Bingham), a ball
 include("diffusion/ivim.jl")            # IVIM: perfusion and diffusion, the segmented start
 include("magnetizationtransfer/rf.jl")              # lineshapes, RF pulses, saturation (γH, saturationrate, Sm) and inversion (Sf), Graham's rate
 include("magnetizationtransfer/blochmcconnell.jl")  # the two-pool equations and their solutions: the operators the pulsed models' sequences use

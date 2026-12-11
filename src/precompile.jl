@@ -85,14 +85,16 @@ using PrecompileTools: @setup_workload, @compile_workload
         derived(res)
         show(IOBuffer(), MIME"text/plain"(), res)
         # the multi-compartment models (added 2026-11-23), on the same acquisition, the fiber along x
-        for (M, θ) in ((StickZeppelin, (S0 = 1000.0, vax = 0.6, Dax = 1.9e-3, theta = π / 2, phi = 0.0)),
-                       (StickZeppelinBall, (S0 = 1000.0, vax = 0.6, viso = 0.1, Dax = 1.9e-3, theta = π / 2, phi = 0.0)),
-                       (BallStick, (S0 = 1000.0, f = 0.5, d = 1.2e-3, theta = π / 2, phi = 0.0)),
-                       (NODDI, (S0 = 1000.0, vic = 0.6, viso = 0.1, ODI = 0.2, theta = π / 2, phi = 0.0)),
-                       (BinghamNODDI, (S0 = 1000.0, vic = 0.6, viso = 0.1, ODI = 0.2, betafraction = 0.5, theta = π / 2, phi = 0.0, psi = 0.5)),
-                       (NODDIConvolved, (S0 = 1000.0, vic = 0.6, viso = 0.1, ODI = 0.2, theta = π / 2, phi = 0.0)),
-                       (BinghamNODDIConvolved, (S0 = 1000.0, vic = 0.6, viso = 0.1, ODI = 0.2, betafraction = 0.5, theta = π / 2, phi = 0.0, psi = 0.5)))
-            m = M(; diffusionencoding(dwib, dwig)...)
+        acq = diffusionencoding(dwib, dwig)
+        θw = (S0 = 1000.0, vic = 0.6, viso = 0.1, ODI = 0.2, theta = π / 2, phi = 0.0)
+        θb = merge(θw, (betafraction = 0.5, psi = 0.5))
+        for (m, θ) in ((StickZeppelin(; acq...), (S0 = 1000.0, vax = 0.6, Dax = 1.9e-3, theta = π / 2, phi = 0.0)),
+                       (StickZeppelinBall(; acq...), (S0 = 1000.0, vax = 0.6, viso = 0.1, Dax = 1.9e-3, theta = π / 2, phi = 0.0)),
+                       (BallStick(; acq...), (S0 = 1000.0, f = 0.5, d = 1.2e-3, theta = π / 2, phi = 0.0)),
+                       (WatsonNODDI(; acq...), θw),
+                       (WatsonNODDI(; acq..., extraneurite = zeppelin), θw),
+                       (BinghamNODDI(; acq...), θb),
+                       (BinghamNODDI(; acq..., extraneurite = zeppelin), θb))
             y = signal(m, merge(defaults(m), θ))
             fit(m, y)
             res = fit(m, permutedims(hcat(y, 0.9 .* y)))

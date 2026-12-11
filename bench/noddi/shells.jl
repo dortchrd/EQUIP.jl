@@ -119,7 +119,7 @@ for M in (:NA, :NB, :NCA, :NCB)
             b::A
             g::G
         end
-        parameters(::Type{<:$M}) = parameters(NODDI)
+        parameters(::Type{<:$M}) = parameters(WatsonNODDI)
         datastart(m::$M, y, p) = _tensordirection(m, y)
         relabel(::$M, θ) = _upperdirection(θ)
     end
@@ -170,8 +170,8 @@ end
 
 # accuracy: over ODI, orientations, both forms, against the built-in
 println("Largest |signal − built-in| / S0 (ODI 0.01 to 1, orientations every 30°, S0 = 1):")
-for (name, acq) in acqs, (lab, mA, mB, mref) in (("NODDI", NA(; acq...), NB(; acq...), NODDI(; acq...)),
-                                                 ("NODDIConvolved", NCA(; acq...), NCB(; acq...), NODDIConvolved(; acq...)))
+for (name, acq) in acqs, (lab, mA, mB, mref) in (("NODDI", NA(; acq...), NB(; acq...), WatsonNODDI(; acq...)),
+                                                 ("NODDIConvolved", NCA(; acq...), NCB(; acq...), WatsonNODDI(; acq..., extraneurite = zeppelin)))
     eA = eB = 0.0
     for o in (EQUIP._ODI_MIN, 0.05, 0.2, 0.5, 1.0), th in 0:π/6:π, ph in 0:π/3:π
         p = (S0 = 1.0, vic = 0.6, viso = 0.1, ODI = o, theta = th, phi = ph, Dpar = 1.7e-3, Diso = 3e-3)
@@ -183,8 +183,8 @@ end
 
 println("\nSpeed, one thread: one signal (µs, plain numbers) | one voxel's fit (µs; 1000 voxels, Rician SNR 30)")
 @printf("  %-20s %-15s %26s %26s %26s\n", "", "", "built-in", "A (shells + Taylor)", "B (table)")
-for (name, acq) in acqs, (lab, ms) in (("NODDI", (NODDI(; acq...), NA(; acq...), NB(; acq...))),
-                                      ("NODDIConvolved", (NODDIConvolved(; acq...), NCA(; acq...), NCB(; acq...))))
+for (name, acq) in acqs, (lab, ms) in (("NODDI", (WatsonNODDI(; acq...), NA(; acq...), NB(; acq...))),
+                                      ("NODDIConvolved", (WatsonNODDI(; acq..., extraneurite = zeppelin), NCA(; acq...), NCB(; acq...))))
     N = 1000
     r2 = MersenneTwister(7); dirs = [normalize(randn(r2, 3)) for _ in 1:N]
     θs = (S0 = fill(1000.0, N), vic = 0.3 .+ 0.5 .* rand(r2, N), viso = 0.2 .* rand(r2, N), ODI = 0.05 .+ 0.6 .* rand(r2, N),

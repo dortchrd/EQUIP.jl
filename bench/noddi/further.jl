@@ -32,7 +32,7 @@ for M in (:NODDI_JAC, :NODDI_FA)
         relabel(::$M, θ) = _upperdirection(θ)
     end
 end
-parameters(::Type{<:NODDI_JAC}) = parameters(NODDI)
+parameters(::Type{<:NODDI_JAC}) = parameters(WatsonNODDI)
 datastart(m::NODDI_JAC, y, p) = _tensordirection(m, y)
 function _noddijac!(out, m, p)
     (; b, g) = m
@@ -96,7 +96,7 @@ function _odifromfa(fa)
     f = (fa - FAGRID[i]) / (FAGRID[i-1] - FAGRID[i])
     return ODIGRID[i] + f * (ODIGRID[i-1] - ODIGRID[i])
 end
-parameters(::Type{<:NODDI_FA}) = merge(parameters(NODDI), (ODI = Free(start = :data, lower = EQUIP._ODI_MIN, upper = 1),))
+parameters(::Type{<:NODDI_FA}) = merge(parameters(WatsonNODDI), (ODI = Free(start = :data, lower = EQUIP._ODI_MIN, upper = 1),))
 function datastart(m::NODDI_FA, y, p)
     fa, θ, φ = _tensorfa(m, y)
     return (theta = θ, phi = φ, ODI = oftype(fa, _odifromfa(Float64(fa))))
@@ -108,7 +108,7 @@ p = merge(base, (ODI = 0.2,)); out = zeros(63)
 for (label, M) in (("3b. Legendre recurrence", NODDI_SHFAST), ("3c. Jacobi, Clenshaw", NODDI_JAC))
     m = M(; acq...)
     @printf("   %s: one signal %.1f µs; largest difference from the built-in %.1e\n", label, 1e-3timeit(() -> signal!(out, m, p), 3000),
-            maximum(maximum(abs.(signal(m, merge(base, (ODI = o, theta = th))) ./ signal(NODDI(; acq...), merge(base, (ODI = o, theta = th))) .- 1))
+            maximum(maximum(abs.(signal(m, merge(base, (ODI = o, theta = th))) ./ signal(WatsonNODDI(; acq...), merge(base, (ODI = o, theta = th))) .- 1))
                     for o in (EQUIP._ODI_MIN, 0.1, 0.4, 1.0), th in (0.0, 0.9)))
 end
 N = 20_000
@@ -117,9 +117,9 @@ dirsb = [normalize(SVector{3}(randn(rngs, 3))) for _ in 1:N]
 viso = 0.3 .* rand(rngs, N); csf = rand(rngs, N) .< 0.1; viso[csf] .= 0.9
 θs = (S0 = fill(1000.0, N), vic = 0.3 .+ 0.5 .* rand(rngs, N), viso = viso, ODI = 0.05 .+ 0.65 .* rand(rngs, N),
       theta = acos.(getindex.(dirsb, 3)), phi = atan.(getindex.(dirsb, 2), getindex.(dirsb, 1)), Dpar = fill(1.7e-3, N), Diso = fill(3e-3, N))
-Ys = simulate(NODDI(; acq...), θs; snr = 30, noise = :rician, rng = rngs)
+Ys = simulate(WatsonNODDI(; acq...), θs; snr = 30, noise = :rician, rng = rngs)
 mj = NODDI_JAC(; acq...)
-runs = [("built-in, constant starts", NODDI(; acq...), (;)),
+runs = [("built-in, constant starts", WatsonNODDI(; acq...), (;)),
         ("3b. Legendre series, constant starts", NODDI_SHFAST(; acq...), (;)),
         ("3c. Jacobi series, constant starts", mj, (;)),
         ("3c, starting at the truth (the floor)", mj, (vic = Free(start = θs.vic), viso = Free(start = θs.viso), ODI = Free(start = θs.ODI),

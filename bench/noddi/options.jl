@@ -19,7 +19,7 @@ for M in (:NODDI_I0, :NODDI_12, :NODDI_SH)
         @kwdef struct $M{A,G} <: MRIModel
             b::A; g::G
         end
-        parameters(::Type{<:$M}) = parameters(NODDI)
+        parameters(::Type{<:$M}) = parameters(WatsonNODDI)
         datastart(m::$M, y, p) = _tensordirection(m, y)
         relabel(::$M, θ) = _upperdirection(θ)
     end
@@ -132,7 +132,7 @@ for M in (:NODDI_SHFAST,)
         @kwdef struct $M{A,G} <: MRIModel
             b::A; g::G
         end
-        parameters(::Type{<:$M}) = parameters(NODDI)
+        parameters(::Type{<:$M}) = parameters(WatsonNODDI)
         datastart(m::$M, y, p) = _tensordirection(m, y)
         relabel(::$M, θ) = _upperdirection(θ)
     end
@@ -205,7 +205,7 @@ g = uniformdirections(30)
 acq = diffusionencoding([fill(0.0, 3); fill(1000.0, 30); fill(2500.0, 30)], reduce(hcat, [fill([0.0, 0.0, 0.0], 3); collect.(g); collect.(g)]))
 acq3k = diffusionencoding([fill(0.0, 3); fill(3000.0, 30); fill(5000.0, 30)], reduce(hcat, [fill([0.0, 0.0, 0.0], 3); collect.(g); collect.(g)]))
 base = (S0 = 1.0, vic = 0.6, viso = 0.1, theta = 0.7, phi = 0.3, Dpar = 1.7e-3, Diso = 3e-3)
-models = [("built-in (16 nodes, I0 and I1)", NODDI), ("1. I0 alone", NODDI_I0), ("2. 12 nodes", NODDI_12), ("3. series, l ≤ $LMAX", NODDI_SH), ("3b. series, l ≤ $LMAX, tabulated", NODDI_SHFAST)]
+models = [("built-in (16 nodes, I0 and I1)", WatsonNODDI), ("1. I0 alone", NODDI_I0), ("2. 12 nodes", NODDI_12), ("3. series, l ≤ $LMAX", NODDI_SH), ("3b. series, l ≤ $LMAX, tabulated", NODDI_SHFAST)]
 if abspath(PROGRAM_FILE) == @__FILE__            # the table, when run itself (not included)
 println("| option | largest relative error (b ≤ 2500; ≤ 5000) | one signal, plain | one voxel's fit (1 thread) | dataset fit, 1000 voxels, SNR 30, $(Threads.nthreads()) threads | largest |ΔODI|, |Δvic| against the built-in |")
 println("|---|---|---:|---:|---:|---|")
@@ -214,14 +214,14 @@ nv = 1000
 dirs = [normalize(SVector{3}(randn(rng, 3))) for _ in 1:nv]
 truth = (S0 = fill(1000.0, nv), vic = fill(0.6, nv), viso = fill(0.05, nv), ODI = 0.05 .+ 0.6 .* rand(rng, nv),
          theta = acos.(getindex.(dirs, 3)), phi = atan.(getindex.(dirs, 2), getindex.(dirs, 1)), Dpar = fill(1.7e-3, nv), Diso = fill(3e-3, nv))
-Y = simulate(NODDI(; acq...), truth; snr = 30, noise = :rician, rng)
-ref = fit(NODDI(; acq...), Y)
+Y = simulate(WatsonNODDI(; acq...), truth; snr = 30, noise = :rician, rng)
+ref = fit(WatsonNODDI(; acq...), Y)
 for (label, M) in models
     errs = map((acq, acq3k)) do a
         e = 0.0
         for odi in (EQUIP._ODI_MIN, 0.02, 0.05, 0.1, 0.2, 0.4, 0.7, 1.0), th in (0.0, 0.5, 1.2), ph in (0.0, 1.0)
             p = merge(base, (ODI = odi, theta = th, phi = ph))
-            e = max(e, maximum(abs.(signal(M(; a...), p) ./ signal(NODDI(; a...), p) .- 1)))
+            e = max(e, maximum(abs.(signal(M(; a...), p) ./ signal(WatsonNODDI(; a...), p) .- 1)))
         end
         e
     end

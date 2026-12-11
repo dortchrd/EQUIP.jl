@@ -97,7 +97,8 @@ few variables (src/numerics/tables.jl, `_chebcoefficients`, `_chebeval`: the Gra
 Pike's Sf tables); the Gauss–Legendre rule on [0, 1], `_gausslegendre01` (src/numerics/quadrature.jl,
 FastGaussQuadrature's nodes, made once: the dispersed stick's, the super-Lorentzian's, Graham's rate); the diffusion
 compartments `iso`, `stick`, `zeppelin`, `powder` (src/models/diffusion/compartments.jl), their
-dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `uniformdirections`,
+dispersed views `watson`, `bingham` and the averaged tensor's signal `tensoraverage`
+(dispersion.jl), `fiberdirection`, `uniformdirections`,
 `DiffusionDirections`, `checkencoding` (directions.jl); for qMT the lineshapes `lorentzian`,
 `gaussian`, `superlorentzian` and the rate they give, `saturationrate` (W = π·ω1²·g, every
 pulsed-MT model's and Yarnykh's MTR correction's; QMTMAMT's pulse segments take
@@ -163,7 +164,7 @@ the "tried and not adopted" table):
 | | `DTI`; `DKI` (MK, AK, RK, MKT derived as DIPY's) | diffusion/dti.jl, dki.jl | main |
 | | `SMT`, `SMTFreeWater`, `SMTT2` (spherical means) | diffusion/smt.jl | main |
 | | `StickZeppelin`, `StickZeppelinBall`, `BallStick` | diffusion/multicompartment.jl | main |
-| | `NODDI`, `NODDIConvolved`, `BinghamNODDI`, `BinghamNODDIConvolved` | diffusion/noddi.jl | main |
+| | `WatsonNODDI`, `BinghamNODDI` (each with `extraneurite = tensoraverage` or `zeppelin`) | diffusion/noddi.jl | main |
 | | `IVIM` | diffusion/ivim.jl | main |
 | qMT | `QMTSIR`, `QMTSIREqualR1` (selective inversion recovery) | magnetizationtransfer/sir.jl | main |
 | | `QMTCW` (CW saturation; holds the family's parameters and R1f tie) | magnetizationtransfer/cw.jl | main |
@@ -179,9 +180,12 @@ the diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, its segmen
 `relabel` hooks after it, and the SMT models) and the multi-compartment ones (StickZeppelin,
 StickZeppelinBall, BallStick: the fiber's direction, and D⊥, `@hoist` lines, computed once per
 voxel before the loop, by `_hoisted`; their `derived`, `datastart` and `relabel` hooks after
-them); DTI and DKI are written by hand, as a pair (DKI's
-signal is DTI's plus the kurtosis term, both on the tensor weights, `_tensorweights` against
-`_tensorvector`); the macro's constructor repeats an acquisition field given as one number (one TR,
+them), and NODDI's two (WatsonNODDI, BinghamNODDI: the distribution an `@hoist` line; the
+extra-neurite average an option that is a function, `extraneurite = tensoraverage` or `zeppelin`,
+called with the same arguments, a type parameter of the model as any option but true/false);
+DTI and DKI are written by hand, as a pair (DKI's signal is DTI's plus the kurtosis term, both on
+the tensor weights, `_tensorweights` against `_tensorvector`); the macro's constructor repeats
+an acquisition field given as one number (one TR,
 one TD) once per observation (`_fillacq`, interface.jl, which the inner constructors of QMTSIR,
 QMTSIREqualR1 and QMTCW call too), and `newmodel` writes the same constructor out; the others by
 hand (builtin.jl's header gives both ways). The four pulsed-MT models are interleaved (an MT pulse
@@ -199,7 +203,9 @@ equations in its method for numbers, which the method for arrays broadcasts. Tis
 (`TISSUES`, e.g. `SIR_WM_I`, `DKI_WM`) and protocols (`SIR_5POINT`, `SMT_PROTOCOLS`) are in
 src/sim/tissues.jl and the model files. The command line (`equip fit`) covers the relaxometry,
 diffusion (not SMT) and SIR models, not the CW or pulsed-MT ones, nor MTR or MTsat
-(cli/src/models.jl).
+(cli/src/models.jl); an option that is a function is given by name, from those the command line
+offers for it (`--extraneurite zeppelin`; `_FUNCTIONS`), and written by name in the results'
+sidecar (`_jsonvalue`, src/io/maps.jl).
 
 ## Outside src/
 
@@ -288,8 +294,8 @@ main paths' times (about 1–2 minutes), bench/magnetizationtransfer/speed.jl th
 | one voxel: T1IR, T1MFA | 1.7, 0.7 µs (1 thread) | Performance notes |
 | 368k voxels, T2Decay 32 echoes / SIR 5-point | 0.16–0.19 s / 0.24 s on 4 threads | Performance notes |
 | whole brain, 294,912 voxels, 4 threads: DTI, DKI | 1.4 s, 10.0 s | bench/magnetizationtransfer/brain.jl (2026-11-26) |
-| … StickZeppelinBall, NODDI, NODDIConvolved | 3.2 s, 15.4 s, 30.6 s | same |
-| … BinghamNODDI, BinghamNODDIConvolved | 95 s, 177 s | same; bench/noddi/four_brain.jl |
+| … StickZeppelinBall, WatsonNODDI, WatsonNODDI with `zeppelin` | 3.2 s, 15.4 s, 30.6 s | same |
+| … BinghamNODDI, BinghamNODDI with `zeppelin` | 95 s, 177 s | same; bench/noddi/four_brain.jl |
 | … QMTSIR, QMTSIREqualR1 | 0.18 s, 0.13 s | bench/magnetizationtransfer/speed.jl (2026-11-27) |
 | … QMTYarnykh, QMTRamani, QMTCW (13 images) | 2.2 s, 0.9 s, 0.85 s | same |
 | the lab's pulsed-MT protocol, 262,104 voxels, 4 threads (11 images, 25-ms Gaussian) | QMTYarnykh 4.0 s, QMTRamani 1.5 s, QMTSledPike 24 s (2026-11-29); QMTMAMT 86 min from its default start (pulse at 25 µs), 5.9 min with the guide's recipe (QMTSledPike's maps as the start, ftol 1e-5, the pulse at 200 µs; 2026-11-30) | bench/magnetizationtransfer/brain_pulsed.jl; mamt_step.jl |

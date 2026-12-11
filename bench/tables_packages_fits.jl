@@ -207,7 +207,7 @@ end
 # NODDI: the Watson stick's table (ODI fitted)
 let N = 300
     g = uniformdirections(30)
-    m = NODDI(; diffusionencoding([0.0; fill(1000.0, 30); fill(2500.0, 30)], reduce(hcat, [[[0.0, 0.0, 0.0]]; collect.(g); collect.(g)]))...)
+    m = WatsonNODDI(; diffusionencoding([0.0; fill(1000.0, 30); fill(2500.0, 30)], reduce(hcat, [[[0.0, 0.0, 0.0]]; collect.(g); collect.(g)]))...)
     θ = (S0 = 1000.0, vic = 0.6, viso = 0.1, ODI = 0.2, theta = 0.7, phi = 0.3, Dpar = 1.7e-3, Diso = 3.0e-3)
     Y = simulate(m, θ; snr = 50, noise = :gaussian, n = N, rng)
     measure!("NODDI", m, θ, Y, (;))

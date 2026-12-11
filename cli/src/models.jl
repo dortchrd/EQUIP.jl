@@ -8,8 +8,8 @@
 # The built-in models, by name (a user's own model is used from Julia).
 const MODELS = (; T1IR, R1IR, T1IRTD, R1IRTD, T1SR, R1SR, T1MFA, R1MFA, T2Decay, R2Decay,
                   T2DecayOffset, R2DecayOffset, T2BiexpDecay, R2BiexpDecay, ADCDecay, ADCKurtosis,
-                  DTI, DKI, StickZeppelin, StickZeppelinBall, BallStick, NODDI, NODDIConvolved, BinghamNODDI,
-                  BinghamNODDIConvolved, IVIM, QMTSIR, QMTSIREqualR1)
+                  DTI, DKI, StickZeppelin, StickZeppelinBall, BallStick, WatsonNODDI, BinghamNODDI,
+                  IVIM, QMTSIR, QMTSIREqualR1)
 # The directional models: their acquisition is each image's b and gradient direction g, read from
 # an FSL .bval and .bvec beside the data (as dcm2niix writes them), or from the files the flags
 # --bval and --bvec name (eddy's rotated .bvec, say); --b gives the b-values as numbers too.
@@ -17,6 +17,9 @@ _directional(M) = (:b, :g) ⊆ fieldnames(M)
 # The fields the command line gives as flags: every field but a pulse (an RFPulse, which numbers
 # on a command line do not describe: QMTSIR's `pulse`, Julia only for now)
 _flagfields(M) = Tuple(k for k in fieldnames(M) if k !== :pulse)
+# The options that take a function, and the functions the command line offers for each, by name
+# (`--extraneurite zeppelin`)
+const _FUNCTIONS = (; extraneurite = (; tensoraverage, zeppelin))
 const _ENCODING = ("bval", "bvec", "scaleb")    # the directional models' file flags
 # Named protocols (acquisitions), by name, and the models each is for.
 const _SIR = (QMTSIR, QMTSIREqualR1)
@@ -76,8 +79,7 @@ function buildmodel(M, a::Args, found; warn::IO = stderr)
         has(a, String(k)) || continue
         k === :g && _directional(M) && throw(ArgumentError("`--g`: give the gradient directions " *
             "as a file, `--bvec FILE` (FSL's .bvec: three rows, x, y and z)"))
-        s = value(a, String(k))
-        v = fieldtype(M, k) === Bool ? _bool(s, k) : (x = numbers(s, k); length(x) == 1 ? x[1] : x)
+        v = _flagvalue(M, k, value(a, String(k)))
         _warndiffers(warn, found, k, v, "--$k")
         vals[k] = v
     end
@@ -132,6 +134,21 @@ function _checkedencoding(b, G, file; scaleb = false)
     end
 end
 
+# A field's value from its flag: a function's name (an option that takes one), true or false (a
+# Bool), or numbers (one, or a vector)
+function _flagvalue(M, k, s)
+    haskey(_FUNCTIONS, k) && return _function(s, k)
+    fieldtype(M, k) === Bool && return _bool(s, k)
+    x = numbers(s, k)
+    return length(x) == 1 ? x[1] : x
+end
+# the function the flag names, from those offered
+function _function(s, k)
+    offered = _FUNCTIONS[k]
+    haskey(offered, Symbol(s)) && return offered[Symbol(s)]
+    throw(ArgumentError("`--$k`: $(join(keys(offered), " or ")), got `$s`"))
+end
+
 # --scaleb yes: b-values set by the vectors' lengths (`diffusionencoding`'s `scaleb`)
 _scaleb(a) = has(a, "scaleb") && _bool(value(a, "scaleb"), :scaleb)
 
@@ -168,21 +185,22 @@ function modelhelp(io::IO, M, cmd)
                                "when they are there; the flags override them)")
     for k in _flagfields(M)
         if k === :g && _directional(M)                       # the directions: a file
-            println(io, "  --", rpad("bval", 12), "FILE, the b-values (FSL's .bval; or --b, numbers)")
-            println(io, "  --", rpad("bvec", 12), "FILE, the gradient directions (FSL's .bvec: " *
+            println(io, "  --", rpad("bval", 14), "FILE, the b-values (FSL's .bval; or --b, " *
+                        "numbers)")
+            println(io, "  --", rpad("bvec", 14), "FILE, the gradient directions (FSL's .bvec: " *
                         "eddy's rotated one, say)")
-            println(io, "  --", rpad("scaleb", 12), "yes: b-values set by the vectors' lengths " *
+            println(io, "  --", rpad("scaleb", 14), "yes: b-values set by the vectors' lengths " *
                         "(b·|g|², g made unit; for protocols that encode b so)")
             continue
         end
-        t = fieldtype(M, k) === Bool ? "true or false" : "numbers"
-        println(io, "  --", rpad(k, 12), t)
+        println(io, "  --", rpad(k, 14), _flagkind(M, k))
     end
     ps = [p for (p, (PM, _)) in pairs(PROTOCOLS) if M in PM]
-    isempty(ps) || println(io, "  --", rpad("protocol", 12), join(ps, " | "), " (named acquisitions)")
+    isempty(ps) || println(io, "  --", rpad("protocol", 14), join(ps, " | "),
+                           " (named acquisitions)")
     println(io, "\nParameters (the model's defaults; change any):")
     for (n, r) in pairs(parameters(M))
-        println(io, "  --", rpad(n, 12), _describe(r))
+        println(io, "  --", rpad(n, 14), _describe(r))
     end
     names = String.(paramnames(M))
     p, q = names[end], names[1]
@@ -191,6 +209,11 @@ function modelhelp(io::IO, M, cmd)
     println(io, "  --", rpad("$p free", 22), "estimate it (free,start=1.0,lower=0,upper=2: with a start or bounds)")
     length(names) > 1 && println(io, "  --", rpad("$p $q", 22), "tie it to another parameter")
     println(io, "  --", rpad("$p $(lowercase(p))map.nii.gz", 22), "fix it to a map (equip fit)")
+end
+# What a field's flag takes, for the help
+function _flagkind(M, k)
+    haskey(_FUNCTIONS, k) && return join(keys(_FUNCTIONS[k]), " or ") * " (the first by default)"
+    return fieldtype(M, k) === Bool ? "true or false" : "numbers"
 end
 function _describe(r::Free)
     start = r.start isa Function ? "from the acquisition" :

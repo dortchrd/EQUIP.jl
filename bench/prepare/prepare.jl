@@ -27,7 +27,7 @@ import EQUIP: MRIModel, parameters, signal!, datastart, relabel, _kappa, _watson
     kf::K                  # per image: (2l+1)/2·kₗ(b·D∥) (the wₗ factor left out: it is fitted)
     Dprep::Float64         # the D∥ they were made for
 end
-parameters(::Type{<:NODDIPrep}) = parameters(NODDI)
+parameters(::Type{<:NODDIPrep}) = parameters(WatsonNODDI)
 datastart(m::NODDIPrep, y, p) = _tensordirection(m, y)
 relabel(::NODDIPrep, θ) = _upperdirection(θ)
 function noddiprep(acq, D = 1.7e-3)
@@ -94,9 +94,9 @@ pn = (S0 = 1000.0, vic = 0.6, viso = 0.1, ODI = 0.2, theta = 0.7, phi = 0.3, Dpa
 for (lab, b) in (("63 images, exact b", [fill(0.0, 3); fill(1000.0, 30); fill(2500.0, 30)]),
                  ("63 images, b as scanners write them", [fill(0.0, 3); 1000 .+ rand(MersenneTwister(1), -5:5, 30); 2500 .+ rand(MersenneTwister(2), -10:10, 30)]))
     acq = diffusionencoding(b, G)
-    Y = simulate(NODDI(; acq...), θn; snr = 30, noise = :rician, rng = MersenneTwister(9))
-    for (ver, m) in (("built-in", NODDI(; acq...)), ("prepared", noddiprep(acq)))
-        d = maximum(abs.(signal(m, pn) .- signal(NODDI(; acq...), pn))) / 1000
+    Y = simulate(WatsonNODDI(; acq...), θn; snr = 30, noise = :rician, rng = MersenneTwister(9))
+    for (ver, m) in (("built-in", WatsonNODDI(; acq...)), ("prepared", noddiprep(acq)))
+        d = maximum(abs.(signal(m, pn) .- signal(WatsonNODDI(; acq...), pn))) / 1000
         out = zeros(nobs(m)); signal!(out, m, pn)
         ts = timeit(() -> signal!(out, m, pn), 2000)
         tf = fit1(m, Y[1:2000, :])
