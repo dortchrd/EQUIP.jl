@@ -6,10 +6,10 @@ include(joinpath(@__DIR__, "options.jl"))           # the versions
 N = round(Int, 128 * 128 * 60 * 0.3)
 println("\n| version | protocol | fit, s | µs a voxel | iterations | converged |")
 println("|---|---|---:|---:|---:|---:|")
-for (plabel, bv, G) in (let g = directionset(30)
+for (plabel, bv, G) in (let g = uniformdirections(30)
                             ("63 images: b 1000, 2500 × 30", [fill(0.0, 3); fill(1000.0, 30); fill(2500.0, 30)], [fill([0.0, 0.0, 0.0], 3); collect.(g); collect.(g)])
                         end,
-                        let g30 = directionset(30), g60 = directionset(60)
+                        let g30 = uniformdirections(30), g60 = uniformdirections(60)
                             ("99 images: b 700 × 30, 2000 × 60 (Zhang 2012)", [fill(0.0, 9); fill(700.0, 30); fill(2000.0, 60)], [fill([0.0, 0.0, 0.0], 9); collect.(g30); collect.(g60)])
                         end)
     acqp = diffusionencoding(bv, reduce(hcat, G))

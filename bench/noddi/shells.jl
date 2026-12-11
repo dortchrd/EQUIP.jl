@@ -152,7 +152,7 @@ signal!(out, m::NCB, p) = _noddi!(out, m, p, Val(:B), Val(true))
 
 # --- the acquisitions ---------------------------------------------------------------------------------
 rng = MersenneTwister(5)
-dirs30 = directionset(30); dirs6 = directionset(6)
+dirs30 = uniformdirections(30); dirs6 = uniformdirections(6)
 two = [0.0; fill(1000.0, 30); fill(2500.0, 30)]
 twoj = [0.0; 1000 .+ rand(rng, -5:5, 30); 2500 .+ rand(rng, -10:10, 30)]
 ten = [0.0; reduce(vcat, [fill(bv, 6) for bv in 500.0:500.0:5000.0])]

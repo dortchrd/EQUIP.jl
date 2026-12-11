@@ -7,7 +7,7 @@
 using EQUIP, Random, Statistics, Printf, LinearAlgebra, StaticArrays
 N = round(Int, 128 * 128 * 60 * 0.3)
 rng = MersenneTwister(4)
-g = directionset(30)
+g = uniformdirections(30)
 G = [[SVector(0.0, 0, 0) for _ in 1:3]; g; g]
 bexact = [fill(0.0, 3); fill(1000.0, 30); fill(2500.0, 30)]
 bjit = [fill(0.0, 3); 1000 .+ rand(MersenneTwister(1), -5:5, 30); 2500 .+ rand(MersenneTwister(2), -10:10, 30)]

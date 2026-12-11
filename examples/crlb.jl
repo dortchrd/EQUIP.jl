@@ -38,7 +38,7 @@ free = crlb(QMTSIR(; SIR_5POINT...), θ; snr = 200, kmf = Free())   # the 5-poin
 @printf("kmf free (5-point):   PSR bias %.1e, SD %.4f\n", free.bias.PSR, free.sd.PSR)
 
 # --- 4. derived quantities: DTI's FA and MD --------------------------------------------------------
-dirs = directionset(30)
+dirs = uniformdirections(30)
 bv = [fill(0.0, 4); fill(1000.0, 30)]
 G = reduce(hcat, [fill([0.0, 0.0, 0.0], 4); collect.(dirs)])
 mt = DTI(; diffusionencoding(bv, G)...)

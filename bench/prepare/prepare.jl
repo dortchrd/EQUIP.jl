@@ -80,7 +80,7 @@ function fit1(m, Y)                                   # one voxel's fit, one thr
     return minimum(@elapsed(for i in axes(Y, 1); fit!(c, view(Y, i, :)); end) for _ in 1:3) / size(Y, 1)
 end
 N = round(Int, 128 * 128 * 60 * 0.3)
-g30 = directionset(30)
+g30 = uniformdirections(30)
 G = [[SVector(0.0, 0, 0) for _ in 1:3]; g30; g30]
 println("| model | acquisition | version | signal, largest difference | one signal | one voxel's fit | whole brain |")
 println("|---|---|---|---:|---:|---:|---:|")

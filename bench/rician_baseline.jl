@@ -59,7 +59,7 @@ const BADC = collect(0.0:500.0:3000.0)
 const TI = [0.05, 0.1, 0.2, 0.4, 0.8, 1.2, 2.0, 3.0, 5.0]
 
 function encoding(nb0, ndirs, shells)
-    g = directionset(ndirs)
+    g = uniformdirections(ndirs)
     bval = [fill(0.0, nb0); reduce(vcat, [fill(b, ndirs) for b in shells])]
     bvec = reduce(hcat, [fill(SVector(0.0, 0.0, 0.0), nb0); reduce(vcat, [g for _ in shells])])
     return diffusionencoding(bval, bvec)

@@ -5,7 +5,7 @@
 using EQUIP, Random, Statistics, Printf, LinearAlgebra, StaticArrays
 N = round(Int, 128 * 128 * 60 * 0.3)
 rng = MersenneTwister(4)
-g = directionset(30)
+g = uniformdirections(30)
 acq = diffusionencoding([fill(0.0, 3); fill(1000.0, 30); fill(2500.0, 30)], reduce(hcat, [fill([0.0, 0.0, 0.0], 3); collect.(g); collect.(g)]))
 dirs = [normalize(SVector{3}(randn(rng, 3))) for _ in 1:N]
 viso = 0.3 .* rand(rng, N); csf = rand(rng, N) .< 0.1; viso[csf] .= 0.9

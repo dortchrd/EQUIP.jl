@@ -6,7 +6,7 @@ using EQUIP, Random, Printf, StaticArrays
 import EQUIP: normal_equations, VoxelProblem, _pick
 TE = collect(0.01:0.01:0.32)
 function dmodel(M)
-    g = directionset(30)
+    g = uniformdirections(30)
     b = [0.0; fill(1000.0, 30); fill(2000.0, 30)]
     M(b = b, g = [[SVector(0.0, 0.0, 0.0)]; g; g])
 end

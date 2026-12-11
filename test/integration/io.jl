@@ -133,7 +133,7 @@
     @test occursin("one voxel's", msg(() -> writemaps(path("x_"), fit(m, Y[1, 1, 1, :]), info)))
     @test occursin("the data were 6×5×2", msg(() -> writemaps(path("x_"), fit(m, Y[1:2, :, :, :]), info)))
     # a model's derived quantities, written beside its parameters (DTI: MD, FA, AD, RD)
-    gd = directionset(12)
+    gd = uniformdirections(12)
     bvd = [0.0; fill(1000.0, 12)]
     Gd = reduce(hcat, [[[0.0, 0.0, 0.0]]; collect.(gd)])
     mdt = DTI(; diffusionencoding(bvd, Gd)...)

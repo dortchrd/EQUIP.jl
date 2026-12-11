@@ -94,7 +94,7 @@ few variables (src/numerics/tables.jl, `_chebcoefficients`, `_chebeval`: the Gra
 Pike's Sf tables); the Gauss–Legendre rule on [0, 1], `_gausslegendre01` (src/numerics/quadrature.jl,
 FastGaussQuadrature's nodes, made once: the dispersed stick's, the super-Lorentzian's, Graham's rate); the diffusion
 compartments `iso`, `stick`, `zeppelin`, `powder` (src/models/diffusion/compartments.jl), their
-dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `directionset`,
+dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `uniformdirections`,
 `DiffusionDirections`, `checkencoding` (directions.jl); for qMT the lineshapes `lorentzian`,
 `gaussian`, `superlorentzian` and the rate they give, `saturationrate` (W = π·ω1²·g, every
 pulsed-MT model's and Yarnykh's MTR correction's), with `γH` beside it (the proton's γ in rad/s

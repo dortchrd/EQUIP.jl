@@ -18,7 +18,7 @@ rng = MersenneTwister(4)
 dirs = [normalize(SVector{3}(randn(rng, 3))) for _ in 1:N]
 theta, phi = acos.(getindex.(dirs, 3)), atan.(getindex.(dirs, 2), getindex.(dirs, 1))
 viso = u(rng, 0, 0.3); csf = rand(rng, N) .< 0.1; viso[csf] .= 0.9
-g30 = directionset(30)
+g30 = uniformdirections(30)
 dwi = diffusionencoding([fill(0.0, 3); fill(1000.0, 30); fill(2500.0, 30)], [[SVector(0.0, 0, 0) for _ in 1:3]; g30; g30])
 dki = diffusionencoding([0.0; fill(1000.0, 30); fill(2000.0, 30)], [[SVector(0.0, 0, 0)]; g30; g30])
 v = (0.8e-3)^2

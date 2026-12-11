@@ -8,7 +8,7 @@
 #                           `diffusionencoding`)
 #   fiberdirection(θ, φ)    a fiber's unit vector n, from its angles: the view ξ = inner(g, n)
 #                           that the directional compartments take (stick, zeppelin)
-#   directionset(N)         N gradient directions spread evenly over the sphere (electrostatic
+#   uniformdirections(N)    N gradient directions spread evenly over the sphere (electrostatic
 #                           repulsion), to simulate a scanner's scheme
 # =================================================================================================
 
@@ -89,29 +89,29 @@ end
 @inline fiberdirection(θ, φ) = SVector(sin(θ) * cos(φ), sin(θ) * sin(φ), cos(θ))
 
 """
-    directionset(N; iterations = 2000) -> Vector{SVector{3,Float64}}
+    uniformdirections(N; iterations = 2000) -> Vector{SVector{3,Float64}}
 
-`N` gradient directions spread evenly over the sphere, as unit vectors with z ≥ 0 (a direction
-and its opposite are the same for diffusion): electrostatic repulsion between the directions and
-their opposites (Jones et al., Magn Reson Med 1999;42:515), as MRtrix's `dirgen` makes them.
-`iterations` is the number of the repulsion's steps, from a Fibonacci spiral; 0 gives the spiral
-itself, spread fairly evenly already. The same `N` always gives the same set.
+`N` gradient directions spread evenly over the sphere, not at random, as unit vectors with z ≥ 0
+(a direction and its opposite are the same for diffusion): electrostatic repulsion between the
+directions and their opposites (Jones et al., Magn Reson Med 1999;42:515), as MRtrix's `dirgen`
+makes them. `iterations` is the number of the repulsion's steps, from a Fibonacci spiral; 0 gives
+the spiral itself, spread fairly evenly already. The same `N` always gives the same set.
 
-For several shells, give each its own set, `directionset(N_s)` for a shell of `N_s` directions,
+For several shells, give each its own set, `uniformdirections(N_s)` for a shell of `N_s` directions,
 and so the same set on shells of equal counts. A spherical mean's sampling error (SMT's) is then
 small on each shell, and shared by shells of equal counts, where it cancels in the fit. Sets
 interleaved across the shells, or one shell's inside another's, give larger sampling errors and
 no better precision (`crlb`); directions that overlap on different shells cost nothing.
 
 ```julia
-g = directionset(30)
+g = uniformdirections(30)
 b = [0.0; fill(1000.0, 30); fill(2000.0, 30)]           # b = 0, then two shells of the same 30
 acq = diffusionencoding(b, [[zeros(3)]; g; g])          # any direction at b = 0: here 0 0 0
 m = DKI(; acq...)
 ```
 """
-function directionset(N::Integer; iterations::Integer = 2000)
-    N >= 1 || throw(ArgumentError("directionset: N = $N; it must be at least 1"))
+function uniformdirections(N::Integer; iterations::Integer = 2000)
+    N >= 1 || throw(ArgumentError("uniformdirections: N = $N; it must be at least 1"))
 
     # the start: a Fibonacci spiral over the upper half
     g = [_fibonacci(k, N) for k in 0:N-1]

@@ -29,7 +29,7 @@
 #   - no bounds: the signal depends on ξ² only, so n and −n are one fiber and the angles repeat
 #     every π and 2π. A bound would stop a fit at an angle where the signal does not stop (a fiber
 #     near the z axis, θ near 0, moves through it). After the fit, `relabel` reports the one
-#     direction in the upper hemisphere, z ≥ 0 (as DTI's V1 and `directionset`), θ in [0, π/2]
+#     direction in the upper hemisphere, z ≥ 0 (as DTI's V1 and `uniformdirections`), θ in [0, π/2]
 #     and φ in (−π, π];
 #   - at θ = 0 the azimuth φ has no effect (the fiber along z): its map is noise there, as any
 #     azimuth's is. The derivative is 0, and the solver's damping copes.

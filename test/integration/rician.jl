@@ -151,7 +151,7 @@ end
     # The tensor's MD from the full Rician fit in white matter at SNR 10, where least squares
     # reads the floor: step 0 measured −8.6% for it, +0.7% for least squares on the Rician mean
     acq = diffusionencoding([fill(0.0, 4); fill(1000.0, 32); fill(2500.0, 32)],
-                            reduce(hcat, [fill(SVector(0.0, 0.0, 0.0), 4); directionset(32); directionset(32)]))
+                            reduce(hcat, [fill(SVector(0.0, 0.0, 0.0), 4); uniformdirections(32); uniformdirections(32)]))
     m = DTI(; acq...)
     θ = nominal(DTI; S0 = 1000.0, MD = 0.66e-3, FA = 0.51, direction = fiberdirection(1.0, 0.5))
     Y = simulate(m, θ; noise = :rician, snr = 10, n = 400, rng = MersenneTwister(7))

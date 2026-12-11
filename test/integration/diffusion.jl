@@ -127,11 +127,12 @@ end
     # moment near I/3. Not exactly: the repulsion's optimum is not a 2-design in general
     # (residual 3e-3 for N = 20), and for N = 30, nearly one, the converged set moves with
     # rounding: 1.6e-9 on Julia 1.13, 2.2e-6 on 1.11.9 with ForwardDiff 1.5 (which changes what
-    # is compiled, not directionset), 2e-9 to 1.1e-6 with the start moved by 1e-15 (2026-11-17)
-    dirs = directionset(30)
-    @test length(dirs) == 30 && all(g -> g[3] >= 0 && norm(g) ≈ 1, dirs) && dirs == directionset(30)
+    # is compiled, not uniformdirections), 2e-9 to 1.1e-6 with the start moved by 1e-15 (2026-11-17)
+    dirs = uniformdirections(30)
+    @test length(dirs) == 30 && all(g -> g[3] >= 0 && norm(g) ≈ 1, dirs) &&
+          dirs == uniformdirections(30)
     @test norm(sum(g * g' for g in dirs) / 30 - I / 3) < 1e-4
-    @test length(directionset(1)) == 1
+    @test length(uniformdirections(1)) == 1
     G = reduce(hcat, [fill([0.0, 0.0, 0.0], 4); collect.(dirs); collect.(dirs)])   # 3×64, FSL: 0 0 0 at b = 0
     bv = [fill(0.0, 2); fill(5.0, 2); fill(1000.0, 30); fill(2500.0, 30)]
     acq = diffusionencoding(bv, G)
@@ -301,7 +302,7 @@ end
     # image, on a scheme of ten shells, the highest above the series' range (b 10000: b·D∥ = 17),
     # interleaved, so that the shells' coefficients are found again (eight kept, the rest made each
     # time); within 1e-7 (2e-8 measured)
-    gs = directionset(6)
+    gs = uniformdirections(6)
     bh = repeat([500.0, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000], 6)
     Gh = reduce(hcat, [collect(gs[i]) for i in repeat(1:6; inner = 10)])
     mh = NODDI(; diffusionencoding(bh, Gh)...)
@@ -512,7 +513,7 @@ end
 
 @testset "DTI: the diffusion tensor, written out, from the log-linear start" begin
     rng = MersenneTwister(8)
-    dirs = directionset(30)
+    dirs = uniformdirections(30)
     bv = [fill(0.0, 6); fill(1000.0, 30)]
     G = reduce(hcat, [fill([0.0, 0.0, 0.0], 6); collect.(dirs)])       # 3×36, as a .bvec
     m = DTI(; diffusionencoding(bv, G)...)
@@ -625,7 +626,7 @@ end
 end
 
 @testset "DKI: the start's two passes, Float32 at 22 parameters, and MK, AK, RK as DIPY's" begin
-    dirs = directionset(30)
+    dirs = uniformdirections(30)
     bv = [fill(0.0, 6); fill(1000.0, 30); fill(2000.0, 30)]
     G = reduce(hcat, [fill([0.0, 0.0, 0.0], 6); collect.(dirs); collect.(dirs)])
     m = DKI(; diffusionencoding(bv, G)...)

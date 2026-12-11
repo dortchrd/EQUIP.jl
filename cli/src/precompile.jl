@@ -47,7 +47,7 @@ const _DKI_TRUTH = let v = (0.8e-3)^2
 end
 # Write a 2×2×1 diffusion dataset for model M at `truth`, with its .bval and .bvec beside it.
 function _writedwi(f, M, truth)
-    g = directionset(15)
+    g = uniformdirections(15)
     G = reduce(hcat, [[[0.0, 0.0, 0.0]]; collect.(g); collect.(g)])     # 3 × 31, as a .bvec
     m = M(; diffusionencoding(_DWI_B, G)...)
     s = signal(m, merge(defaults(m), truth))

@@ -16,7 +16,7 @@ cases = [("QMTSIREqualR1 4-point", sir(SIR_4POINT, false)...),
          ("kurtosis, 13 b", ADCKurtosis(b = collect(0.0:250.0:3000.0)), (S0 = fill(1000.0, N), ADC = lu(0.3e-3, 2.5e-3), K = uu(0.3, 2.0)), (;)),
          ("T1IR, 9 TI", T1IR(TI = [0.05, 0.1, 0.2, 0.4, 0.8, 1.2, 2.0, 3.0, 5.0]), (M0 = fill(1000.0, N), Sf = uu(-1.0, -0.85), T1 = lu(0.3, 4.0)), (;))]
 function dmodel(M)
-    g = directionset(30)
+    g = uniformdirections(30)
     b = [0.0; fill(1000.0, 30); fill(2000.0, 30)]
     M(b = b, g = [[SVector(0.0, 0.0, 0.0)]; g; g])
 end

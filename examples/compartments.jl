@@ -90,7 +90,7 @@ println("   against the built-in SMTT2: ", round(maximum(abs, signal(MySMTT2(b =
                  Dax = Free(start = 2e-3, lower = 0, upper = 3e-3)) =
     S0 * (vax * stick(b, Dax, ξ) + (1 - vax) * zeppelin(b, Dax, (1 - vax) * Dax, ξ))
 
-g = directionset(30)                               # 30 directions, repeated on each shell
+g = uniformdirections(30)                          # 30 directions, repeated on each shell
 bn = [fill(0.0, 4); fill(1000.0, 30); fill(2500.0, 30)]
 ξn = [fill(1.0, 4); [d[3] for d in g]; [d[3] for d in g]]     # cosine with z (any value at b = 0)
 θ = (S0 = 1000.0, vax = 0.6, Dax = 1.9e-3)

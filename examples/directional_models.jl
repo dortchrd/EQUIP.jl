@@ -28,7 +28,7 @@ import EQUIP: parameters, signal!
 rng = MersenneTwister(11)
 
 # --- the acquisition: b and the gradient direction of every image (bval, bvec) ---------------------
-g = directionset(64)                                        # 64 unit vectors, z ≥ 0
+g = uniformdirections(64)                                   # 64 unit vectors, z ≥ 0
 bval = [fill(0.0, 4); fill(1000.0, 64); fill(2500.0, 64)]
 bvec = reduce(hcat, [fill(SVector(0.0, 0.0, 0.0), 4); g; g])   # 3×132, as a .bvec (0 0 0 at b = 0)
 acq = diffusionencoding(bval, bvec)                         # (b, g), checked;

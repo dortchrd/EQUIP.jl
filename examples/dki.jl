@@ -23,7 +23,7 @@ using EQUIP, LinearAlgebra, StaticArrays, Statistics, Random, Printf
 
 # --- the acquisition: 6 b = 0, 30 directions at b = 1000 and at 2000 s/mm² (66 images) ----------
 # (from files: m = DKI(; diffusionencoding("dwi.bval", "dwi.bvec")...))
-g = directionset(30)
+g = uniformdirections(30)
 bval = [fill(0.0, 6); fill(1000.0, 30); fill(2000.0, 30)]
 bvec = reduce(hcat, [fill(SVector(0.0, 0.0, 0.0), 6); g; g])     # 3×66, as a .bvec file holds it
 m = DKI(; diffusionencoding(bval, bvec)...)                      # b, g

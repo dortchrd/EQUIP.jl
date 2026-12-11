@@ -50,7 +50,7 @@
     # within Monte Carlo's standard errors of the fits' SDs. (V1 is not compared: each fit's is
     # folded into the upper hemisphere, which crlb's derivative does not see.)
     bv = [fill(0.0, 6); fill(1000.0, 30)]
-    md = DTI(; diffusionencoding(bv, reduce(hcat, [fill([0.0, 0.0, 0.0], 6); collect.(directionset(30))]))...)
+    md = DTI(; diffusionencoding(bv, reduce(hcat, [fill([0.0, 0.0, 0.0], 6); collect.(uniformdirections(30))]))...)
     Q = Matrix(qr(randn(MersenneTwister(8), 3, 3)).Q)
     D = Q * Diagonal([1.7e-3, 0.4e-3, 0.3e-3]) * Q'
     θd = (S0 = 1000.0, Dxx = D[1, 1], Dyy = D[2, 2], Dzz = D[3, 3], Dxy = D[1, 2], Dxz = D[1, 3], Dyz = D[2, 3])
@@ -74,7 +74,7 @@ end
     # DTI: an axially symmetric tensor from (MD, FA) or (AD, RD) and its axis; `derived` gives
     # them back, V1 the axis (in the upper hemisphere)
     bv = [fill(0.0, 6); fill(1000.0, 30); fill(2000.0, 30)]
-    G = reduce(hcat, [fill([0.0, 0.0, 0.0], 6); collect.(directionset(30)); collect.(directionset(30))])
+    G = reduce(hcat, [fill([0.0, 0.0, 0.0], 6); collect.(uniformdirections(30)); collect.(uniformdirections(30))])
     mt = DTI(; diffusionencoding(bv[1:36], G[:, 1:36])...)
     θ = nominal(DTI; S0 = 1000.0, MD = 0.8e-3, FA = 0.7, direction = n)
     d = derived(mt, θ)
@@ -191,7 +191,7 @@ end
 @testset "The truth by derived quantities: tissue presets, Scenario, simulate, sweeps" begin
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
     bv = [fill(0.0, 6); fill(1000.0, 30); fill(2000.0, 30)]
-    G = reduce(hcat, [fill([0.0, 0.0, 0.0], 6); collect.(directionset(30)); collect.(directionset(30))])
+    G = reduce(hcat, [fill([0.0, 0.0, 0.0], 6); collect.(uniformdirections(30)); collect.(uniformdirections(30))])
     mt = DTI(; diffusionencoding(bv[1:36], G[:, 1:36])...)
     mk = DKI(; diffusionencoding(bv, G)...)
     # the presets (Lätt et al. 2013, Table 1): MD and FA for DTI, the axially symmetric
@@ -256,7 +256,7 @@ end
 @testset "propagate: crlb's errors for any function of the parameters" begin
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
     # The derived path's numbers, exactly, for DTI's FA and MD (with the noise's own bias too)
-    dirs = directionset(30)
+    dirs = uniformdirections(30)
     gd = vcat(fill(SVector(1.0, 0, 0), 6), dirs)
     md = DTI(b = vcat(fill(0.0, 6), fill(1000.0, 30)), g = gd)
     θd = (S0 = 1000.0, Dxx = 1.7e-3, Dyy = 0.4e-3, Dzz = 0.3e-3, Dxy = 0.0, Dxz = 0.0, Dyz = 0.0)

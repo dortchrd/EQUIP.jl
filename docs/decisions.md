@@ -9,6 +9,18 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-11
+
+**`directionset` renamed `uniformdirections`.** Asked whether `directionset` was a good name (the
+owner, 2026-12-11): it said what it returns, a set of directions, which any `g` is, and not what
+sets it apart (MRtrix's `dirgen`, FSL's `gps` and DIPY's `disperse_charges` name the method).
+Proposed `gradientdirections`, which names the use; the owner chose the property: "I like
+uniformdirections(30)". "Uniform" can be read as random sampling, so the docstring says "spread
+evenly over the sphere, not at random", and the same `N` gives the same set. Renamed in the code,
+tests, examples, bench scripts and current docs, without a deprecated alias (no earlier rename
+had one); the dated records (decisions.md, history.md, design.md) keep the name they were
+written with.
+
 ## 2026-12-10
 
 **Gradient directions for several shells: each shell's own `directionset`, nothing new.** Asked

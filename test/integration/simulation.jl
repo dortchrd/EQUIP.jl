@@ -163,7 +163,7 @@ end
     @test parameters(RicianMean(m; σ)) == parameters(m) && nobs(RicianMean(m; σ)) == 3
     # ... and the model's derived quantities (DTI's MD and FA from a fit of its Rician mean)
     mdti = DTI(; diffusionencoding([0.0; fill(1000.0, 6)],
-                                   reduce(hcat, [fill(SVector(0.0, 0.0, 0.0), 1); directionset(6)]))...)
+                                   reduce(hcat, [fill(SVector(0.0, 0.0, 0.0), 1); uniformdirections(6)]))...)
     θd = nominal(DTI; S0 = 1000.0, MD = 0.8e-3, FA = 0.6, direction = (1, 0, 0))
     @test derived(RicianMean(mdti; σ = 20.0), θd) == derived(mdti, θd)
 

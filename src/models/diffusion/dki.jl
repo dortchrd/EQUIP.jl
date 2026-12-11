@@ -278,7 +278,7 @@ end
 # the sphere (Fibonacci points; any 15 independent directions fix the fifteen), by least squares,
 # exact to rounding: the form is a sum of the fifteen monomials.
 function _axialkurtosis(Wpar, Wperp, Wpp, n)
-    g = directionset(30; iterations = 0)
+    g = uniformdirections(30; iterations = 0)
     A = [_kurtosisweights(x)[j] for x in g, j in 1:15]   # a row per direction: its weights
 
     function quartic(x)                               # the form in direction x

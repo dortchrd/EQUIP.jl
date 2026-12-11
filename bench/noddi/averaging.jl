@@ -4,7 +4,7 @@
 # one to data made by the other does to vic, ODI and viso (SNR 100, 2000 voxels, 4 threads).
 using EQUIP, Random, Statistics, Printf, LinearAlgebra, StaticArrays
 # the signal-averaged one is built in: NODDIConvolved (first written here, as NODDISignal)
-g = directionset(30)
+g = uniformdirections(30)
 acq = diffusionencoding([fill(0.0, 3); fill(1000.0, 30); fill(2500.0, 30)], reduce(hcat, [fill([0.0, 0.0, 0.0], 3); collect.(g); collect.(g)]))
 mt, ms = NODDI(; acq...), NODDIConvolved(; acq...)
 println("the extra-neurite signal alone (vic 0.5, viso 0), largest difference over the 63 images, relative to the signal:")

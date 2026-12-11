@@ -201,7 +201,7 @@ function timeit(f, n)
     for _ in 1:5; t0 = time_ns(); for _ in 1:n; f(); end; t = min(t, (time_ns() - t0) / n); end
     return t
 end
-g = directionset(30)
+g = uniformdirections(30)
 acq = diffusionencoding([fill(0.0, 3); fill(1000.0, 30); fill(2500.0, 30)], reduce(hcat, [fill([0.0, 0.0, 0.0], 3); collect.(g); collect.(g)]))
 acq3k = diffusionencoding([fill(0.0, 3); fill(3000.0, 30); fill(5000.0, 30)], reduce(hcat, [fill([0.0, 0.0, 0.0], 3); collect.(g); collect.(g)]))
 base = (S0 = 1.0, vic = 0.6, viso = 0.1, theta = 0.7, phi = 0.3, Dpar = 1.7e-3, Diso = 3e-3)

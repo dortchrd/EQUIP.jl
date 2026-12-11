@@ -210,7 +210,7 @@ end
         out(name) = joinpath(tmp, "dwi", name)
         # a b = 0 image and two shells of 15 directions, written as dcm2niix would: dti.nii.gz,
         # dti.bval (b in s/mm²), dti.bvec (three rows, the gradient directions)
-        g = directionset(15)
+        g = uniformdirections(15)
         bv = [0.0; fill(1000.0, 15); fill(2000.0, 15)]
         G = reduce(hcat, [[[0.0, 0.0, 0.0]]; collect.(g); collect.(g)])
         acq = diffusionencoding(bv, G)

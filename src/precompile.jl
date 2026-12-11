@@ -47,7 +47,7 @@ using PrecompileTools: @setup_workload, @compile_workload
                         FA = 10), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0)),
              (QMTCW(offset = [1e3, 4e3, 16e3, 0.0], B1cw = [2.0, 2.0, 2.0, 0.0]),
               (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0)))
-    dirs = directionset(15)
+    dirs = uniformdirections(15)
     dwib = [0.0; fill(1000.0, 15); fill(2000.0, 15)]
     dwig = reduce(hcat, [[[0.0, 0.0, 0.0]]; collect.(dirs); collect.(dirs)])   # 3 × 31, a .bvec
     dti = (S0 = 1000.0, Dxx = 1.7e-3, Dyy = 0.4e-3, Dzz = 0.3e-3, Dxy = 0.0, Dxz = 0.0, Dyz = 0.0)

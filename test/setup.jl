@@ -207,7 +207,7 @@ const TI6 = [0.03, 0.1, 0.3, 0.6, 1.2, 2.4]
 const TD6 = [0.5, 3.0, 1.0, 0.2, 2.0, 0.05]
 
 # A diffusion scheme for the multi-compartment models: b = 0 and two shells of 30 directions
-const DWI_ACQ = let g = directionset(30)
+const DWI_ACQ = let g = uniformdirections(30)
     diffusionencoding([0.0; fill(1000.0, 30); fill(2500.0, 30)], reduce(hcat, [[[0.0, 0.0, 0.0]]; collect.(g); collect.(g)]))
 end
 # A pulsed-MT SPGR protocol: offsets 1 to 32 kHz at two MT powers, and an image without the MT

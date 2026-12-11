@@ -28,7 +28,7 @@ The acquisition of a directional diffusion model from a .bval and a .bvec: the b
 image (s/mm²), `b`, and its gradient direction, `g`, a unit vector (`SVector{3}`) per image.
 Give the file names, or the values already read: a vector of b-values and a 3×N or N×3 matrix
 of directions (a .bvec as `readbvec` returns it, or a table with one direction per row; a 3×3
-matrix is read as a .bvec, one column per image), or a vector of directions (`directionset`'s,
+matrix is read as a .bvec, one column per image), or a vector of directions (`uniformdirections`'s,
 say). The result goes into any model whose fields are `b` and `g`:
 
 ```julia
@@ -60,7 +60,7 @@ function diffusionencoding(bval::AbstractVector{<:Real}, bvec::AbstractMatrix{<:
     length(b) == length(g) && scaleb && _scaleb!(b, g)
     return (b = b, g = checkencoding(b, g))      # one per b-value, unit vectors (directions.jl)
 end
-# directions as a vector of 3-vectors (`directionset`'s, or g itself), one per image
+# directions as a vector of 3-vectors (`uniformdirections`'s, or g itself), one per image
 diffusionencoding(bval::AbstractVector{<:Real}, g::AbstractVector{<:AbstractVector{<:Real}}; kwargs...) =
     diffusionencoding(bval, reduce(hcat, [collect(x) for x in g]); kwargs...)
 # b scaled by the vector's squared length, and the vector made a unit one, where it is not one
