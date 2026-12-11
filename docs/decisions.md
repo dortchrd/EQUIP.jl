@@ -30,9 +30,9 @@ move out of the loop (fits +8% to +42%). Results: WatsonNODDI with either option
 with `zeppelin` bit for bit with the old models (signals in Float64 and Float32, Jacobians, crlb,
 derived values, fits of 200 voxels in both precisions); BinghamNODDI's default to rounding (its
 signals within 5e-16, relative, Jacobians 3e-13, crlb 1e-14; Float64 fits within 5e-8, the same
-iterations; Float32 fits within 6e-4, betafraction and psi, median 1e-6). Speed, old against new in one process, 1 thread (a noisy container, two runs):
-WatsonNODDI's fits within the noise (−6% to +14%; one signal −13% to +12%), BinghamNODDI's
-default −1% (Float64) and −14% (Float32), with `zeppelin` −29% to +6%. The command line takes the function by name (`--extraneurite zeppelin`, `_FUNCTIONS` in
+iterations; Float32 fits within 6e-4, betafraction and psi, median 1e-6). Speed, old against new in one process, 1 thread, two runs, on the committed code: as fast,
+within the container's noise (fits: WatsonNODDI −11% to +8%, BinghamNODDI −5% to −1%, with
+`zeppelin` −13% to +2%; one signal −9% to +3%). The command line takes the function by name (`--extraneurite zeppelin`, `_FUNCTIONS` in
 cli/src/models.jl), and the results' record holds the name. dispersion.jl brought to the
 standard at the same time: ordered by distribution (Watson, then Bingham, each followed by how
 its stick is computed), the header an outline of the methods, dates, history and timings out of
