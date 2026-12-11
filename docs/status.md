@@ -213,7 +213,8 @@ RK: AK and RK directly, MK by linearity, refused for an isotropic D, `DKI_CSF` g
 measured against sets interleaved across the shells and nested ones (decisions.md, 2026-12-10).
 directions.jl to the standard (its header's history out, the docstrings rewrapped and completed,
 the force a local function, broadcast: the same sets, bit for bit), and `directionset` renamed
-`uniformdirections` (decisions.md, 2026-12-11). Next: dispersion.jl's Watson series, noddi,
+`uniformdirections`; `cond(c)` with J₀'s columns scaled to unit length, not by the true values
+(decisions.md, 2026-12-11). Next: dispersion.jl's Watson series, noddi,
 multicompartment.jl (BallStick's `f` beside SMT's `vax` and NODDI's `vic`: a name to look at
 there); then the numerics (numerics/tables.jl, models/rician.jl).
 

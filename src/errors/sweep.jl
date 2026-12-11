@@ -120,7 +120,7 @@ end
 # Each setting's rows come from a function of their own (`_settingrows`, a "function barrier":
 # the setting's and the result's types are known there, so each row is built directly rather
 # than looked up name by name), with the free parameters' true values found once per setting
-# (`_freetruth`, diagnostics.jl). Before: the whole truth resolved for every row, 61% of a crlb
+# (`_freetruth`, below). Before: the whole truth resolved for every row, 61% of a crlb
 # sweep's time.
 function _rows(settings, results)
     rows = NamedTuple[]
@@ -129,6 +129,19 @@ function _rows(settings, results)
         append!(rows, _settingrows(st, r, _freetruth(r)))
     end
     return rows
+end
+
+# The true value of each free parameter of a result (crlb's or montecarlo's), exactly (the
+# result keeps its truth as given): read directly when a number, through `resolve` when the
+# truth ties it to another parameter (rare: a tie is usually on a fixed parameter, R1m = :R1f).
+# The parameters only (`_freenames`): not the model's derived quantities, which follow them in
+# the result's named tuples.
+function _freetruth(r)
+    F = _freenames(r)
+    given = map(p -> r.truth[p], NamedTuple{F}(F))
+    all(x -> x isa Real, values(given)) && return map(Float64, given)
+    θt = resolve(r.model, r.truth)
+    return NamedTuple{F}(map(p -> Float64(θt[p]), F))
 end
 
 _settingrows(st::NamedTuple, c::CRLBResult, θt) =

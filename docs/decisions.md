@@ -11,6 +11,25 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-11
 
+**`cond(c)`: J₀'s columns scaled to unit length, not by the true values.** Asked whether EQUIP
+could check a scheme's condition number (the owner, 2026-12-11: "i know we have scenarios where
+we want to check the condition number"), `cond(crlb(...))` turned out to exist, its columns
+scaled by the parameters' true values (1 where a value is 0). For the tensor models that number
+measured the scaling, not the scheme: DTI with 30 directions at b = 1000, MD 0.8e-3, FA 0.7, gave
+6527 for a fiber along z (off-diagonal elements 0), 14490 at 1° from z (near 0), 13.7 oblique and
+8.8 near (1, 1, 1); an element's value depends on the axes, not the tissue, and angles near 0
+(NODDI's φ) would do the same. A fix for 0 alone could not mend values near it. Columns scaled
+to unit length take out units and values: 5.9 to 6.2 for the same four, and, by van der Sluis's
+theorem, within √P of the best any scaling of the columns gives; it is Marquardt's scaling, the
+solver's. Its meaning narrows to what the docstring promised, how hard the parameters are to
+tell apart; how little one parameter moves the signal on its own shows in its SD instead.
+QMTSIR's 4-point protocol: 23.5 → 5.5 (WM I), 23.7 → 7.0, 29.8 → 9.7, 45.7 → 14.2 (WM II, GM,
+lesion), in the same order; 5 parameters from 4 points still `Inf`. The owner: "Yes, switch to
+unit-length columns". The numbers in bench/qmtsir_equalr1/conditioning.jl's record (design.md,
+item 6) used the old scaling. A B-matrix function for Skare's condition number (directions
+alone) was considered and not added: crlb's SDs judge a DTI scheme better, `uniformdirections`
+gives √2.5 ≈ 1.58 at every N (the uniform sphere's value), and the need has come up once.
+
 **`directionset` renamed `uniformdirections`.** Asked whether `directionset` was a good name (the
 owner, 2026-12-11): it said what it returns, a set of directions, which any `g` is, and not what
 sets it apart (MRtrix's `dirgen`, FSL's `gps` and DIPY's `disperse_charges` name the method).

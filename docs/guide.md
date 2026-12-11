@@ -1252,12 +1252,12 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   `stderror(c)`; `informationmatrix(m, θ; snr = 200)` at any values; `vcov(mc)`, `stderror(mc)`
   for a Monte Carlo.
 - **Diagnostics, computed when called** (as `fitted(res)` and `residuals(res, y)` for a fit):
-  `cond(c)`, the condition number of J₀ with each column scaled by its parameter's true value
-  (how hard the data make the parameters to tell apart; scale-free, and independent of the
-  noise level; `Inf` when they cannot be determined), and `cor(c)`, the predicted correlations
-  of the estimates (`NaN` for a parameter held on a bound); `cor(mc)` the measured ones. They
-  are LinearAlgebra's `cond` and Statistics' `cor`, re-exported; for a sweep,
-  `cond.(s.results)`.
+  `cond(c)`, the condition number of J₀ with each column scaled to unit length (how hard the
+  data make the parameters to tell apart; free of units and of the parameters' values, and
+  independent of the noise level; `Inf` when they cannot be determined), and `cor(c)`, the
+  predicted correlations of the estimates (`NaN` for a parameter held on a bound); `cor(mc)` the
+  measured ones. They are LinearAlgebra's `cond` and Statistics' `cor`, re-exported; for a
+  sweep, `cond.(s.results)`.
 - **Leakage: which assumptions matter.** `leakage(m, s)` (or `leakage(m, θ; kmf = 12.5)`) gives,
   for each parameter the fit holds at a number, dθ̂/dc: how far the noise-free fit's answer
   moves per unit change in the value it assumes (the slope of Dortch 2018's Fig. 2B), at that

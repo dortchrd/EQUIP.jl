@@ -100,17 +100,25 @@
     c3te = crlb(m3te, (S0 = 1.0, fshort = 0.05, T2short = 0.02, T2long = 0.08); snr = 200)
     @test all(==(Inf), values(c3te.sd))
     # cond: computed when called, from what the result keeps (the kernel's J₀ᵀJ₀); the
-    # condition number of J₀ with its columns scaled by the true values, without the
-    # parameters held on a bound
+    # condition number of J₀ with its columns scaled to unit length, without the parameters held
+    # on a bound
     @test cond(c) isa Float64 && !hasproperty(c, :cond)
     @test cond(c) == EQUIP._condition(EQUIP._crlb!(CRLBCache(m4, θ; kmf = 12.5, bounds4...), m4, EQUIP._crlb_truth(m4, θ), 0.005^2).G,
-                                      [θ[n] for n in keys(params_only(c, c.fit))], falses(4), 4)
-    θf = [Float64(θ[p]) for p in F]
-    @test cond(c) ≈ cond(J0 * Diagonal(θf)) rtol = 1e-10
-    @test cond(u) ≈ cond(J * Diagonal([1000.0, 0.08])) rtol = 1e-10
+                                      falses(4), 4)
+    unitcolumns(J) = J * Diagonal(1 ./ norm.(eachcol(J)))
+    @test cond(c) ≈ cond(unitcolumns(J0)) rtol = 1e-10
+    @test cond(u) ≈ cond(unitcolumns(J)) rtol = 1e-10
     jb = findfirst(==(:Sf), keys(cb.fit))
     kb = setdiff(1:4, jb)
-    @test cond(cb) ≈ cond(FD.jacobian(g, collect(values(params_only(cb, cb.fit))))[:, kb] * Diagonal(abs.(θf[kb]))) rtol = 1e-10
+    Jb = FD.jacobian(g, collect(values(params_only(cb, cb.fit))))
+    @test cond(cb) ≈ cond(unitcolumns(Jb[:, kb])) rtol = 1e-10
+    # ... and so it does not depend on the parameters' values: a tensor whose off-diagonal
+    # elements are 0 (a fiber along z) or near it (1° from z) gives the same number, where
+    # columns scaled by the true values made both numbers thousands
+    mdti = DTI(; DWI_ACQ...)
+    tdti(dir) = nominal(DTI; S0 = 1.0, MD = 0.8e-3, FA = 0.7, direction = dir)
+    @test cond(crlb(mdti, tdti((0.0, 0.0, 1.0)); snr = 30)) ≈
+          cond(crlb(mdti, tdti(Tuple(fiberdirection(π / 180, 0.4))); snr = 30)) rtol = 1e-2
     # cor: the covariance scaled by the SDs, 1 on the diagonal (as Statistics' cor); NaN off
     # the diagonal for a parameter on a bound (SD 0) or undetermined (SD Inf)
     R = cor(c)

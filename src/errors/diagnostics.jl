@@ -7,58 +7,50 @@
 #   leakage(m, s)   how an error in each fixed parameter moves the fitted ones, dθ̂/dc
 #
 # Functions of a result rather than fields of it, as `fitted` and `residuals` are for a fit: a
-# `crlb!` call does not pay for them (cond's eigenvalues, 1.5–2 µs, were a quarter of a 4-point
-# `crlb!`), and each is computed from what the result keeps. Methods of LinearAlgebra's `cond`
-# and Statistics' `cor`, re-exported. `leakage` needs no crlb result (no noise): it takes the
-# protocol and a scenario, as crlb does. (Dortch 2018's Eq. 6, the sensitivity efficiency, is
-# `jacobian` divided by √t: see its docstring.)
+# `crlb!` call does not pay for them, and each is computed from what the result keeps. Methods
+# of LinearAlgebra's `cond` and Statistics' `cor`, re-exported. `leakage` needs no crlb result
+# (no noise): it takes the protocol and a scenario, as crlb does. (Dortch 2018's Eq. 6, the
+# sensitivity efficiency, is `jacobian` divided by √t: see its docstring.)
 # =================================================================================================
 
 """
     cond(c::CRLBResult) -> Float64
 
 How hard the data make the fit's free parameters to tell apart: the condition number of the
-Jacobian J₀ (at the noise-free fit's values θ̂) with each column scaled by its parameter's true
-value (relative sensitivities θⱼ·∂g/∂θⱼ, so the units drop out), over the parameters not on a
-bound. 1 when the scaled columns are orthogonal and of equal length; large when some
-combination of the parameters barely changes the signal, so that noise moves the estimates
-along it (their SDs and correlations grow with it). It depends on the protocol and the truth,
-not on the noise level. `Inf` when there are fewer observations than parameters to estimate, or
-the columns are dependent. For a sweep, `cond.(s.results)`.
+Jacobian J₀ (at the noise-free fit's values θ̂) with each column scaled to unit length, over the
+parameters not on a bound. The scaling takes out the units and the parameters' values (a tensor
+element that is 0, or near it, along the axes chosen), and no other scaling of the columns gives
+a number smaller by more than a factor √P, for P parameters (van der Sluis). 1 when the columns
+are orthogonal; large when they are nearly dependent, some combination of the parameters
+changing the signal much less than each one alone, so that noise moves the estimates along it
+(their correlations grow with it). How little a parameter changes the signal on its own shows
+in its SD (`relsd`), not here. It depends on the protocol and the truth, not on the noise level.
+`Inf` when there are fewer observations than parameters to estimate, a parameter does not
+change the signal, or the columns are dependent. For a sweep, `cond.(s.results)`.
 
 ```julia
 m = QMTSIR(; SIR_4POINT...)
 θ = nominal(m, :SIR_WM_I)
-cond(crlb(m, θ; snr = 200))                  # 23.5
+cond(crlb(m, θ; snr = 200))                  # 5.5
 cond(crlb(m, θ; snr = 200, kmf = Free()))    # kmf estimated too, 5 parameters from 4 points: Inf
 ```
 """
-cond(c::CRLBResult) =
-    _condition(c.gram, _freetruth(c), map(in(c.onbound), _freenames(c)), length(c.σ))
+cond(c::CRLBResult) = _condition(c.gram, map(in(c.onbound), _freenames(c)), length(c.σ))
 
-# √(λmax/λmin) of the scaled J₀ᵀJ₀, P×P (no SVD of the N×P J₀): the scaled J₀'s singular values
-# are the square roots of its eigenvalues. Each column scaled by its parameter's true value θ
-# (1 for a true value of 0); the parameters on a bound (`pinned`) left out. Inf when there are
-# fewer observations N than parameters, or the scaled J₀ᵀJ₀ is singular.
-function _condition(G::SMatrix{P,P}, θ, pinned, N) where {P}
+# √(λmax/λmin) of J₀ᵀJ₀ scaled to a unit diagonal, P×P (no SVD of the N×P J₀): the singular
+# values of J₀ with unit columns are the square roots of its eigenvalues. Marquardt's scaling, as
+# the solver's (levmar.jl). The parameters on a bound (`pinned`) left out. Inf when there are
+# fewer observations N than parameters, a column is zero (a parameter that does not change the
+# signal), or the scaled J₀ᵀJ₀ is singular.
+function _condition(G::SMatrix{P,P}, pinned, N) where {P}
     U = any(pinned) ? [j for j in 1:P if !pinned[j]] : (1:P)    # usually none on a bound
     (isempty(U) || N < length(U)) && return Inf
-    s = [θ[j] == 0 ? 1.0 : abs(θ[j]) for j in U]
-    λ = eigvals(Symmetric(s .* Matrix(G)[U, U] .* s'))
-    return λ[1] > 0 ? sqrt(λ[end] / λ[1]) : Inf
-end
 
-# The true value of each free parameter of a result (crlb's or montecarlo's), exactly (the
-# result keeps its truth as given): read directly when a number, through `resolve` when the
-# truth ties it to another parameter (rare: a tie is usually on a fixed parameter, R1m = :R1f).
-# Also the sweep's table (sweep.jl). The parameters only (`_freenames`): not the model's derived
-# quantities, which follow them in the result's named tuples.
-function _freetruth(r)
-    F = _freenames(r)
-    given = map(p -> r.truth[p], NamedTuple{F}(F))
-    all(x -> x isa Real, values(given)) && return map(Float64, given)
-    θt = resolve(r.model, r.truth)
-    return NamedTuple{F}(map(p -> Float64(θt[p]), F))
+    A = Matrix(G)[U, U]
+    d = sqrt.(diag(A))                           # the columns' lengths
+    all(>(0), d) || return Inf
+    λ = eigvals(Symmetric(A ./ (d .* d')))
+    return λ[1] > 0 ? sqrt(λ[end] / λ[1]) : Inf
 end
 
 """
