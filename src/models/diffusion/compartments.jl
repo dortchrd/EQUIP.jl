@@ -1,53 +1,48 @@
 # =================================================================================================
 # Compartments: the diffusion compartments models are written with (exported by EQUIP)
 #
-#   iso(b, D)                  exp(−b·D)                          isotropic diffusion (free water; D = 0: a dot)
-#   stick(b, D, view)          exp(−b·D·ξ²) at view = ξ           a cylinder of zero radius
-#   zeppelin(b, D∥, D⊥, view)  exp(−b·D⊥)·exp(−b·(D∥ − D⊥)·ξ²) at ξ axially symmetric
-#   powder                                                        the view averaged over directions
+#   iso(b, D)                  exp(−b·D)                        isotropic (free water; D = 0: a dot)
+#   stick(b, D, ξ)             exp(−b·D·ξ²)                     a cylinder of zero radius
+#   zeppelin(b, D∥, D⊥, ξ)     exp(−b·D⊥)·exp(−b·(D∥ − D⊥)·ξ²)  an axially symmetric tensor
+#   powder                                                      the view averaged over directions
 #
-# b in s/mm², D in mm²/s. A compartment with a direction takes its view explicitly: a cosine ξ,
-# the signal along one gradient direction at cosine ξ between the fiber and the gradient (what a
-# direction set samples), or `powder`, its average over all directions (the spherical mean,
-# NMR's powder average, what SMT fits). `stick(b, D)` without a view is an error that says which
-# to write. The isotropic compartment is the same in every view and takes none. The cosine for one image comes from
-# `fiberdirection` (directions.jl) and EQUIP's dot product: ξ = inner(g[j], n).
+# b in s/mm², D in mm²/s. A compartment with a direction takes its view explicitly: a cosine ξ
+# between the fiber and the gradient, the signal along that one direction (what a direction set
+# samples), or `powder`, its average over all directions (the spherical mean, NMR's powder
+# average, what SMT fits). `stick(b, D)` without a view is an error that says which to write.
+# The isotropic compartment is the same in every view and takes none. The cosine for one image
+# comes from `fiberdirection` (directions.jl) and EQUIP's dot product: ξ = inner(g[j], n).
 #
-# The name is the literature's: the compartments of Panagiotaki et al.'s taxonomy (NeuroImage
+# The names are the literature's: the compartments of Panagiotaki et al.'s taxonomy (NeuroImage
 # 2012: ball, stick, zeppelin, tensor, cylinder, sphere, dot) and of Microstructure.jl (Gong &
 # Yendiki, Imaging Neuroscience 2026: Cylinder, Stick, Zeppelin, Sphere, Iso), whose names EQUIP
-# follows: `iso` is Panagiotaki's ball, and with D = 0 the dot (Gong & Yendiki, section 2.2.1.5);
-# a model made of them is a multi-compartment model. ("Kernel", in the standard-model and SMI
+# follows: `iso` is Panagiotaki's ball, and with D = 0 the dot (Gong & Yendiki, section 2.2.1.5).
+# A model made of them is a multi-compartment model. ("Kernel", in the standard-model and SMI
 # papers, is the signal of one fiber bundle, its compartments together: a stick plus a zeppelin
 # is one; Gong & Yendiki's Eqs. 6–8 use ξ = g·n, as here.)
-# Plain functions, exported by EQUIP (`using EQUIP` brings them), for writing a multi-compartment
-# model as its paper writes it (ball and stick, direction-averaged):
+#
+# Plain functions, for writing a multi-compartment model as its paper writes it (ball and stick,
+# direction-averaged):
 #
 #   @mrimodel PowderBallStick(b; S0 = Free(start = :scale, lower = 0),
 #                             f = Free(start = 0.5, lower = 0, upper = 1),
 #                             d = Free(start = 1.7e-3, lower = 0, upper = 3e-3)) =
 #       S0 * ((1 - f) * iso(b, d) + f * stick(b, d, powder))
 #
-# They are for the multi-compartment models. A model of one or two exponentials writes them as
-# its paper does, `exp(-b * ADC)` (ADCDecay), `f * exp(-b * Dstar) + (1 - f) * exp(-b * D)`
-# (IVIM), though each term is an `iso`: the equation reads directly, and `iso` is not taken to
-# claim an isotropic compartment (ADCDecay along one direction is not one).
+# Such a model is an ordinary one (a struct, `parameters`, `signal!`), EQUIP's own included, and
+# the compartments cost nothing against the equation written out: the compiler inlines them. A
+# model of one or two exponentials writes its equation out instead, as its paper does (ADCDecay,
+# IVIM: CONTRIBUTING.md, section 2): `iso` would claim an isotropic compartment, and ADCDecay
+# along one direction is not one.
 #
-# They are diffusion only. (Microstructure.jl's carry a T2 each, the factor e^(−t/T2) of Gong &
-# Yendiki's Eqs. 1–5, included only with multi-TE data.) Here a compartment's T2 weighting is
-# written in the model as its equation, `vax * exp(-TE / T2ax) * stick(...)`, in a model whose
-# acquisition has the echo times to measure it (SMTT2): no T2 to switch off in the others. Every model, EQUIP's own included, is
-# written out in the standard format (a struct, `parameters`, `signal!`), with these as its
-# compartments. More: README, "Compartments", and examples/compartments.jl. (Until 2026-11-06
-# they were "building blocks", first a module of their own, `EQUIP.Blocks`, with an exponential
-# unit `decay(x, rate)`, while the T2 and SMT families were each one equation with parts switched
-# on and off: docs/design.md, "Building blocks".) They cost nothing against the equation written
-# out: the compiler inlines them.
+# Diffusion only. Microstructure.jl's compartments carry a T2 each (the factor e^(−t/T2) of Gong &
+# Yendiki's Eqs. 1–5, included only with multi-TE data); here a compartment's T2 weighting is
+# written in the model's equation, `vax * exp(-TE / T2ax) * stick(...)`, in a model whose
+# acquisition has the echo times to measure it (SMTT2), so the others have no T2 to switch off.
+# More: docs/guide.md, "Compartments", and examples/compartments.jl.
 #
-# Diffusion compartments: Kaden et al., NeuroImage 2016; Panagiotaki et al., NeuroImage 2012;
-# Gong & Yendiki, Imaging Neuroscience 2026 (doi:10.1162/IMAG.a.1102). The
-# two views of a compartment are two methods of one function: Julia picks the one that matches
-# the arguments (dispatch), when compiling, so neither costs a test at run time.
+# Kaden et al., NeuroImage 2016; Panagiotaki et al., NeuroImage 2012; Gong & Yendiki, Imaging
+# Neuroscience 2026 (doi:10.1162/IMAG.a.1102).
 # =================================================================================================
 
 """
@@ -66,10 +61,10 @@ iso(4000.0, 0.0)                 # 1: a dot
 """
 @inline iso(b, D) = exp(-b * D)
 
-struct Powder end
 # `Powder` is a type with one value, `powder`: a stick or a zeppelin given it picks its
 # spherical-mean method, given a number its directional one. Julia chooses the method by the
 # argument's type, when compiling (dispatch), so the view costs no test at run time.
+struct Powder end
 """
     powder
 
@@ -105,14 +100,15 @@ stick(b, D) = throw(ArgumentError("stick(b, D) needs its view: stick(b, D, powde
     "spherical mean, stick(b, D, ξ) along one direction at cosine ξ to the fiber"))
 
 """
-    zeppelin(b, D∥, D⊥, powder)    the spherical mean: exp(−b·D⊥)·√π·erf(√(b·(D∥ − D⊥))) / (2√(b·(D∥ − D⊥)))
+    zeppelin(b, D∥, D⊥, powder)    the spherical mean
     zeppelin(b, D∥, D⊥, ξ)         along one direction: exp(−b·D⊥)·exp(−b·(D∥ − D⊥)·ξ²)
 
 A zeppelin: an axially symmetric tensor, diffusivity D∥ along the fiber and D⊥ across it (the
 extra-axonal space in SMT and NODDI), b in s/mm², D in mm²/s. With a number `ξ`, the cosine
 between the fiber and the gradient, the signal along that one direction (Gong & Yendiki, Imaging
-Neuroscience 2026, Eq. 7); with `powder`, its average over all directions (their Eq. 1; Kaden et
-al., NeuroImage 2016). With D⊥ = (1 − v_ax)·D_ax, the tortuosity limit, it is Kaden's
+Neuroscience 2026, Eq. 7); with `powder`, its average over all directions,
+exp(−b·D⊥)·√π·erf(√(b·(D∥ − D⊥))) / (2√(b·(D∥ − D⊥))) (their Eq. 1; Kaden et al., NeuroImage
+2016). With D⊥ = (1 − v_ax)·D_ax, the tortuosity limit, it is Kaden's
 extra-axonal compartment; with D∥ = D⊥ = D, it is `iso(b, D)`.
 
 D⊥ > D∥ (an oblate tensor) is allowed and correct in both views: the spherical mean then takes
@@ -136,7 +132,8 @@ function zeppelin end                    # the function, for the docstring (as `
 #   = exp(−b·D⊥)·√π·erf(√(b·(D∥ − D⊥))) / (2√(b·(D∥ − D⊥)))                (Gong & Yendiki, Eq. 1)
 @inline zeppelin(b, Dpar, Dperp, ::Powder) = exp(-b * Dperp) * _meanexp(b * (Dpar - Dperp))
 zeppelin(b, Dpar, Dperp) = throw(ArgumentError("zeppelin(b, D∥, D⊥) needs its view: " *
-    "zeppelin(b, D∥, D⊥, powder) for the spherical mean, zeppelin(b, D∥, D⊥, ξ) along one direction"))
+    "zeppelin(b, D∥, D⊥, powder) for the spherical mean, zeppelin(b, D∥, D⊥, ξ) along one " *
+    "direction"))
 
 # ∫₀¹ exp(−a·ξ²) dξ: the mean over all directions of exp(−a·ξ²), ξ the cosine between a fiber and
 # a gradient direction spread uniformly over the sphere. Every axially symmetric compartment's
