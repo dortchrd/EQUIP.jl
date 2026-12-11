@@ -242,7 +242,11 @@ ternaries). bench/speed.jl against `main` after it (2026-12-11, two rounds each,
 within the container's noise, except the time forms' division at each observation, accepted
 with relaxometry's `@mrimodel` (decisions.md, 2026-12-07): T2Decay's and T2DecayOffset's fits
 11–16% slower, T2BiexpDecay's 11%, T1SR's 9%; the rate forms, QMTSIR, crlb, the sweep, Monte
-Carlo, leakage and the design unchanged. Next: the numerics (numerics/tables.jl, models/rician.jl).
+Carlo, leakage and the design unchanged. Then the numerics' comments and layout (2026-12-11: tables.jl,
+quadrature.jl, inner.jl, duals.jl, rician.jl; dates, timings and bench pointers out, the reasons
+pointing to design.md; Simpson's weights once, `_simpsonweight` in quadrature.jl; the Rician
+values bit for bit). Next: the numerics' structure, item 6 below (rician.jl's own Chebyshev
+series beside tables.jl's first), the owner's to decide.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
