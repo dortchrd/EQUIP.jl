@@ -9,9 +9,8 @@
 #   RicianMean(m; σ, ...)       a model whose signal is the mean of the magnitude data
 #
 # (The Rician bound, `ricianbound`, is in src/sim/rician.jl; crlb of magnitude data is crlb's
-# `noise = :rician` and `likelihood = :rician`, src/errors/crlb.jl.
-# These moved here from there on 2026-11-09, tier 2 step 1, so that the fit can use them: this
-# file is included before src/fit/.)
+# `noise = :rician` and `likelihood = :rician`, src/errors/crlb.jl. This file is included before
+# src/fit/, so that the fit can use it.)
 #
 # A is the true signal amplitude, σ the noise SD of each of the real and imaginary channels, y the
 # measured magnitude (Gudbjartsson & Patz, Magn Reson Med 1995;34:910). With averages: averaged
@@ -19,14 +18,13 @@
 # magnitudes (a spherical mean over directions is one), the mean of NEX Rician values has the
 # same mean E|y| at σ (the floor stays) and the variance Var|y|/NEX.
 #
-# Speed (docs/design.md, the tier 2 plan, step 1). Everything here rests on two Bessel functions,
-# scaled: e^(−x)·I₀(x) and e^(−x)·I₁(x) (`_i01e`). SpecialFunctions computes them with the AMOS
-# Fortran library, 100–460 ns a call, and on dual numbers (a fit's derivatives) differentiates
-# through more calls: measured, a fit of the Rician mean was 7–105× slower than the Gaussian fit,
-# nearly all of it in these calls. So here:
-#   - they are Chebyshev series, fitted when EQUIP is precompiled to SpecialFunctions' `besselix`
-#     itself (no constants typed in: the method of Cephes and SciPy's i0e and i1e), equal to it
-#     within 3e-14 (relative, x from 0 to 10⁶; tested);
+# Everything here rests on two Bessel functions, scaled: e^(−x)·I₀(x) and e^(−x)·I₁(x) (`_i01e`).
+# Not SpecialFunctions' `besselix`, which calls the AMOS Fortran library and on dual numbers (a
+# fit's derivatives) differentiates through more calls: a fit of the Rician mean spent nearly all
+# its time there (docs/design.md, tier 2, "Step 1, measured"). So here:
+#   - they are Chebyshev series, fitted when EQUIP is precompiled to `besselix` itself (no
+#     constants typed in: the method of Cephes and SciPy's i0e and i1e), equal to it within
+#     3e-14 (relative, x from 0 to 10⁶; tested);
 #   - on dual numbers they follow their exact derivatives, d/dx[e^(−x)I₀] = e^(−x)(I₁ − I₀) and
 #     d/dx[e^(−x)I₁] = e^(−x)(I₀ − I₁ − I₁/x) (from I₀′ = I₁, I₁′ = I₀ − I₁/x), computed from the
 #     same two values, so a dual number costs one evaluation, at any nesting (crlb's Hessians);
@@ -61,7 +59,7 @@ end
 
 # x ∈ [0, 8] as t = x/4 − 1, with I₁ as e^(−x)·I₁(x)/x (so that it is accurate relative to its
 # size near 0, where I₁ ≈ x/2); x ∈ [8, ∞) as t = 16/x − 1, with √x·e^(−x)·I(x), which tends to
-# 1/√(2π). 26 and 24 terms: more gave no better agreement (measured, 2026-11-09).
+# 1/√(2π). 26 and 24 terms: more give no better agreement.
 const _I0E_LO = _chebcoeffs(t -> besselix(0, 4(t + 1)), 26)
 const _I1E_LO = _chebcoeffs(t -> (x = 4(t + 1); besselix(1, x) / x), 26)
 const _I0E_HI = _chebcoeffs(t -> (x = 16 / (t + 1); sqrt(x) * besselix(0, x)), 24)
@@ -69,9 +67,7 @@ const _I1E_HI = _chebcoeffs(t -> (x = 16 / (t + 1); sqrt(x) * besselix(1, x)), 2
 
 # (e^(−x)·I₀(x), e^(−x)·I₁(x)) for x ≥ 0; as SpecialFunctions' (besselix(0, x), besselix(1, x)).
 # Computed in Float64 and returned in x's precision, as SpecialFunctions does for Float32, so a
-# Float32 value is the series' rounded. (Float32 fits of the Rician mean differ from the old
-# besselix path by at most 0.007 of their SD, no more than Float32 fits differ from Float64 ones,
-# 0.0085: measured 2026-11-09, five models, 500 voxels each, SNR 10.)
+# Float32 value is the series' rounded.
 function _i01e(x::Real)
     x < 0 && throw(DomainError(x, "the scaled Bessel functions are used here for x ≥ 0 only"))
     T = typeof(float(x))
@@ -149,6 +145,7 @@ ricianinformation(A::Real, σ::Real) = _ricianRtable(abs(A) / σ) / σ^2
 function _ricianR(s::Real)
     s <= 0 && return 0.0
     s > 40 && return 1 - 1 / (2s^2) - 1 / (4s^4)
+
     n = 1201
     lo, hi = max(0.0, s - 12), s + 12
     h = (hi - lo) / (n - 1)
@@ -159,30 +156,29 @@ function _ricianR(s::Real)
         i0, i1 = _i01e(z)
         r = z == 0 ? 0.0 : i1 / i0                             # I₁/I₀
         pdf = u * i0 * exp(-(u - s)^2 / 2)                     # the Rician density (σ = 1)
-        w = i == 1 || i == n ? 1 : (iseven(i) ? 4 : 2)
-        total += w * u^2 * r^2 * pdf
+        total += _simpsonweight(i, n) * u^2 * r^2 * pdf
     end
+
     return total * h / 3 - s^2
 end
 
 # R(s) tabulated at s = 0, 0.02, ..., 40 with its first two derivatives, read by quintic Hermite
 # interpolation, the shared table (src/numerics/tables.jl, as the super-Lorentzian's and the
-# Watson stick's), made while EQUIP is precompiled (about 0.6 s): within 5e-12 of the quadrature
-# everywhere (1.2e-12 below s = 0.5), the quadrature's own level; the expansion above s = 40.
-# The derivatives by dual numbers through the quadrature; at s = 0, where the quadrature returns
-# 0 early, its limits, R ≈ s² − s⁴: 0, 0 and 2. Until 2026-12-03 a four-point Lagrange table at
-# s = 0, 0.01, …, 40, within 1e-8; the packages' cubic splines from the values alone, 2e-10 above
-# s = 0.5 but 1e-5 near 0, their end condition (zero curvature) against R″(0) = 2
-# (bench/tables_interpolations.jl).
+# Watson stick's), made while EQUIP is precompiled: within 5e-12 of the quadrature everywhere
+# (1.2e-12 below s = 0.5), the quadrature's own level; the expansion above s = 40. The
+# derivatives by dual numbers through the quadrature; at s = 0, where the quadrature returns 0
+# early, its limits, R ≈ s² − s⁴: 0, 0 and 2.
 function _ricianRnode(s)
     s == 0 && return (0.0, 0.0, 2.0)
     d1(s) = ForwardDiff.derivative(_ricianR, s)
     return (_ricianR(s), d1(s), ForwardDiff.derivative(d1, s))
 end
+
 # One point past s = 40 (40.02), so that 40 itself is read from the table: the expansion only
 # above 40, where `_ricianR` switches to it too (at 40 the expansion is 1.2e-10 off)
 const _RTABLE = _QuinticTable(_ricianRnode, 0.0, 0.02, 2002)
 
+# R(s) for s ≥ 0: 0 at 0, the table up to 40, the expansion above
 function _ricianRtable(s::Real)
     s <= 0 && return zero(float(s))
     s > 40 && return 1 - 1 / (2s^2) - 1 / (4s^4)
@@ -205,6 +201,8 @@ end
 const _RHO_TAYLOR = (1 / 2, -1 / 16, 1 / 96, -11 / 6144, 19 / 61440)
 const _RHO_ASYMPTOTIC = (1.0, -1 / 2, -1 / 8, -1 / 8, -25 / 128, -13 / 32, -1073 / 1024, -103 / 32,
                          -375733 / 32768, -23797 / 512)
+
+# (ρ, ρ′, ρ″) at z ≥ 0: a series below 0.1 or above 50, the closed forms between
 function _besselratio(z::Float64)
     ρ = ρ1 = ρ2 = 0.0
     if z < 0.1
@@ -225,6 +223,7 @@ function _besselratio(z::Float64)
         end
         return ρ, ρ1, ρ2
     end
+
     i0, i1 = _i01e(z)
     ρ = i1 / i0
     ρ1 = 1 - ρ / z - ρ^2
@@ -238,7 +237,7 @@ end
 # amplitude the fit evaluates, as = A★/σ the data's true one) and with ρ = I₁/I₀ at z = x·a:
 #
 #   u = σ·∂ℓ/∂A    = −a + x·ρ(z)
-#   v = σ²·∂²ℓ/∂A² = −1 + x²·ρ′(z),     ρ′ = 1 − ρ/z − ρ²            (from I₀′ = I₁, I₁′ = I₀ − I₁/z)
+#   v = σ²·∂²ℓ/∂A² = −1 + x²·ρ′(z),     ρ′ = 1 − ρ/z − ρ²      (from I₀′ = I₁, I₁′ = I₀ − I₁/z)
 #   w = σ³·∂³ℓ/∂A³ = x³·ρ″(z),          ρ″ = −ρ′/z + ρ/z² − 2ρρ′
 #
 # Returned over x ~ Rice(as, 1): (u = E[u], v = E[v], w = E[w], uu = Var[u], vu = Cov[v, u]); in
@@ -254,12 +253,13 @@ function _ricianmoments(a::Real, as::Real)
     for i in 1:n
         x = lo + (i - 1) * h
         i0s, _ = _i01e(x * as)
-        pdf = x * i0s * exp(-(x - as)^2 / 2)                   # Rice(as, 1): x e^(−(x²+as²)/2) I₀(x·as)
+        pdf = x * i0s * exp(-(x - as)^2 / 2)       # Rice(as, 1): x e^(−(x²+as²)/2) I₀(x·as)
         ρ, ρ1, ρ2 = _besselratio(x * a)
         u, v, w = -a + x * ρ, -1 + x^2 * ρ1, x^3 * ρ2
-        c = (i == 1 || i == n ? 1 : (iseven(i) ? 4 : 2)) * pdf
+        c = _simpsonweight(i, n) * pdf
         s0 += c; su += c * u; sv += c * v; sw += c * w; suu += c * u^2; svu += c * v * u
     end
+
     Eu, Ev = su / s0, sv / s0
     return (u = Eu, v = Ev, w = sw / s0, uu = suu / s0 - Eu^2, vu = svu / s0 - Ev * Eu)
 end
@@ -285,18 +285,21 @@ struct RicianMean{M<:MRIModel,S<:AbstractVector} <: MRIModel
     σ::S                                # each observation's σ, after complex averaging
 end
 
+# By keyword: σ one number or one per observation, divided by √NEX for complex averaging
 function RicianMean(m::MRIModel; σ, averages = nothing, averaging::Symbol = :complex)
     averaging in (:complex, :magnitude) || throw(ArgumentError("RicianMean: `averaging` is " *
         ":complex (the floor falls with the averages) or :magnitude (it stays), got :$averaging"))
     n = nobs(m)
     σv = σ isa Real ? fill(Float64(σ), n) : Float64.(collect(σ))
     length(σv) == n || throw(DimensionMismatch("RicianMean: $(length(σv)) σ for $n observations"))
+
     if averages !== nothing && averaging === :complex
         nex = averages isa Real ? fill(averages, n) : collect(averages)
         length(nex) == n || throw(DimensionMismatch("RicianMean: $(length(nex)) averages for " *
                                                     "$n observations"))
         σv = σv ./ sqrt.(nex)
     end
+
     return RicianMean(m, σv)
 end
 
@@ -309,6 +312,8 @@ relabel(w::RicianMean, θ) = relabel(w.model, θ)
 derived(w::RicianMean, p) = derived(w.model, p)
 _with_precision(w::RicianMean, ::Type{T}) where {T} =
     RicianMean(_with_precision(w.model, T), Vector{T}(w.σ))
+
+# The wrapped model's signal, then each observation's Rician mean
 function signal!(out, w::RicianMean, p)
     signal!(out, w.model, p)
     @inbounds for j in eachindex(out, w.σ)

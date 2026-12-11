@@ -1,5 +1,10 @@
 # =================================================================================================
-# Tables of a function of one variable, read by quintic Hermite interpolation
+# Tables of functions EQUIP needs often and cannot write in closed form: made once, then read
+#
+#   _QuinticTable, _interp           one variable: quintic Hermite interpolation on a uniform grid
+#   _chebcoefficients, _chebeval     two or three variables: a Chebyshev series (below)
+#
+# One variable:
 #
 #   f(x) ≈ H0·fᵢ + h·H1·f′ᵢ + h²·H2·f″ᵢ + H3·fᵢ₊₁ + h·H4·f′ᵢ₊₁ + h²·H5·f″ᵢ₊₁
 #
@@ -12,11 +17,10 @@
 # G(x) (models/magnetizationtransfer/rf.jl) and the Rician factor R(s) (models/rician.jl).
 # Each user checks its argument is inside the table and computes the function exactly outside it.
 #
-# EQUIP's own, not a package's (bench/tables_interpolations.jl, 2026-12-03): DataInterpolations'
-# QuinticHermiteSpline is the same method, as accurate, but 2.5-4.6× slower with a fit's dual
-# numbers (it runs them through the basis; this file's chain rule, below, keeps the interpolation
-# in plain numbers); Interpolations' cubic spline, from the values alone, misses the second
-# derivatives crlb uses (6.9e-4 for G, 0.78 for the stick, at these spacings).
+# EQUIP's own, not a package's (docs/design.md, item 30): DataInterpolations' QuinticHermiteSpline
+# is the same method, but runs a fit's dual numbers through the basis, where this file's chain
+# rule (below) keeps the interpolation in plain numbers; a cubic spline from the values alone
+# misses the second derivatives crlb uses.
 #
 # Dual numbers (a fit's derivatives; crlb's nested ones) take the table's own chain rule: the
 # value and the derivative at the plain value, then the partials, so the interpolation's
@@ -29,6 +33,8 @@
 struct _ReadOnly{T}
     v::Vector{T}
 end
+
+# read by index, and its length
 Base.@propagate_inbounds Base.getindex(t::_ReadOnly, i::Int) = t.v[i]
 Base.length(t::_ReadOnly) = length(t.v)
 
@@ -39,6 +45,7 @@ const _QUINTIC = ((1.0, 0.0, 0.0, -10.0, 15.0, -6.0),        # H0
                   (0.0, 0.0, 0.0, 10.0, -15.0, 6.0),         # H3
                   (0.0, 0.0, 0.0, -4.0, 7.0, -3.0),          # H4
                   (0.0, 0.0, 0.0, 0.5, -1.0, 0.5))           # H5
+
 # dᵐHᵣ/dtᵐ at t: Σₖ cᵣₖ·k!/(k − m)!·t^(k−m), m known when compiling (Val), 0 past the fifth
 @inline function _basisderiv(c, t, ::Val{m}) where {m}
     s = zero(t)
@@ -57,13 +64,16 @@ struct _QuinticTable{T}
     d1::_ReadOnly{T}            # f′
     d2::_ReadOnly{T}            # f″
 end
+
 # made from a function returning (f, f′, f″) at x, at n points
 function _QuinticTable(f, x0, h, n)
     tab = [f(x0 + i * h) for i in 0:(n - 1)]
-    return _QuinticTable(Float64(x0), Float64(h), _ReadOnly(getindex.(tab, 1)), _ReadOnly(getindex.(tab, 2)),
-                         _ReadOnly(getindex.(tab, 3)))
+    return _QuinticTable(Float64(x0), Float64(h), _ReadOnly(getindex.(tab, 1)),
+                         _ReadOnly(getindex.(tab, 2)), _ReadOnly(getindex.(tab, 3)))
 end
-_tabletop(tab::_QuinticTable) = tab.x0 + (length(tab.v) - 1) * tab.h      # the last point
+
+# the last point
+_tabletop(tab::_QuinticTable) = tab.x0 + (length(tab.v) - 1) * tab.h
 
 # The m-th derivative in x of the interpolant (m = 0: f itself) at a plain x in [x₀, the last
 # point): the basis' m-th derivatives in t, over hᵐ. The caller checks the range.
@@ -77,6 +87,7 @@ _tabletop(tab::_QuinticTable) = tab.x0 + (length(tab.v) - 1) * tab.h      # the 
     @inbounds return (s * H[1]) * v[i+1] + (s * h * H[2]) * d1[i+1] + (s * h2 * H[3]) * d2[i+1] +
                      (s * H[4]) * v[i+2] + (s * h * H[5]) * d1[i+2] + (s * h2 * H[6]) * d2[i+2]
 end
+
 # ... at a dual number: its value at the value, and its derivative times the partials, the
 # chain rule written once. Recursive: the value of a nested dual is itself a dual. `map` takes
 # the values one by one, whether a number or a static vector.
@@ -85,9 +96,13 @@ end
     a, d = _interp(tab, v, Val(m)), _interp(tab, v, Val(m + 1))
     return map((ai, di) -> Dual{T}(ai, di * p), a, d)
 end
+
+# f itself
 @inline _interp(tab::_QuinticTable, x) = _interp(tab, x, Val(0))
 
-# --- Chebyshev series in a few variables ------------------------------------------------------------
+# -------------------------------------------------------------------------------------------------
+# Chebyshev series in a few variables
+#
 # For a smooth function of two or three variables a model tabulates once, when it is made (QMTMAMT's
 # and QMTSledPike's Graham rate for the excitation, rf.jl; Sled & Pike's Sf, sledpike.jl):
 #
@@ -99,13 +114,15 @@ end
 # Clenshaw's recurrence, one variable inside another, the first outermost: put the variables a fit
 # holds fixed (maps, plain numbers) last, so the inner sums run in plain numbers and only the
 # outermost in dual numbers. Each user keeps its own ranges and what to do outside them. Not
-# FastChebInterp's: as accurate, but it makes every coordinate a dual number, 8.7× slower in a
-# fit, and it depends on FFTW, a GPL library (bench/tables_fastchebinterp.jl).
+# FastChebInterp's, which makes every coordinate a dual number and depends on FFTW, a GPL library
+# (docs/design.md, item 30).
 
-# the n + 1 nodes from FastGaussQuadrature (as the Gauss–Legendre rule, numerics/quadrature.jl; the
-# owner, 2026-12-03: "use it consistently"), reversed: the package's ascend, the coefficient sum
-# below takes them descending, k = 0 first (u₀ = cos(π/(2(n + 1))) ≈ 1)
+# the n + 1 nodes from FastGaussQuadrature (as the Gauss–Legendre rule's, numerics/quadrature.jl),
+# reversed: the package's ascend, the coefficient sum below takes them descending, k = 0 first
+# (u₀ = cos(π/(2(n + 1))) ≈ 1)
 _chebnodes(n) = reverse(first(gausschebyshevt(n + 1)))
+
+# a variable's range to [−1, 1], and back
 _tounit(x, lo, hi) = (2 * x - lo - hi) / (hi - lo)          # [lo, hi] → [−1, 1]
 _fromunit(u, lo, hi) = (lo + hi) / 2 + (hi - lo) / 2 * u    # and back
 
@@ -115,7 +132,8 @@ function _chebcoefficients(F::AbstractArray{<:Real})
     c = Array{Float64}(F)
     for d in 1:ndims(c)
         n = size(c, d) - 1
-        W = [(i == 0 ? 0.5 : 1.0) * 2 / (n + 1) * cos(i * π * (k + 0.5) / (n + 1)) for i in 0:n, k in 0:n]
+        W = [(i == 0 ? 0.5 : 1.0) * 2 / (n + 1) * cos(i * π * (k + 0.5) / (n + 1))
+             for i in 0:n, k in 0:n]
         c = mapslices(v -> W * v, c; dims = d)
     end
     return c
@@ -134,12 +152,15 @@ end
 # Clenshaw sums, one method per number of variables (two, Graham's table; three, Sled & Pike's).
 # Written out, not by recursion over the variables: the compiler stops specializing a function
 # that calls itself with growing arguments, and the 3-D sum then allocated in every fit. The
-# degrees read once, not in each inner sum (121 of them in 3-D): Sled & Pike's table 6% faster.
+# degrees read once, not in each inner sum (121 of them in 3-D).
 function _chebeval(c::AbstractMatrix, (x, y))
     n1, n2 = size(c, 1) - 1, size(c, 2) - 1
     return _clenshaw(i -> _clenshaw(j -> c[i + 1, j + 1], y, n2), x, n1)
 end
+
+# three variables
 function _chebeval(c::AbstractArray{<:Real,3}, (x, y, z))
     n1, n2, n3 = size(c, 1) - 1, size(c, 2) - 1, size(c, 3) - 1
-    return _clenshaw(i -> _clenshaw(j -> _clenshaw(k -> c[i + 1, j + 1, k + 1], z, n3), y, n2), x, n1)
+    return _clenshaw(i -> _clenshaw(j -> _clenshaw(k -> c[i + 1, j + 1, k + 1], z, n3), y, n2),
+                     x, n1)
 end
