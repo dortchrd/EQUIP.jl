@@ -215,7 +215,9 @@ directions.jl to the standard (its header's history out, the docstrings rewrappe
 the force a local function, broadcast: the same sets, bit for bit), and `directionset` renamed
 `uniformdirections`; `cond(c)` with J₀'s columns scaled to unit length, not by the true values
 (decisions.md, 2026-12-11). compartments.jl and multicompartment.jl to the standard (comments,
-docstrings and layout; `_upperdirection`'s condition named). Held: dispersion.jl and noddi.jl
+docstrings and layout; `_upperdirection`'s condition named; checked again after `@hoist`);
+`_meanexp`'s series below 0.005 (decisions.md, 2026-12-11); `function stick end`'s explanation
+moved to CONTRIBUTING's pitfalls (a blank line or a comment drops a docstring). Held: dispersion.jl and noddi.jl
 (the owner, 2026-12-11: "hold off on noddi related stuff bc I have ideas"). Open there: the
 angles from a unit vector, written out four times (multicompartment.jl twice, noddi.jl twice), a
 helper beside `fiberdirection`; BallStick's `f` beside SMT's `vax` and NODDI's `vic` (Behrens

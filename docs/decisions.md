@@ -11,6 +11,18 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-11
 
+**`_meanexp`: its series below |a| = 0.005, not 0.05.** The spherical means' integral
+∫₀¹ exp(−a·ξ²) dξ (the stick's and the zeppelin's `powder` view, the SMT models') switched from
+erf (erfi) to its six-term Taylor series at |a| = 0.05, where the series' first term left out is
+2e-12: short of Float64's rounding, the value off by up to 1.4e-12 and its derivative by 5.3e-10
+(against a 256-bit reference over |a| ≤ 0.1). At 0.005 the term left out is 2e-18: the value
+within 1.9e-15 and the derivative within 4.8e-13 (the closed form's derivative, a difference of
+two terms of size 1/a, is the larger error there); Float32 within one unit of its rounding.
+Results move only where 0.005 ≤ b·D < 0.05 (b from about 3 to 50 s/mm²), by at most 1.4e-12;
+at b = 0 and on the usual shells, bit for bit. The owner: "go ahead with the 0.005 threshold".
+The tests now ask for Float64's rounding at both sides of the switch, and at 0.04 (which the old
+threshold fails).
+
 **`@hoist` in `@mrimodel`; StickZeppelin, StickZeppelinBall and BallStick made with it.** An
 `@mrimodel` body is the signal of one observation, and the compiler does not move a function's
 call (`sin`, `cos`, `exp`) out of the loop over the observations, only arithmetic: a fiber's

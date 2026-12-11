@@ -11,14 +11,15 @@
     # The mean over directions of exp(−a·ξ²), ∫₀¹ exp(−a·ξ²) dξ (ξ = cos ψ: uniform over the
     # sphere), what the spherical means are made of: its series near 0, erf for a > 0 and
     # erfi for a < 0 (a zeppelin with D⊥ > D∥), the same (values and derivatives) on both
-    # sides of each switch
+    # sides of each switch, to Float64's rounding; at 0.04 the closed form (the series there,
+    # 6 terms, would be off by 4e-13, its derivative by 2e-10)
     f(a) = sqrt(π) * SpecialFunctions.erf(sqrt(a)) / (2 * sqrt(a))
     fneg(a) = sqrt(π) * SpecialFunctions.erfi(sqrt(-a)) / (2 * sqrt(-a))
-    for a in (1e-3, 0.0499999, 0.0500001, 0.7, 12.0)
-        @test EQUIP._meanexp(a) ≈ f(a) rtol = 1e-11
-        @test ForwardDiff.derivative(EQUIP._meanexp, a) ≈ ForwardDiff.derivative(f, a) rtol = 1e-8
-        @test EQUIP._meanexp(-a) ≈ fneg(-a) rtol = 1e-11
-        @test ForwardDiff.derivative(EQUIP._meanexp, -a) ≈ ForwardDiff.derivative(fneg, -a) rtol = 1e-8
+    for a in (1e-3, 0.0049999, 0.0050001, 0.04, 0.7, 12.0)
+        @test EQUIP._meanexp(a) ≈ f(a) rtol = 1e-14
+        @test ForwardDiff.derivative(EQUIP._meanexp, a) ≈ ForwardDiff.derivative(f, a) rtol = 1e-10
+        @test EQUIP._meanexp(-a) ≈ fneg(-a) rtol = 1e-14
+        @test ForwardDiff.derivative(EQUIP._meanexp, -a) ≈ ForwardDiff.derivative(fneg, -a) rtol = 1e-10
     end
     @test EQUIP._meanexp(0.0) == 1 && ForwardDiff.derivative(EQUIP._meanexp, 0.0) ≈ -1 / 3
     @test EQUIP._meanexp(-3f0) isa Float32 && EQUIP._meanexp(3f0) isa Float32

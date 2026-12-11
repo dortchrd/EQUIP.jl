@@ -299,6 +299,11 @@ end
   (`ifelse.(pinned, zero(T), one(T))`).
 - Central differences on a signal made by large matrix exponentials (QMTMAMT's) need steps of
   about 1e-4 of the value, not 1e-6: the exponential's rounding swamps a smaller step.
+- A docstring documents the expression right after it. A blank line or a comment between them,
+  and Julia drops the docstring without a word (the string becomes a statement of its own). For
+  one docstring over several methods, each with its own comment: the docstring, then
+  `function name end` (the function, no methods yet), then the methods (compartments.jl's
+  `stick`).
 
 And EQUIP:
 
@@ -308,8 +313,8 @@ And EQUIP:
   nothing else is built; the lengths are `nobs`'s to check. Where a protocol can give an
   acquisition field as one number (one TD for all the TIs, one amplitude for all the offsets),
   an inner constructor repeats it once per image: `_fillacq` on the acquisition fields
-  (interface.jl), as QMTSIR's and QMTCW's; `@mrimodel` writes it itself. Not the directional models:
-  their b and g come one per image from the .bval and .bvec. A keyword constructor of its own only
+  (interface.jl), as QMTSIR's and QMTCW's; `@mrimodel` writes it itself. Not DTI and DKI: their b
+  and g come one per image from the .bval and .bvec. A keyword constructor of its own only
   where the model takes inputs it does not store, checks a rule between fields or builds something
   (the pulsed MT models: `mtpulse` and `mtflip`, TR ≥ tm + ts, the Sf tables; `RicianMean`).
 - A new qMT model joins the union `_MTMODELS` (derived.jl), which gives it MPF.

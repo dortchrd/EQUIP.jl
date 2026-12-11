@@ -90,10 +90,7 @@ stick(1000.0, 2e-3, 1.0)         # exp(−2): along the fiber
 stick(1000.0, 2e-3, 0.0)         # 1: across it
 ```
 """
-function stick end
-# (`function stick end` makes the function, with no methods yet, for the docstring above to
-# document: a docstring must come right before what it documents, and each method below keeps
-# its own comment.)
+function stick end                       # the function, for the docstring (CONTRIBUTING.md)
 
 # S(ξ) = exp(−b·D·ξ²): diffusion along the fiber only, seen at the cosine ξ to it
 @inline stick(b, D, ξ::Real) = exp(-b * D * ξ^2)
@@ -153,12 +150,12 @@ zeppelin(b, Dpar, Dperp) = throw(ArgumentError("zeppelin(b, D∥, D⊥) needs it
 #   a > 0:  √π·erf(√a) / (2√a)          (Gong & Yendiki's √(π/(4a))·erf(√a))
 #   a < 0:  √π·erfi(√−a) / (2√−a)       (exp(+|a|·ξ²): a zeppelin with D⊥ > D∥, oblate)
 #   a = 0:  1
-# Near 0 (|a| < 0.05, either sign) its Taylor series instead, Σ (−1)ⁿ aⁿ / (n!·(2n + 1)), 6 terms
-# (error below 2e-12): no 0/0 at b = 0 or at D∥ = D⊥, and no square root, whose derivative is
-# infinite at 0 (the fit's dual numbers would carry it). The coefficients are integers, and π
+# Near 0 (|a| < 0.005, either sign) its Taylor series instead, Σ (−1)ⁿ aⁿ / (n!·(2n + 1)), 6 terms
+# (the first left out below 2e-18, under Float64's rounding): no 0/0 at b = 0 or at D∥ = D⊥, and
+# no square root, whose derivative is infinite at 0 (the fit's dual numbers would carry it). The coefficients are integers, and π
 # enters converted to a's type, so a Float32 fit stays in Float32.
 @inline function _meanexp(a)
-    if abs(a) < 0.05                    # (comparing a dual number compares its value)
+    if abs(a) < 0.005                   # (comparing a dual number compares its value)
         t = a
         s = 1 - t / 3
         t *= a; s += t / 10
