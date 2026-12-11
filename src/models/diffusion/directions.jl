@@ -1,20 +1,15 @@
 # =================================================================================================
-# Directions: a fiber's direction, and gradient direction sets
+# Directions: a directional model's b and g checked, a fiber's direction, gradient direction sets
 #
-#   fiberdirection(θ, φ)    a fiber's unit vector n, from its angles: with Julia's dot, the view
-#                           ξ = inner(g, n) that the directional compartments take (stick, zeppelin)
-#   directionset(N)         N gradient directions spread evenly over the sphere (electrostatic
-#                           repulsion), to simulate a scanner's scheme
 #   DiffusionDirections     the type of a directional model's `g`: a vector of SVector{3}s
 #   checkencoding(b, g)     a directional model's acquisition checked: a direction per b-value,
 #                           unit vectors where b > 50 s/mm² (every directional model's
 #                           constructor, the ones @mrimodel and newmodel write, and
 #                           `diffusionencoding`)
-#
-# (Until 2026-11-06 this was orientation.jl, which also held the spherical mean's pipeline
-# errors for SMT: `orientationcovariance`, `RicianSphericalMean`, `sphericalmeannoise`. They are
-# on the roadmap, to return with the nerve-SMT protocol work; the code is on branch `nerve-smt`:
-# docs/design.md, roadmap item 18.)
+#   fiberdirection(θ, φ)    a fiber's unit vector n, from its angles: the view ξ = inner(g, n)
+#                           that the directional compartments take (stick, zeppelin)
+#   directionset(N)         N gradient directions spread evenly over the sphere (electrostatic
+#                           repulsion), to simulate a scanner's scheme
 # =================================================================================================
 
 """
@@ -50,10 +45,10 @@ const _B0THRESHOLD = 50
 A directional model's acquisition checked, the rule in one place: one gradient direction per
 b-value, and a unit vector (within 1e-2, as DIPY checks) wherever b > 50 s/mm²; at b ≈ 0 the
 direction does not matter, and FSL writes 0 0 0 there. Returns `g`; an error names the image
-otherwise. Called by every directional model's constructor (see [`DiffusionDirections`](@ref)) and by
-[`diffusionencoding`](@ref), so a model made by hand, or rebuilt in the fit's precision or by the
-protocol designer, is checked as one made from files is. The b-values are not changed. One pass
-over the images, nothing allocated.
+otherwise. Called by every directional model's constructor (see [`DiffusionDirections`](@ref))
+and by [`diffusionencoding`](@ref), so a model made by hand, or rebuilt in the fit's precision
+or by the protocol designer, is checked as one made from files is. The b-values are not
+changed. One pass over the images, nothing allocated.
 """
 function checkencoding(b, g)
     length(b) == length(g) || _badencodinglength(b, g)
@@ -73,21 +68,15 @@ end
 """
     fiberdirection(θ, φ) -> SVector{3}
 
-The unit vector at polar angle θ (from z) and azimuth φ (from x, in the x–y plane), in
-radians: a fiber's direction n, an `SVector{3}` like the gradient directions it is compared with
-(a model's field `g`, a unit `SVector{3}` per image). The cosine between them is
-ξ = inner(g[j], n) (EQUIP's dot product, [`inner`](@ref): nothing
-allocated; LinearAlgebra's `g[j] ⋅ n`, after `using LinearAlgebra`, gives the same, more slowly on dual
-numbers): the view `ξ`
-that the compartments
-[`stick`](@ref) and [`zeppelin`](@ref) take for one gradient direction, and for unit vectors
-also the gradient's projection on the fiber. Only ξ² enters their signals, so n and −n are the
-same fiber. Not a compartment: the geometry that gives a directional compartment its view.
+The unit vector at polar angle θ (from z) and azimuth φ (from x, in the x–y plane), in radians:
+a fiber's direction n, an `SVector{3}` like the gradient directions `g` it is compared with. The
+cosine between image j's gradient direction and the fiber, ξ = inner(g[j], n), is the view that
+the compartments [`stick`](@ref) and [`zeppelin`](@ref) take ([`inner`](@ref) is EQUIP's dot
+product, the same as LinearAlgebra's `g[j] ⋅ n` but faster on dual numbers). Only ξ² enters
+their signals, so n and −n are the same fiber.
 
-In a model, compute n once, before the loop over the images: its sines and cosines are the same
-for every image, and the compiler does not move them out of the loop (measured: a
-stick–zeppelin's fit took twice as long with them per image, docs/design.md, "Directions per
-image").
+In a model, compute n once per voxel, before the loop over the images: its sines and cosines are
+the same for every image, and the compiler does not move them out of the loop.
 
 ```julia
 n = fiberdirection(θ, φ)                                  # once per voxel
@@ -105,45 +94,61 @@ end
 `N` gradient directions spread evenly over the sphere, as unit vectors with z ≥ 0 (a direction
 and its opposite are the same for diffusion): electrostatic repulsion between the directions and
 their opposites (Jones et al., Magn Reson Med 1999;42:515), as MRtrix's `dirgen` makes them.
-From a Fibonacci spiral, so the same `N` always gives the same set.
+`iterations` is the number of the repulsion's steps, from a Fibonacci spiral; 0 gives the spiral
+itself, spread fairly evenly already. The same `N` always gives the same set.
 
 For several shells, give each its own set, `directionset(N_s)` for a shell of `N_s` directions,
 and so the same set on shells of equal counts. A spherical mean's sampling error (SMT's) is then
 small on each shell, and shared by shells of equal counts, where it cancels in the fit. Sets
 interleaved across the shells, or one shell's inside another's, give larger sampling errors and
 no better precision (`crlb`); directions that overlap on different shells cost nothing.
+
+```julia
+g = directionset(30)
+b = [0.0; fill(1000.0, 30); fill(2000.0, 30)]           # b = 0, then two shells of the same 30
+acq = diffusionencoding(b, [[zeros(3)]; g; g])          # any direction at b = 0: here 0 0 0
+m = DKI(; acq...)
+```
 """
 function directionset(N::Integer; iterations::Integer = 2000)
-    N >= 1 || throw(ArgumentError("directionset: N ≥ 1"))
+    N >= 1 || throw(ArgumentError("directionset: N = $N; it must be at least 1"))
+
+    # the start: a Fibonacci spiral over the upper half
     g = [_fibonacci(k, N) for k in 0:N-1]
     N == 1 && return g
+
+    # the push on direction i from the others and their opposites (d/|d|³ each), along the sphere
+    function force(i)
+        f = zero(SVector{3,Float64})
+        for j in 1:N
+            j == i && continue
+            for h in (g[j], -g[j])
+                d = g[i] - h
+                f += d / norm(d)^3
+            end
+        end
+        return f - inner(f, g[i]) * g[i]          # its part along the sphere
+    end
+
+    # repel, in steps that move the most-pushed direction 5% of the spacing at first, shrinking
+    # linearly toward 0
     spacing = sqrt(2π / N)                       # about the distance between neighbours
     F = similar(g)
     for it in 1:iterations
-        maxf = 0.0
-        for i in 1:N
-            f = zero(SVector{3,Float64})
-            for j in 1:N
-                j == i && continue
-                for h in (g[j], -g[j])          # each direction and its opposite repel
-                    d = g[i] - h
-                    f += d / norm(d)^3
-                end
-            end
-            f -= inner(f, g[i]) * g[i]           # along the sphere
-            F[i] = f
-            maxf = max(maxf, norm(f))
-        end
-        step = 0.05 * spacing * (1 - (it - 1) / iterations) / maxf   # shrinking steps
-        for i in 1:N
-            g[i] = normalize(g[i] + step * F[i])
-        end
+        F .= force.(1:N)
+        step = 0.05 * spacing * (1 - (it - 1) / iterations) / maximum(norm, F)
+        g .= normalize.(g .+ step .* F)
     end
+
+    # a direction and its opposite are one: each given with z ≥ 0
     return [x[3] < 0 ? -x : x for x in g]
 end
-function _fibonacci(k, N)                        # the k-th of N points over the upper half
+
+# The k-th (from 0) of N points of a Fibonacci spiral over the upper half of the sphere: z evenly
+# spaced (bands of equal area), the azimuth turned by the golden angle, π(3 − √5), each time
+function _fibonacci(k, N)
     z = 1 - (k + 0.5) / N
-    r = sqrt(max(0.0, 1 - z^2))
+    r = sqrt(1 - z^2)
     φ = π * (3 - sqrt(5)) * k
     return SVector(r * cos(φ), r * sin(φ), z)
 end

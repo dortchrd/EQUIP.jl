@@ -136,7 +136,7 @@ end
 # fibers' direction. Eigenvalues and eigenvectors from StaticArrays' closed form for a symmetric
 # 3×3 matrix (no allocation), their derivatives by perturbation theory (`_symeigen`, below). An
 # eigenvector's sign is arbitrary (e1 and −e1 are one direction): it is put in the upper
-# hemisphere, z ≥ 0 (then y ≥ 0, then x ≥ 0 on the boundary), as `directionset`'s, so that
+# hemisphere, z ≥ 0, as `directionset`'s are, and on the equator y > 0, then x > 0, so that
 # neighbouring voxels agree. Where λ1 = λ2 (an oblate or isotropic tensor) e1 is not defined:
 # any vector of the plane is one, and the values there are arbitrary; so are AD's and RD's
 # derivatives (the largest of two equal eigenvalues has none), which are then NaN, so that crlb
