@@ -9,9 +9,10 @@
 # The file is the hand-written form of "Writing a model" (README): a header block, a docstring,
 # the struct, `parameters`, the signal of one observation as a function of its own, `signal!`
 # looping over the observations, the optional hooks, and a first check, commented out. It is
-# for models that will grow: hooks (`datastart`, `relabel`, `derived`, `fromderived`), work moved out of the
-# loop, a built-in model's conventions (src/models/). A model made with @mrimodel keeps its definition
-# (`_mrimodel_source`), so it can be written out when it outgrows the one-line form.
+# for models that will grow: hooks (`datastart`, `relabel`, `derived`, `fromderived`), work
+# moved out of the loop, a built-in model's conventions (src/models/). A model made with
+# @mrimodel keeps its definition (`_mrimodel_source`), so it can be written out when it
+# outgrows the one-line form.
 # =================================================================================================
 
 """
@@ -20,8 +21,9 @@
 
 Write a model's file, to edit: a header block, a docstring, the struct, [`parameters`](@ref),
 the signal of one observation as a function of its own, [`signal!`](@ref) looping over the
-observations, the optional hooks ([`datastart`](@ref), [`relabel`](@ref), [`derived`](@ref), [`fromderived`](@ref))
-and a first check, commented out. Returns the file's path; an existing file is kept unless `force = true`.
+observations, the optional hooks ([`datastart`](@ref), [`relabel`](@ref), [`derived`](@ref),
+[`fromderived`](@ref)) and a first check, commented out. Returns the file's path; an existing
+file is kept unless `force = true`.
 
 - **A blank model**: its `name`, the `acquisition`'s names (`[:TE]`, `[:TI, :TD]`), the
   `parameters` (names, `[:S0, :T2]`, or roles, `(S0 = Free(start = :scale, lower = 0),
@@ -47,32 +49,43 @@ function newmodel(name::Union{Symbol,AbstractString}; acquisition, parameters,
     acq = Symbol.(collect(acquisition))
     isempty(acq) && throw(ArgumentError("newmodel: give the acquisition's names, " *
                                         "`acquisition = [:TE]`"))
+
+    # The options and the roles as code: a name alone becomes a free parameter, to fill in
     opts = Pair{Symbol,String}[k => repr(v) for (k, v) in pairs(options)]
     optvals = Dict{Symbol,Any}(k => v for (k, v) in pairs(options))
+    blank = "Free(),                    # TODO: start, bounds"
     roles = if parameters isa NamedTuple
         Pair{Symbol,String}[k => _roletext(r) for (k, r) in pairs(parameters)]
     else
-        Pair{Symbol,String}[Symbol(k) => "Free(),                    # TODO: start, bounds" for k in parameters]
+        Pair{Symbol,String}[Symbol(k) => blank for k in parameters]
     end
-    isempty(roles) && throw(ArgumentError("newmodel: give the parameters, `parameters = [:S0, :T2]`"))
+    isempty(roles) && throw(ArgumentError("newmodel: give the parameters, " *
+                                          "`parameters = [:S0, :T2]`"))
     names = [acq; first.(opts); first.(roles)]
     dup = [x for x in unique(names) if count(==(x), names) > 1]
     isempty(dup) || throw(ArgumentError("newmodel: `$(dup[1])` is used twice"))
+
     pnames = first.(roles)
     body = "return zero($(pnames[1]))           # TODO: the signal of one observation"
     return _writemodel(file, force, n, acq, opts, optvals, roles, body, nothing, false, String[],
                        "", Symbol[])
 end
+
+# A model made with @mrimodel, from the model or its type: its definition, parsed as the macro
+# parses it, written out
 newmodel(m::MRIModel; kwargs...) = newmodel(typeof(m); kwargs...)
-function newmodel(M::Type{<:MRIModel}; file::AbstractString = "$(nameof(M)).jl", force::Bool = false)
+function newmodel(M::Type{<:MRIModel}; file::AbstractString = "$(nameof(M)).jl",
+                  force::Bool = false)
     src = _mrimodel_source(M)
     src === nothing && throw(ArgumentError("newmodel: $(nameof(M)) was not made with @mrimodel, " *
         "so its code is already written (`@which signal!(zeros(1), m, p)` finds it); for a new " *
         "model, `newmodel(:Name; acquisition, parameters)`"))
+
     name, acq, opts, pars, body = _mmparse(Base.remove_linenums!(deepcopy(src)))
     fields = [acq; first.(opts)]
     pnames = first.(pars)
     hoisted, hnames, body = _mmhoist(body, acq, [fields; pnames])   # `@hoist` lines, if any
+
     roles = Pair{Symbol,String}[n => _mmroletext(n, d, fields, pnames) for (n, d) in pars]
     optcode = Pair{Symbol,String}[o => string(d) for (o, d) in opts]
     optvals = Dict{Symbol,Any}(o => d for (o, d) in opts if d isa Union{Bool,Number,String})
@@ -86,11 +99,19 @@ end
 # the module it belongs to (`using EQUIP: _TMIN, _t1grid`, `using Statistics: mean`).
 function _imports(ex)
     found = Symbol[]
-    walk(x) = x isa Symbol ? push!(found, x) : x isa Expr ? foreach(walk, x.args) : nothing
+    function walk(x)
+        if x isa Symbol
+            push!(found, x)
+        elseif x isa Expr
+            foreach(walk, x.args)
+        end
+    end
     walk(ex)
+
     lines = Dict{Module,Vector{Symbol}}()
     for s in sort!(unique!(found))
-        isdefined(EQUIP, s) && !isdefined(Base, s) && !Base.isexported(EQUIP, s) || continue
+        needsimport = isdefined(EQUIP, s) && !isdefined(Base, s) && !Base.isexported(EQUIP, s)
+        needsimport || continue
         v = getfield(EQUIP, s)
         push!(get!(lines, v isa Union{Function,Type} ? parentmodule(v) : EQUIP, Symbol[]), s)
     end
@@ -114,11 +135,13 @@ end
 function _mmroletext(n, d, fields, pnames)
     others = filter(!=(n), pnames)
     d === nothing && return "Free(),                    # TODO: a start (or give one in the fit)"
+
     if _mmcalls(d, :Free)
         kws = Any[]
         for a in d.args[2:end]
             a isa Expr && a.head === :parameters ? append!(kws, a.args) : push!(kws, a)
         end
+
         # each keyword as written; a start computed from the acquisition becomes `m -> ...`
         function item(k)
             key, v = k.args
@@ -129,6 +152,7 @@ function _mmroletext(n, d, fields, pnames)
         end
         return "Free(" * join(item.(kws), ", ") * "),"
     end
+
     _mmcalls(d, :Fixed) && return string(d) * ","
     d isa Symbol && d in others && return "Fixed(:$d),                # tie: $n equals $d"
     _mmuses(d, others) && return "Fixed(p -> " * string(_mmsubst(d, others, :p)) * "),"
@@ -143,8 +167,13 @@ function _bodytext(body)
     stmts = body isa Expr && body.head === :block ? body.args : Any[body]
     return join((replace(_code(s), "\n" => "\n    ") for s in stmts), "\n    ")
 end
+
+# Whether an `if` is a ternary, `c ? a : b` (no blocks in its branches)
 _isternary(x) = x isa Expr && x.head === :if && length(x.args) == 3 &&
                 !any(a -> a isa Expr && a.head === :block, x.args[2:3])
+
+# One statement as code: a ternary, a `return` and an assignment's sides as usually typed;
+# anything else as Julia prints it
 function _code(x)
     _isternary(x) && return "$(_code(x.args[1])) ? $(_code(x.args[2])) : $(_code(x.args[3]))"
     x isa Expr && x.head === :return && length(x.args) == 1 && return "return " * _code(x.args[1])
@@ -168,30 +197,39 @@ function _docstring(M)
     return isempty(texts) ? nothing : join(texts, "\n\n")
 end
 
+# The model's file, written from its pieces as code (the options, roles, body and `@hoist` lines),
+# its docstring (`doc`, or nothing) and the names it imports
 function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, frommacro, imports,
                      hoisted, hnames)
     isfile(file) && !force && throw(ArgumentError("newmodel: $file exists; give another " *
                                                   "`file`, or `force = true` to replace it"))
     dir = dirname(file)
     isempty(dir) || mkpath(dir)
+
     fn = "_" * lowercase(String(name))                    # the signal of one observation
     pnames = first.(roles)
     tvars = ["A$i" for i in eachindex(acq)]
+
     # Fields: the acquisition, a vector each (a type parameter each, so any vector works); the
     # options with their defaults (typed when the default is a literal).
     # A directional model (acquisition b and g) as the built-in ones: g of type
     # `DiffusionDirections`, checked when the model is made (`checkencoding`)
     directional = (:b, :g) ⊆ acq
-    note(a) = directional && a === :b ? "# b-values (s/mm²)" :
-              directional && a === :g ? "# gradient direction of each image (a unit SVector{3})" :
-              "# TODO: units; one value per observation"
-    fieldlines = ["    $a::$t" * " "^max(1, 33 - length("$a::$t")) * note(a) for (a, t) in zip(acq, tvars)]
+    function note(a)
+        directional && a === :b && return "# b-values (s/mm²)"
+        directional && a === :g && return "# gradient direction of each image (a unit SVector{3})"
+        return "# TODO: units; one value per observation"
+    end
+    fieldline(a, t) = "    $a::$t" * " "^max(1, 33 - length("$a::$t")) * note(a)
+    fieldlines = [fieldline(a, t) for (a, t) in zip(acq, tvars)]
     for (o, code) in opts
         v = get(optvals, o, nothing)
         line = v isa Union{Bool,Number,String} ? "    $o::$(typeof(v)) = $code" : "    $o = $code"
         push!(fieldlines, line * " "^max(1, 37 - length(line)) * "# an option")
     end
-    curly = join((directional && a === :g ? "$t<:DiffusionDirections" : "$t<:AbstractVector" for (a, t) in zip(acq, tvars)), ", ")
+    bound(a, t) = directional && a === :g ? "$t<:DiffusionDirections" : "$t<:AbstractVector"
+    curly = join((bound(a, t) for (a, t) in zip(acq, tvars)), ", ")
+
     # The constructor, the only one, as @mrimodel writes it: with two or more acquisition fields,
     # one given as a single number is repeated once per observation; a directional model's b and
     # g checked. A model with one acquisition field and no directions keeps Julia's own.
@@ -205,9 +243,13 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
             "        ($acqargs) = map(x -> x isa Real ? fill(x, n) : x, ($acqargs))   # one number: the same for all")
         directional && push!(clines,
             "        g = checkencoding(b, g)            # a direction per b-value (`DiffusionDirections`)")
-        push!(clines, "        return new{$(join(("typeof($a)" for a in acq), ", "))}($allargs)", "    end")
+        types = join(("typeof($a)" for a in acq), ", ")
+        push!(clines, "        return new{$types}($allargs)", "    end")
         push!(fieldlines, join(clines, "\n"))
     end
+
+    # The signature, the roles one a line, and the arguments of the function of one observation
+    # and of its call
     sig = "$name(; " * join([string.(acq); ["$o = $c" for (o, c) in opts]], ", ") * ")"
     w = maximum(length ∘ string, pnames)
     rolelines = ["    " * rpad(string(n), w) * " = " * r for (n, r) in roles]
@@ -219,6 +261,7 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
                  "    # once for all observations: the definition's `@hoist` lines\n    " *
                  hoisted * "\n"
     unpackm = join([string.(acq); string.(first.(opts))], ", ")
+
     # The docstring: the definition's as it is, its signature first (added when it has none); for
     # a model without one, its signature, a TODO and its fields
     if doc === nothing
@@ -234,6 +277,8 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
     else
         docblock = "    $sig\n\n$doc"
     end
+
+    # The file
     origin = frommacro ? "from its @mrimodel definition" : "as a blank model"
     importlines = join(imports .* "\n")                 # the names it uses beyond `using EQUIP`
     text = """

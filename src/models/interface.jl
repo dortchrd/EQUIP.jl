@@ -110,7 +110,7 @@ fit(m, data; PSR = Free(lower = -Inf))     # no lower bound (the model's is 0)
 struct Free
     start::Any                         # a number, a map, :scale, :data, :loglinear, a BestOf, a
                                        # function of the model (m -> ...), or nothing (the default)
-    lower::Union{Nothing,Float64}      # nothing: keep the default (no bound in a model's parameters)
+    lower::Union{Nothing,Float64}      # nothing: keep the default (in a model's parameters: none)
     upper::Union{Nothing,Float64}
     # The one constructor, by keyword: `Free()`, `Free(start = 0.8)`, `Free(start = :scale,
     # lower = 0)`. Written inside the struct (an "inner constructor"), it replaces the positional
@@ -120,7 +120,8 @@ struct Free
         start === nothing || start === :scale || start === :data || start === :loglinear ||
             start isa Real || start isa AbstractArray || start isa BestOf || start isa Function ||
             throw(ArgumentError("Free: the start must be a number, a map, :scale, :data, " *
-                                ":loglinear, BestOf(values) or a function of the model, got $(repr(start))"))
+                                ":loglinear, BestOf(values) or a function of the model, " *
+                                "got $(repr(start))"))
         tofloat(x) = x === nothing ? nothing : Float64(x)
         return new(start isa Real ? Float64(start) : start, tofloat(lower), tofloat(upper))
     end
@@ -317,6 +318,8 @@ function _roles(M::Type{<:MRIModel})
     throw(ArgumentError("$(nameof(M)) defines its parameters for a model with its acquisition " *
         "(`parameters(m::$(nameof(M)))`), not for its type: give a model, $(nameof(M))(...)"))
 end
+
+# The model's name, from a model or its type
 _modelname(m::MRIModel) = nameof(typeof(m))
 _modelname(M::Type{<:MRIModel}) = nameof(M)
 
@@ -405,7 +408,8 @@ function derived(m::DTI, p)
     D = SMatrix{3,3}(p.Dxx, p.Dxy, p.Dxz, p.Dxy, p.Dyy, p.Dyz, p.Dxz, p.Dyz, p.Dzz)
     λ = eigvals(Symmetric(D))                       # ascending
     MD = tr(D) / 3
-    return (MD = MD, FA = sqrt(3 / 2) * norm(D - MD * I) / norm(D), AD = λ[3], RD = (λ[1] + λ[2]) / 2)
+    FA = sqrt(3 / 2) * norm(D - MD * I) / norm(D)
+    return (MD = MD, FA = FA, AD = λ[3], RD = (λ[1] + λ[2]) / 2)
 end
 ```
 """
@@ -451,8 +455,7 @@ fields of another kind can define its own method.
 function nobs(m::MRIModel)
     _checkfields(m)
     # Each field's length if it is a vector, -1 if not: a tuple (`map` over the tuple of fields,
-    # each field's type known), so nothing is allocated. It is called for every noise level
-    # crlb is given; collecting the lengths in an array cost 35–65 ns and 80–240 bytes a call.
+    # each field's type known), so nothing is allocated, for every noise level crlb is given
     lens = map(x -> x isa AbstractVector ? length(x) : -1, _fields(m))
     i = findfirst(>=(0), lens)
     i === nothing && throw(ArgumentError("$(nameof(typeof(m))) has no per-observation (vector) " *
@@ -461,16 +464,19 @@ function nobs(m::MRIModel)
     all(l -> l < 0 || l == n, lens) || _badlengths(m)
     return n
 end
+
 # The fields' lengths by name, when they differ: "QMTSIR: TI has 3 values and TD has 2: give one
 # value per image in each". Only when the check fails (a function of its own, not inlined), so
 # `nobs` stays as it was where it passes.
 @noinline function _badlengths(m)
-    lens = [(f, length(getfield(m, f))) for f in fieldnames(typeof(m)) if getfield(m, f) isa AbstractVector]
+    names = fieldnames(typeof(m))
+    lens = [(f, length(getfield(m, f))) for f in names if getfield(m, f) isa AbstractVector]
     each = [string(f, " has ", n, n == 1 ? " value" : " values") for (f, n) in lens]
     list = length(each) == 2 ? join(each, " and ") : join(each, ", ", " and ")
     throw(DimensionMismatch("$(nameof(typeof(m))): $list: give one value per image in each " *
                             "(the per-observation fields must have the same length)"))
 end
+
 # A per-observation field holds one value per observation: a number, or a static vector of
 # numbers (a gradient direction, `SVector{3}`, one per image: a directional model's `g`). Every
 # generic routine relies on it (the lengths, the signal's number type, the conversion to the fit's
@@ -480,12 +486,13 @@ end
 # fields' types, so the compiler settles it when compiling: nothing at run time. A matrix is not
 # checked: it is not a per-observation field (a lookup table, say), and `nobs` does not count it.
 const _ObsValue = Union{Number,StaticVector{N,<:Number} where {N}}
-@inline _checkfields(m) =
-    any(x -> x isa AbstractVector && !(eltype(x) <: _ObsValue), _fields(m)) ? _badfield(m) : nothing
+_isbadfield(x) = x isa AbstractVector && !(eltype(x) <: _ObsValue)
+@inline _checkfields(m) = any(_isbadfield, _fields(m)) ? _badfield(m) : nothing
+
+# The error for the first field that is not one value per observation, with what to write instead
 @noinline function _badfield(m)
     names = fieldnames(typeof(m))
-    f = names[findfirst(f -> (x = getfield(m, f); x isa AbstractVector && !(eltype(x) <: _ObsValue)),
-                        names)]
+    f = names[findfirst(f -> _isbadfield(getfield(m, f)), names)]
     T = eltype(getfield(m, f))
     throw(ArgumentError("$(nameof(typeof(m))): the field `$f` holds $T values; a field with " *
         "one value per observation must hold numbers or static vectors (SVector) of numbers. " *
@@ -509,9 +516,13 @@ end
 function _with_precision(m::MRIModel, ::Type{T}) where {T}
     return Base.typename(typeof(m)).wrapper(map(x -> _to_precision(x, T), _fields(m))...)
 end
+
+# One field converted: numbers to T, flags kept, directions to SVectors of T, anything else (an
+# option, a lineshape) kept
 _to_precision(x::AbstractVector{<:Real}, ::Type{T}) where {T} = Vector{T}(x)
-_to_precision(x::AbstractVector{Bool}, ::Type{T}) where {T} = x     # flags stay flags
-_to_precision(x::AbstractVector{<:SVector{N,<:Real}}, ::Type{T}) where {N,T} = Vector{SVector{N,T}}(x)  # directions
+_to_precision(x::AbstractVector{Bool}, ::Type{T}) where {T} = x
+_to_precision(x::AbstractVector{<:SVector{N,<:Real}}, ::Type{T}) where {N,T} =
+    Vector{SVector{N,T}}(x)
 _to_precision(x, ::Type{T}) where {T} = x
 # `::Type{T}` with `where {T}` means "this argument is a type, call it T". When several methods
 # match, Julia picks the most specific one: a Vector{Bool} matches the second method.
@@ -559,6 +570,7 @@ Base.show(io::IO, ::_Tie{S}) where {S} = print(io, "Fixed(:", S, ")")
 _tie(x::Symbol) = _Tie(x)
 _tie(x) = x
 
+# A tie: to a parameter by name (a Symbol, or a `_Tie`), or a function of the other values
 _istie(x) = x isa Union{Symbol,_Tie,Function}
 
 # Back to the form a user writes, for results and display: `_Tie{:R1f}()` → `:R1f`.
@@ -569,25 +581,31 @@ _untie(x) = x
 # a tie by name must name another parameter that is not itself a tie. (Function ties cannot be
 # checked before they run.) One `_check_tie` call per value, by `map` over the names and the
 # values: the values have different types (numbers, a Symbol), and `map` over a named tuple is
-# compiled for each, where a `for` loop would look each one's type up at run time (0.8 µs for
-# QMTSIR; checked on every truth a crlb sweep meets).
+# compiled for each, where a `for` loop would look each one's type up at run time (and this runs
+# on every truth a crlb sweep meets).
 function _check_ties(vals::NamedTuple{K}) where {K}
     map((n, v) -> _check_tie(n, v, vals), NamedTuple{K}(K), vals)
     return nothing
 end
+
+# One value's check: a tie by name must name a parameter that is not itself a tie
 function _check_tie(n, v::Symbol, vals)
     v === n && throw(ArgumentError("`$n` cannot be tied to itself"))
-    haskey(vals, v) ||
-        throw(ArgumentError("`$n` is tied to `$v`, which is not a parameter; the parameters are $(keys(vals))"))
-    _istie(vals[v]) &&
-        throw(ArgumentError("`$n` is tied to `$v`, which is itself a tie; tie `$n` to what `$v` is tied to"))
+    haskey(vals, v) || throw(ArgumentError("`$n` is tied to `$v`, which is not a parameter; " *
+                                           "the parameters are $(keys(vals))"))
+    _istie(vals[v]) && throw(ArgumentError("`$n` is tied to `$v`, which is itself a tie; " *
+                                           "tie `$n` to what `$v` is tied to"))
     return nothing
 end
+
 _check_tie(n, v, vals) = nothing          # not a tie by name
 
+# Every name given must be a parameter, one of `known`; `kind` says where it was given (`p`,
+# `nominal(m; ...)`)
 function _check_names(kind, given, known)
     for n in given
-        n in known || throw(ArgumentError("unknown parameter `$n` in `$kind`; the parameters are $known"))
+        n in known || throw(ArgumentError("unknown parameter `$n` in `$kind`; " *
+                                          "the parameters are $known"))
     end
 end
 
@@ -598,7 +616,8 @@ function _reject_roles(p::NamedTuple)
     any(values(map(x -> x isa Union{Free,Fixed}, p))) || return nothing   # the usual case, quickly
     for (n, x) in pairs(p)
         x isa Union{Free,Fixed} || continue
-        hint = x isa Fixed && x.value isa Real ? "write `$n = $(x.value)`" : "give a number or a map"
+        hint = x isa Fixed && x.value isa Real ? "write `$n = $(x.value)`" :
+                                                 "give a number or a map"
         throw(ArgumentError("`$n` is a role, $(repr(x)), not a value: $hint. `signal` and " *
             "`simulate` take values; `parameters(m)` says how each parameter is fitted, " *
             "`nominal(m)` gives the model's own values and `nominal(m, tissue)` a tissue's"))
@@ -632,6 +651,7 @@ end
 function _complete(M::Symbol, roles::NamedTuple{K}, p::NamedTuple) where {K}
     _check_names("p", keys(p), K)
     _reject_roles(p)
+
     if !all(n -> haskey(p, n), K)
         missing = [n for n in K if !haskey(p, n)]
         throw(ArgumentError("$M needs a value for every parameter; missing: " *
@@ -639,6 +659,7 @@ function _complete(M::Symbol, roles::NamedTuple{K}, p::NamedTuple) where {K}
             "starting and fixed values) or `nominal(m, tissue)`, and change values by keyword: " *
             "`nominal(m; $(first(missing)) = ...)`"))
     end
+
     q = NamedTuple{K}(map(n -> p[n], K))    # every parameter, in model order
     _check_ties(q)                       # e.g. R1m = :R1f must name a parameter that is not a tie
     return q
@@ -657,7 +678,8 @@ plus the free parameters' starts) or `nominal(m, tissue)`. Or merge them into yo
 the free parameters (later values win):
 
 ```julia
-simulate(m, merge(defaults(m), (PSR = 0.12, R1f = 1.0, Sf = -0.95, M0f = 1.0)); noise = :rician, snr = 200)
+p = merge(defaults(m), (PSR = 0.12, R1f = 1.0, Sf = -0.95, M0f = 1.0))
+simulate(m, p; noise = :rician, snr = 200)
 ```
 """
 defaults(m::_ModelOrType) = (; (n => r.value for (n, r) in pairs(_roles(m)) if r isa Fixed)...)
@@ -675,8 +697,15 @@ end
 # a fixed value (a tie kept as written), 1 for the scale parameter, and a number start if
 # `starts` (no tissue given); `nothing` when there is none.
 _model_value(r::Fixed, starts) = r.value
-_model_value(r::Free, starts) =
-    r.start === :scale ? 1.0 : starts && r.start isa Real ? r.start : nothing
+function _model_value(r::Free, starts)
+    if r.start === :scale
+        return 1.0
+    elseif starts && r.start isa Real
+        return r.start
+    else
+        return nothing
+    end
+end
 
 """
     signal(m, p) -> Vector
@@ -745,6 +774,7 @@ function Base.show(io::IO, ::MIME"text/plain", m::MRIModel)
         getfield(m, f) === nothing && continue      # an option not given (QMTSIR's pulse)
         print(io, "\n  ", f, " = ", _acqvalue(getfield(m, f)))
     end
+
     roles = try
         _roles(m)
     catch e                                # a new model, before its `parameters` method
@@ -754,6 +784,7 @@ function Base.show(io::IO, ::MIME"text/plain", m::MRIModel)
     vals = map(r -> _model_value(r, true), roles)     # what nominal(m) takes
     print(io, "\nParameters:\n")
     _print_parameters(io, roles, vals, "nominal(m)")
+
     need = [k for (k, v) in pairs(vals) if v === nothing]
     give = join(("$n = value" for n in need), ", ")
     isempty(need) || print(io, "\n`nominal(m)` needs a value for ", join(need, ", "),
@@ -770,14 +801,18 @@ function _acqvalue(x::AbstractVector{<:Real})
     length(x) <= 8 && return "[" * join(map(c, x), ", ") * "]"
     return "$(length(x)) values from $(c(minimum(x))) to $(c(maximum(x)))"
 end
+
 # Gradient directions (`g`, a unit vector per image): their count, or each in full up to 4
 function _acqvalue(x::AbstractVector{<:StaticVector})
     c(v) = repr(v; context = :compact => true)
     length(x) <= 4 && return "[" * join(map(v -> "(" * join(map(c, v), ", ") * ")", x), ", ") * "]"
     return "$(length(x)) directions"
 end
-_acqvalue(x::Function) = string(nameof(x))         # a lineshape, by its name
-_acqvalue(::Val{S}) where {S} = repr(S)            # an option held as a type (QMTMAMT's rf): :piecewise
+
+# A function option (a lineshape, NODDI's extraneurite) by its name; an option held as a type
+# (QMTMAMT's rf) as its value, `:piecewise`; anything else as `_showvalue` does
+_acqvalue(x::Function) = string(nameof(x))
+_acqvalue(::Val{S}) where {S} = repr(S)
 _acqvalue(x) = _showvalue(x)
 
 # The parameter table, for the model's display and for `nominal`'s error: one row per parameter
@@ -788,16 +823,17 @@ function _print_parameters(io::IO, roles::NamedTuple, vals::NamedTuple, label)
     cell(x) = x isa Real ? repr(x; context = :compact => true) : _showvalue(x)
     setting(r::Free) = r.start === nothing ? "" : cell(r.start)
     setting(r::Fixed) = _istie(r.value) ? cell(r.value) * " (tie)" : cell(r.value)
-    bounds(r::Free) = "[" * cell(something(r.lower, -Inf)) * ", " *
-                      cell(something(r.upper, Inf)) * "]"
-    bounds(r::Fixed) = r.lower === nothing && r.upper === nothing ? "" :
-                       "freed: [" * cell(something(r.lower, -Inf)) * ", " * cell(something(r.upper, Inf)) * "]"
+    interval(r) = "[" * cell(something(r.lower, -Inf)) * ", " * cell(something(r.upper, Inf)) * "]"
+    bounds(r::Free) = interval(r)
+    bounds(r::Fixed) = r.lower === nothing && r.upper === nothing ? "" : "freed: " * interval(r)
+
     rows = [["name", "role", "start/value", "bounds", label]]
     for (n, r) in pairs(roles)
         v = vals[n]
         push!(rows, [string(n), r isa Free ? "free" : "fixed", setting(r), bounds(r),
                      v === nothing ? "required" : cell(v)])
     end
+
     widths = [maximum(row -> textwidth(row[j]), rows) for j in 1:5]   # each column's width
     print(io, join((rstrip("  " * join(rpad.(row, widths), "  ")) for row in rows), "\n"))
 end

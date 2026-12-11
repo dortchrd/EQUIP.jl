@@ -509,6 +509,8 @@ end
     r = clamp(det(B) / 2, -one(q), one(q))
     return q + 2p * cos(acos(r) / 3 + 2 * oftype(q, π) / 3)
 end
+
+# ... on dual numbers: the value's, then its derivative by perturbation (above)
 @inline function _smallesteig(M::SMatrix{3,3,Dual{Tg,V,N}}) where {Tg,V,N}
     Mv = map(value, M)
     λ = _smallesteig(Mv)
@@ -540,6 +542,7 @@ _anyeigvec(Mv, λ) = (U = last(_symeigen(Mv)); U[:, 1])
     h, q = (κ + β) / 2, (κ - β) / 2
     qa = abs(q)                                                  # q ≥ 0 within the bounds (β ≤ κ)
     s0 = sz = sd = zero(h)
+
     @inbounds for k in eachindex(_WATSON_Z)
         z = _WATSON_Z[k]
         r = 1 - z^2
@@ -553,6 +556,7 @@ _anyeigvec(Mv, λ) = (U = last(_symeigen(Mv)); U[:, 1])
         ratio = _plain(x) < 1e-3 ? exp(-x) * (one(x) / 2 + x^2 / 16 + x^4 / 384) : i1 / x
         sd += e * r * (r * q) * ratio
     end
+
     mz2 = sz / s0
     d = sd / s0                                                  # ⟨x²⟩ − ⟨y²⟩
     return s0, (1 - mz2 + d) / 2, (1 - mz2 - d) / 2, mz2

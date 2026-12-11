@@ -89,6 +89,7 @@ d = derived(r)           # (MD = ..., FA = ..., ..., MK = ..., AK = ..., RK = ..
     DKI(b::A, g::G) where {A,G} = new{A,G}(b, checkencoding(b, g))   # (directions.jl)
 end
 
+# The parameters: S0, D's six elements and V's fifteen, all but S0 from the log-linear fit
 parameters(::Type{<:DKI}) = (
     S0 = Free(start = :scale, lower = 0),
     # D's six elements (mm²/s), then V's fifteen ((mm²/s)²), all from the two-pass WLS
@@ -96,11 +97,14 @@ parameters(::Type{<:DKI}) = (
     Dyy = Free(start = :loglinear, lower = 0, upper = _DMAX),
     Dzz = Free(start = :loglinear, lower = 0, upper = _DMAX),
     Dxy = Free(start = :loglinear), Dxz = Free(start = :loglinear), Dyz = Free(start = :loglinear),
-    V1111 = Free(start = :loglinear), V2222 = Free(start = :loglinear), V3333 = Free(start = :loglinear),
-    V1112 = Free(start = :loglinear), V1113 = Free(start = :loglinear), V1222 = Free(start = :loglinear),
-    V2223 = Free(start = :loglinear), V1333 = Free(start = :loglinear), V2333 = Free(start = :loglinear),
-    V1122 = Free(start = :loglinear), V1133 = Free(start = :loglinear), V2233 = Free(start = :loglinear),
-    V1123 = Free(start = :loglinear), V1223 = Free(start = :loglinear), V1233 = Free(start = :loglinear),
+    V1111 = Free(start = :loglinear), V2222 = Free(start = :loglinear),
+    V3333 = Free(start = :loglinear), V1112 = Free(start = :loglinear),
+    V1113 = Free(start = :loglinear), V1222 = Free(start = :loglinear),
+    V2223 = Free(start = :loglinear), V1333 = Free(start = :loglinear),
+    V2333 = Free(start = :loglinear), V1122 = Free(start = :loglinear),
+    V1133 = Free(start = :loglinear), V2233 = Free(start = :loglinear),
+    V1123 = Free(start = :loglinear), V1223 = Free(start = :loglinear),
+    V1233 = Free(start = :loglinear),
 )
 
 # Σᵢⱼₖₗ gᵢgⱼgₖgₗVᵢⱼₖₗ over all 81 terms is a sum over the 15 distinct elements, each times its
@@ -348,6 +352,7 @@ function _G1(a, b, c)
     return (a + b + c)^2 * (s + 2) / (18 * b^2 * (1 + s)^2)
 end
 
+# ... and G2 (above)
 _G2(a, b, c) = (a + b + c)^2 / (3 * sqrt(b * c) * (sqrt(b) + sqrt(c))^2)
 
 # Carlson's symmetric elliptic integrals, R_F(x, y, z) and R_D(x, y, z) (Carlson, Numer Algorithms

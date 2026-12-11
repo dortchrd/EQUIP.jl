@@ -109,6 +109,8 @@ function b1correctedmtsat(MTsat::Real, B1::Real, C::Real)
     M = MTsat * f
     return B1 > 0 && f > 0 && isfinite(M) ? M : oftype(M, NaN)
 end
+
+# ... over maps, voxel by voxel
 b1correctedmtsat(MTsat::AbstractArray{<:Real}, B1, C) = b1correctedmtsat.(MTsat, B1, C)
 
 """

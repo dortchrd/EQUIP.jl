@@ -81,6 +81,7 @@ m = QMTSIR(TI = [0.010, 0.050, 0.277, 1.0], TD = 2.5)        # one TD for all
     end
 end
 
+# The parameters, their defaults and bounds: Sm fixed at the 1-ms block's value (no pulse given)
 parameters(::Type{<:QMTSIR}) = (
     PSR = Free(start = 0.1, lower = 0, upper = 1),
     R1f = Free(start = 1.0, lower = 0.05, upper = 10),
@@ -298,11 +299,14 @@ parameters(::Type{<:QMTSIREqualR1{<:AbstractVector,<:AbstractVector,RFPulse}}) =
 function signal!(out, m::QMTSIREqualR1, p)
     (; TI, TD, magnitude) = m
     (; PSR, R1f, Sf, M0f, kmf) = p
+
     # Sm: the parameter, or made from the inversion pulse (as QMTSIR's)
     Sm = m.pulse === nothing ? p.Sm : saturationefficiency(m.pulse, p.T2m; B1 = p.B1, Δ = p.B0)
+
     k = kmf * (1 + PSR)                 # kfm + kmf: the rate at which exchange evens out the pools
     a = (Sf + PSR * Sm) / (1 + PSR)     # the pools' weighted mean inversion, where it relaxes to
     b = PSR * (Sf - Sm) / (1 + PSR)     # the part that exchange takes away (a + b = Sf)
+
     @inbounds for j in eachindex(out, TI, TD)
         Ei, Ed, Ek = exp(-R1f * TI[j]), exp(-R1f * TD[j]), exp(-k * TI[j])
         s = M0f * (1 + Ei * ((1 - Ed) * (a + b * Ek) - 1))

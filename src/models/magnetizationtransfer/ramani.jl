@@ -42,6 +42,7 @@ struct QMTRamani{O<:AbstractVector,B<:AbstractVector,M<:AbstractVector,S<:Abstra
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
 end
 
+# Made by keyword: the acquisition checked, a field given as one number filled (pulsedmt.jl)
 QMTRamani(; kw...) = QMTRamani(_interleavedacquisition(QMTRamani; kw...)...)
 
 # The parameters: QMTCW's, as QMTYarnykh's

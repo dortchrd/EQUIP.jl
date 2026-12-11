@@ -12,10 +12,10 @@
 #
 # Default starting values are mostly fixed numbers. The parameter that scales the whole signal
 # (S0, M0, M0f) is declared `Free(start = :scale)` and starts, voxel by voxel, at the
-# least-squares scale given the other starting values, so raw data (values in the hundreds or thousands) need no
-# normalization. A few start from the data: T2Decay's T2, DTI and DKI (`:loglinear`, a log-linear fit)
-# and the inversion-recovery T1 (`BestOf` 30 values). Override any start in the call, e.g.
-# `T1 = Free(start = 0.8)` (a number or a per-voxel map).
+# least-squares scale given the other starting values, so raw data (values in the hundreds or
+# thousands) need no normalization. A few start from the data: T2Decay's T2, DTI and DKI
+# (`:loglinear`, a log-linear fit) and the inversion-recovery T1 (`BestOf` 30 values). Override
+# any start in the call, e.g. `T1 = Free(start = 0.8)` (a number or a per-voxel map).
 #
 # A model is written one of two ways:
 #
@@ -116,22 +116,35 @@ include("diffusion/dispersion.jl")      # their dispersed views: watson, bingham
                                         # integrals
 include("diffusion/adc_decay.jl")       # ADCDecay
 include("diffusion/adc_kurtosis.jl")    # ADCKurtosis: diffusion with kurtosis, one direction
-include("diffusion/dti.jl")             # DTI: the diffusion tensor, one image per gradient direction
+include("diffusion/dti.jl")             # DTI: the diffusion tensor, an image per gradient direction
 include("diffusion/dki.jl")             # DKI: diffusion kurtosis (V = MD²·W), MK, AK, RK as DIPY's
-include("diffusion/smt.jl")             # SMT, SMTFreeWater, SMTT2: the spherical mean technique; sphericalmean
-include("diffusion/multicompartment.jl") # StickZeppelin, StickZeppelinBall, BallStick: compartments along a direction, every image
+include("diffusion/smt.jl")             # SMT, SMTFreeWater, SMTT2: the spherical mean technique;
+                                        #   sphericalmean
+include("diffusion/multicompartment.jl") # StickZeppelin, StickZeppelinBall, BallStick: compartments
+                                         #   along a direction, every image
 include("diffusion/noddi.jl")           # WatsonNODDI, BinghamNODDI: sticks and a zeppelin dispersed
                                         #   (Watson, Bingham), a ball
 include("diffusion/ivim.jl")            # IVIM: perfusion and diffusion, the segmented start
-include("magnetizationtransfer/rf.jl")              # lineshapes, RF pulses, saturation (γH, saturationrate, Sm) and inversion (Sf), Graham's rate
-include("magnetizationtransfer/blochmcconnell.jl")  # the two-pool equations and their solutions: the operators the pulsed models' sequences use
-include("magnetizationtransfer/sir.jl")             # QMTSIR, QMTSIREqualR1: selective inversion recovery
-include("magnetizationtransfer/cw.jl")              # QMTCW: two pools under CW saturation; the family's parameters
-include("magnetizationtransfer/pulsedmt.jl")        # pulsed MT: its two sequences; what the interleaved models share
-include("magnetizationtransfer/yarnykh.jl")         # QMTYarnykh: interleaved pulsed MT, Yarnykh's model
-include("magnetizationtransfer/ramani.jl")          # QMTRamani: Ramani's (CW at the MT pulses' mean power)
-include("magnetizationtransfer/sledpike.jl")        # QMTSledPike: Sled & Pike's (Sf, and the rectangle over the FWHM)
-include("magnetizationtransfer/mamt.jl")            # QMTMAMT: the pulses played (MAMT); mamtsegments
+include("magnetizationtransfer/rf.jl")              # lineshapes, RF pulses, saturation (γH,
+                                                    #   saturationrate, Sm) and inversion (Sf),
+                                                    #   Graham's rate
+include("magnetizationtransfer/blochmcconnell.jl")  # the two-pool equations and their solutions:
+                                                    #   the pulsed models' operators
+include("magnetizationtransfer/sir.jl")             # QMTSIR, QMTSIREqualR1: selective inversion
+                                                    #   recovery
+include("magnetizationtransfer/cw.jl")              # QMTCW: two pools under CW saturation; the
+                                                    #   family's parameters
+include("magnetizationtransfer/pulsedmt.jl")        # pulsed MT: its two sequences; what the
+                                                    #   interleaved models share
+include("magnetizationtransfer/yarnykh.jl")         # QMTYarnykh: interleaved pulsed MT, Yarnykh's
+include("magnetizationtransfer/ramani.jl")          # QMTRamani: Ramani's (CW at the MT pulses'
+                                                    #   mean power)
+include("magnetizationtransfer/sledpike.jl")        # QMTSledPike: Sled & Pike's (Sf, and the
+                                                    #   rectangle over the FWHM)
+include("magnetizationtransfer/mamt.jl")            # QMTMAMT: the pulses played (MAMT);
+                                                    #   mamtsegments
 include("magnetizationtransfer/derived.jl")         # what the MT models derive: MPF, SIR's Sm
-include("magnetizationtransfer/mtr.jl")             # MTR, calculated from images (not a model); its B1 corrections
-include("magnetizationtransfer/mtsat.jl")           # MTsat, calculated from three FLASH images; its B1 correction's C
+include("magnetizationtransfer/mtr.jl")             # MTR, calculated from images (not a model);
+                                                    #   its B1 corrections
+include("magnetizationtransfer/mtsat.jl")           # MTsat, calculated from three FLASH images;
+                                                    #   its B1 correction's C

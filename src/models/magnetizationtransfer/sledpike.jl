@@ -54,6 +54,8 @@ const _SF_DEG = 10
 struct _SfTables
     t::Vector{_SfTable}
 end
+
+# image j's table
 Base.getindex(s::_SfTables, j) = s.t[j]
 
 """
@@ -90,6 +92,8 @@ struct QMTSledPike{O<:AbstractVector,B<:AbstractVector,M<:AbstractVector,S<:Abst
     sf::_SfTables       # per image, Sf's table, for the image it was built for (none: `ok` false)
 end
 
+# Made by keyword: the acquisition, the MT pulse's shape and the excitation's Graham rate checked
+# (pulsedmt.jl); Sf's table built for each image
 function QMTSledPike(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, hann = true),
                      tables::Bool = true, kw...)
     # the acquisition, the MT pulse's shape and the excitation's Graham rate, checked (pulsedmt.jl)
@@ -182,6 +186,7 @@ _sfinside(T2f, B1, B0) = _SF_LO[1] <= log(_plain(T2f)) <= _SF_HI[1] &&
                          _SF_LO[2] <= _plain(B1) <= _SF_HI[2] &&
                          _SF_LO[3] <= _plain(B0) <= _SF_HI[3]
 
+# The parameters: QMTCW's, as the other pulsed models
 parameters(::Type{<:QMTSledPike}) = parameters(QMTCW)
 
 # The protocol search's rule TR ≥ tm + ts (pulsedmt.jl)
@@ -207,6 +212,7 @@ function _fwhmfraction(p::RFPulse)
     return (fall - rise) / K
 end
 
+# Each image's signal: the steady state of its TR (the header's sequence), Sf from its table
 function signal!(out, m::QMTSledPike, p)
     (; offset, B1e, tm, ts, TR, FA, mtpulse, lineshape, excitation, graham, τfrac, sf) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p

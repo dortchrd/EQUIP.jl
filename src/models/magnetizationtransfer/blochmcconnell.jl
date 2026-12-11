@@ -424,6 +424,8 @@ end
 # loaded)
 function _odesolve end
 
+# rf = Val(:continuous): the pulse as a continuous function, the three columns solved together
+# (above)
 function _playedpulse(::Val{:continuous}, tol, ω1, W, K, τ, Δω, r, _mirrored::Bool = false)
     # (`_mirrored` is not used: the solver follows the pulse as it is)
     # the amplitude at time t: sample k at segment k's middle, t = (k − ½)·τ, interpolated

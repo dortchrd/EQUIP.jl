@@ -92,6 +92,8 @@ struct QMTYarnykh{O<:AbstractVector,B<:AbstractVector,M<:AbstractVector,S<:Abstr
     FA::F               # the excitation's flip angle (degrees)
     lineshape::L        # the macromolecular pool's lineshape, (T2, Δ) -> g
 end
+
+# Made by keyword: the acquisition checked, a field given as one number filled (pulsedmt.jl)
 QMTYarnykh(; kw...) = QMTYarnykh(_interleavedacquisition(QMTYarnykh; kw...)...)
 
 # The parameters, their roles and the R1f tie: QMTCW's (cw.jl), the two-pool model under
@@ -102,6 +104,7 @@ parameters(::Type{<:QMTYarnykh}) = parameters(QMTCW)
 # The protocol search's rule TR ≥ tm + ts (pulsedmt.jl)
 _acquisitionviolation(m::QMTYarnykh) = _interleavedviolation(m)
 
+# Each image's signal: the steady state of its TR, the four steps' operators (the header)
 function signal!(out, m::QMTYarnykh, p)
     (; offset, B1e, tm, ts, TR, FA, lineshape) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p

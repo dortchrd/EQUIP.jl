@@ -232,8 +232,13 @@ arithmetic out of a loop, not function calls. QMTMAMT's lineshape now once per i
 sledpike.jl. The T1 models stay as they are for now, on the roadmap to revisit (decisions.md,
 2026-12-11; "Recorded, not ranked", below). `@hoist` added to `@mrimodel`, and StickZeppelin,
 StickZeppelinBall and BallStick made with it, the same as by hand bit for bit and as fast
-(decisions.md, 2026-12-11); template.jl's comment on the compiler corrected with it. Next: the
-numerics (numerics/tables.jl, models/rician.jl).
+(decisions.md, 2026-12-11); template.jl's comment on the compiler corrected with it. Then src/models
+gone over once more for layout and comments (2026-12-11): blank lines between steps, a comment above
+each function, two timings out of interface.jl's comments, mixed `&&`/`||` checks named and
+three nested ternaries made `if` blocks (interface.jl, macro.jl, template.jl; newmodel's files, the
+models' display, the error messages and the macro's expansions identical to before). rician.jl
+is left for the numerics, which it belongs to (history and dates in its comments, two nested
+ternaries). Next: the numerics (numerics/tables.jl, models/rician.jl).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

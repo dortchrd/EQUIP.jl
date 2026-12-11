@@ -42,9 +42,9 @@
 #
 # Written by hand, as DKI is (dki.jl), the two a pair: DKI's signal is DTI's plus the kurtosis
 # term, and both compute gᵀDg as the weights against D's six elements (`_tensorweights`,
-# `_tensorvector`, below), which the log-linear start's B-matrix uses too. With @mrimodel, DKI's
-# fits were slower (docs/decisions.md, 2026-12-10). After the signal: `derived`, `fromderived`,
-# and the eigendecomposition with its derivatives.
+# `_tensorvector`, below), which the log-linear start's B-matrix uses too (with @mrimodel, DKI's
+# fits were slower: docs/decisions.md). After the signal: `derived`, `fromderived`, and the
+# eigendecomposition with its derivatives.
 # =================================================================================================
 
 """
@@ -91,6 +91,7 @@ res = fit(DTI(; acq...), dwi; mask)
     DTI(b::A, g::G) where {A,G} = new{A,G}(b, checkencoding(b, g))   # (directions.jl)
 end
 
+# The parameters: S0 and D's six elements, all but S0 from the log-linear fit
 parameters(::Type{<:DTI}) = (
     S0 = Free(start = :scale, lower = 0),
     Dxx = Free(start = :loglinear, lower = 0, upper = _DMAX),
@@ -282,6 +283,7 @@ const _EIGTOL = 1e-6                    # relative: two eigenvalues this close a
     return E.values, E.vectors
 end
 
+# ... for dual numbers: the values' decomposition, then its derivatives (above)
 @inline function _symeigen(D::SMatrix{3,3,Dual{Tg,V,N}}) where {Tg,V,N}
     λ, U = _symeigen(value.(D))                         # the values' decomposition
 

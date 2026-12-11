@@ -132,6 +132,8 @@ struct QMTMAMT{O<:AbstractVector,B<:AbstractVector,M<:AbstractVector,S<:Abstract
     tol::Float64        # the ODE solver's relative and absolute tolerance
 end
 
+# Made by keyword: the method and its solver checked; the acquisition, the MT pulse's shape and
+# the excitation's Graham rate checked (pulsedmt.jl); the excitation by its kind
 function QMTMAMT(; mtpulse = nothing, excitation = sincpulse(1, 1e-3; tbw = 4, hann = true),
                  instant::Bool = false, rf = :piecewise, tol::Real = 1e-10, kw...)
     # the checks: the method known, and the ODE solver loaded for :continuous
@@ -197,6 +199,7 @@ end
 # the instant ones' map is blochmcconnell.jl's `_instantexcitation`
 _excitationmap(::Nothing, m, fa, B1, B0, W̄, rates) = _instantexcitation(B1 * deg2rad(fa), one(W̄))
 
+# Instant, its shape's saturation kept: Sm from its integrated rate
 function _excitationmap(e::_InstantPulse, m, fa, B1, B0, W̄, rates)
     α = B1 * deg2rad(fa)
 
@@ -207,6 +210,7 @@ function _excitationmap(e::_InstantPulse, m, fa, B1, B0, W̄, rates)
     return _instantexcitation(α, Sm)
 end
 
+# Played: its samples as the segments, through the pulse map
 function _excitationmap(e::RFPulse, m, fa, B1, B0, W̄, rates)
     K, τe = length(e.flip), e.duration[1]
 
@@ -227,6 +231,7 @@ end
 # at α = 0 as sin α·Mzf's does)
 _transverse(x) = iszero(x[1]) ? abs(x[2]) : sqrt(x[1]^2 + x[2]^2)
 
+# Each image's signal: the steady state of its TR, the pulses played (the header's sequence)
 function signal!(out, m::QMTMAMT, p)
     (; offset, B1e, tm, ts, TR, FA, mtpulse, lineshape, excitation, graham, rf, tol) = m
     (; PSR, kmf, T2f, T2m, M0f, R1f, R1m, B1, B0) = p

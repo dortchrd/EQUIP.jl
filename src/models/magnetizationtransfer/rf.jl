@@ -194,6 +194,7 @@ sincpulse(10, 1e-3; tbw = 4, hann = true)          # a Hann-windowed sinc excita
 """
 blockpulse(flip::Real, duration::Real; phase::Real = 0) = RFPulse([flip], [phase], [duration])
 
+# A Gaussian envelope: σ from the bandwidth, or T/7.434 (truncated at ±3.717σ)
 function gaussianpulse(flip::Real, duration::Real;
                        bw = nothing, hann::Bool = false, raster::Real = 25e-6)
     T = duration                    # the pulse's duration, T in the formulas
@@ -202,6 +203,7 @@ function gaussianpulse(flip::Real, duration::Real;
     return _stockpulse(envelope, flip, T, raster, hann, :gaussianpulse)
 end
 
+# A sinc envelope, tbw zero crossings over the pulse
 function sincpulse(flip::Real, duration::Real;
                    tbw::Real = 4, hann::Bool = false, raster::Real = 20e-6)
     T = duration                    # the pulse's duration, T in the formulas
@@ -482,6 +484,7 @@ function _slnode(t)
     return (lnGscaled(t), slope(t), curvature)
 end
 
+# the table, made when EQUIP is precompiled
 const _SL_TABLE = _QuinticTable(_slnode, -14.0, 0.01, 1751)
 const _SL_TTOP = _tabletop(_SL_TABLE)                           # its last t, 3.5
 
@@ -651,6 +654,7 @@ const _GT_LOGT2 = (log(1e-6), log(50e-6))      # its range in ln T2: 1–50 µs
 const _GT_DELTA = (-500.0, 500.0)              # in Δ (Hz)
 const _GT_DEG = (16, 8)                        # its degrees in each
 
+# Made from the pulse's spectrum: the rate at the nodes, then the series' coefficients
 function _GrahamTable(sp::_PowerSpectrum, lineshape)
     lnT2lo, lnT2hi = _GT_LOGT2
     Δlo, Δhi = _GT_DELTA
