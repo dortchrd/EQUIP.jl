@@ -199,6 +199,7 @@ _excitationmap(::Nothing, m, fa, B1, B0, W̄, rates) = _instantexcitation(B1 * d
 
 function _excitationmap(e::_InstantPulse, m, fa, B1, B0, W̄, rates)
     α = B1 * deg2rad(fa)
+
     # the pulse scaled to the flip angle, its integrated rate s²·W̄·Tp
     s = B1 * fa / _netflip(e.pulse)
     Tp = sum(e.pulse.duration)
@@ -208,13 +209,16 @@ end
 
 function _excitationmap(e::RFPulse, m, fa, B1, B0, W̄, rates)
     K, τe = length(e.flip), e.duration[1]
+
     # the pulse scaled to the flip angle: its amplitudes by s, the macromolecular pool's rate by s²
     s = B1 * fa / _netflip(e)
     W0 = s^2 * W̄
+
     # its samples as the segments (the raster the pulse was made on: rf.jl), in rad/s
     ω1(k) = s * deg2rad(e.flip[k] * cosd(e.phase[k])) / τe
     saturation(_) = W0                                  # constant through the pulse
     Δω = 2 * oftype(s, π) * B0                          # on resonance: the free pool −B0 from it
+
     return _playedpulse(m.rf, m.tol, ω1, saturation, K, τe, Δω, rates, _symmetricpulse(e))
 end
 
@@ -238,11 +242,12 @@ function signal!(out, m::QMTMAMT, p)
     rms = sqrt(sum(abs2, mtpulse.flip) / K)
     mirrored = _symmetricpulse(mtpulse)     # a symmetric pulse: half the exponentials
 
-    W̄ = excitation === nothing ? zero(T2m) : graham(T2m, -B0)   # the excitation's Graham rate
-    # the excitation's time in the TR, when played, in TR's floating-point type (Float64 for a TR
-    # given as integers)
+    # the excitation: its Graham rate (rf.jl), and its time in the TR when played, in TR's
+    # floating-point type (Float64 for a TR given as integers)
+    W̄ = excitation === nothing ? zero(T2m) : graham(T2m, -B0)
     TRfloat = float(eltype(TR))
     Te = excitation isa RFPulse ? TRfloat(sum(excitation.duration)) : zero(TRfloat)
+
     # the excitation's map: made for the first image's flip angle, again where an image's differs
     FAX = first(FA)
     X = _excitationmap(excitation, m, FAX, B1, B0, W̄, rates)
@@ -254,6 +259,7 @@ function signal!(out, m::QMTMAMT, p)
     Er, Es = _recovery(A, M0, trp), _recovery(A, M0, tsp)
 
     @inbounds for j in eachindex(out, offset, B1e, tm, ts, TR, FA)
+        # the recoveries and the excitation's map, again where they differ from the image before
         trj = TR[j] - Te - tm[j] - ts[j]
         if trj != trp
             Er, trp = _recovery(A, M0, trj), trj
@@ -266,8 +272,9 @@ function signal!(out, m::QMTMAMT, p)
             X = _excitationmap(excitation, m, FAX, B1, B0, W̄, rates)
         end
 
+        # the MT pulse's offset from the water resonance (Hz, after B0) and its power-equivalent
+        # amplitude (rad/s)
         Δ = offset[j] - B0
-        # the MT pulse's power-equivalent amplitude (rad/s)
         ω1e = γH * B1 * B1e[j]
 
         # the MT pulse: its segments' amplitudes ω1e·aₖ (rad/s), the macromolecular pool saturated
@@ -281,6 +288,7 @@ function signal!(out, m::QMTMAMT, p)
         # one TR, played right to left: the excitation (spoiled), free recovery tr, the MT pulse,
         # free recovery ts; z just before the excitation
         z = _steadystate(Es * G * Er * _spoil(X))
+
         # the signal: the excitation's map on z (and 1, its affine part), its transverse
         # magnetization at the excitation's end
         xe = X * SVector(z[1], z[2], one(z[1]))
@@ -330,6 +338,7 @@ function mamtsegments(m::QMTMAMT; B0::Real = 200, tol::Real = 1e-4)
     m.rf isa Val{:piecewise} ||
         throw(ArgumentError("mamtsegments: segments matter to rf = :piecewise alone; this " *
                             "model's is rf = :continuous"))
+
     K0, T = length(m.mtpulse.flip), sum(m.mtpulse.duration)
     Bmax = Float64(B0) + 100                                 # B0's range, 100 Hz wider
 
@@ -339,15 +348,18 @@ function mamtsegments(m::QMTMAMT; B0::Real = 200, tol::Real = 1e-4)
         rng = Xoshiro(seed)
         u(a, b) = a + (b - a) * rand(rng)                    # uniform on [a, b]
         θ0 = nominal(m)
+
         # the corners: T2f at 10 and 100 ms, B1 1.3 and R1obs 0.4 (where the error is largest),
         # on B0's grid
         corners = [merge(θ0, (PSR = u(0.02, 0.3), kmf = u(5, 50), T2f = t2, T2m = 1e-6 * u(6, 20),
                               M0f = 1.0, R1obs = 0.4, B1 = 1.3, B0 = b0))
                    for b0 in range(-Bmax, Bmax; length = nb) for t2 in (0.01, 0.1)]
+
         # the others: every parameter at random over its range
         others = [merge(θ0, (PSR = u(0.02, 0.3), kmf = u(5, 50), T2f = u(0.01, 0.1),
                              T2m = 1e-6 * u(6, 20), M0f = 1.0, R1obs = u(0.4, 2.0),
                              B1 = u(0.7, 1.3), B0 = u(-Bmax, Bmax))) for _ in 1:nr]
+
         return Random.shuffle(rng, vcat(corners, others))   # the screening's first 50 sample both
     end
     calib, fresh = tissues(1, 201, 100), tissues(2, 200, 200)
