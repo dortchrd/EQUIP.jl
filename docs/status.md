@@ -241,9 +241,9 @@ is left for the numerics, which it belongs to (history and dates in its comments
 ternaries). bench/speed.jl against `main` after it (2026-12-11, two rounds each, 4 threads): as fast
 within the container's noise, except the time forms' division at each observation, accepted
 with relaxometry's `@mrimodel` (decisions.md, 2026-12-07): T2Decay's and T2DecayOffset's fits
-11–16% slower, T2BiexpDecay's 11%, T1SR's 9%; the rate forms, QMTSIR, crlb, the sweep, Monte
-Carlo, leakage and the design unchanged. Then the numerics' comments and layout (2026-12-11: tables.jl,
-quadrature.jl, inner.jl, duals.jl, rician.jl; dates, timings and bench pointers out, the reasons
+11–16% slower there, 7–9% measured again in one process (decisions.md, 2026-12-11: kept); the
+rate forms, QMTSIR, crlb, the sweep, Monte Carlo, leakage and the design unchanged. Then the
+numerics' comments and layout (2026-12-11: tables.jl, quadrature.jl, inner.jl, duals.jl, rician.jl; dates, timings and bench pointers out, the reasons
 pointing to design.md; Simpson's weights once, `_simpsonweight` in quadrature.jl; the Rician
 values bit for bit). Next: the numerics' structure, item 6 below (rician.jl's own Chebyshev
 series beside tables.jl's first), the owner's to decide.
