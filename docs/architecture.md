@@ -97,7 +97,8 @@ compartments `iso`, `stick`, `zeppelin`, `powder` (src/models/diffusion/compartm
 dispersed views `watson`, `bingham` (dispersion.jl), `fiberdirection`, `uniformdirections`,
 `DiffusionDirections`, `checkencoding` (directions.jl); for qMT the lineshapes `lorentzian`,
 `gaussian`, `superlorentzian` and the rate they give, `saturationrate` (W = π·ω1²·g, every
-pulsed-MT model's and Yarnykh's MTR correction's), with `γH` beside it (the proton's γ in rad/s
+pulsed-MT model's and Yarnykh's MTR correction's; QMTMAMT's pulse segments take
+`_saturationrate(ω1, g)`, g evaluated once per image), with `γH` beside it (the proton's γ in rad/s
 per µT, which makes its ω1 from a B1 in µT; a constant like π, made by IrrationalConstants'
 `@irrational`, so it takes the precision of the number it multiplies), `RFPulse` (Float64:
 stored data), the stock shapes `blockpulse`, `gaussianpulse` and `sincpulse` (the last two

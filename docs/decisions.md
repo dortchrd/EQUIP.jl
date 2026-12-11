@@ -11,6 +11,20 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-11
 
+**QMTMAMT: the lineshape once per image, not once per pulse segment.** Asked where the models
+leave work to the compiler to move out of a loop (the owner, 2026-12-11), QMTMAMT turned out to
+evaluate the macromolecular pool's lineshape g(Δ) for every segment of the MT pulse, inside
+`saturationrate`, though only ω1 changes from segment to segment; the compiler does not move a
+function call out of a loop (`exp`, `sin`/`cos`, the lineshape stay where they are written). The
+segments now share g through `_saturationrate(ω1, g)` (rf.jl), which keeps the guard against
+0·∞ in one place. Results bit for bit (signals, Jacobians, and second derivatives in T2m and B0,
+of every model that uses the rate). Old against new in one process, one thread, 11 images, three
+runs: a signal in plain numbers 12–17% faster (71 to 1000 segments), the ODE path
+(`rf = :continuous`, which evaluated g at every solver stage) 34–40% and its Jacobian 21–24%; a
+fit's Jacobian 3–4% faster on the last run, within the ±5% noise of the first two (in dual
+numbers the segments' exponentials dominate). So `simulate` and `mamtsegments` gain, fits hardly. The owner: "Yes, do both" (with blank lines
+between the steps of mamt.jl, blochmcconnell.jl and sledpike.jl).
+
 **`cond(c)`: J₀'s columns scaled to unit length, not by the true values.** Asked whether EQUIP
 could check a scheme's condition number (the owner, 2026-12-11: "i know we have scenarios where
 we want to check the condition number"), `cond(crlb(...))` turned out to exist, its columns

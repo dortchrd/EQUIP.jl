@@ -334,8 +334,12 @@ pulsed-MT model's rates, and Yarnykh's MTR correction's.
 saturationrate(2π * 42.577 * 6.0, superlorentzian, 12e-6, 2000.0)   # 6 µT at 2 kHz
 ```
 """
-@inline function saturationrate(ω1, lineshape, T2, Δ)
-    W = π * ω1^2 * lineshape(T2, Δ)
+@inline saturationrate(ω1, lineshape, T2, Δ) = _saturationrate(ω1, lineshape(T2, Δ))
+
+# The rate from the lineshape's value g, for a pulse whose amplitude changes and whose offset does
+# not (QMTMAMT's segments: g once per image); zero without RF where g is infinite
+@inline function _saturationrate(ω1, g)
+    W = π * ω1^2 * g
     return iszero(ω1) && !isfinite(W) ? zero(W) : W
 end
 

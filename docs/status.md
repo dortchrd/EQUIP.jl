@@ -219,7 +219,18 @@ docstrings and layout; `_upperdirection`'s condition named). Held: dispersion.jl
 (the owner, 2026-12-11: "hold off on noddi related stuff bc I have ideas"). Open there: the
 angles from a unit vector, written out four times (multicompartment.jl twice, noddi.jl twice), a
 helper beside `fiberdirection`; BallStick's `f` beside SMT's `vax` and NODDI's `vic` (Behrens
-writes f). Next: the numerics (numerics/tables.jl, models/rician.jl).
+writes f). Work left to the compiler to hoist (the owner, 2026-12-11): it moves arithmetic out of
+a loop, not function calls. QMTMAMT's lineshape now once per image (decisions.md, 2026-12-11);
+blank lines between steps in mamt.jl, blochmcconnell.jl and sledpike.jl. Waiting on the owner:
+(1) a hoisting `@mrimodel` (its leading statements that use no acquisition field run once per
+voxel), to write StickZeppelin, StickZeppelinBall and BallStick with it: measured on
+StickZeppelin, the macro as it is +110% per fit (the fiber's sin/cos for every image), hoisted
+−7% to +1% against the hand-written model, fits identical; (2) T1MFA, R1MFA, T1IRTD and R1IRTD
+compute exp(−TR/T1) (exp(−TD/T1)) for every image though one TR (TD) is the usual protocol
+(stored as equal values, so the compiler cannot know): recomputed only where it changes, fits
+16–24% faster, identical; about 0.2–0.9 s per million voxels, so the recommendation is to leave
+them; (3) template.jl's comment "the compiler often moves it there itself" to correct. Next: the
+numerics (numerics/tables.jl, models/rician.jl).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

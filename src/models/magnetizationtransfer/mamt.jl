@@ -281,7 +281,8 @@ function signal!(out, m::QMTMAMT, p)
         # at π·ω1²·g(Δ) (none without the MT pulse), the free pool resonating −Δ above it
         # (blochmcconnell.jl); played, then spoiled
         ω1(k) = ω1e * oftype(ω1e, mtpulse.flip[k] * cosd(mtpulse.phase[k]) / rms)
-        Wm(ω) = saturationrate(ω, lineshape, T2m, Δ)
+        g = lineshape(T2m, Δ)                               # g(Δ): the same for every segment
+        Wm(ω) = _saturationrate(ω, g)
         Δω = -2 * oftype(Δ, π) * Δ
         G = _spoil(_playedpulse(rf, tol, ω1, Wm, K, tm[j] / K, Δω, rates, mirrored))
 
