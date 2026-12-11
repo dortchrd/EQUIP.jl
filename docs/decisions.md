@@ -19,7 +19,8 @@ can vary it), and the compiler cannot know they are equal; nor does it move a fu
 Recomputed only where TR (TD) changes, as QMTYarnykh does, fits were 16–24% faster on one thread,
 identical: 0.2–0.9 s per million voxels. The owner: "i think the t1 functions are fine as is -
 we made the decision to fill vectors. and it does not save enough to warrant the added
-complexity."
+complexity." On the roadmap to revisit (the owner: "put on roadmap for t1 in future - we will
+revisit"; status.md, "Recorded, not ranked").
 
 **QMTMAMT: the lineshape once per image, not once per pulse segment.** Asked where the models
 leave work to the compiler to move out of a loop (the owner, 2026-12-11), QMTMAMT turned out to

@@ -222,7 +222,8 @@ helper beside `fiberdirection`; BallStick's `f` beside SMT's `vax` and NODDI's `
 writes f). Work left to the compiler to hoist (the owner, 2026-12-11): it moves arithmetic out of
 a loop, not function calls. QMTMAMT's lineshape now once per image (decisions.md, 2026-12-11);
 blank lines between steps in mamt.jl, blochmcconnell.jl and sledpike.jl. The T1 models stay as
-they are (decisions.md, 2026-12-11). Proposed, waiting on the owner's go-ahead: `@hoist` inside
+they are for now, on the roadmap to revisit (decisions.md, 2026-12-11; "Recorded, not ranked",
+below). Proposed, waiting on the owner's go-ahead: `@hoist` inside
 `@mrimodel` (the owner, 2026-12-11: "maybe for the multicompartmental models. i would just want
 to maybe have it be more explicit so user knows"): a body's leading `@hoist name = expression`
 lines run once per signal, not once per image, checked to use no acquisition field; then
@@ -566,6 +567,9 @@ repository with Julia 1.10 (9); `--init`, a server, Python, an installer (10); p
 (12); `equip mtr` (with CI: it touches the command line); spoiling as played, in place of
 ideal spoiling (isochromats or extended phase graphs; the owner, 2026-11-28: "not immediate";
 design.md item 6).
+The T1 models' exp(−TR/T1) (T1MFA, R1MFA) and exp(−TD/T1) (T1IRTD, R1IRTD) once per signal where
+TR (TD) is one value, not per image: fits 16–24% faster (decisions.md, 2026-12-11; the owner,
+2026-12-11: "put on roadmap for t1 in future - we will revisit").
 
 ## The owner's own
 
