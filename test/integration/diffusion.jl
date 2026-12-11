@@ -19,7 +19,8 @@
         @test EQUIP._meanexp(a) ≈ f(a) rtol = 1e-14
         @test ForwardDiff.derivative(EQUIP._meanexp, a) ≈ ForwardDiff.derivative(f, a) rtol = 1e-10
         @test EQUIP._meanexp(-a) ≈ fneg(-a) rtol = 1e-14
-        @test ForwardDiff.derivative(EQUIP._meanexp, -a) ≈ ForwardDiff.derivative(fneg, -a) rtol = 1e-10
+        @test ForwardDiff.derivative(EQUIP._meanexp, -a) ≈
+              ForwardDiff.derivative(fneg, -a) rtol = 1e-10
     end
     @test EQUIP._meanexp(0.0) == 1 && ForwardDiff.derivative(EQUIP._meanexp, 0.0) ≈ -1 / 3
     @test EQUIP._meanexp(-3f0) isa Float32 && EQUIP._meanexp(3f0) isa Float32

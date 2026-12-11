@@ -152,8 +152,8 @@ zeppelin(b, Dpar, Dperp) = throw(ArgumentError("zeppelin(b, D∥, D⊥) needs it
 #   a = 0:  1
 # Near 0 (|a| < 0.005, either sign) its Taylor series instead, Σ (−1)ⁿ aⁿ / (n!·(2n + 1)), 6 terms
 # (the first left out below 2e-18, under Float64's rounding): no 0/0 at b = 0 or at D∥ = D⊥, and
-# no square root, whose derivative is infinite at 0 (the fit's dual numbers would carry it). The coefficients are integers, and π
-# enters converted to a's type, so a Float32 fit stays in Float32.
+# no square root, whose derivative is infinite at 0 (the fit's dual numbers would carry it). The
+# coefficients are integers, and π enters converted to a's type, so a Float32 fit stays in Float32.
 @inline function _meanexp(a)
     if abs(a) < 0.005                   # (comparing a dual number compares its value)
         t = a
