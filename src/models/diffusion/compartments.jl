@@ -65,6 +65,7 @@ iso(4000.0, 0.0)                 # 1: a dot
 # spherical-mean method, given a number its directional one. Julia chooses the method by the
 # argument's type, when compiling (dispatch), so the view costs no test at run time.
 struct Powder end
+
 """
     powder
 
@@ -93,9 +94,14 @@ function stick end
 # (`function stick end` makes the function, with no methods yet, for the docstring above to
 # document: a docstring must come right before what it documents, and each method below keeps
 # its own comment.)
+
+# S(ξ) = exp(−b·D·ξ²): diffusion along the fiber only, seen at the cosine ξ to it
+@inline stick(b, D, ξ::Real) = exp(-b * D * ξ^2)
+
 # S̄ = ∫₀¹ exp(−b·D·ξ²) dξ = √π·erf(√(b·D)) / (2√(b·D))                     (Gong & Yendiki, Eq. 3)
 @inline stick(b, D, ::Powder) = _meanexp(b * D)
-@inline stick(b, D, ξ::Real) = exp(-b * D * ξ^2)
+
+# Without a view: an error that says which to write
 stick(b, D) = throw(ArgumentError("stick(b, D) needs its view: stick(b, D, powder) for the " *
     "spherical mean, stick(b, D, ξ) along one direction at cosine ξ to the fiber"))
 
@@ -124,13 +130,17 @@ zeppelin(1000.0, 2e-3, 0.5e-3, 0.0)      # exp(−0.5): across it
 ```
 """
 function zeppelin end                    # the function, for the docstring (as `stick`'s above)
+
 # S(ξ) = exp(−b·D⊥)·exp(−b·(D∥ − D⊥)·ξ²): every direction sees D⊥; only the excess D∥ − D⊥
 # depends on the angle (= exp(−b·D∥·ξ² − b·D⊥·(1 − ξ²)), Gong & Yendiki, Eq. 7). One exp of the
 # two exponents: the same numbers as the product, without a second exp per image.
 @inline zeppelin(b, Dpar, Dperp, ξ::Real) = exp(-b * Dperp - b * (Dpar - Dperp) * ξ^2)
+
 # S̄ = exp(−b·D⊥)·∫₀¹ exp(−b·(D∥ − D⊥)·ξ²) dξ: the same factors, the angle's averaged
 #   = exp(−b·D⊥)·√π·erf(√(b·(D∥ − D⊥))) / (2√(b·(D∥ − D⊥)))                (Gong & Yendiki, Eq. 1)
 @inline zeppelin(b, Dpar, Dperp, ::Powder) = exp(-b * Dperp) * _meanexp(b * (Dpar - Dperp))
+
+# Without a view: an error that says which to write
 zeppelin(b, Dpar, Dperp) = throw(ArgumentError("zeppelin(b, D∥, D⊥) needs its view: " *
     "zeppelin(b, D∥, D⊥, powder) for the spherical mean, zeppelin(b, D∥, D⊥, ξ) along one " *
     "direction"))

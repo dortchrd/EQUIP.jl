@@ -71,7 +71,7 @@ res = fit(StickZeppelin(; acq...), dwi; mask)
                                  theta = Free(start = :data),   # the fiber's direction: from the
                                  phi = Free(start = :data))     #   voxel's tensor, unbounded
     @hoist begin
-        n = fiberdirection(theta, phi)                          # the fiber's direction
+        n = fiberdirection(theta, phi)
         Dperp = (1 - vax) * Dax                                 # the tortuosity limit
     end
     ξ = inner(g, n)                                             # the cosine, gradient to fiber
@@ -173,12 +173,9 @@ end
 datastart(m::BallStick, y, p) = _tensordirection(m, y)
 relabel(::BallStick, θ) = _upperdirection(θ)
 
-# The direction's start: the principal eigenvector of the voxel's diffusion tensor, from the
-# log-linear fit ln y = ln S0 − b·gᵀDg (DTI's), each image weighted by y² (the weighted fit's
-# usual weights: ln y's variance is about σ²/y²), by the normal equations: seven unknowns,
-# x = (ln S0, Dxx, Dyy, Dzz, Dxy, Dxz, Dyz), static arrays, no allocation. Images with y ≤ 0 are
-# left out. Where the tensor cannot be fitted (too few directions, all of y ≤ 0, the placeholder
-# data `setup` asks with), the x axis: (θ, φ) = (π/2, 0).
+# The direction's start: the principal eigenvector of the voxel's diffusion tensor, as θ and φ in
+# the upper hemisphere. Where the tensor cannot be fitted (too few directions, all of y ≤ 0, the
+# placeholder data `setup` asks with), the x axis: (θ, φ) = (π/2, 0).
 function _tensordirection(m, y)
     U = _tensorvectors(m, y)
     T = eltype(y)
@@ -187,7 +184,11 @@ function _tensordirection(m, y)
     return (theta = acos(clamp(n[3], -one(T), one(T))), phi = atan(n[2], n[1]))
 end
 
-# The voxel's log-linear tensor's eigenvectors (columns, eigenvalues ascending), or nothing
+# The voxel's tensor's eigenvectors (columns, eigenvalues ascending), or nothing where it cannot be
+# fitted. The tensor from the log-linear fit ln y = ln S0 − b·gᵀDg (DTI's), each image weighted by
+# y² (the weighted fit's usual weights: ln y's variance is about σ²/y²), by the normal equations:
+# seven unknowns, x = (ln S0, Dxx, Dyy, Dzz, Dxy, Dxz, Dyz), in static arrays (no allocation).
+# Images with y ≤ 0 are left out.
 function _tensorvectors(m, y)
     (; b, g) = m
     T = eltype(y)
@@ -205,6 +206,8 @@ function _tensorvectors(m, y)
         r += (w * log(y[j])) * row
     end
 
+    # solved by Cholesky; A is not positive definite where the directions cannot fix the tensor
+    # (fewer than six, or in a plane)
     L, ok = _cholesky(A)
     ok || return nothing
     c = _chol_solve(L, r)
