@@ -1,17 +1,24 @@
 # =================================================================================================
 # Compartments: the diffusion compartments models are written with (exported by EQUIP)
 #
-#   iso(b, D)                  exp(−b·D)                        isotropic (free water; D = 0: a dot)
-#   stick(b, D, ξ)             exp(−b·D·ξ²)                     a cylinder of zero radius
-#   zeppelin(b, D∥, D⊥, ξ)     exp(−b·D⊥)·exp(−b·(D∥ − D⊥)·ξ²)  an axially symmetric tensor
-#   powder                                                      the view averaged over directions
+#   iso(b, D)                   exp(−b·D)                         isotropic: no view (D = 0: a dot)
+#   stick(b, D, view)           exp(−b·D·ξ²)                      a cylinder of zero radius
+#   zeppelin(b, D∥, D⊥, view)   exp(−b·D⊥)·exp(−b·(D∥ − D⊥)·ξ²)   an axially symmetric tensor
 #
-# b in s/mm², D in mm²/s. A compartment with a direction takes its view explicitly: a cosine ξ
-# between the fiber and the gradient, the signal along that one direction (what a direction set
-# samples), or `powder`, its average over all directions (the spherical mean, NMR's powder
-# average, what SMT fits). `stick(b, D)` without a view is an error that says which to write.
-# The isotropic compartment is the same in every view and takes none. The cosine for one image
-# comes from `fiberdirection` (directions.jl) and EQUIP's dot product: ξ = inner(g[j], n).
+# b in s/mm², D in mm²/s; ξ the cosine between the fiber and the gradient direction. The view, the
+# last argument of a stick or a zeppelin, says which directions its signal is seen along, and
+# Julia picks the method by the view's type:
+#
+#   ξ            one gradient direction, at cosine ξ to the fiber: what each image samples
+#   powder       every direction, averaged: the spherical mean (NMR's powder average; SMT)
+#   w(g), B(g)   a distribution of fiber directions, Watson or Bingham, seen along the gradient
+#                direction g (dispersion.jl; NODDI)
+#
+# The isotropic compartment is the same in every view and takes none; `stick(b, D)` without a
+# view is an error that says which to write. The cosine for image j comes from `fiberdirection`
+# (directions.jl) and EQUIP's dot product: ξ = inner(g[j], n). Below: the view `powder`, which
+# the compartments' methods are chosen by; the compartments; the integral their spherical means
+# share (`_meanexp`).
 #
 # The names are the literature's: the compartments of Panagiotaki et al.'s taxonomy (NeuroImage
 # 2012: ball, stick, zeppelin, tensor, cylinder, sphere, dot) and of Microstructure.jl (Gong &
@@ -45,6 +52,20 @@
 # Neuroscience 2026 (doi:10.1162/IMAG.a.1102).
 # =================================================================================================
 
+# `Powder` is a type with one value, `powder`: a stick or a zeppelin given it picks its
+# spherical-mean method; given a number, its directional one; given w(g) or B(g), its dispersed
+# one (dispersion.jl). Julia chooses the method by the argument's type, when compiling
+# (dispatch), so the view costs no test at run time.
+struct Powder end
+
+"""
+    powder
+
+The view of a diffusion compartment averaged over all gradient directions: the spherical mean
+(NMR's powder average), what SMT fits. `stick(b, D, powder)`; `stick(b, D, ξ)` is one direction.
+"""
+const powder = Powder()
+
 """
     iso(b, D) = exp(−b·D)
 
@@ -61,33 +82,21 @@ iso(4000.0, 0.0)                 # 1: a dot
 """
 @inline iso(b, D) = exp(-b * D)
 
-# `Powder` is a type with one value, `powder`: a stick or a zeppelin given it picks its
-# spherical-mean method, given a number its directional one. Julia chooses the method by the
-# argument's type, when compiling (dispatch), so the view costs no test at run time.
-struct Powder end
-
 """
-    powder
-
-The view of a diffusion compartment averaged over all gradient directions: the spherical mean
-(NMR's powder average), what SMT fits. `stick(b, D, powder)`; `stick(b, D, ξ)` is one direction.
-"""
-const powder = Powder()
-
-"""
-    stick(b, D, powder)    the spherical mean: √π·erf(√(b·D)) / (2√(b·D))
     stick(b, D, ξ)         along one gradient direction: exp(−b·D·ξ²)
+    stick(b, D, powder)    the spherical mean: √π·erf(√(b·D)) / (2√(b·D))
 
 A stick: a cylinder of zero radius, diffusion along the fiber only (an axon in SMT, a neurite in
-NODDI), b in s/mm², D in mm²/s. With `powder`, the signal averaged over all gradient directions
-(1 at b = 0); with a number `ξ`, the cosine of the angle between the fiber and the gradient, the
-signal along that one direction. The powder average is the average of the directional signal over
-ξ ∈ [0, 1] (Kaden et al., NeuroImage 2016).
+NODDI), b in s/mm², D in mm²/s. With a number `ξ`, the cosine of the angle between the fiber and
+the gradient, the signal along that one direction; with `powder`, the signal averaged over all
+gradient directions (1 at b = 0), the directional signal's average over ξ ∈ [0, 1] (Kaden et al.,
+NeuroImage 2016). Averaged over a distribution of fiber directions instead: [`watson`](@ref),
+[`bingham`](@ref).
 
 ```julia
-stick(1000.0, 2e-3, powder)      # 0.598: the spherical mean at b = 1000 s/mm²
 stick(1000.0, 2e-3, 1.0)         # exp(−2): along the fiber
 stick(1000.0, 2e-3, 0.0)         # 1: across it
+stick(1000.0, 2e-3, powder)      # 0.598: the spherical mean at b = 1000 s/mm²
 ```
 """
 function stick end                       # the function, for the docstring (CONTRIBUTING.md)
@@ -103,16 +112,17 @@ stick(b, D) = throw(ArgumentError("stick(b, D) needs its view: stick(b, D, powde
     "spherical mean, stick(b, D, ξ) along one direction at cosine ξ to the fiber"))
 
 """
-    zeppelin(b, D∥, D⊥, powder)    the spherical mean
     zeppelin(b, D∥, D⊥, ξ)         along one direction: exp(−b·D⊥)·exp(−b·(D∥ − D⊥)·ξ²)
+    zeppelin(b, D∥, D⊥, powder)    the spherical mean
 
 A zeppelin: an axially symmetric tensor, diffusivity D∥ along the fiber and D⊥ across it (the
 extra-axonal space in SMT and NODDI), b in s/mm², D in mm²/s. With a number `ξ`, the cosine
 between the fiber and the gradient, the signal along that one direction (Gong & Yendiki, Imaging
 Neuroscience 2026, Eq. 7); with `powder`, its average over all directions,
 exp(−b·D⊥)·√π·erf(√(b·(D∥ − D⊥))) / (2√(b·(D∥ − D⊥))) (their Eq. 1; Kaden et al., NeuroImage
-2016). With D⊥ = (1 − v_ax)·D_ax, the tortuosity limit, it is Kaden's
-extra-axonal compartment; with D∥ = D⊥ = D, it is `iso(b, D)`.
+2016). Averaged over a distribution of fiber directions instead: [`watson`](@ref),
+[`bingham`](@ref). With D⊥ = (1 − v_ax)·D_ax, the tortuosity limit, it is Kaden's extra-axonal
+compartment; with D∥ = D⊥ = D, it is `iso(b, D)`.
 
 D⊥ > D∥ (an oblate tensor) is allowed and correct in both views: the spherical mean then takes
 the imaginary error function, exp(−b·D⊥)·√π·erfi(√(b·(D⊥ − D∥))) / (2√(b·(D⊥ − D∥))). Whether
@@ -121,9 +131,9 @@ fperp·D∥ with 0 ≤ fperp ≤ 1 (as Microstructure.jl does; SMT's tortuosity 
 fperp = 1 − v_ax).
 
 ```julia
-zeppelin(1000.0, 2e-3, 0.5e-3, powder)   # the spherical mean
 zeppelin(1000.0, 2e-3, 0.5e-3, 1.0)      # exp(−2): along the fiber
 zeppelin(1000.0, 2e-3, 0.5e-3, 0.0)      # exp(−0.5): across it
+zeppelin(1000.0, 2e-3, 0.5e-3, powder)   # the spherical mean
 ```
 """
 function zeppelin end                    # the function, for the docstring (as `stick`'s above)
