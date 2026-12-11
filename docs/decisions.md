@@ -11,6 +11,16 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-11
 
+**T1MFA, R1MFA, T1IRTD and R1IRTD keep exp(−TR/T1) (exp(−TD/T1)) inside the per-image body.**
+With one TR (TD), the usual protocol, the exponential is the same for every image, but the
+constructor stores one number as a vector of equal values (`_fillacq`, so that a protocol design
+can vary it), and the compiler cannot know they are equal; nor does it move a function call
+(`exp`, `sin`/`cos`, a lineshape) out of a loop, only arithmetic (the compiled code checked).
+Recomputed only where TR (TD) changes, as QMTYarnykh does, fits were 16–24% faster on one thread,
+identical: 0.2–0.9 s per million voxels. The owner: "i think the t1 functions are fine as is -
+we made the decision to fill vectors. and it does not save enough to warrant the added
+complexity."
+
 **QMTMAMT: the lineshape once per image, not once per pulse segment.** Asked where the models
 leave work to the compiler to move out of a loop (the owner, 2026-12-11), QMTMAMT turned out to
 evaluate the macromolecular pool's lineshape g(Δ) for every segment of the MT pulse, inside
