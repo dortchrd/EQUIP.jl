@@ -33,8 +33,9 @@ of every model that uses the rate). Old against new in one process, one thread, 
 runs: a signal in plain numbers 12–17% faster (71 to 1000 segments), the ODE path
 (`rf = :continuous`, which evaluated g at every solver stage) 34–40% and its Jacobian 21–24%; a
 fit's Jacobian 3–4% faster on the last run, within the ±5% noise of the first two (in dual
-numbers the segments' exponentials dominate). So `simulate` and `mamtsegments` gain, fits hardly. The owner: "Yes, do both" (with blank lines
-between the steps of mamt.jl, blochmcconnell.jl and sledpike.jl).
+numbers the segments' exponentials dominate). So `simulate` and `mamtsegments` gain, fits
+hardly. The owner: "Yes, do both" (with blank lines between the steps of mamt.jl,
+blochmcconnell.jl and sledpike.jl).
 
 **`cond(c)`: J₀'s columns scaled to unit length, not by the true values.** Asked whether EQUIP
 could check a scheme's condition number (the owner, 2026-12-11: "i know we have scenarios where
