@@ -569,7 +569,10 @@ ideal spoiling (isochromats or extended phase graphs; the owner, 2026-11-28: "no
 design.md item 6).
 The T1 models' exp(−TR/T1) (T1MFA, R1MFA) and exp(−TD/T1) (T1IRTD, R1IRTD) once per signal where
 TR (TD) is one value, not per image: fits 16–24% faster (decisions.md, 2026-12-11; the owner,
-2026-12-11: "put on roadmap for t1 in future - we will revisit").
+2026-12-11: "put on roadmap for t1 in future - we will revisit"). How: the pulsed-MT models'
+check against the image before (QMTYarnykh's free recoveries, an `if` around two lines, as the
+measured T1 copies did), or in general design.md item 28's distinct values, found when the
+model is made, which `@mrimodel` could apply to any acquisition field.
 
 ## The owner's own
 
