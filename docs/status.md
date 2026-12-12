@@ -294,7 +294,9 @@ plans, builtin.jl's header since `@hoist`, two unnamed mixed conditions (decisio
 2026-12-12, "src/models' last pass"). src/models is finished. KomaMRI.jl's layout in several
 packages and its versioning, discussed: its versioning rules adopted (CONTRIBUTING.md, "Versions
 and releases"), no other change; the owner will revisit the layout after the full audit
-(decisions.md, 2026-12-12, "Versioning").
+(decisions.md, 2026-12-12, "Versioning"). The Bessel functions' derivatives at x = 0 and just
+above (the owner's review): i1'' was −1.5 at 0, and lost digits just above; now the series of
+I₁(x)/x below 1e-3, results otherwise the same bit for bit (CONTRIBUTING.md, section 6).
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

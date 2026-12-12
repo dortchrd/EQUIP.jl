@@ -17,6 +17,11 @@
 #   - on dual numbers they follow their exact derivatives, d/dx[e^(−x)I₀] = e^(−x)(I₁ − I₀) and
 #     d/dx[e^(−x)I₁] = e^(−x)(I₀ − I₁ − I₁/x) (from I₀′ = I₁, I₁′ = I₀ − I₁/x), computed from the
 #     same two values, so a dual number costs one evaluation, at any nesting (crlb's Hessians).
+#     As x grows the two values approach each other, so their derivatives, made from differences,
+#     lose digits: relative error about 1e-15·x in the first, 1e-15·x² in the second (3e-10 and
+#     1e-4 at x = 2.5e5). Their one user there, the Rician mean (up to x = 2.5e5, where it
+#     switches to its expansion), has the same difference with both signs, so its own derivatives
+#     keep to about 1e-10 (tested).
 #
 # Their own Chebyshev code, not tables.jl's: the two series of one point summed in one loop, where
 # tables.jl's sum takes one series at a time (docs/decisions.md, 2026-12-11).
@@ -71,11 +76,14 @@ end
 
 # On a dual number (ForwardDiff): the values at its value, and the exact derivatives above times
 # its partials. Its value may itself be a dual number (nested, for second derivatives): the same
-# method then runs on it. I₁(x)/x is 1/2 at x = 0.
+# method then runs on it. r = e^(−x)·I₁(x)/x below x = 1e-3 from its series, e^(−x)·(1/2 + x²/16 +
+# x⁴/384): right at x = 0 (1/2), and its derivative right there and just above, where the
+# derivative of i1/x would take the difference of two numbers near 1/2 over x (dispersion.jl's
+# Bingham moments write the same ratio the same way).
 function _i01e(x::Dual{Tag}) where {Tag}
     v = value(x)
     i0, i1 = _i01e(v)
-    r = iszero(ForwardDiff.value(v)) ? one(i1) / 2 : i1 / v
+    r = _plain(v) < 1e-3 ? exp(-v) * (one(v) / 2 + v^2 / 16 + v^4 / 384) : i1 / v
     p = partials(x)
     return Dual{Tag}(i0, (i1 - i0) * p), Dual{Tag}(i1, (i0 - i1 - r) * p)
 end

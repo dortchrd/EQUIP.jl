@@ -266,6 +266,10 @@ end
   fixed element type (`zeros(n)`); make them from the input's (`zero(x)`, `similar(out)`). A
   model that breaks this fails the tests' noise-free fits.
 - The fitted paths do not allocate (`fit!`, `signal!`, the crlb kernel): the tests check it.
+- **A removable singularity on dual numbers** (I₁(x)/x at x = 0): near the point, its Taylor
+  series, not a constant at the point and the quotient elsewhere. A constant drops the
+  derivative there (a Hessian goes wrong), and the quotient's derivative loses digits just above
+  (src/numerics/bessel.jl and dispersion.jl's Bingham moments: the series below x = 1e-3).
 
 ### 7. Tests
 

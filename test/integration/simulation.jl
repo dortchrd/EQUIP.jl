@@ -120,6 +120,24 @@ end
         @test ForwardDiff.derivative(s -> ricianmean(A, s), σ) ≈ (Eref(A, σ) - A * d1(A, σ)) / σ atol = 1e-12
     end
     @test ricianmean(3.0f0, 1.0f0) isa Float32                     # a Float32 fit stays Float32
+    # Second derivatives at and just above x = 0 (nested duals, as crlb's Hessians), against the
+    # Taylor series e^(−x)·I₀ = 1 − x + 3x²/4 − ..., e^(−x)·I₁ = x/2 − x²/2 + 5x³/16 − ...: i1''
+    # was −1.5 at 0 (I₁/x held constant there) and lost digits just above (i1/x's derivative).
+    di(k, x) = ForwardDiff.derivative(y -> EQUIP._i01e(y)[k], x)
+    ddi(k, x) = ForwardDiff.derivative(y -> di(k, y), x)
+    @test di(1, 0.0) ≈ -1 atol = 1e-13
+    @test di(2, 0.0) ≈ 0.5 atol = 1e-13
+    @test ddi(1, 0.0) ≈ 1.5 atol = 1e-12
+    @test ddi(2, 0.0) ≈ -1 atol = 1e-12
+    @test ddi(2, 1e-9) ≈ -1 + 15e-9 / 8 atol = 1e-12             # i1'' = −1 + 15x/8 + ...
+    @test ForwardDiff.hessian(v -> EQUIP._i01e(v[1] * v[2])[2], [0.0, 2.0]) ≈
+          [-4 0.5; 0.5 0] atol = 1e-12                            # b²·i1'', i1' + ab·i1'', a²·i1''
+    # At high SNR, below the switch to the expansion (x = 2.5e5): the mean's derivatives against
+    # the expansion's, A + σ²/2A + σ⁴/8A³ (its next term, relative (σ/A)⁴ ≈ 1e-12)
+    @test ForwardDiff.derivative(a -> ricianmean(a, 1.0), 999.0) ≈
+          1 - 1 / (2 * 999.0^2) - 3 / (8 * 999.0^4) rtol = 1e-12
+    @test ForwardDiff.derivative(a -> ForwardDiff.derivative(b -> ricianmean(b, 1.0), a), 999.0) ≈
+          1 / 999.0^3 + 3 / (2 * 999.0^5) rtol = 1e-9
     # R(s) from its table, against the quadrature it is made from, between the table's points
     # (the quintic table: 5.1e-12 measured, 2026-12-03; the Lagrange table it replaced, 1e-8)
     @test maximum(s -> abs(EQUIP._ricianRtable(s) - EQUIP._ricianR(s)), range(0, 40; length = 4999)) < 1e-11

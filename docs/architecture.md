@@ -285,6 +285,7 @@ regression value, not a check (CLAUDE.md, Tests).
 | `_expaffine`, a segment's exponential on (4×4, vector) | 2.6e-18 to 4.7e-15 at every Padé degree and with squarings; derivatives 1.4e-16 | StaticArrays' 5×5 `exp` (2026-11-30) |
 | QMTMAMT's mirrored product (a symmetric pulse) | 1e-13 | the plain product in order |
 | the Bessel functions' Chebyshev series (`_i01e`, src/numerics/bessel.jl) | 3e-14 | `besselix` (AMOS) |
+| their derivatives on dual numbers | at and near 0, 1.4e-14; first 4e-13 to x = 50, then about 1e-15·x (3e-10 at 2.5e5); second 4e-12 to x = 50, then about 1e-15·x² (1e-4 at 2.5e5); the Rician mean's own, 1.2e-10 at most | 512-bit power and asymptotic series (2026-12-12) |
 | `inner` against LinearAlgebra's `⋅` | the last bits | (the order of the sum) |
 
 **Known model approximations** (physics, not numerics): Yarnykh's pulsed MT is above MAMT near
