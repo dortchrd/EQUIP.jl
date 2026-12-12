@@ -166,6 +166,14 @@ end
                                    reduce(hcat, [fill(SVector(0.0, 0.0, 0.0), 1); uniformdirections(6)]))...)
     θd = nominal(DTI; S0 = 1000.0, MD = 0.8e-3, FA = 0.6, direction = (1, 0, 0))
     @test derived(RicianMean(mdti; σ = 20.0), θd) == derived(mdti, θd)
+    # ... both ways: `nominal` takes a derived quantity through it (qMT's MPF)
+    msir = QMTSIR(TI = [0.01, 0.1, 1.0, 2.0], TD = 2.5)
+    @test nominal(RicianMean(msir; σ = 0.01); MPF = 0.12) == nominal(msir; MPF = 0.12)
+    # σ and the averages checked: σ ≤ 0 or no averages would give a wrong mean without a word
+    rmsg(f) = try f(); "" catch e; sprint(showerror, e) end
+    @test occursin("σ, the noise SD, must be > 0", rmsg(() -> RicianMean(m; σ = -1.0)))
+    @test occursin("σ, the noise SD, must be > 0", rmsg(() -> RicianMean(m; σ = [σ, 0.0, σ])))
+    @test occursin("`averages` must be > 0", rmsg(() -> RicianMean(m; σ, averages = 0)))
 
     # crlb of the least-squares fit of magnitude data (`noise = :rician`) against montecarlo:
     # black holes, protocol A, SNR 20 per direction, the spherical mean a magnitude average.

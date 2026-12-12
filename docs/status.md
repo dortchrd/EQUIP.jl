@@ -271,8 +271,17 @@ macro.jl, `_writemodel`'s five macro-only arguments keywords and two of its step
 functions (`_fieldlines`, `_docblock`), `_roletext` an `if`; the written files' comments above
 their lines (54 lines over 100 characters in the 39 files checked, 10 now, all from the models'
 own names), their internal names (`_TMIN`) marked as such; the written code the same for every
-file (39: the built-in `@mrimodel` models, the tests', four blank ones). Next: rician.jl; then validation, by the plan; item 6's package choice
-(DataInterpolations for the quintic tables) stays the owner's, deferred.
+file (39: the built-in `@mrimodel` models, the tests', four blank ones); and the written
+constructor's count named `nobservations`, which no longer overwrites an option or field `n`.
+rician.jl done: its header names what the fit and crlb use, titled sections, the switch to the
+expansions (A/σ = 1000) and the quadratures' grid each written once, `ricianmean`'s stale reason
+for the switch corrected (the Bessel series cover [8, ∞); the expansion is exact to rounding
+there), values bit for bit (the mean, variance and information with their derivatives, R's
+table, the ratio, the moments, RicianMean's signals); and two fixes: `RicianMean` refuses σ ≤ 0
+and averages ≤ 0 (a wrong mean without a word before), and passes `fromderived` on (`nominal`
+of a RicianMean took no MPF). The four files' review is finished. Next:
+validation, by the plan; item 6's package choice (DataInterpolations for the quintic tables)
+stays the owner's, deferred.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

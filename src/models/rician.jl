@@ -8,6 +8,10 @@
 #   ricianinformation(A, σ)     the Fisher information about A in one magnitude value, R(A/σ)/σ²
 #   RicianMean(m; σ, ...)       a model whose signal is the mean of the magnitude data
 #
+# and, for the fit and crlb, R(s) as a table (`_ricianRtable`, made once from its quadrature,
+# `_ricianR`); for crlb's second-order bias, the moments of the log-likelihood's derivatives
+# (`_ricianmoments`), with the ratio I₁/I₀ and its derivatives (`_besselratio`).
+#
 # (The Rician bound, `ricianbound`, is in src/sim/rician.jl; crlb of magnitude data is crlb's
 # `noise = :rician` and `likelihood = :rician`, src/errors/crlb.jl. This file is included before
 # src/fit/, so that the fit can use it.)
@@ -23,6 +27,13 @@
 # =================================================================================================
 
 # -------------------------------------------------------------------------------------------------
+# The magnitude's mean, variance and information
+# -------------------------------------------------------------------------------------------------
+
+# Above this A/σ, the mean's and the variance's expansions in σ/A, exact there to rounding (the
+# variance's difference A² + 2σ² − E|y|² has lost its precision by then)
+const _SNR_EXPANSION = 1000
+
 """
     ricianmean(A, σ) -> E|y|
 
@@ -33,12 +44,12 @@ each channel (Rician; Gudbjartsson & Patz, Magn Reson Med 1995):
 
 (L₁/₂ a Laguerre function, I₀ and I₁ modified Bessel functions, computed scaled: no overflow at
 high SNR). σ√(π/2) at A = 0 (the noise floor), A + σ²/(2A) at high SNR (above A/σ = 1000, its
-expansion A + σ²/(2A) + σ⁴/(8A³), exact there to rounding: the Bessel functions' argument would
-be out of their range). Differentiable in A and σ (dual numbers, with the Bessel functions'
-exact derivatives), so it can be part of a signal model ([`RicianMean`](@ref)).
+expansion A + σ²/(2A) + σ⁴/(8A³), exact there to rounding). Differentiable in A and σ (dual
+numbers, with the Bessel functions' exact derivatives), so it can be part of a signal model
+([`RicianMean`](@ref)).
 """
 function ricianmean(A, σ)
-    abs(A) > 1000σ && return abs(A) + σ^2 / (2abs(A)) + σ^4 / (8abs(A)^3)
+    abs(A) > _SNR_EXPANSION * σ && return abs(A) + σ^2 / (2abs(A)) + σ^4 / (8abs(A)^3)
     x = A^2 / (4σ^2)                                    # ν/2
     i0, i1 = _i01e(x)
     return σ * sqrt(oftype(float(x), π) / 2) * ((1 + 2x) * i0 + 2x * i1)
@@ -53,7 +64,7 @@ SNR (above A/σ = 1000, its expansion σ²·(1 − σ²/2A²): the difference lo
 """
 function ricianvar(A, σ)
     s = abs(A) / σ
-    s > 1000 && return σ^2 * (1 - 1 / (2s^2))
+    s > _SNR_EXPANSION && return σ^2 * (1 - 1 / (2s^2))
     return A^2 + 2σ^2 - ricianmean(A, σ)^2
 end
 
@@ -70,19 +81,28 @@ Hermite interpolation, within 5e-12 of the quadrature), the expansion above s = 
 """
 ricianinformation(A::Real, σ::Real) = _ricianRtable(abs(A) / σ) / σ^2
 
+# -------------------------------------------------------------------------------------------------
+# R(s), the information's factor: its quadrature and its table
+# -------------------------------------------------------------------------------------------------
+
 # R(s) at high SNR, 1 − 1/(2s²) − 1/(4s⁴), used above s = 40 (at 40 within 1.2e-10 of the
 # quadrature)
 const _R_SMAX = 40.0
 _ricianRexpansion(s) = 1 - 1 / (2s^2) - 1 / (4s^4)
 
-# R(s) by quadrature over u (Simpson, 1201 points over s ± 12, where the density lies); the
-# expansion above s = 40. The reference the table is made from (and tested against).
+# The quadratures over the Rician density (R's, and the moments' below): Simpson's rule on 1201
+# points over s ± 12 (from 0 at most), where the density lies
+const _RICE_NODES = 1201
+const _RICE_HALFWIDTH = 12
+
+# R(s) by quadrature over u, on that grid; the expansion above s = 40. The reference the table is
+# made from (and tested against).
 function _ricianR(s::Real)
     s <= 0 && return 0.0
     s > _R_SMAX && return _ricianRexpansion(s)
 
-    n = 1201
-    lo, hi = max(0.0, s - 12), s + 12
+    n = _RICE_NODES
+    lo, hi = max(0.0, s - _RICE_HALFWIDTH), s + _RICE_HALFWIDTH
     h = (hi - lo) / (n - 1)
     total = 0.0
     for i in 1:n
@@ -120,9 +140,13 @@ function _ricianRtable(s::Real)
     return intable ? _interp(_RTABLE, s) : _ricianRexpansion(s)
 end
 
+# -------------------------------------------------------------------------------------------------
+# The ratio I₁/I₀ and the log-likelihood's moments, for crlb's second-order bias
+# -------------------------------------------------------------------------------------------------
+
 # ρ = I₁(z)/I₀(z) and its first two derivatives, ρ′ = 1 − ρ/z − ρ², ρ″ = −ρ′/z + ρ/z² − 2ρρ′,
 # accurate where those closed forms cancel (ρ″ is formed from terms 1/z² times larger than
-# itself near 0, and z³ times larger at high z: at z = 1e4 the closed form's ρ″ was off 0.4%):
+# itself near 0, and z³ times larger at high z: at z = 1e4 the closed form's ρ″ is off by 0.4%):
 #
 #   z < 0.1   the Taylor series ρ = Σₖ cₖz²ᵏ⁺¹, c = 1/2, −1/16, 1/96, −11/6144, 19/61440
 #   z > 50    the asymptotic series ρ = Σₖ qₖtᵏ, t = 1/z, q = 1, −1/2, −1/8, −1/8, −25/128,
@@ -145,7 +169,9 @@ function _besselratio(z::Float64)
             n = 2k - 1                                   # the power of z
             ρ += c * z^n
             ρ1 += n * c * z^(n - 1)
-            n > 1 && (ρ2 += n * (n - 1) * c * z^(n - 2))   # (the z term's is 0: none at z = 0)
+            if n > 1                                     # (the z term's is 0: none at z = 0)
+                ρ2 += n * (n - 1) * c * z^(n - 2)
+            end
         end
         return ρ, ρ1, ρ2
     elseif z > 50
@@ -178,11 +204,11 @@ end
 # Returned over x ~ Rice(as, 1): (u = E[u], v = E[v], w = E[w], uu = Var[u], vu = Cov[v, u]); in
 # A's units divide by σ, σ², σ³, σ² and σ³. With a = as (the model right) Bartlett's identities
 # hold: E[u] = 0 and Var[u] = −E[v] = R(a), the information (`_ricianR`). Gaussian noise would
-# give (0, −1, 0, 1, 0), the limit at high SNR. By quadrature, as R (Simpson, 1201 points over
-# as ± 12, where the density lies, normalized by its own sum); ρ, ρ′ and ρ″ from `_besselratio`.
+# give (0, −1, 0, 1, 0), the limit at high SNR. By quadrature on R's grid (over as ± 12),
+# normalized by the density's own sum; ρ, ρ′ and ρ″ from `_besselratio`.
 function _ricianmoments(a::Real, as::Real)
-    n = 1201
-    lo, hi = max(0.0, as - 12), as + 12
+    n = _RICE_NODES
+    lo, hi = max(0.0, as - _RICE_HALFWIDTH), as + _RICE_HALFWIDTH
     h = (hi - lo) / (n - 1)
     s0 = su = sv = sw = suu = svu = 0.0
     for i in 1:n
@@ -192,7 +218,12 @@ function _ricianmoments(a::Real, as::Real)
         ρ, ρ1, ρ2 = _besselratio(x * a)
         u, v, w = -a + x * ρ, -1 + x^2 * ρ1, x^3 * ρ2
         c = _simpsonweight(i, n) * pdf
-        s0 += c; su += c * u; sv += c * v; sw += c * w; suu += c * u^2; svu += c * v * u
+        s0 += c
+        su += c * u
+        sv += c * v
+        sw += c * w
+        suu += c * u^2
+        svu += c * v * u
     end
 
     Eu, Ev = su / s0, sv / s0
@@ -200,6 +231,9 @@ function _ricianmoments(a::Real, as::Real)
 end
 
 # -------------------------------------------------------------------------------------------------
+# RicianMean: a model of the magnitude's mean
+# -------------------------------------------------------------------------------------------------
+
 """
     RicianMean(m; σ, averages = nothing, averaging = :complex)
 
@@ -227,24 +261,29 @@ function RicianMean(m::MRIModel; σ, averages = nothing, averaging::Symbol = :co
     n = nobs(m)
     σv = σ isa Real ? fill(Float64(σ), n) : Float64.(collect(σ))
     length(σv) == n || throw(DimensionMismatch("RicianMean: $(length(σv)) σ for $n observations"))
+    all(>(0), σv) || throw(ArgumentError("RicianMean: σ, the noise SD, must be > 0; got $σ"))
 
     if averages !== nothing && averaging === :complex
         nex = averages isa Real ? fill(averages, n) : collect(averages)
         length(nex) == n || throw(DimensionMismatch("RicianMean: $(length(nex)) averages for " *
                                                     "$n observations"))
+        all(>(0), nex) || throw(ArgumentError("RicianMean: `averages` must be > 0; got $averages"))
         σv = σv ./ sqrt.(nex)
     end
 
     return RicianMean(m, σv)
 end
 
-# The wrapped model's parameters, observations and hooks (its derived quantities too, so that a
-# fit of the Rician mean of DTI gives FA and MD); the signal through the Rician mean.
+# The wrapped model's parameters, observations and hooks (its derived quantities too, both ways:
+# a fit of the Rician mean of DTI gives FA and MD, and `nominal` takes qMT's MPF); the signal
+# through the Rician mean.
 parameters(w::RicianMean) = parameters(w.model)
 nobs(w::RicianMean) = nobs(w.model)
 datastart(w::RicianMean, y, p) = datastart(w.model, y, p)
 relabel(w::RicianMean, θ) = relabel(w.model, θ)
 derived(w::RicianMean, p) = derived(w.model, p)
+fromderived(::Type{<:RicianMean{M}}, q::NamedTuple) where {M} = fromderived(M, q)
+fromderived(::Type{<:RicianMean{M}}) where {M} = fromderived(M)
 _with_precision(w::RicianMean, ::Type{T}) where {T} =
     RicianMean(_with_precision(w.model, T), Vector{T}(w.σ))
 
