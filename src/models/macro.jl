@@ -36,9 +36,7 @@
 # functions the generated code calls.
 # =================================================================================================
 
-# -------------------------------------------------------------------------------------------------
-# The macros
-# -------------------------------------------------------------------------------------------------
+# --- The macros ----------------------------------------------------------------------------------
 
 """
     @mrimodel Name(acquisition...; parameters...) = signal of one observation
@@ -156,9 +154,7 @@ macro hoist(ex)
                         "computed once for all observations"))
 end
 
-# -------------------------------------------------------------------------------------------------
-# Writing the code
-# -------------------------------------------------------------------------------------------------
+# --- Writing the code ----------------------------------------------------------------------------
 
 # The code for one `@mrimodel` definition, the pieces in the header's order; `mod`, the module
 # where it is written, holds the models its body may call
@@ -296,9 +292,7 @@ function _mmsignal(name, acq, fields, pnames, hnames)
     end
 end
 
-# -------------------------------------------------------------------------------------------------
-# Reading the definition: its pieces, its `@hoist` lines, the parameters' roles
-# -------------------------------------------------------------------------------------------------
+# --- Reading the definition: its pieces, its `@hoist` lines, the parameters' roles ---------------
 
 # Errors while the macro expands, naming the macro and saying what to write instead.
 _mmerror(msg) = throw(ArgumentError("@mrimodel: " * msg))
@@ -537,9 +531,7 @@ function _mmrole(n, d, fields, pnames)
     return :($Fixed_($d))                                                  # a value
 end
 
-# -------------------------------------------------------------------------------------------------
-# Expression helpers
-# -------------------------------------------------------------------------------------------------
+# --- Expression helpers --------------------------------------------------------------------------
 
 # Whether an expression uses any of `names` as a variable: not as a keyword's name
 # (`Free(start = ...)`), a field's name (`x.TE`) or a quoted symbol.
@@ -592,9 +584,7 @@ end
 # Whether an expression is a `@hoist` line or holds one, at any depth
 _hashoist(ex) = _ishoist(ex) || (ex isa Expr && any(_hashoist, ex.args))
 
-# -------------------------------------------------------------------------------------------------
-# The functions the generated code calls
-# -------------------------------------------------------------------------------------------------
+# --- The functions the generated code calls ------------------------------------------------------
 
 # `_obsignal` and `_modelsignal` get a method per model, `_hoisted` one per model with `@hoist`
 # lines

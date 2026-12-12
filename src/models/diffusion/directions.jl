@@ -21,6 +21,8 @@ bound in a model's struct it says what `g` holds, and Julia refuses anything els
 plain vectors, a matrix) when the model is made:
 
 ```julia
+using EQUIP: DiffusionDirections, MRIModel, checkencoding   # public, not exported
+
 @kwdef struct MyModel{A<:AbstractVector,G<:DiffusionDirections} <: MRIModel
     b::A                                # b-values (s/mm²)
     g::G                                # gradient direction of each image (a unit SVector{3})
@@ -79,6 +81,8 @@ In a model, compute n once per voxel, before the loop over the images: its sines
 the same for every image, and the compiler does not move them out of the loop.
 
 ```julia
+using EQUIP: fiberdirection, inner, stick, zeppelin   # public, not exported
+
 n = fiberdirection(θ, φ)                                  # once per voxel
 for j in eachindex(out, b, g)
     ξ = inner(g[j], n)                                    # the cosine, image j's gradient to fiber

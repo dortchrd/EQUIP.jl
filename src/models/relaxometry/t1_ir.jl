@@ -78,7 +78,7 @@ Rate version: [`R1IR`](@ref).
                T1 = Free(start = BestOf(_t1grid(TI)), lower = _TMIN, upper = _T1MAX)) =
     R1IR(TI, magnitude; M0, Sf, R1 = 1 / T1)
 
-# -------------------------------------------------------------------------------------------------
+# --- With the delay before each inversion: R1IRTD and T1IRTD -------------------------------------
 """
     R1IRTD(; TI, TD, magnitude = true)
 

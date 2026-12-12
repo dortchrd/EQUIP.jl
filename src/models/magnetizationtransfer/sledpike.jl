@@ -150,7 +150,8 @@ end
 function _SfTable(p::RFPulse, offset, B1e, tm)
     K = length(p.flip)
     none = _SfTable(offset, B1e, tm, false, zeros(0, 0, 0))
-    (iszero(B1e) || K < 16) && return none
+    direct = iszero(B1e) || K < 16                          # no pulse, or a short one
+    direct && return none
 
     γB1e = γH * B1e
     # a place u on [−1, 1] as a value in the range of variable i (1: log T2f, 2: B1, 3: B0)

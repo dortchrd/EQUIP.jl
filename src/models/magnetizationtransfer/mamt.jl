@@ -316,6 +316,8 @@ as precisely as you have it, your scanner's samples or a stock pulse on a fine r
 the reference. Takes seconds; says what it chose. The excitation is left as it is.
 
 ```julia
+using EQUIP: mamtsegments   # public, not exported
+
 fine = QMTMAMT(; offset = [1e3, 2e3, 4e3, 8e3, 16e3, 0.0], mtflip = [fill(500, 5); 0],
                mtpulse = gaussianpulse(500, 25e-3; raster = 5e-6),
                ts = 0.003, TR = 0.050, FA = 10)

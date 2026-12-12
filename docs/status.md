@@ -287,10 +287,11 @@ Then the owner asked to finish src/models first (2026-12-12), three items. (1) T
 call their rate forms, done: a body may call another `@mrimodel` model by name
 (`T2Decay(TE; S0, T2) = R2Decay(TE; S0, R2 = 1 / T2)`), the equation in one place; rate forms bit
 for bit, time forms by rounding, their fits 5–10% faster (decisions.md, 2026-12-12). (2) Eight
-anonymous functions and nested maps in src/models made plainer (the owner: fine in places like
-interface.jl, sparingly). (3) A final audit of src/models: docstring examples that bring in the
-public names they use, one style of section heading, comments with history or plans, builtin.jl's
-header since `@hoist`, two unnamed mixed conditions. Then KomaMRI.jl's layout in several
+anonymous functions and nested maps in src/models made plainer, done (the owner: fine in places
+like interface.jl, sparingly). (3) A final audit of src/models, done: docstring examples that
+bring in the public names they use, one style of section heading, comments with history or
+plans, builtin.jl's header since `@hoist`, two unnamed mixed conditions (decisions.md,
+2026-12-12, "src/models' last pass"). src/models is finished. Then KomaMRI.jl's layout in several
 packages and its versioning, to discuss for EQUIP and MRImages (the owner: "i like how this is
 organized into multiple packages").
 

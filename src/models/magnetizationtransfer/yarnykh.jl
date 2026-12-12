@@ -74,6 +74,8 @@ state under saturation (Henkelman et al., MRM 1993).
   resonance's shift, which moves every offset)
 
 ```julia
+using EQUIP: RFPulse   # public, not exported
+
 offsets = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
 m = QMTYarnykh(offset = [offsets; offsets; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0],
                tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)

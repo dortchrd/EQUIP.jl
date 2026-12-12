@@ -139,9 +139,7 @@ function signal!(out, m::DKI, p)
     return out
 end
 
-# -------------------------------------------------------------------------------------------------
-# The indices
-# -------------------------------------------------------------------------------------------------
+# --- The indices ---------------------------------------------------------------------------------
 
 const _KMIN = -3 / 7       # DIPY's range for K in MK, AK, RK and MKT (its fit methods' defaults)
 const _KMAX = 10.0
@@ -214,7 +212,8 @@ function _symmetricin(W4, Wuuvv, k, u, v)
     q = ntuple(i -> W4(n((i - 1) * π / 5)), 5)
     m = ntuple(i -> Wuuvv(k, n((i - 1) * π / 3)), 3)
     tol = 1e-6 * max(maximum(abs, q), maximum(abs, m))
-    return all(x -> abs(x - q[1]) <= tol, q) && all(x -> abs(x - m[1]) <= tol, m)
+    flat(v) = all(x -> abs(x - v[1]) <= tol, v)          # every value the first, within tol
+    return flat(q) && flat(m)
 end
 
 # The reverse, for `nominal` (`fromderived`): a truth from derived quantities. D as DTI's, axially

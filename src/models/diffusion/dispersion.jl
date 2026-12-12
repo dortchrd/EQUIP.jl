@@ -59,6 +59,8 @@ the cosine itself (one fixed angle, or a cosine the model has made already), and
 without an axis, takes only cosines. Accurate to 2e-8 for κ up to 64.
 
 ```julia
+using EQUIP: fiberdirection, stick, watson   # public, not exported
+
 μ = fiberdirection(0.7, 0.3)
 g = fiberdirection(1.2, 0.0)             # an image's gradient direction
 w = watson(5.0, μ)                       # about μ
@@ -125,6 +127,8 @@ zeppelin along the axis, D∥ₑ = D⊥ + (D∥ − D⊥)·τ and D⊥ₑ = D⊥
 [`tensoraverage`](@ref)'s.
 
 ```julia
+using EQUIP: watson, watsontensor   # public, not exported
+
 watsontensor(1.7e-3, 0.7e-3, watson(5.0))   # (D∥ₑ, D⊥ₑ), the trace kept
 ```
 """
@@ -142,6 +146,8 @@ default `extraneurite` of [`WatsonNODDI`](@ref) and [`BinghamNODDI`](@ref). [`ze
 with the same view averages the zeppelin's *signal* instead; the two take the same arguments.
 
 ```julia
+using EQUIP: tensoraverage, watson, zeppelin   # public, not exported
+
 w = watson(5.0)
 tensoraverage(1000.0, 1.7e-3, 0.7e-3, w(0.8))   # along a gradient at cosine 0.8 to the axis
 zeppelin(1000.0, 1.7e-3, 0.7e-3, w(0.8))        # the zeppelin's signal averaged instead
@@ -174,8 +180,7 @@ function _watsoncos2(κ)
     return 1 / (2s * dawson(s)) - 1 / (2κ)
 end
 
-# -------------------------------------------------------------------------------------------------
-# Watson's stick by its series, β = b·D up to 12.75
+# --- Watson's stick by its series, β = b·D up to 12.75 -------------------------------------------
 #
 # W and the stick are both axially symmetric (about μ and g), so by the Funk–Hecke theorem their
 # average is a series in the Legendre polynomials of the cosine ξ = g·μ:
@@ -187,7 +192,6 @@ end
 # Both integrals by Gauss–Legendre, with the Legendre values at the nodes tabulated once, not by
 # their closed forms, which cancel at small κ and β. The series' error grows with β, as the stick
 # sharpens: 1e-13 up to 8.5, 6e-9 up to 12.75, 3e-5 at 17 (against the quadrature, κ to 64).
-# -------------------------------------------------------------------------------------------------
 
 const _WATSON_βMAX = 12.75                               # b·D up to which the series is used
 
@@ -209,10 +213,10 @@ end
 # wₗ by 64 nodes in s, u = 1 − s² (du = 2s ds; the even integrand on [0, 1], its factor 2 divides
 # out of wₗ/w₀), the nodes where the distribution peaks; kₗ by 40 on [0, 1], times 2 for [−1, 1]
 const _WATSON_S, _WATSON_SW = _gausslegendre01(64)
-const _WATSON_U = map(s -> 1 - s^2, _WATSON_S)
-const _WATSON_TAB = _evenlegendretable(_WATSON_U, map((s, w) -> 2s * w, _WATSON_S, _WATSON_SW))
+const _WATSON_U = 1 .- _WATSON_S .^ 2
+const _WATSON_TAB = _evenlegendretable(_WATSON_U, 2 .* _WATSON_S .* _WATSON_SW)
 const _STICK_V, _STICK_VW = _gausslegendre01(40)
-const _STICK_TAB = _evenlegendretable(_STICK_V, map(w -> 2w, _STICK_VW))
+const _STICK_TAB = _evenlegendretable(_STICK_V, 2 .* _STICK_VW)
 
 # Σₖ tab[:, k]·f(x[k]): the coefficients for every even l at once (a stack array, no allocation)
 @inline function _tablesum(tab, x, f)
@@ -303,8 +307,7 @@ function _watsonseries(β, t, κ)
     return _jacobisum(_shellcoeffs(β, w), 2t^2 - 1)
 end
 
-# -------------------------------------------------------------------------------------------------
-# Watson's stick by quadrature, β = b·D above 12.75 (and the tests' reference)
+# --- Watson's stick by quadrature, β = b·D above 12.75 (and the tests' reference) ----------------
 #
 # The integral is ∫ exp(nᵀMn) dn with M = κμμᵀ − βggᵀ, of rank two. In M's eigenvectors (the third
 # perpendicular to μ and g) the azimuth integrates exactly, to 2π·I0, leaving one integral along
@@ -315,7 +318,6 @@ end
 # by Gauss–Legendre, the normalization (β = 0) on the same nodes, every exponential relative to
 # e^κ, and I0 scaled (`_i01e`, src/numerics/bessel.jl: Chebyshev series, exact derivatives on
 # dual numbers).
-# -------------------------------------------------------------------------------------------------
 
 # The nodes and weights on [0, 1] for the z integral, Watson's and Bingham's (`_gausslegendre01`,
 # src/numerics/quadrature.jl). 16 nodes: within 2e-8 over κ from 0 to 64, b·D from 0.5 to 10 and
@@ -361,6 +363,8 @@ for an image with gradient direction `g` (three components): the compartment's s
 over the distribution ([`tensoraverage`](@ref) takes the same view).
 
 ```julia
+using EQUIP: bingham, stick   # public, not exported
+
 B = bingham(5.0, 2.0, [0.0, 0.0, 1.0], [1.0, 0.0, 0.0])   # about z, fanning toward x
 stick(1000.0, 1.7e-3, B([0.6, 0.0, 0.8]))                  # along the gradient direction g
 ```
@@ -429,6 +433,8 @@ eigenvalues, so a tensor and not a zeppelin. Its signal, exp(−b·gᵀDg), is
 [`tensoraverage`](@ref)'s.
 
 ```julia
+using EQUIP: bingham, binghamtensor   # public, not exported
+
 binghamtensor(1.7e-3, 0.7e-3, bingham(5.0, 2.0, [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]))
 ```
 """
@@ -448,8 +454,7 @@ end
     return exp(-b * gDg)
 end
 
-# -------------------------------------------------------------------------------------------------
-# Bingham's stick by quadrature
+# --- Bingham's stick by quadrature ---------------------------------------------------------------
 #
 # B is not axially symmetric, so there is no series: M = κμμᵀ + βμβμβᵀ − b·D·ggᵀ is of rank three.
 # In its eigenvectors nᵀMn = λ3 + a1x² + a2y² on the sphere (aᵢ = λᵢ − λ3), and the integral is
@@ -457,7 +462,6 @@ end
 # the smallest eigenvalue λ3 is solved for (the cubic's trigonometric solution; on dual numbers
 # its derivative by perturbation), the rest from M's invariants. The moments ⟨(μ·n)²⟩, ⟨(μβ·n)²⟩,
 # ⟨(μ3·n)²⟩ come from the normalization's integral, with I0 and I1.
-# -------------------------------------------------------------------------------------------------
 
 # ∫ exp(nᵀMn) dn / (2π·e^κ) for a symmetric 3×3 M with eigenvalues at most κ. Only the smallest
 # eigenvalue λ3 is solved for; the rest from M's invariants, tr = λ1 + λ2 + λ3 and c2 (the sum of
@@ -527,7 +531,7 @@ end
     nc = max(n1, n2, n3)
     u = iszero(nc) ? _anyeigvec(Mv, λ) : c / sqrt(nc)
 
-    return Dual{Tg}(λ, ntuple(k -> u' * map(x -> partials(x, k), M) * u, Val(N)))
+    return Dual{Tg}(λ, ntuple(k -> u' * partials.(M, k) * u, Val(N)))
 end
 
 # Where every cross product vanishes (λ3 a double or triple eigenvalue), the decomposition's own

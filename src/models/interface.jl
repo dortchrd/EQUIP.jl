@@ -39,6 +39,7 @@ Supertype of all signal models. A model is three pieces:
 Example (see `src/models/` for more):
 
 ```julia
+using EQUIP: MRIModel   # public, not exported
 import EQUIP: parameters, signal!   # the model adds methods to these functions
 
 @kwdef struct MyDecay{A<:AbstractVector} <: MRIModel
@@ -67,12 +68,10 @@ abstract type MRIModel end
 # with `MyDecay(TE = [...])`. A field written with a default, `magnitude::Bool = true`, becomes
 # an optional keyword; a field without one is required (leaving it out is an error).
 
-# -------------------------------------------------------------------------------------------------
-# Parameter roles
+# --- Parameter roles -----------------------------------------------------------------------------
 #
 # Each parameter of a model is either Free (estimated by the fit) or Fixed (held at a value).
 # Each role is a tiny struct that carries what the fitter needs to know about that parameter.
-# -------------------------------------------------------------------------------------------------
 
 """
     Free(; start, lower, upper)
@@ -111,6 +110,8 @@ In a fit, to estimate a parameter or change its start or bounds; whatever is lef
 model's default:
 
 ```julia
+using EQUIP: BestOf   # public, not exported
+
 fit(m, data; kmf = Free())                 # estimate kmf, fixed by default (starts at its value)
 fit(m, data; R1f = Free(start = 0.8))      # another start: a number, or a map (one per voxel)
 fit(m, data; T1 = Free(start = BestOf([0.3, 0.8, 1.5])))   # try three values, start from the best
@@ -184,6 +185,8 @@ start, such as magnitude inversion recovery. Values outside the parameter's boun
 One parameter per fit can start from `BestOf`.
 
 ```julia
+using EQUIP: BestOf   # public, not exported
+
 parameters(::Type{<:T1IR}) = (..., T1 = Free(start = m -> BestOf(_t1grid(m.TI)), lower = _TMIN))
 fit(m, data; T1 = Free(start = BestOf(logrange(0.05, 5, 50))))                  # other values
 ```
@@ -255,9 +258,7 @@ function Base.show(io::IO, f::Fixed)
     print(io, ")")
 end
 
-# -------------------------------------------------------------------------------------------------
-# The functions a model defines: parameters and signal!, then the optional hooks
-# -------------------------------------------------------------------------------------------------
+# --- The functions a model defines: parameters and signal!, then the optional hooks --------------
 
 """
     parameters(m) -> NamedTuple
@@ -323,8 +324,9 @@ function parameters end
 function parameters(m::MRIModel; changes...)
     isempty(changes) && return map(r -> _at_acquisition(r, m), parameters(typeof(m)))
     roles = parameters(m)
-    return _apply_roles(m, roles, changes, n -> ArgumentError("`$n` is not a parameter of " *
-        "$(nameof(typeof(m))); the parameters are $(join(keys(roles), ", "))"))
+    notparameter(n) = ArgumentError("`$n` is not a parameter of $(nameof(typeof(m))); the " *
+                                    "parameters are $(join(keys(roles), ", "))")
+    return _apply_roles(m, roles, changes, notparameter)
 end
 
 # A model or a model type: what `nominal` and `defaults` accept.
@@ -370,6 +372,8 @@ loop): a tie (`R1m = :R1f`) or a missing value fails inside the model. Complete 
 values once with [`resolve`](@ref), then reuse them:
 
 ```julia
+using EQUIP: resolve, signal!   # public, not exported
+
 p = resolve(m, nominal(m, :SIR_WM_II))     # every value a number, R1m = R1f
 out = zeros(nobs(m))
 signal!(out, m, p)
@@ -393,7 +397,7 @@ allocate: it runs once per voxel. The default, `nothing`, means no data start.
 
 ```julia
 # T2 from the first two echoes, S2/S1 = exp(−(TE2 − TE1)/T2), for a model of your own
-function datastart(m::MyT2Model, y, p)
+function EQUIP.datastart(m::MyT2Model, y, p)
     T2 = (m.TE[2] - m.TE[1]) / log(y[1] / y[2])   # not finite or ≤ 0 if they do not decay
     return (T2 = isfinite(T2) && T2 > 0 ? T2 : mean(m.TE),)
 end
@@ -462,9 +466,7 @@ takes the preset's MD and FA, and leaves its T1 alone), and a sweep can vary one
 fromderived(::Type{<:MRIModel}, q::NamedTuple) = nothing
 fromderived(::Type{<:MRIModel}) = ()
 
-# -------------------------------------------------------------------------------------------------
-# The acquisition: its number of observations, its precision in a fit, numbers filled per image
-# -------------------------------------------------------------------------------------------------
+# --- The acquisition: its observations, its precision in a fit, numbers filled per image ---------
 
 # The model's fields as a tuple, e.g. (TI vector, TD vector, magnitude) for QMTSIR.
 # `fieldnames(typeof(m))` lists the field names; `getfield(m, f)` reads one.
@@ -565,9 +567,7 @@ function _fillacq(acq::Tuple)
     return map(x -> x isa Real ? fill(x, n) : x, acq)  # each number repeated n times
 end
 
-# -------------------------------------------------------------------------------------------------
-# Values: a complete parameter set, its ties resolved, the fixed values, the signal
-# -------------------------------------------------------------------------------------------------
+# --- Values: a complete parameter set, its ties resolved, the fixed values, the signal -----------
 
 # A tie by name, `Fixed(:R1f)`, is turned into `_Tie{:R1f}()` before fitting. The name is a
 # *type parameter* (like F in FitSpec), so the compiler knows which field to read: resolving the
@@ -656,6 +656,8 @@ not itself a tie. [`signal`](@ref) does this before calling [`signal!`](@ref); c
 to use `signal!` directly, e.g. in a loop with one output buffer.
 
 ```julia
+using EQUIP: resolve   # public, not exported
+
 m = QMTSIR(; SIR_4POINT...)
 resolve(m, nominal(m))       # (PSR = 0.1, R1f = 1.0, ..., R1m = 1.0, ...)
 ```
@@ -681,7 +683,7 @@ function _complete(M::Symbol, roles::NamedTuple{K}, p::NamedTuple) where {K}
             "`nominal(m; $(first(missing)) = ...)`"))
     end
 
-    q = NamedTuple{K}(map(n -> p[n], K))    # every parameter, in model order
+    q = NamedTuple{K}(p)                 # every parameter, in model order
     _check_ties(q)                       # e.g. R1m = :R1f must name a parameter that is not a tie
     return q
 end
@@ -699,6 +701,8 @@ plus the free parameters' starts) or `nominal(m, tissue)`. Or merge them into yo
 the free parameters (later values win):
 
 ```julia
+using EQUIP: defaults   # public, not exported
+
 p = merge(defaults(m), (PSR = 0.12, R1f = 1.0, Sf = -0.95, M0f = 1.0))
 simulate(m, p; noise = :rician, snr = 200)
 ```
@@ -740,6 +744,8 @@ the model (its starts and fixed values), `nominal(m, tissue)` from a tissue, and
 `parameters(m)` itself is an error.
 
 ```julia
+using EQUIP: defaults   # public, not exported
+
 m = QMTSIR(TI = [0.01, 0.1, 1.0], TD = 2.5)
 signal(m, nominal(m))                               # the model's starting and fixed values
 signal(m, nominal(m; PSR = 0.15, kmf = 10.0))       # a couple changed
@@ -764,9 +770,7 @@ end
 # SVector{3} per image) the numbers' inside them
 _numbertype(x::AbstractVector) = eltype(x) <: StaticVector ? eltype(eltype(x)) : eltype(x)
 
-# -------------------------------------------------------------------------------------------------
-# How a model prints at the REPL
-# -------------------------------------------------------------------------------------------------
+# --- How a model prints at the REPL --------------------------------------------------------------
 
 # Typing a model's name at the REPL (or `display(m)`) shows its acquisition and options, and a
 # table of its parameters: role, start or fixed value, bounds, and the value `nominal(m)` takes.
@@ -827,7 +831,8 @@ end
 # Gradient directions (`g`, a unit vector per image): their count, or each in full up to 4
 function _acqvalue(x::AbstractVector{<:StaticVector})
     c(v) = repr(v; context = :compact => true)
-    length(x) <= 4 && return "[" * join(map(v -> "(" * join(map(c, v), ", ") * ")", x), ", ") * "]"
+    direction(v) = "(" * join(map(c, v), ", ") * ")"
+    length(x) <= 4 && return "[" * join(map(direction, x), ", ") * "]"
     return "$(length(x)) directions"
 end
 

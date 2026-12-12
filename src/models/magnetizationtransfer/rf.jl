@@ -55,6 +55,8 @@ They take dual numbers (a fitted T2m; a B0 map's offsets), and are what a model'
 holds: `saturationefficiency(pulse, T2m; lineshape = superlorentzian)`.
 
 ```julia
+using EQUIP: gaussian, superlorentzian   # public, not exported
+
 gaussian(15e-6, 0.0)               # 5.98e-6 s: T2m/√(2π)
 superlorentzian(12e-6, 2000.0)     # the bound pool 2 kHz from its resonance
 ```
@@ -101,6 +103,8 @@ segment) or a number (the whole pulse's, split evenly: a shaped pulse's samples)
 shapes: [`blockpulse`](@ref), [`gaussianpulse`](@ref), [`sincpulse`](@ref).
 
 ```julia
+using EQUIP: RFPulse   # public, not exported
+
 RFPulse([90, 180, 90], [0, 90, 0], [0.5e-3, 1e-3, 0.5e-3])       # the composite 90x-180y-90x
 RFPulse(flips, phases, 4e-3)                                     # a shaped pulse's samples, 4 ms
 ```
@@ -283,6 +287,8 @@ the macromolecular pool less and inverts less well off resonance (at B1 = 0.5 an
 Sm 0.61, 0.76 and 0.87 at 3, 5.5 and 11 ms; Sf at ±150 Hz −0.99, −0.95 and −0.48 to −0.58).
 
 ```julia
+using EQUIP: inversionefficiency, saturationefficiency   # public, not exported
+
 p = composite7tpulse()                       # 5.5 ms, the paper's
 inversionefficiency(p; B1 = 0.5)             # Sf = −0.999, where a 1-ms block gives 0.000
 saturationefficiency(p, 10e-6; B1 = 0.5)     # Sm = 0.760 (the paper's T2m, 10 µs; Gaussian)
@@ -369,6 +375,8 @@ exchange during the pulse are neglected. Dortch et al., Magn Reson Med 2018: the
 inversion gives Sm = 0.83 at T2m = 15 µs.
 
 ```julia
+using EQUIP: saturationefficiency   # public, not exported
+
 saturationefficiency(blockpulse(180, 1e-3), 15e-6)                 # 0.831
 Sm = [saturationefficiency(p, 15e-6; B1 = b) for b in b1map]      # a map, for fit(...; Sm = Sm)
 ```
@@ -388,6 +396,8 @@ matter off resonance for a pulse whose phases are not all 0 or 180°. Relaxation
 during the pulse are neglected.
 
 ```julia
+using EQUIP: RFPulse, inversionefficiency   # public, not exported
+
 inversionefficiency(blockpulse(180, 1e-3); B1 = 0.9)          # cos(162°) = −0.951
 composite = RFPulse([90, 180, 90], [0, 90, 0], [0.5e-3, 1e-3, 0.5e-3])
 inversionefficiency(composite; B1 = 0.9)                      # −0.999

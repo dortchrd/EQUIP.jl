@@ -42,6 +42,8 @@ file is kept unless `force = true`.
   its hooks (T2BiexpDecay's `relabel`) are not part of the definition and are not written.
 
 ```julia
+using EQUIP: newmodel   # public, not exported
+
 newmodel(:StretchedDecay; acquisition = [:TE], parameters = [:S0, :T2, :beta])
 newmodel(MySIR; file = "src/models/magnetizationtransfer/my_sir.jl")
 ```
@@ -358,7 +360,7 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body; doc = n
     # y = signal(m, nominal(m))
     # fit(m, y)
     """
-    open(io -> write(io, text), file, "w")
+    write(file, text)
     return String(file)
 end
 

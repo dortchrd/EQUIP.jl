@@ -36,6 +36,26 @@ form's at R = 1/T exactly (a test). Speed against the time forms' division, one 
 interleaved, 1 thread, 4000 voxels: fits of T2Decay 10% faster in Float64 and 5% in Float32,
 T1SR 5%, T1IRTD 9%. A called model's `@hoist` lines run at each call, once per observation.
 
+**src/models' last pass: anonymous functions, headings, examples.** The owner: "i still think
+there are some nested maps/ananyous functions in places. i think it's ok in places like
+interface (but sparinlty)". Eight made plainer, each the same values bit for bit: a nested
+`map(x -> partials(x, k), M)` a broadcast (`partials.(M, k)`, Bingham's eigenvalue on dual
+numbers); dispersion.jl's tables' maps broadcasts; an error built by a closure a named local
+(`notparameter`); `NamedTuple{K}(map(n -> p[n], K))` simply `NamedTuple{K}(p)`; a nested
+map in the display and DKI's repeated `all(x -> ...)` named locals (`direction`, `flat`);
+`_t1grid`'s ternary inside `minimum` a `filter` (`minimum(float, filter(>(0), t); init = Inf)`);
+`open(io -> write(io, text), file, "w")` simply `write(file, text)`. Kept: one-line
+predicates (`all(isfinite, ...)`, `x -> x isa Real ? ... : x` in the fill), `get!` with a do
+block, the macro's expression walks. And, by the same pass: every section heading in src/models
+one line, `# --- Title ---...` (CONTRIBUTING, section 4: three styles before); each docstring
+example begins with the `using EQUIP: ...` line for the public names it uses (28 did not, since
+the export split; run, each now fails only on its placeholder data, `dwi`, `b1map`), and
+`datastart`'s example extends `EQUIP.datastart`, not a function of its own; builtin.jl's
+reasons for a model by hand brought up to date since `@hoist` (parameters that depend on an
+option, work reused between observations that depends on the acquisition, or a pair);
+comments with plans or history (pulsedmt.jl's roadmap, dti.jl's "were slower") in the present
+tense; the mixed conditions left in pulsedmt.jl and sledpike.jl named.
+
 **Exported and public: 78 names exported, 81 public.** CONTRIBUTING's rule ("What users see")
 applied: `using EQUIP` brings the names for ordinary work (the 34 models and their protocols,
 `Free`, `Fixed`, `parameters`, `signal`, `@mrimodel`, `@hoist`, `fit` and what is read off a

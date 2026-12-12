@@ -187,6 +187,10 @@ end
   docs/decisions.md; the rest is deleted, since git keeps the history.
 - **The exception:** one line that warns against a known trap, where the next reader would
   otherwise "simplify" the code back into the bug.
+- **A section heading** is one line, `# --- Title ---...` dashed to 99 characters (numbered,
+  `# --- 2a. Title ---...`, where the header refers to the numbers); what the section is about
+  follows as an ordinary comment. A docstring's example begins with the `using EQUIP: ...` line
+  for the public names it uses, so it runs as written.
 
 ### 5. Layout and types
 

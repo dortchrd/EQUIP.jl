@@ -6,9 +6,8 @@
 #                 over TRs (Yarnykh's, Ramani's and Sled & Pike's experiments): the four models
 #                 below
 #   train         a train of MT pulses, then the readout, then recovery (an MT preparation;
-#                 Portnoy & Stanisz's own experiment): for now QMTRamani, its TR the pulses'
-#                 period (a pulse and its gap), for a train long enough to reach its steady state;
-#                 train models of the other approximations are on the roadmap (docs/status.md)
+#                 Portnoy & Stanisz's own experiment): QMTRamani, its TR the pulses' period (a
+#                 pulse and its gap), for a train long enough to reach its steady state
 #
 # The interleaved models, each an approximation of the MT pulse in the two-pool Bloch–McConnell
 # equations, a file each:
@@ -54,7 +53,9 @@ function _interleavedacquisition(M; offset, ts, TR, FA, B1e = nothing, tm = noth
 
     # the checks: the MT pulse in one of its two forms, complete, and not in both
     asamplitude = mtpulse === nothing                       # as B1e and tm
-    if asamplitude && (B1e === nothing || tm === nothing)
+    bothgiven = B1e !== nothing && tm !== nothing           # B1e and tm, both
+    eithergiven = B1e !== nothing || tm !== nothing         # B1e or tm, either
+    if asamplitude && !bothgiven
         throw(ArgumentError("$name: give the MT pulse as `B1e` and `tm`, or as `mtpulse` " *
                             "and `mtflip`"))
     end
@@ -62,7 +63,7 @@ function _interleavedacquisition(M; offset, ts, TR, FA, B1e = nothing, tm = noth
         throw(ArgumentError("$name: `mtflip` goes with `mtpulse`; with `B1e` and `tm`, " *
                             "leave it out"))
     end
-    if !asamplitude && (B1e !== nothing || tm !== nothing)
+    if !asamplitude && eithergiven
         throw(ArgumentError("$name: the MT pulse as `mtpulse` and `mtflip`, or as `B1e` " *
                             "and `tm`, not both"))
     end

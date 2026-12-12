@@ -91,6 +91,8 @@ the residuals cannot show, and shift white matter's vic and ODI by about 1.5–2
 choice to make, and to report.
 
 ```julia
+using EQUIP: zeppelin   # public, not exported
+
 acq = diffusionencoding("dwi.bval", "dwi.bvec")
 res = fit(WatsonNODDI(; acq...), dwi; mask)
 res = fit(WatsonNODDI(; acq..., extraneurite = zeppelin), dwi; mask)   # the signal averaged

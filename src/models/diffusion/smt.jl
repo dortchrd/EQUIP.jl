@@ -73,6 +73,8 @@ Protocols: [`SMT_PROTOCOLS`](@ref) (Devan 2020, Table 2); tissue values: `SMT_NW
 `SMT_T2lesion`, `SMT_cBH` in [`TISSUES`](@ref) (Table 1).
 
 ```julia
+using EQUIP: sphericalmean   # public, not exported
+
 means, b, directions = sphericalmean(dwi, bvals)            # one value per shell
 res = fit(SMT(b = b), means; mask)
 crlb(SMT(b = b), nominal(SMT(b = b), :SMT_cBH); snr = 20, averages = directions)
@@ -87,7 +89,7 @@ crlb(SMT(b = b), nominal(SMT(b = b), :SMT_cBH); snr = 20, averages = directions)
     return S0 * (vax * Sax + (1 - vax) * Sex)
 end
 
-# -------------------------------------------------------------------------------------------------
+# --- With free water: SMTFreeWater ---------------------------------------------------------------
 """
     SMTFreeWater(; b)
 
@@ -123,7 +125,7 @@ protocol with `crlb` before relying on viso.
     return S0 * ((1 - viso) * (vax * Sax + (1 - vax) * Sex) + viso * Siso)
 end
 
-# -------------------------------------------------------------------------------------------------
+# --- With a T2 per compartment: SMTT2 ------------------------------------------------------------
 """
     SMTT2(; b, TE)
 
@@ -162,7 +164,7 @@ SNR 50 per shell mean, crlb predicts an SD of 47% in T2ax and 0.48 in vax (SNR 5
     return S0 * (vax * Sax + (1 - vax) * Sex)
 end
 
-# -------------------------------------------------------------------------------------------------
+# --- The data's spherical means: sphericalmean ---------------------------------------------------
 """
     sphericalmean(data, b; TE = nothing, tol = 100) -> (; means, b, directions, TE)
 
@@ -226,7 +228,7 @@ function _groups(x, tol, idx)
     return groups
 end
 
-# -------------------------------------------------------------------------------------------------
+# --- The protocols: SMT_PROTOCOLS ----------------------------------------------------------------
 """
     SMT_PROTOCOLS
 

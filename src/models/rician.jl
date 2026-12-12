@@ -26,9 +26,7 @@
 # src/numerics/bessel.jl). R(s), the information's factor, is tabulated once from its quadrature.
 # =================================================================================================
 
-# -------------------------------------------------------------------------------------------------
-# The magnitude's mean, variance and information
-# -------------------------------------------------------------------------------------------------
+# --- The magnitude's mean, variance and information ----------------------------------------------
 
 # Above this A/σ, the mean's and the variance's expansions in σ/A, exact there to rounding (the
 # variance's difference A² + 2σ² − E|y|² has lost its precision by then)
@@ -81,9 +79,7 @@ Hermite interpolation, within 5e-12 of the quadrature), the expansion above s = 
 """
 ricianinformation(A::Real, σ::Real) = _ricianRtable(abs(A) / σ) / σ^2
 
-# -------------------------------------------------------------------------------------------------
-# R(s), the information's factor: its quadrature and its table
-# -------------------------------------------------------------------------------------------------
+# --- R(s), the information's factor: its quadrature and its table --------------------------------
 
 # R(s) at high SNR, 1 − 1/(2s²) − 1/(4s⁴), used above s = 40 (at 40 within 1.2e-10 of the
 # quadrature)
@@ -140,9 +136,7 @@ function _ricianRtable(s::Real)
     return intable ? _interp(_RTABLE, s) : _ricianRexpansion(s)
 end
 
-# -------------------------------------------------------------------------------------------------
-# The ratio I₁/I₀ and the log-likelihood's moments, for crlb's second-order bias
-# -------------------------------------------------------------------------------------------------
+# --- The ratio I₁/I₀ and the log-likelihood's moments, for crlb's second-order bias --------------
 
 # ρ = I₁(z)/I₀(z) and its first two derivatives, ρ′ = 1 − ρ/z − ρ², ρ″ = −ρ′/z + ρ/z² − 2ρρ′,
 # accurate where those closed forms cancel (ρ″ is formed from terms 1/z² times larger than
@@ -230,9 +224,7 @@ function _ricianmoments(a::Real, as::Real)
     return (u = Eu, v = Ev, w = sw / s0, uu = suu / s0 - Eu^2, vu = svu / s0 - Ev * Eu)
 end
 
-# -------------------------------------------------------------------------------------------------
-# RicianMean: a model of the magnitude's mean
-# -------------------------------------------------------------------------------------------------
+# --- RicianMean: a model of the magnitude's mean -------------------------------------------------
 
 """
     RicianMean(m; σ, averages = nothing, averaging = :complex)

@@ -76,6 +76,8 @@ or, with D = 0, immobile water (a signal of 1 at every b: the "dot" of Panagiota
 NeuroImage 2012, whose name for this compartment is the "ball").
 
 ```julia
+using EQUIP: iso   # public, not exported
+
 iso(1000.0, 1e-3)                # exp(−1)
 iso(4000.0, 0.0)                 # 1: a dot
 ```
@@ -94,6 +96,8 @@ NeuroImage 2016). Averaged over a distribution of fiber directions instead: [`wa
 [`bingham`](@ref).
 
 ```julia
+using EQUIP: powder, stick   # public, not exported
+
 stick(1000.0, 2e-3, 1.0)         # exp(−2): along the fiber
 stick(1000.0, 2e-3, 0.0)         # 1: across it
 stick(1000.0, 2e-3, powder)      # 0.598: the spherical mean at b = 1000 s/mm²
@@ -131,6 +135,8 @@ fperp·D∥ with 0 ≤ fperp ≤ 1 (as Microstructure.jl does; SMT's tortuosity 
 fperp = 1 − v_ax).
 
 ```julia
+using EQUIP: powder, zeppelin   # public, not exported
+
 zeppelin(1000.0, 2e-3, 0.5e-3, 1.0)      # exp(−2): along the fiber
 zeppelin(1000.0, 2e-3, 0.5e-3, 0.0)      # exp(−0.5): across it
 zeppelin(1000.0, 2e-3, 0.5e-3, powder)   # the spherical mean

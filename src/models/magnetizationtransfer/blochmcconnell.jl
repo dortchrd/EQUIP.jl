@@ -27,7 +27,7 @@
 # against their papers.
 # =================================================================================================
 
-# --- 1. The equations -----------------------------------------------------------------------------
+# --- 1. The equations ----------------------------------------------------------------------------
 # The free pool (f) and the macromolecular pool (m), each magnetization in units of the free pool's
 # equilibrium M0f (so the equilibria are 1 and PSR). Under RF of amplitude ω1 and phase φ, with
 # the free pool resonating Δω = 2π·Δ above the RF's frequency (Δ: a B0 map's value for a pulse at
@@ -68,14 +68,14 @@
 #
 # (W = 0: Mss = M0, free recovery).
 
-# --- 2. The tools that solve them -----------------------------------------------------------------
+# --- 2. The tools that solve them ----------------------------------------------------------------
 # EQUIP's own, not a package's (docs/architecture.md, "Hand-written numerical tools", with the
 # measurements): StaticArrays' 2×2 `exp` loses precision near equal eigenvalues, which a fit
 # reaches; StaticArrays' 5×5 `exp` and ExponentialUtilities' are slower than `_expaffine` with dual
 # numbers, and ExponentialUtilities' allocates. Each is tested against LinearAlgebra's or
 # StaticArrays' `exp` (test/unit/models.jl).
 
-# --- 2a. Affine maps as pairs ---
+# --- 2a. Affine maps as pairs --------------------------------------------------------------------
 # An affine map z ↦ E·z + c is the matrix [E c; 0 1] with 1 as a last coordinate, so maps compose
 # by multiplication. Each is held as its pair (E, c), without the constant last row, and `*`
 # multiplies two as their matrices do. (The full matrices' products would multiply that row's
@@ -101,7 +101,7 @@ end
     return _affine(E, c)
 end
 
-# --- 2b. The 2×2 exponential in closed form ---
+# --- 2b. The 2×2 exponential in closed form ------------------------------------------------------
 # For section 3's operators a and b. The eigenvalues of a 2×2 matrix X are τ ± δ, with
 #
 #   τ = (X₁₁ + X₂₂)/2,   δ² = ((X₁₁ − X₂₂)/2)² + X₁₂·X₂₁
@@ -158,7 +158,7 @@ end
     return SMatrix{2,2}(E11, E21, E12, E22)
 end
 
-# --- 2c. A pulse segment's exponential ---
+# --- 2c. A pulse segment's exponential -----------------------------------------------------------
 # For section 3's d. A segment's generator times its duration is a 5×5 matrix with a zero last
 # row (the constant coordinate):
 #
@@ -295,7 +295,7 @@ end
     return expX
 end
 
-# --- 3. Operators on the spoiled state z = (Mzf, Mzm) ---------------------------------------------
+# --- 3. Operators on the spoiled state z = (Mzf, Mzm) --------------------------------------------
 # Each operation of a TR on z is affine, z ↦ E·z + c (an `_Affine` pair, the 3×3 matrix
 # [E c; 0 1] on (Mzf, Mzm, 1)), so a TR's operations compose by multiplication, in the order played
 # (the last on the left). From the least of the equations kept to the most:
@@ -481,7 +481,7 @@ end
     return _affine(E, c)
 end
 
-# --- 4. A TR --------------------------------------------------------------------------------------
+# --- 4. A TR -------------------------------------------------------------------------------------
 # A TR is its operators' product, read right to left as it is played, L = [P b; 0 1]. Its steady
 # state, just before its first operation, is the fixed point z = P·z + b: z = (I − P)⁻¹·b.
 @inline function _steadystate(L::_Affine)

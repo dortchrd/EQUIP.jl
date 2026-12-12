@@ -20,17 +20,21 @@
 # A model is written one of two ways:
 #
 # - With @mrimodel (macro.jl), when its signal is one equation per observation: the relaxometry
-#   models, the diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, SMT), and
-#   StickZeppelin, StickZeppelinBall and BallStick, their fiber's direction a `@hoist` line
-#   (computed once for all observations). The definition gives the acquisition, the options, each
-#   parameter with its default role, and the signal of one observation; the macro writes the
-#   struct, the keyword constructor, `parameters` and `signal!`'s loop; one number given for an
-#   acquisition field (`T1MFA(FA = [...], TR = 0.015)`) is repeated once per observation when the
-#   model is made. The hooks (`relabel`, ...) are methods after it.
-# - By hand, when the signal shares work across observations (QMTSIR's exchange rates, computed
-#   once per voxel, as in the other MT models), or needs what the macro does not write, or as a
-#   pair (DTI and DKI: DKI's signal is DTI's plus the kurtosis term, on the tensor weights they
-#   share; with the macro, DKI's fits were slower):
+#   models (the time forms calling their rate forms, `R2Decay(TE; S0, R2 = 1 / T2)`), the
+#   diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, SMT), and StickZeppelin,
+#   StickZeppelinBall, BallStick, WatsonNODDI and BinghamNODDI, their fiber's direction or
+#   distribution a `@hoist` line (computed once for all observations). The definition gives the
+#   acquisition, the options, each parameter with its default role, and the signal of one
+#   observation; the macro writes the struct, the keyword constructor, `parameters` and
+#   `signal!`'s loop; one number given for an acquisition field (`T1MFA(FA = [...],
+#   TR = 0.015)`) is repeated once per observation when the model is made. The hooks
+#   (`relabel`, ...) are methods after it.
+# - By hand, when the model needs what the macro does not write: parameters that depend on an
+#   option (QMTSIR's `pulse` puts T2m, B1 and B0 in Sm's place), or work reused between
+#   observations that depends on the acquisition (the pulsed MT models' recoveries, computed again
+#   only where an image's timing differs from the image before); or as a pair (DTI and DKI: DKI's
+#   signal is DTI's plus the kurtosis term, on the tensor weights they share; DKI's 22 parameters
+#   compile less well in the macro's function of one observation):
 #
 #   1. @kwdef struct    fields = the acquisition (one value per observation) and options.
 #                       `@kwdef` gives the keyword constructor, e.g. `QMTSIR(TI = ..., TD = ...)`.
@@ -95,7 +99,7 @@ _loggrid(a, b, n) = exp.(range(log(a), log(b); length = n))
 # A grid of T1 values for starting values, spanning the inversion (or delay) times t: from a
 # fifth of the shortest positive time to five times the longest, 30 values.
 function _t1grid(t)
-    tmin = minimum(x -> x > 0 ? float(x) : Inf, t)
+    tmin = minimum(float, filter(>(0), t); init = Inf)    # the shortest positive time
     tmax = float(maximum(t))
     isfinite(tmin) || (tmin = tmax / 100)                  # all times 0: a nominal range
     return _loggrid(tmin / 5, 5 * tmax, 30)

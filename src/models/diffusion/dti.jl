@@ -42,9 +42,9 @@
 #
 # Written by hand, as DKI is (dki.jl), the two a pair: DKI's signal is DTI's plus the kurtosis
 # term, and both compute gᵀDg as the weights against D's six elements (`_tensorweights`,
-# `_tensorvector`, below), which the log-linear start's B-matrix uses too (with @mrimodel, DKI's
-# fits were slower: docs/decisions.md). After the signal: `derived`, `fromderived`, and the
-# eigendecomposition with its derivatives.
+# `_tensorvector`, below), which the log-linear start's B-matrix uses too (DKI's 22 parameters
+# compile less well in @mrimodel's function of one observation: docs/decisions.md). After the
+# signal: `derived`, `fromderived`, and the eigendecomposition with its derivatives.
 # =================================================================================================
 
 """
@@ -252,8 +252,7 @@ end
     return flip ? -v : v
 end
 
-# -------------------------------------------------------------------------------------------------
-# The eigendecomposition and its derivatives
+# --- The eigendecomposition and its derivatives --------------------------------------------------
 #
 # For numbers, StaticArrays' closed form (`eigen(Symmetric(D))`). For dual numbers (crlb's delta
 # method, the fit's standard errors) the values' decomposition, and each partial by first-order
@@ -272,7 +271,6 @@ end
 # (RD = (λ2 + λ3)/2 of a prolate tensor), or what a kurtosis tensor symmetric in that plane gives
 # (DKI's `_symmetricin`). The rest is marked by `_nopartials`. Nested duals (second derivatives)
 # work through the recursion: the values' decomposition is itself one of duals.
-# -------------------------------------------------------------------------------------------------
 
 const _EIGTOL = 1e-6                    # relative: two eigenvalues this close are a pair
 
