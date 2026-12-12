@@ -251,8 +251,11 @@ measured slower in fits), moved from rician.jl to src/numerics/bessel.jl unchang
 decisions.md; the values bit for bit). Then the ranges (2026-12-12): one rule, stated in
 tables.jl's header, and `_intable` for the three quintic tables; the Rician R table, the one that
 took NaN into the table, now sends it to its expansion, its 40 and expansion written once; every
-value bit for bit (decisions.md). Next: validation, by the plan; item 6's package choice
-(DataInterpolations for the quintic tables) stays the owner's, deferred.
+value bit for bit (decisions.md). Then the lists (2026-12-12): builtin.jl's model files one line
+each under relaxometry, diffusion and MT; EQUIP.jl's exports grouped by section and numerics a
+layer of its own (layout only: the same 158 names, the same statements in order). Next:
+validation, by the plan; item 6's package choice (DataInterpolations for the quintic tables)
+stays the owner's, deferred.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
