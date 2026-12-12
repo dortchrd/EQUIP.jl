@@ -160,7 +160,7 @@ end
     Yt = simulate(T2DecayOffset(TE = mw.TE), (S0 = fill(1000.0, 4), T2 = [0.05, 0.07, 0.09, 0.11],
                   C = fill(10.0, 4)); snr = 100, noise = :gaussian, rng)
     @test isequal(Base.invokelatest(fit, mw, Yt).params, fit(T2DecayOffset(TE = mw.TE), Yt).params)
-    @test occursin("x isa Real ? fill(x, n) : x", read(newmodel(MacroMFA; file = joinpath(dir, "mfa.jl")), String))
+    @test occursin("x isa Real ? fill(x, nobservations) : x", read(newmodel(MacroMFA; file = joinpath(dir, "mfa.jl")), String))
     # a built-in written out loads on its own (a bare module): the EQUIP names (public and
     # internal) and Statistics' `mean` its definition uses imported by name; one TD repeated for every TI; the same fits
     f = newmodel(T1IRTD; file = joinpath(dir, "irtd.jl"))
@@ -205,6 +205,11 @@ end
     @test occursin("- acquisition: `TI` (TODO: units), `TD` (TODO: units)", read(f, String))
     @test keys(Base.invokelatest(parameters, mb)) == (:M0, :T1)
     @test Base.invokelatest(signal, mb, (M0 = 1.0, T1 = 1.0)) == [0.0, 0.0]
+    # an option named `n`, which the constructor's count of observations leaves as given
+    f = newmodel(:BlankN; acquisition = [:TI, :TD], parameters = [:M0, :T1], options = (n = 7,),
+                 file = joinpath(dir, "blankn.jl"))
+    mn = Base.invokelatest(Base.invokelatest(getproperty, load(f), :BlankN); TI = [0.1, 0.5, 1.0], TD = 2.0)
+    @test mn.n == 7 && mn.TD == [2.0, 2.0, 2.0]
     f = newmodel(:Roles; acquisition = [:TE], file = joinpath(dir, "roles.jl"),
                  parameters = (S0 = Free(start = :scale, lower = 0), T2 = Free(start = m -> mean(m.TE)), C = Fixed(0.0)))
     txt = read(f, String)

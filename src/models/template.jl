@@ -336,9 +336,9 @@ function _fieldlines(name, acq, tvars, opts, optvals, directional, filled)
         acqargs = join(string.(acq), ", ")
         clines = ["    function $name($allargs)"]
         filled && push!(clines,
-            "        # a field given as one number: the same for every one of the n observations",
-            "        n = length(first(x for x in ($acqargs) if x isa AbstractVector))",
-            "        ($acqargs) = map(x -> x isa Real ? fill(x, n) : x, ($acqargs))")
+            "        # a field given as one number: the same for every observation",
+            "        nobservations = length(first(x for x in ($acqargs) if x isa AbstractVector))",
+            "        ($acqargs) = map(x -> x isa Real ? fill(x, nobservations) : x, ($acqargs))")
         directional && push!(clines,
             "        g = checkencoding(b, g)    # a direction per b-value (`DiffusionDirections`)")
         types = join(("typeof($a)" for a in acq), ", ")
