@@ -281,6 +281,7 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
     # The file
     origin = frommacro ? "from its @mrimodel definition" : "as a blank model"
     importlines = join(imports .* "\n")                 # the names it uses beyond `using EQUIP`
+    own = directional ? "MRIModel, DiffusionDirections, checkencoding" : "MRIModel"  # the file's own
     text = """
     # =================================================================================================
     # $name
@@ -290,6 +291,7 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
     # =================================================================================================
 
     using EQUIP
+    using EQUIP: $own$(" "^max(1, 27 - length(own)))# public, not exported: by name
     import EQUIP: parameters, signal!       # the model adds methods to these functions
     $(importlines)# (and the packages its starts or signal use, e.g. `using Statistics: mean`)
 

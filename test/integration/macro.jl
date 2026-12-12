@@ -161,10 +161,10 @@ end
                   C = fill(10.0, 4)); snr = 100, noise = :gaussian, rng)
     @test isequal(Base.invokelatest(fit, mw, Yt).params, fit(T2DecayOffset(TE = mw.TE), Yt).params)
     @test occursin("x isa Real ? fill(x, n) : x", read(newmodel(MacroMFA; file = joinpath(dir, "mfa.jl")), String))
-    # a built-in written out loads on its own (a bare module): the EQUIP helpers and Statistics'
-    # `mean` its definition uses imported by name; one TD repeated for every TI; the same fits
+    # a built-in written out loads on its own (a bare module): the EQUIP names (public and
+    # internal) and Statistics' `mean` its definition uses imported by name; one TD repeated for every TI; the same fits
     f = newmodel(T1IRTD; file = joinpath(dir, "irtd.jl"))
-    @test occursin("using EQUIP: _T1MAX, _TMIN, _t1grid", read(f, String)) && occursin("magnitude::Bool = true", read(f, String))
+    @test occursin("using EQUIP: BestOf, _T1MAX, _TMIN, _t1grid", read(f, String)) && occursin("magnitude::Bool = true", read(f, String))
     mod = Module(); Base.include(mod, f)
     ti6 = [0.03, 0.1, 0.3, 0.6, 1.2, 2.4]
     mw, mi = Base.invokelatest(Base.invokelatest(getproperty, mod, :T1IRTD); TI = ti6, TD = 1.0), T1IRTD(TI = ti6, TD = 1.0)
