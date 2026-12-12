@@ -253,7 +253,13 @@ tables.jl's header, and `_intable` for the three quintic tables; the Rician R ta
 took NaN into the table, now sends it to its expansion, its 40 and expansion written once; every
 value bit for bit (decisions.md). Then the lists (2026-12-12): builtin.jl's model files one line
 each under relaxometry, diffusion and MT; EQUIP.jl's exports grouped by section and numerics a
-layer of its own (layout only: the same 158 names, the same statements in order). Next:
+layer of its own (layout only: the same 158 names, the same statements in order). Then the
+file-by-file review of the files the model files' review left (the owner, 2026-12-12: interface.jl,
+macro.jl, template.jl, rician.jl): interface.jl done (its header an outline, Free's error and
+printing beside it, a heading for what a model defines, MRIModel's example with its `import`
+line, `_isstart` and `_tofloat` named, the display's condition named; behaviour the same: roles,
+their errors and printing, the display, resolve's errors). The export split (status item 2) under
+discussion with the owner. Next:
 validation, by the plan; item 6's package choice (DataInterpolations for the quintic tables)
 stays the owner's, deferred.
 

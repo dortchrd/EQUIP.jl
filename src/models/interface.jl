@@ -1,10 +1,19 @@
 # =================================================================================================
 # The model interface
 #
-# Everything a model author needs: the supertype `MRIModel`, the two parameter roles `Free` and
-# `Fixed` (with `BestOf`, a kind of start), and the two functions every model defines,
-# `parameters` and `signal!`. Plus the optional hooks `datastart` and `relabel`, `nobs` (number of
-# observations) and the simulation wrapper `signal`.
+# Everything a model author needs, in this order:
+#
+#   MRIModel                 the supertype of every model
+#   Free, BestOf, Fixed      the parameter roles: estimated (from a start; BestOf, a kind of
+#                            start) or held at a value
+#   parameters, signal!      the two functions every model defines, then the optional hooks:
+#   datastart, relabel,      a start from the voxel's data, the labels to report, quantities
+#   derived, fromderived     computed from the parameters, and the parameters from them
+#   nobs                     the acquisition: its number of observations, checked; its precision
+#                            in a fit; a number given once, repeated per observation
+#   resolve, defaults,       values: a complete set checked and its ties resolved, the fixed
+#   signal                   parameters' values, one voxel's signal simulated
+#   show                     how a model prints at the REPL
 #
 # Two separate inputs reach a signal equation:
 #
@@ -30,6 +39,8 @@ Supertype of all signal models. A model is three pieces:
 Example (see `src/models/` for more):
 
 ```julia
+import EQUIP: parameters, signal!   # the model adds methods to these functions
+
 @kwdef struct MyDecay{A<:AbstractVector} <: MRIModel
     TE::A                          # echo times (s), one per observation
 end
@@ -117,15 +128,51 @@ struct Free
     # `Free(start, lower, upper)` Julia would otherwise define, so every Free is made here: the
     # start is checked, numbers become Float64, and `new` (only available inside) builds it.
     function Free(; start = nothing, lower = nothing, upper = nothing)
-        start === nothing || start === :scale || start === :data || start === :loglinear ||
-            start isa Real || start isa AbstractArray || start isa BestOf || start isa Function ||
+        # `cond || expr` runs `expr` only if `cond` is false (`cond && expr` only if it is true):
+        # the usual shorthand for "unless ..., throw an error"
+        _isstart(start) ||
             throw(ArgumentError("Free: the start must be a number, a map, :scale, :data, " *
                                 ":loglinear, BestOf(values) or a function of the model, " *
                                 "got $(repr(start))"))
-        tofloat(x) = x === nothing ? nothing : Float64(x)
-        return new(start isa Real ? Float64(start) : start, tofloat(lower), tofloat(upper))
+        return new(start isa Real ? Float64(start) : start, _tofloat(lower), _tofloat(upper))
     end
 end
+
+# A start Free accepts: nothing (keep the default), a number, a map, a BestOf, a function of the
+# model, or one of the three starts by name
+_isstart(x) = x isa Union{Nothing,Real,AbstractArray,BestOf,Function} || x === :scale ||
+              x === :data || x === :loglinear
+
+# A bound as Float64; nothing stays nothing (no bound, or keep the default)
+_tofloat(x) = x === nothing ? nothing : Float64(x)
+
+# A positional start, `Free(0.8)` or `Free(:scale; lower = 0)`, is an error that shows the call
+# written by name. (`args...` collects any positional arguments; a call with none goes to the
+# constructor above, the more specific method.)
+function Free(args...; kwargs...)
+    names = (:start, :lower, :upper)
+    length(args) <= 3 ||
+        throw(ArgumentError("Free takes keywords: Free(start = ..., lower = ..., upper = ...)"))
+    parts = ["$(names[i]) = $(_showvalue(args[i]))" for i in eachindex(args)]
+    append!(parts, ["$k = $(_showvalue(v))" for (k, v) in kwargs])
+    throw(ArgumentError("Free takes keywords, so the start is named like the bounds: write " *
+                        "Free($(join(parts, ", ")))"))
+end
+
+# How roles print, e.g. in `parameters(m)`: only what is set, by name, as they are written:
+# `Free(start = :scale, lower = 0.0)` rather than the raw fields `Free(:scale, 0.0, nothing)`.
+# A map prints as its summary (`64×64 Matrix{Float64}`), not its values.
+_showvalue(x::AbstractArray) = summary(x)
+_showvalue(x::Function) = "<function>"             # a tie such as p -> 0.8 * p.R1f
+_showvalue(x) = repr(x)
+function Base.show(io::IO, f::Free)
+    parts = String[]
+    f.start === nothing || push!(parts, "start = " * _showvalue(f.start))
+    f.lower === nothing || push!(parts, "lower = " * repr(f.lower))
+    f.upper === nothing || push!(parts, "upper = " * repr(f.upper))
+    print(io, "Free(", join(parts, ", "), ")")
+end
+
 """
     BestOf(values)
 
@@ -134,7 +181,7 @@ every voxel the fit evaluates the signal at each value (the other parameters at 
 `:scale` parameter at its least-squares value for each) and runs one fit from the value with the
 lowest sum of squared residuals. For fits that can end in a wrong local minimum from a single
 start, such as magnitude inversion recovery. Values outside the parameter's bounds are dropped.
-One parameter per fit can start from `BestOf` (several, trying every combination, are planned).
+One parameter per fit can start from `BestOf`.
 
 ```julia
 parameters(::Type{<:T1IR}) = (..., T1 = Free(start = m -> BestOf(_t1grid(m.TI)), lower = _TMIN))
@@ -155,19 +202,6 @@ struct BestOf
         return new(v)
     end
 end
-# How roles print, e.g. in `parameters(m)`: only what is set, by name, as they are written:
-# `Free(start = :scale, lower = 0.0)` rather than the raw fields `Free(:scale, 0.0, nothing)`.
-# A map prints as its summary (`64×64 Matrix{Float64}`), not its values.
-_showvalue(x::AbstractArray) = summary(x)
-_showvalue(x::Function) = "<function>"             # a tie such as p -> 0.8 * p.R1f
-_showvalue(x) = repr(x)
-function Base.show(io::IO, f::Free)
-    parts = String[]
-    f.start === nothing || push!(parts, "start = " * _showvalue(f.start))
-    f.lower === nothing || push!(parts, "lower = " * repr(f.lower))
-    f.upper === nothing || push!(parts, "upper = " * repr(f.upper))
-    print(io, "Free(", join(parts, ", "), ")")
-end
 
 # Printed in full when short, else summarized: BestOf(30 values from 0.01 to 12.0).
 function Base.show(io::IO, b::BestOf)
@@ -175,19 +209,6 @@ function Base.show(io::IO, b::BestOf)
     r(x) = round(x; sigdigits = 3)
     length(v) <= 6 ? print(io, "BestOf(", v, ")") :
         print(io, "BestOf(", length(v), " values from ", r(minimum(v)), " to ", r(maximum(v)), ")")
-end
-
-# A positional start, `Free(0.8)` or `Free(:scale; lower = 0)`, is an error that shows the call
-# written by name. (`args...` collects any positional arguments; a call with none goes to the
-# constructor above, the more specific method.)
-function Free(args...; kwargs...)
-    names = (:start, :lower, :upper)
-    length(args) <= 3 ||
-        throw(ArgumentError("Free takes keywords: Free(start = ..., lower = ..., upper = ...)"))
-    parts = ["$(names[i]) = $(_showvalue(args[i]))" for i in eachindex(args)]
-    append!(parts, ["$k = $(_showvalue(v))" for (k, v) in kwargs])
-    throw(ArgumentError("Free takes keywords, so the start is named like the bounds: write " *
-                        "Free($(join(parts, ", ")))"))
 end
 
 """
@@ -215,8 +236,7 @@ struct Fixed{T}
     # By keyword, as Free's: `Fixed(12.5)`, `Fixed(12.5; lower = 0)`. An inner constructor (the
     # only way to make one), so the bounds are always Float64 or nothing and checked once here.
     function Fixed(value::T; lower = nothing, upper = nothing) where {T}
-        tofloat(x) = x === nothing ? nothing : Float64(x)
-        lo, hi = tofloat(lower), tofloat(upper)
+        lo, hi = _tofloat(lower), _tofloat(upper)
         lo !== nothing && hi !== nothing && lo > hi &&
             throw(ArgumentError("Fixed: lower ($lo) exceeds upper ($hi)"))
         return new{T}(value, lo, hi)
@@ -226,6 +246,7 @@ end
 # `Fixed{Float64}`, `Fixed(b1map)` a `Fixed{Matrix{Float64}}`, `Fixed(:R1f)` a `Fixed{Symbol}`
 # and `Fixed(p -> 0.8 * p.R1f)` a `Fixed{var"#1#2"}` (every anonymous function has its own type).
 # Keeping the exact type lets the compiler generate fast, specialized code for each case.
+
 # Printed as written: Fixed(12.5), Fixed(:R1f), Fixed(12.5, lower = 0.0).
 function Base.show(io::IO, f::Fixed)
     print(io, "Fixed(", _showvalue(f.value))
@@ -233,6 +254,10 @@ function Base.show(io::IO, f::Fixed)
     f.upper === nothing || print(io, ", upper = ", f.upper)
     print(io, ")")
 end
+
+# -------------------------------------------------------------------------------------------------
+# The functions a model defines: parameters and signal!, then the optional hooks
+# -------------------------------------------------------------------------------------------------
 
 """
     parameters(m) -> NamedTuple
@@ -394,13 +419,13 @@ relabel(::MRIModel, θ) = θ
 Optional: quantities computed from one voxel's parameters and reported beside them: DTI's MD,
 FA, AD, RD and principal eigenvector from its six tensor elements, a kurtosis model's MK from D
 and V. `p` holds every parameter by name, fitted and fixed, ties evaluated (what
-[`resolve`](@ref) gives). The rules
-are `signal!`'s: no allocation, generic in the number type (dual numbers, so that their errors
-can come from the fit's by the delta method), the same names in every voxel, and NaN where a
-quantity is undefined. `derived(res)` computes them for a fit (maps for a dataset),
-[`writemaps`](@ref) writes them beside the parameters' maps, and [`crlb`](@ref) and
-[`montecarlo`](@ref) report their bias, SD and RMSE after the parameters' (`c.sd.FA`). A name
-must not be a parameter's. The default, `nothing`, means none.
+[`resolve`](@ref) gives). The rules are `signal!`'s: no allocation, generic in the number type
+(dual numbers, so that their errors can come from the fit's by the delta method), the same names
+in every voxel, and NaN where a quantity is undefined. `derived(res)` computes them for a fit
+(maps for a dataset), [`writemaps`](@ref) writes them beside the parameters' maps, and
+[`crlb`](@ref) and [`montecarlo`](@ref) report their bias, SD and RMSE after the parameters'
+(`c.sd.FA`). A name must not be a parameter's. The default, `nothing`, means none.
+
 A sketch, DTI's without its eigenvector (the whole one is in src/models/diffusion/dti.jl):
 
 ```julia
@@ -438,13 +463,16 @@ fromderived(::Type{<:MRIModel}, q::NamedTuple) = nothing
 fromderived(::Type{<:MRIModel}) = ()
 
 # -------------------------------------------------------------------------------------------------
-# The model's acquisition: number of observations and working precision
+# The acquisition: its number of observations, its precision in a fit, numbers filled per image
 # -------------------------------------------------------------------------------------------------
 
 # The model's fields as a tuple, e.g. (TI vector, TD vector, magnitude) for QMTSIR.
 # `fieldnames(typeof(m))` lists the field names; `getfield(m, f)` reads one.
 _fields(m) = map(f -> getfield(m, f), fieldnames(typeof(m)))
 
+# `nobs` is StatsAPI's function (imported in EQUIP.jl); this adds a method for every MRIModel. A
+# specific model can add its own, more specific method, e.g. `nobs(m::T2Spectrum) =
+# length(m.TE)`, and Julia will pick that one for it.
 """
     nobs(m) -> Int
 
@@ -501,13 +529,6 @@ _isbadfield(x) = x isa AbstractVector && !(eltype(x) <: _ObsValue)
         "3×N matrix"))
 end
 
-# `nobs` is StatsAPI's function (imported in EQUIP.jl); this adds a method for every
-# MRIModel. A specific model can add its own, more specific method, e.g.
-# `nobs(m::T2Spectrum) = length(m.TE)`, and Julia will pick that one for it.
-#
-# `cond && expr` runs `expr` only if `cond` is true; `cond || expr` only if it is false. They are
-# common shorthands for "if ... throw an error".
-
 # The model with its numeric vectors converted to Vector{T}, so that a Float32 fit computes in
 # Float32 (and ranges or integer vectors become plain float vectors). Every other field (e.g.
 # `magnitude`) is kept. The struct is rebuilt with its positional constructor:
@@ -545,7 +566,7 @@ function _fillacq(acq::Tuple)
 end
 
 # -------------------------------------------------------------------------------------------------
-# Building the complete parameter set
+# Values: a complete parameter set, its ties resolved, the fixed values, the signal
 # -------------------------------------------------------------------------------------------------
 
 # A tie by name, `Fixed(:R1f)`, is turned into `_Tie{:R1f}()` before fitting. The name is a
@@ -778,7 +799,8 @@ function Base.show(io::IO, ::MIME"text/plain", m::MRIModel)
     roles = try
         _roles(m)
     catch e                                # a new model, before its `parameters` method
-        e isa MethodError && e.f === parameters || rethrow()
+        noparameters = e isa MethodError && e.f === parameters
+        noparameters || rethrow()
         return
     end
     vals = map(r -> _model_value(r, true), roles)     # what nominal(m) takes
