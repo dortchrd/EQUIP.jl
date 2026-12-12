@@ -259,9 +259,15 @@ macro.jl, template.jl, rician.jl): interface.jl done (its header an outline, Fre
 printing beside it, a heading for what a model defines, MRIModel's example with its `import`
 line, `_isstart` and `_tofloat` named, the display's condition named; behaviour the same: roles,
 their errors and printing, the display, resolve's errors). The export split (item 2, below)
-done the same day (78 exported, 81 public; decisions.md). Next:
-validation, by the plan; item 6's package choice (DataInterpolations for the quintic tables)
-stays the owner's, deferred.
+done the same day (78 exported, 81 public; decisions.md). macro.jl done: its header an outline of
+what the macro writes, the file top-down (the macros, `_mrimodel`, reading the definition, the
+expression helpers, the functions the generated code calls), the two largest pieces of
+`_mrimodel` its own functions (`_mmstruct`, `_mmsignal`), `_isnamed` shared by `_mmcalls` and
+`_ishoist`, `_mmhoisted` renamed `_mmhoistline`, `_mmrole`'s unused argument gone, the docstring
+examples with their `using EQUIP:` lines; the generated code the same for every `@mrimodel`
+definition (92 cases: the built-in models, the tests', the misuse errors, `newmodel`'s files).
+Next: template.jl, then rician.jl; then validation, by the plan; item 6's package choice
+(DataInterpolations for the quintic tables) stays the owner's, deferred.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

@@ -4,40 +4,37 @@
 #   @mrimodel MyT2(TE; S0 = Free(start = :scale, lower = 0), T2 = Free(start = 0.05), C = 0.0) =
 #       S0 * exp(-TE / T2) + C
 #
-# The function's pieces become the model's (docs/design.md, roadmap item 8):
+# What users write, and what each piece of the function becomes, is in the docstrings below
+# (`?@mrimodel`, `?@hoist`) and docs/guide.md, "Writing a model". The macro reads the definition,
+# checks it, and writes the code a hand-written model has (`@macroexpand` shows it):
 #
-#   name                         the model type: MyT2(TE = ...) makes one
-#   positional arguments         the acquisition: one value per observation, or one number for
-#                                all, repeated once per observation when the model is made
-#                                (in the body: this observation's value)
-#   positional, with a default   options (magnitude = true): in the body, the value as it is
-#   keywords, in order           the parameters, their defaults the default roles:
-#                                  none                 free, its start given in the call
-#                                  Free(...)            free (a start may use the acquisition:
-#                                                       Free(start = mean(TE)), TE the whole vector)
-#                                  a number, Fixed(...) fixed
-#                                  another parameter    a tie (R1m = R1f), or a formula of
-#                                                       others (R1m = 0.8 * R1f)
-#   body                         the signal of one observation; its `@hoist` lines first, if
-#                                any: values computed once for all observations
+#   the struct              a type parameter per field (an option whose default is true or false:
+#                           a Bool); for a directional model (acquisition b and g), g bound to
+#                           `DiffusionDirections`. Its inner constructor repeats an acquisition
+#                           field given as one number once per observation, and checks b and g
+#   a keyword constructor   the acquisition by name, the options with their defaults
+#   parameters              the default roles, for the type
+#   _obsignal               the body: the signal of one observation
+#   _hoisted                the `@hoist` values, computed once for all observations (a model
+#                           with `@hoist` lines only)
+#   signal!                 the acquisition's lengths checked once, then the loop, `@inbounds`:
+#                           as fast as a hand-written loop, no allocation
+#   _with_precision         the acquisition converted to the fit's precision
+#   _mrimodel_source        the definition, kept for `newmodel` (template.jl), which writes it
+#                           out as plain code
 #
-# What it writes (`@macroexpand` shows it): the struct (a type parameter per field, so any vector
-# or number works, except an option whose default is true or false, a Bool; for a directional
-# model, one whose acquisition is `b` and `g`, g's bound `DiffusionDirections` and the inner
-# constructor that checks b and g, as the built-in models have), a keyword constructor,
-# `parameters` for the type, the body as a function of one observation (`_obsignal`), `signal!`
-# calling it in a loop (the lengths checked once, then `@inbounds`: as fast as a hand-written
-# loop, no allocation), and the conversion to the fit's precision; and the definition, kept for
-# `newmodel` (template.jl), which writes it out as plain code. A docstring before `@mrimodel`
-# documents the type. Hooks (`datastart`, `relabel`, `derived`, `fromderived`) are ordinary
-# methods added afterwards.
+# A docstring before `@mrimodel` documents the type. Hooks (`datastart`, `relabel`, `derived`,
+# `fromderived`) are ordinary methods added afterwards. docs/architecture.md, "The model
+# interface", places the macro among the models.
 #
-# `@hoist` lines, at the start of the body, are computed once for all observations, from the
-# parameters and options alone (a fiber's direction from its angles): `signal!` computes them
-# before the loop (`_hoisted`) and passes their values to `_obsignal`. The compiler does not move
-# a function call (`sin`, `cos`, `exp`) out of the loop by itself. A signal that shares work in
-# other ways (QMTSIR's amplitudes, from rates computed once) is written by hand.
+# In this file: the two macros; `_mrimodel`, which writes the code above; reading the definition
+# (`_mmparse`, `_mmhoist`, `_mmrole`); the expression helpers; the functions the generated code
+# calls.
 # =================================================================================================
+
+# -------------------------------------------------------------------------------------------------
+# The macros
+# -------------------------------------------------------------------------------------------------
 
 """
     @mrimodel Name(acquisition...; parameters...) = signal of one observation
@@ -84,10 +81,12 @@ res = fit(m, data; mask)                    # as any model: crlb, montecarlo, de
   type (the fit passes dual numbers to get derivatives).
 - **Values the same for every observation**: [`@hoist`](@ref) lines at the start of the body,
   from the parameters and options alone, are computed once for all observations, not once per
-  observation (a fiber's direction from its angles: computed per observation, its sines and
-  cosines would double a fit's time):
+  observation (a fiber's direction from its angles, whose sines and cosines would otherwise be
+  computed again for every observation):
 
 ```julia
+using EQUIP: fiberdirection, inner, iso, stick      # public, not exported
+
 @mrimodel function OneFiber(b, g; S0 = Free(start = :scale, lower = 0),
                             f = Free(start = 0.5, lower = 0, upper = 1),
                             D = Free(start = 1e-3, lower = 0),
@@ -101,7 +100,7 @@ end
 A docstring before `@mrimodel` documents the model. Hooks are ordinary methods on the type,
 added afterwards: `EQUIP.datastart(m::StretchedT2, y, p) = ...`. `@macroexpand` shows the code
 written. A signal that shares work across observations in other ways (QMTSIR's amplitudes, from
-exchange rates computed once) is written by hand: see "Writing a model" in the README.
+exchange rates computed once) is written by hand: see "Writing a model" in docs/guide.md.
 """
 macro mrimodel(ex)
     return esc(_mrimodel(ex))
@@ -120,6 +119,8 @@ names, not the acquisition (`b`, `g`, `TE`, ...), which changes from one observa
 the lines after them use the names as any other.
 
 ```julia
+using EQUIP: fiberdirection, inner, stick, zeppelin   # public, not exported
+
 @mrimodel function MyStickZeppelin(b, g; S0, vax, Dax, theta, phi)
     @hoist begin
         n = fiberdirection(theta, phi)          # the fiber's direction
@@ -138,6 +139,137 @@ macro hoist(ex)
     throw(ArgumentError("@hoist: only at the start of an @mrimodel body, where it marks values " *
                         "computed once for all observations"))
 end
+
+# -------------------------------------------------------------------------------------------------
+# Writing the code
+# -------------------------------------------------------------------------------------------------
+
+# The code for one `@mrimodel` definition, the pieces in the header's order
+function _mrimodel(ex)
+    name, acq, opts, pars, body = _mmparse(ex)
+    fields = [acq; first.(opts)]
+    pnames = first.(pars)
+    hoisted, hnames, body = _mmhoist(body, acq, [fields; pnames])   # `@hoist` lines, if any
+    E = EQUIP                                   # EQUIP's functions, whatever the caller imported
+
+    # The struct, with its inner constructor
+    structdef = _mmstruct(name, acq, opts, fields)
+
+    # The keyword constructor: the acquisition required, the options with their defaults
+    kwargs = Expr(:parameters, acq..., (Expr(:kw, o, d) for (o, d) in opts)...)
+    kwcons = :($name($kwargs) = $name($(fields...)))
+
+    # The default roles, for the type
+    roles = Expr(:tuple, (Expr(:(=), n, _mmrole(n, d, fields, pnames)) for (n, d) in pars)...)
+    paramsdef = :($E.parameters(::Type{<:$name}) = $roles)
+
+    # The body: a function of one observation (the model first, for dispatch), taking the
+    # `@hoist` values too; and those, computed from the options and the parameters
+    obsdef = :(@inline function $E._obsignal(::$name, $(fields...), $(pnames...), $(hnames...))
+                   $body
+               end)
+    hoistdef = isempty(hnames) ? nothing :
+               :(@inline function $E._hoisted(::$name, $(first.(opts)...), $(pnames...))
+                     $(hoisted...)
+                     return ($(hnames...),)
+                 end)
+
+    # signal!, the loop over the observations
+    sigdef = _mmsignal(name, acq, fields, pnames, hnames)
+
+    # The fit's precision: the acquisition converted (vectors, and single numbers too), the
+    # options kept as they are
+    m, T = gensym(:m), gensym(:T)
+    nacq = length(acq)
+    conv = [i <= nacq ? :($E._acq_precision(getfield($m, $(QuoteNode(f))), $T)) :
+                        :(getfield($m, $(QuoteNode(f)))) for (i, f) in enumerate(fields)]
+    precdef = :($E._with_precision($m::$name, ::Type{$T}) where {$T} = $name($(conv...)))
+
+    # The definition itself, kept: `newmodel(Name)` writes it out as plain code (template.jl)
+    srcdef = :($E._mrimodel_source(::Type{<:$name}) = $(QuoteNode(ex)))
+
+    return quote
+        Base.@__doc__ $structdef
+        $kwcons
+        $paramsdef
+        $obsdef
+        $hoistdef
+        $sigdef
+        $precdef
+        $srcdef
+        $name
+    end
+end
+
+# The struct: its fields, their types, and its constructor
+function _mmstruct(name, acq, opts, fields)
+    E = EQUIP                                   # EQUIP's types, whatever the caller imported
+
+    # The fields' types: an option whose default is true or false is a Bool (as the built-in
+    # models' `magnitude`, which the command line reads as true or false); every other field a
+    # type parameter of its own
+    flags = [o for (o, d) in opts if d isa Bool]
+    tfields = setdiff(fields, flags)
+    tparams = [Symbol("T", i) for i in eachindex(tfields)]
+    ftype = Dict{Symbol,Any}(zip(tfields, tparams))
+    for f in flags
+        ftype[f] = GlobalRef(Core, :Bool)
+    end
+
+    # A directional model (acquisition b and g): g bound to `DiffusionDirections` (SVector{3}s)
+    directional = (:b, :g) ⊆ acq
+    bounds = [directional && f === :g ? Expr(:<:, t, GlobalRef(E, :DiffusionDirections)) : t
+              for (f, t) in zip(tfields, tparams)]
+
+    # The constructor (inner, so the only one): an acquisition field given as one number is
+    # repeated once per observation (`_fillacq`, interface.jl), as the hand-written models'
+    # constructors do, so a design can vary it; a directional model's b and g checked (as the
+    # built-in ones are)
+    lines = Any[:(($(acq...),) = $E._fillacq(($(acq...),)))]
+    directional && push!(lines, :(g = $E.checkencoding(b, g)))
+    inner = :(function $name($(fields...))
+                  $(lines...)
+                  return new{$((:(typeof($f)) for f in tfields)...)}($(fields...))
+              end)
+
+    head = Expr(:<:, Expr(:curly, name, bounds...), GlobalRef(E, :MRIModel))
+    return Expr(:struct, false, head,
+                Expr(:block, (Expr(:(::), f, ftype[f]) for f in fields)..., inner))
+end
+
+# signal!: the acquisition's lengths checked against `out` once, then the loop, each call of
+# `_obsignal` given this observation's values, the options, the parameters and the `@hoist` values
+function _mmsignal(name, acq, fields, pnames, hnames)
+    E = EQUIP                                   # EQUIP's functions, whatever the caller imported
+    out, m, p, j = gensym(:out), gensym(:m), gensym(:p), gensym(:j)
+    fvars = [gensym(f) for f in fields]
+    pvars = [gensym(n) for n in pnames]
+    hvars = [gensym(n) for n in hnames]
+    nacq = length(acq)
+
+    # The arguments of `_obsignal`: the acquisition's at this observation, the options as they are
+    args = [i <= nacq ? :($E._obs($v, $j)) : v for (i, v) in enumerate(fvars)]
+    hoist = isempty(hnames) ? nothing :
+            :(($(hvars...),) = $E._hoisted($m, $(fvars[nacq+1:end]...), $(pvars...)))
+
+    return quote
+        function $E.signal!($out, $m::$name, $p)
+            $((:($v = getfield($m, $(QuoteNode(f)))) for (v, f) in zip(fvars, fields))...)
+            $((:($E._checkobs($out, $v, $(QuoteNode(f)), $(QuoteNode(name))))
+               for (v, f) in zip(fvars[1:nacq], acq))...)
+            $((:($v = $p.$n) for (v, n) in zip(pvars, pnames))...)
+            $hoist
+            @inbounds for $j in eachindex($out)
+                $out[$j] = $E._obsignal($m, $(args...), $(pvars...), $(hvars...))
+            end
+            return $out
+        end
+    end
+end
+
+# -------------------------------------------------------------------------------------------------
+# Reading the definition: its pieces, its `@hoist` lines, the parameters' roles
+# -------------------------------------------------------------------------------------------------
 
 # Errors while the macro expands, naming the macro and saying what to write instead.
 _mmerror(msg) = throw(ArgumentError("@mrimodel: " * msg))
@@ -198,54 +330,6 @@ function _mmparse(ex)
     return name, acq, opts, pars, body
 end
 
-# Whether an expression uses any of `names`: as a variable, not as a keyword's name
-# (`Free(start = ...)`), a field (`x.TE`) or a quoted symbol.
-_mmuses(ex::Symbol, names) = ex in names
-
-# An expression: its parts, but not a keyword's name, a field's name or a quoted symbol
-function _mmuses(ex::Expr, names)
-    ex.head === :kw && return _mmuses(ex.args[2], names)
-    ex.head === :. && return _mmuses(ex.args[1], names)
-    ex.head === :quote && return false
-    return any(a -> _mmuses(a, names), ex.args)
-end
-
-_mmuses(ex, names) = false                          # a number, a string, a line number
-
-# The expression with each parameter name `n` replaced by `p.n` (a tie's formula).
-_mmsubst(ex::Symbol, names, p) = ex in names ? Expr(:., p, QuoteNode(ex)) : ex
-
-# An expression: its parts, but not a keyword's name, a field's name or a quoted symbol
-function _mmsubst(ex::Expr, names, p)
-    ex.head === :kw && return Expr(:kw, ex.args[1], _mmsubst(ex.args[2], names, p))
-    ex.head === :. && return Expr(:., _mmsubst(ex.args[1], names, p), ex.args[2:end]...)
-    ex.head === :quote && return ex
-    return Expr(ex.head, map(a -> _mmsubst(a, names, p), ex.args)...)
-end
-
-_mmsubst(ex, names, p) = ex                         # a number, a string, a line number
-
-# Whether an expression is a call to `f`, written `f(...)` or `EQUIP.f(...)`
-function _mmcalls(ex, f)
-    iscall = ex isa Expr && ex.head === :call
-    iscall || return false
-    g = ex.args[1]
-    qualified = g isa Expr && g.head === :. && g.args[end] == QuoteNode(f)
-    return g === f || qualified
-end
-
-# Whether an expression is a `@hoist` line, written `@hoist` or `EQUIP.@hoist`
-function _ishoist(ex)
-    ismacro = ex isa Expr && ex.head === :macrocall
-    ismacro || return false
-    m = ex.args[1]
-    qualified = m isa Expr && m.head === :. && m.args[end] == QuoteNode(Symbol("@hoist"))
-    return m === Symbol("@hoist") || m == GlobalRef(EQUIP, Symbol("@hoist")) || qualified
-end
-
-# Whether an expression is a `@hoist` line or holds one, at any depth
-_hashoist(ex) = _ishoist(ex) || (ex isa Expr && any(_hashoist, ex.args))
-
 # The body's `@hoist` lines, checked: the assignments (with their line numbers), the names they
 # make, and the rest of the body. Without `@hoist`, the body as it is.
 function _mmhoist(body, acq, names)
@@ -258,16 +342,20 @@ function _mmhoist(body, acq, names)
                                      "computed for each observation")
     any(_ishoist, lead) || return Any[], Symbol[], body
 
+    # Each `@hoist` line, or each line of a `@hoist begin ... end` block, kept with its line
+    # number, and its names checked
     hoisted, made = Any[], Symbol[]
     for s in lead
-        s isa LineNumberNode && (push!(hoisted, s); continue)
+        if s isa LineNumberNode
+            push!(hoisted, s)
+            continue
+        end
         args = filter(a -> !(a isa LineNumberNode), s.args[2:end])
         length(args) == 1 || _mmerror("write `@hoist name = expression`, or `@hoist begin ... end`")
         lines = args[1] isa Expr && args[1].head === :block ? args[1].args : Any[args[1]]
         for l in lines
-            l isa LineNumberNode && (push!(hoisted, l); continue)
             push!(hoisted, l)
-            append!(made, _mmhoisted(l, acq, names))
+            l isa LineNumberNode || append!(made, _mmhoistline(l, acq, names))
         end
     end
     return hoisted, unique(made), Expr(:block, rest...)
@@ -275,7 +363,7 @@ end
 
 # One `@hoist` line's names, checked: an assignment to new names (`n = ...`, `a, b = ...`), from
 # the parameters, the options and earlier `@hoist` names, not the acquisition.
-function _mmhoisted(l, acq, names)
+function _mmhoistline(l, acq, names)
     isassignment = l isa Expr && l.head === :(=) && length(l.args) == 2
     isassignment || _mmerror("`@hoist $l`: write assignments, `name = expression` (or a " *
                              "`begin ... end` block of them)")
@@ -302,7 +390,7 @@ function _mmhoisted(l, acq, names)
 end
 
 # A parameter's default as its role.
-function _mmrole(n, d, fields, pnames, model)
+function _mmrole(n, d, fields, pnames)
     Free_, Fixed_ = GlobalRef(EQUIP, :Free), GlobalRef(EQUIP, :Fixed)
     d === nothing && return :($Free_())                     # free, its start given in the call
     others = filter(!=(n), pnames)
@@ -348,113 +436,66 @@ function _mmrole(n, d, fields, pnames, model)
     return :($Fixed_($d))                                                  # a value
 end
 
-# The code for one `@mrimodel` definition: the struct and its keyword constructor, the default
-# roles, the body as a function of one observation, the `@hoist` values, `signal!`, the fit's
-# precision, and the definition itself (for `newmodel`)
-function _mrimodel(ex)
-    name, acq, opts, pars, body = _mmparse(ex)
-    fields = [acq; first.(opts)]
-    pnames = first.(pars)
-    hoisted, hnames, body = _mmhoist(body, acq, [fields; pnames])   # `@hoist` lines, if any
-    E = EQUIP                                   # EQUIP's functions, whatever the caller imported
+# -------------------------------------------------------------------------------------------------
+# Expression helpers
+# -------------------------------------------------------------------------------------------------
 
-    # The fields' types: an option whose default is true or false is a Bool (as the built-in models'
-    # `magnitude`, which the command line reads as true or false); every other field a type
-    # parameter of its own
-    flags = [o for (o, d) in opts if d isa Bool]
-    tfields = setdiff(fields, flags)
-    tparams = [Symbol("T", i) for i in eachindex(tfields)]
-    ftype = Dict{Symbol,Any}(zip(tfields, tparams))
-    for f in flags
-        ftype[f] = GlobalRef(Core, :Bool)
-    end
+# Whether an expression uses any of `names` as a variable: not as a keyword's name
+# (`Free(start = ...)`), a field's name (`x.TE`) or a quoted symbol.
+_mmuses(ex::Symbol, names) = ex in names
 
-    # A directional model (acquisition b and g): g bound to `DiffusionDirections` (SVector{3}s)
-    directional = (:b, :g) ⊆ acq
-    bounds = [directional && f === :g ? Expr(:<:, t, GlobalRef(E, :DiffusionDirections)) : t
-              for (f, t) in zip(tfields, tparams)]
-
-    # The constructor (inner, so the only one): an acquisition field given as one number is
-    # repeated once per observation (`_fillacq`, interface.jl), as the hand-written models'
-    # constructors do, so a design can vary it; a directional model's b and g checked (as the
-    # built-in ones are)
-    lines = Any[:(($(acq...),) = $E._fillacq(($(acq...),)))]
-    directional && push!(lines, :(g = $E.checkencoding(b, g)))
-    inner = :(function $name($(fields...))
-                  $(lines...)
-                  return new{$((:(typeof($f)) for f in tfields)...)}($(fields...))
-              end)
-    head = Expr(:<:, Expr(:curly, name, bounds...), GlobalRef(E, :MRIModel))
-    structdef = Expr(:struct, false, head,
-                     Expr(:block, (Expr(:(::), f, ftype[f]) for f in fields)..., inner))
-
-    # The keyword constructor: the acquisition required, the options with their defaults.
-    kwargs = Expr(:parameters, acq..., (Expr(:kw, o, d) for (o, d) in opts)...)
-    kwcons = :($name($kwargs) = $name($(fields...)))
-
-    # The default roles, for the type.
-    roles = Expr(:tuple, (Expr(:(=), n, _mmrole(n, d, fields, pnames, name)) for (n, d) in pars)...)
-    paramsdef = :($E.parameters(::Type{<:$name}) = $roles)
-
-    # The body: a function of one observation (the model first, for dispatch), taking the
-    # `@hoist` values too; and those, computed from the options and the parameters
-    obsdef = :(@inline function $E._obsignal(::$name, $(fields...), $(pnames...), $(hnames...))
-                   $body
-               end)
-    hoistdef = isempty(hnames) ? nothing :
-               :(@inline function $E._hoisted(::$name, $(first.(opts)...), $(pnames...))
-                     $(hoisted...)
-                     return ($(hnames...),)
-                 end)
-
-    # signal!: the per-observation values checked against `out` once, then the loop.
-    out, m, p, j = gensym(:out), gensym(:m), gensym(:p), gensym(:j)
-    fvars = [gensym(f) for f in fields]
-    pvars = [gensym(n) for n in pnames]
-    hvars = [gensym(n) for n in hnames]
-    nacq = length(acq)
-    args = [i <= nacq ? :($E._obs($v, $j)) : v for (i, v) in enumerate(fvars)]
-    hoist = isempty(hnames) ? nothing :
-            :(($(hvars...),) = $E._hoisted($m, $(fvars[nacq+1:end]...), $(pvars...)))
-    sigdef = quote
-        function $E.signal!($out, $m::$name, $p)
-            $((:($v = getfield($m, $(QuoteNode(f)))) for (v, f) in zip(fvars, fields))...)
-            $((:($E._checkobs($out, $v, $(QuoteNode(f)), $(QuoteNode(name))))
-               for (v, f) in zip(fvars[1:nacq], acq))...)
-            $((:($v = $p.$n) for (v, n) in zip(pvars, pnames))...)
-            $hoist
-            @inbounds for $j in eachindex($out)
-                $out[$j] = $E._obsignal($m, $(args...), $(pvars...), $(hvars...))
-            end
-            return $out
-        end
-    end
-
-    # The fit's precision: the acquisition converted (vectors, and single numbers too), the
-    # options kept as they are.
-    T = gensym(:T)
-    conv = [i <= nacq ? :($E._acq_precision(getfield($m, $(QuoteNode(f))), $T)) :
-                        :(getfield($m, $(QuoteNode(f)))) for (i, f) in enumerate(fields)]
-    precdef = :($E._with_precision($m::$name, ::Type{$T}) where {$T} = $name($(conv...)))
-
-    # The definition itself, kept: `newmodel(Name)` writes it out as plain code (template.jl).
-    srcdef = :($E._mrimodel_source(::Type{<:$name}) = $(QuoteNode(ex)))
-
-    return quote
-        Base.@__doc__ $structdef
-        $kwcons
-        $paramsdef
-        $obsdef
-        $hoistdef
-        $sigdef
-        $precdef
-        $srcdef
-        $name
-    end
+# An expression: whether any of its parts does, those three skipped
+function _mmuses(ex::Expr, names)
+    ex.head === :kw && return _mmuses(ex.args[2], names)
+    ex.head === :. && return _mmuses(ex.args[1], names)
+    ex.head === :quote && return false
+    return any(a -> _mmuses(a, names), ex.args)
 end
 
-# The generated code's functions: `_obsignal` gets a method per model, `_hoisted` one per model
-# with `@hoist` lines
+# A number, a string or a line number: uses none
+_mmuses(ex, names) = false
+
+# The expression with each of `names` replaced by `p.name` (a tie's formula), the same three
+# skipped as in `_mmuses`.
+_mmsubst(ex::Symbol, names, p) = ex in names ? Expr(:., p, QuoteNode(ex)) : ex
+
+# An expression: each of its parts replaced
+function _mmsubst(ex::Expr, names, p)
+    ex.head === :kw && return Expr(:kw, ex.args[1], _mmsubst(ex.args[2], names, p))
+    ex.head === :. && return Expr(:., _mmsubst(ex.args[1], names, p), ex.args[2:end]...)
+    ex.head === :quote && return ex
+    return Expr(ex.head, map(a -> _mmsubst(a, names, p), ex.args)...)
+end
+
+# A number, a string or a line number: as it is
+_mmsubst(ex, names, p) = ex
+
+# Whether `x` names `f`, written `f` or qualified, `EQUIP.f`
+function _isnamed(x, f)
+    qualified = x isa Expr && x.head === :. && x.args[end] == QuoteNode(f)
+    return x === f || qualified
+end
+
+# Whether an expression is a call to `f`, written `f(...)` or `EQUIP.f(...)`
+_mmcalls(ex, f) = ex isa Expr && ex.head === :call && _isnamed(ex.args[1], f)
+
+# Whether an expression is a `@hoist` line, written `@hoist`, `EQUIP.@hoist`, or as a reference
+# to EQUIP's macro (a GlobalRef)
+function _ishoist(ex)
+    ismacro = ex isa Expr && ex.head === :macrocall
+    ismacro || return false
+    m = ex.args[1]
+    return _isnamed(m, Symbol("@hoist")) || m == GlobalRef(EQUIP, Symbol("@hoist"))
+end
+
+# Whether an expression is a `@hoist` line or holds one, at any depth
+_hashoist(ex) = _ishoist(ex) || (ex isa Expr && any(_hashoist, ex.args))
+
+# -------------------------------------------------------------------------------------------------
+# The functions the generated code calls
+# -------------------------------------------------------------------------------------------------
+
+# `_obsignal` gets a method per model, `_hoisted` one per model with `@hoist` lines
 function _obsignal end
 function _hoisted end
 
@@ -469,7 +510,8 @@ function _checkobs(out, x::AbstractVector, name, model)
     return nothing
 end
 
-_checkobs(out, x, name, model) = nothing                 # one number for every observation
+# One number for every observation: nothing to check
+_checkobs(out, x, name, model) = nothing
 
 # The acquisition in the fit's precision: a single number converted too (a flag kept as it is)
 _acq_precision(x::Real, ::Type{T}) where {T} = x isa Bool ? x : T(x)
