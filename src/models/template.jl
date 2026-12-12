@@ -6,13 +6,17 @@
 #   newmodel(StretchedDecay)         a model made with @mrimodel, written out as plain code (the
 #                                    code the macro generates, readable), to edit and extend
 #
-# The file is the hand-written form of "Writing a model" (README): a header block, a docstring,
-# the struct, `parameters`, the signal of one observation as a function of its own, `signal!`
-# looping over the observations, the optional hooks, and a first check, commented out. It is
-# for models that will grow: hooks (`datastart`, `relabel`, `derived`, `fromderived`), work
+# The file is the hand-written form of "Writing a model" (docs/guide.md): a header block, a
+# docstring, the struct, `parameters`, the signal of one observation as a function of its own,
+# `signal!` looping over the observations, the optional hooks, and a first check, commented out.
+# It is for models that will grow: hooks (`datastart`, `relabel`, `derived`, `fromderived`), work
 # moved out of the loop, a built-in model's conventions (src/models/). A model made with
-# @mrimodel keeps its definition (`_mrimodel_source`), so it can be written out when it
+# @mrimodel keeps its definition (`_mrimodel_source`, macro.jl), so it can be written out when it
 # outgrows the one-line form.
+#
+# In this file: `newmodel`'s two methods; `_imports`, the names the file brings in; the pieces
+# as code (`_roletext`, `_mmroletext`, `_bodytext`, `_code`, `_docstring`); the file itself
+# (`_writemodel`, with `_fieldlines` and `_docblock`).
 # =================================================================================================
 
 """
@@ -67,8 +71,7 @@ function newmodel(name::Union{Symbol,AbstractString}; acquisition, parameters,
 
     pnames = first.(roles)
     body = "return zero($(pnames[1]))           # TODO: the signal of one observation"
-    return _writemodel(file, force, n, acq, opts, optvals, roles, body, nothing, false, String[],
-                       "", Symbol[])
+    return _writemodel(file, force, n, acq, opts, optvals, roles, body)
 end
 
 # A model made with @mrimodel, from the model or its type: its definition, parsed as the macro
@@ -89,14 +92,15 @@ function newmodel(M::Type{<:MRIModel}; file::AbstractString = "$(nameof(M)).jl",
     roles = Pair{Symbol,String}[n => _mmroletext(n, d, fields, pnames) for (n, d) in pars]
     optcode = Pair{Symbol,String}[o => string(d) for (o, d) in opts]
     optvals = Dict{Symbol,Any}(o => d for (o, d) in opts if d isa Union{Bool,Number,String})
-    return _writemodel(file, force, name, acq, optcode, optvals, roles, _bodytext(body),
-                       _docstring(M), true, _imports(src), _bodytext(Expr(:block, hoisted...)),
-                       hnames)
+    return _writemodel(file, force, name, acq, optcode, optvals, roles, _bodytext(body);
+                       doc = _docstring(M), frommacro = true, imports = _imports(src),
+                       hoisted = _bodytext(Expr(:block, hoisted...)), hnames)
 end
 
 # The names a definition uses that `using EQUIP` does not give, as the built-in models' bounds
 # and starts do (`_TMIN`, `_t1grid`, Statistics' `mean`): the written file imports each from
-# the module it belongs to (`using EQUIP: _TMIN, _t1grid`, `using Statistics: mean`).
+# the module it belongs to (`using EQUIP: _TMIN, _t1grid`, `using Statistics: mean`), and says
+# that EQUIP's internal names (`_TMIN`) may change, as its exported and public names do not.
 function _imports(ex)
     found = Symbol[]
     function walk(x)
@@ -115,19 +119,22 @@ function _imports(ex)
         v = getfield(EQUIP, s)
         push!(get!(lines, v isa Union{Function,Type} ? parentmodule(v) : EQUIP, Symbol[]), s)
     end
-    return sort!(["using $mod: " * join(names, ", ") for (mod, names) in lines])
-end
 
-# The definition @mrimodel keeps for each model it makes (nothing for other models).
-_mrimodel_source(::Type) = nothing
+    imports = sort!(["using $mod: " * join(names, ", ") for (mod, names) in lines])
+    internal = any(s -> startswith(string(s), "_"), get(lines, EQUIP, Symbol[]))
+    internal && push!(imports, "# (the names starting with `_` are EQUIP's internals: they may " *
+                               "change without notice)")
+    return imports
+end
 
 # A role as Julia code (for a blank model given roles): what `show` prints (`Free(start = :scale,
 # lower = 0.0)`, `Fixed(12.5)`, `Fixed(:R1f)`), a function written as a TODO to fill in.
 function _roletext(r)
     t = repr(r)
-    return occursin("<function>", t) ? replace(t, "start = <function>" => "start = m -> TODO",
-                                               "Fixed(<function>)" => "Fixed(p -> TODO)") *
-                                       ",                    # TODO: the function" : t * ","
+    occursin("<function>", t) || return t * ","
+    t = replace(t, "start = <function>" => "start = m -> TODO",
+                   "Fixed(<function>)" => "Fixed(p -> TODO)")
+    return t * ",                    # TODO: the function"
 end
 
 # An @mrimodel default as the role it makes, written as Julia code (as `_mmrole` makes it, in
@@ -142,7 +149,7 @@ function _mmroletext(n, d, fields, pnames)
             a isa Expr && a.head === :parameters ? append!(kws, a.args) : push!(kws, a)
         end
 
-        # each keyword as written; a start computed from the acquisition becomes `m -> ...`
+        # Each keyword as written; a start computed from the acquisition becomes `m -> ...`
         function item(k)
             key, v = k.args
             if key === :start && _mmuses(v, fields)
@@ -197,10 +204,10 @@ function _docstring(M)
     return isempty(texts) ? nothing : join(texts, "\n\n")
 end
 
-# The model's file, written from its pieces as code (the options, roles, body and `@hoist` lines),
-# its docstring (`doc`, or nothing) and the names it imports
-function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, frommacro, imports,
-                     hoisted, hnames)
+# The model's file, written from its pieces as code (the options, roles and body); a model made
+# with @mrimodel gives its docstring (`doc`), the names it imports and its `@hoist` lines too
+function _writemodel(file, force, name, acq, opts, optvals, roles, body; doc = nothing,
+                     frommacro = false, imports = String[], hoisted = "", hnames = Symbol[])
     isfile(file) && !force && throw(ArgumentError("newmodel: $file exists; give another " *
                                                   "`file`, or `force = true` to replace it"))
     dir = dirname(file)
@@ -208,45 +215,15 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
 
     fn = "_" * lowercase(String(name))                    # the signal of one observation
     pnames = first.(roles)
-    tvars = ["A$i" for i in eachindex(acq)]
+    directional = (:b, :g) ⊆ acq                          # acquisition b and g
+    filled = length(acq) > 1                              # a field may be given as one number
 
-    # Fields: the acquisition, a vector each (a type parameter each, so any vector works); the
-    # options with their defaults (typed when the default is a literal).
-    # A directional model (acquisition b and g) as the built-in ones: g of type
-    # `DiffusionDirections`, checked when the model is made (`checkencoding`)
-    directional = (:b, :g) ⊆ acq
-    function note(a)
-        directional && a === :b && return "# b-values (s/mm²)"
-        directional && a === :g && return "# gradient direction of each image (a unit SVector{3})"
-        return "# TODO: units; one value per observation"
-    end
-    fieldline(a, t) = "    $a::$t" * " "^max(1, 33 - length("$a::$t")) * note(a)
-    fieldlines = [fieldline(a, t) for (a, t) in zip(acq, tvars)]
-    for (o, code) in opts
-        v = get(optvals, o, nothing)
-        line = v isa Union{Bool,Number,String} ? "    $o::$(typeof(v)) = $code" : "    $o = $code"
-        push!(fieldlines, line * " "^max(1, 37 - length(line)) * "# an option")
-    end
+    # The struct: a type parameter per acquisition field (g's `DiffusionDirections` for a
+    # directional model, any vector otherwise), its fields and its constructor
+    tvars = ["A$i" for i in eachindex(acq)]
     bound(a, t) = directional && a === :g ? "$t<:DiffusionDirections" : "$t<:AbstractVector"
     curly = join((bound(a, t) for (a, t) in zip(acq, tvars)), ", ")
-
-    # The constructor, the only one, as @mrimodel writes it: with two or more acquisition fields,
-    # one given as a single number is repeated once per observation; a directional model's b and
-    # g checked. A model with one acquisition field and no directions keeps Julia's own.
-    filled = length(acq) > 1
-    if filled || directional
-        allargs = join([string.(acq); string.(first.(opts))], ", ")
-        acqargs = join(string.(acq), ", ")
-        clines = ["    function $name($allargs)"]
-        filled && push!(clines,
-            "        n = length(first(x for x in ($acqargs) if x isa AbstractVector))   # observations",
-            "        ($acqargs) = map(x -> x isa Real ? fill(x, n) : x, ($acqargs))   # one number: the same for all")
-        directional && push!(clines,
-            "        g = checkencoding(b, g)            # a direction per b-value (`DiffusionDirections`)")
-        types = join(("typeof($a)" for a in acq), ", ")
-        push!(clines, "        return new{$types}($allargs)", "    end")
-        push!(fieldlines, join(clines, "\n"))
-    end
+    fieldlines = _fieldlines(name, acq, tvars, opts, optvals, directional, filled)
 
     # The signature, the roles one a line, and the arguments of the function of one observation
     # and of its call
@@ -256,39 +233,29 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
     args = join([string.(acq); string.(first.(opts)); string.(pnames); string.(hnames)], ", ")
     callargs = join([["$a[j]" for a in acq]; string.(first.(opts)); string.(pnames);
                      string.(hnames)], ", ")
-    # the `@hoist` lines, at the top of `signal!`: once for all observations
-    hoistlines = isempty(hnames) ? "" :
-                 "    # once for all observations: the definition's `@hoist` lines\n    " *
-                 hoisted * "\n"
-    unpackm = join([string.(acq); string.(first.(opts))], ", ")
 
-    # The docstring: the definition's as it is, its signature first (added when it has none); for
-    # a model without one, its signature, a TODO and its fields
-    if doc === nothing
-        acqnote = join(("`$a` (TODO: units)" for a in acq), ", ") * ", one value per observation" *
-                  (filled ? " (a field given as one number: the same for every observation)" : "")
-        optnote = isempty(opts) ? "" :
-                  "\n- options: " * join(("`$o` (default $c)" for (o, c) in opts), ", ")
-        docblock = "    $sig\n\nTODO: what the model is: the signal equation, its units, the " *
-                   "reference.\n\n- acquisition: $acqnote$optnote\n- parameters: " *
-                   join(("`$n`" for n in pnames), ", ")
-    elseif startswith(doc, "$name(")                   # its own signature, indented
-        docblock = "    " * doc
-    else
-        docblock = "    $sig\n\n$doc"
-    end
+    # signal!'s lines: the acquisition and the parameters by name; the `@hoist` lines, once for
+    # all observations
+    unpackm = join([string.(acq); string.(first.(opts))], ", ")
+    unpackp = join(pnames, ", ")
+    hoistlines = isempty(hnames) ? "" :
+                 "\n    # Once for all observations: the definition's `@hoist` lines\n    " *
+                 hoisted * "\n"
+    docblock = _docblock(doc, name, sig, acq, opts, pnames, filled)
 
     # The file
     origin = frommacro ? "from its @mrimodel definition" : "as a blank model"
     importlines = join(imports .* "\n")                 # the names it uses beyond `using EQUIP`
-    own = directional ? "MRIModel, DiffusionDirections, checkencoding" : "MRIModel"  # the file's own
+    # the names the file uses that are public in EQUIP, not exported
+    own = directional ? "MRIModel, DiffusionDirections, checkencoding" : "MRIModel"
     text = """
-    # =================================================================================================
+    # $("="^97)
     # $name
     #
     # TODO: what the model is, its signal equation in the paper's notation, and the reference
-    # (author, journal, year, table). Written by EQUIP's `newmodel`, $origin: edit it.
-    # =================================================================================================
+    # (author, journal, year, table).
+    # Written by EQUIP's `newmodel`, $origin: edit it.
+    # $("="^97)
 
     using EQUIP
     using EQUIP: $own$(" "^max(1, 27 - length(own)))# public, not exported: by name
@@ -314,9 +281,12 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
     end
 
     function signal!(out, m::$name, p)
-        (; $unpackm) = m$(" "^max(1, 28 - length(unpackm)))# the acquisition, by name
-        (; $(join(pnames, ", "))) = p$(" "^max(1, 28 - length(join(pnames, ", "))))# the parameters, by name (never by position)
-    $(hoistlines)    @inbounds for j in eachindex(out, $(join(acq, ", ")))    # checks once that the lengths match
+        # The acquisition and the parameters, by name (never by position)
+        (; $unpackm) = m
+        (; $unpackp) = p
+    $(hoistlines)
+        # The loop: `eachindex` checks once that the lengths match, so `@inbounds` is safe
+        @inbounds for j in eachindex(out, $(join(acq, ", ")))
             out[j] = $fn($callargs)
         end
         return out
@@ -335,4 +305,63 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body, doc, fr
     """
     open(io -> write(io, text), file, "w")
     return String(file)
+end
+
+# The struct's fields: the acquisition, a vector each (a type parameter each, so any vector
+# works); the options with their defaults (typed when the default is a literal); and the
+# constructor, the only one, as @mrimodel writes it: with two or more acquisition fields, one
+# given as a single number is repeated once per observation; a directional model's g checked
+# when the model is made (`checkencoding`), as the built-in ones are. A model with one
+# acquisition field and no directions keeps Julia's own constructor.
+function _fieldlines(name, acq, tvars, opts, optvals, directional, filled)
+    # The acquisition, each field with its units to fill in
+    function note(a)
+        directional && a === :b && return "# b-values (s/mm²)"
+        directional && a === :g && return "# gradient direction of each image (a unit SVector{3})"
+        return "# TODO: units; one value per observation"
+    end
+    fieldline(a, t) = "    $a::$t" * " "^max(1, 33 - length("$a::$t")) * note(a)
+    lines = [fieldline(a, t) for (a, t) in zip(acq, tvars)]
+
+    # The options
+    for (o, code) in opts
+        v = get(optvals, o, nothing)
+        line = v isa Union{Bool,Number,String} ? "    $o::$(typeof(v)) = $code" : "    $o = $code"
+        push!(lines, line * " "^max(1, 37 - length(line)) * "# an option")
+    end
+
+    # The constructor
+    if filled || directional
+        allargs = join([string.(acq); string.(first.(opts))], ", ")
+        acqargs = join(string.(acq), ", ")
+        clines = ["    function $name($allargs)"]
+        filled && push!(clines,
+            "        # a field given as one number: the same for every one of the n observations",
+            "        n = length(first(x for x in ($acqargs) if x isa AbstractVector))",
+            "        ($acqargs) = map(x -> x isa Real ? fill(x, n) : x, ($acqargs))")
+        directional && push!(clines,
+            "        g = checkencoding(b, g)    # a direction per b-value (`DiffusionDirections`)")
+        types = join(("typeof($a)" for a in acq), ", ")
+        push!(clines, "        return new{$types}($allargs)", "    end")
+        push!(lines, join(clines, "\n"))
+    end
+    return lines
+end
+
+# The docstring: the definition's as it is, its signature first (added when it has none); for a
+# model without one, its signature, a TODO and its fields
+function _docblock(doc, name, sig, acq, opts, pnames, filled)
+    if doc === nothing
+        acqnote = join(("`$a` (TODO: units)" for a in acq), ", ") *
+                  ",\n  one value per observation" *
+                  (filled ? " (a field given as one number: the same for every observation)" : "")
+        optnote = isempty(opts) ? "" :
+                  "\n- options: " * join(("`$o` (default $c)" for (o, c) in opts), ", ")
+        return "    $sig\n\nTODO: what the model is: the signal equation, its units, the " *
+               "reference.\n\n- acquisition: $acqnote$optnote\n- parameters: " *
+               join(("`$n`" for n in pnames), ", ")
+    elseif startswith(doc, "$name(")                   # its own signature, indented
+        return "    " * doc
+    end
+    return "    $sig\n\n$doc"
 end

@@ -185,7 +185,7 @@ end
     f = newmodel(StickZeppelin; file = joinpath(dir, "szh.jl"))
     txt = read(f, String)
     @test occursin("`@hoist` lines\n    n = fiberdirection(theta, phi)\n" *
-                   "    Dperp = (1 - vax) * Dax\n    @inbounds", txt)
+                   "    Dperp = (1 - vax) * Dax\n\n    # The loop", txt)
     @test occursin("using EQUIP: _DFREE", txt)
     # a docstring that begins with its signature: written once, as it is (no TODO fields after it)
     @test occursin("\"\"\"\n    StickZeppelin(; b, g)\n\nOne fiber bundle", txt)

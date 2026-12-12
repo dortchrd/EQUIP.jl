@@ -499,6 +499,9 @@ _hashoist(ex) = _ishoist(ex) || (ex isa Expr && any(_hashoist, ex.args))
 function _obsignal end
 function _hoisted end
 
+# The definition each model made with @mrimodel keeps, for `newmodel` (nothing for the others)
+_mrimodel_source(::Type) = nothing
+
 # One observation's value: a vector's element, or the one number for every observation
 Base.@propagate_inbounds _obs(x::AbstractVector, j) = x[j]
 _obs(x, j) = x

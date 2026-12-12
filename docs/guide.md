@@ -963,8 +963,9 @@ m = StretchedDecay(TE = 0.01:0.01:0.32)  # @kwdef gives the keyword constructor
 
   ```julia
   function MySIR(TI, TD)
-      n = length(first(x for x in (TI, TD) if x isa AbstractVector))   # observations
-      (TI, TD) = map(x -> x isa Real ? fill(x, n) : x, (TI, TD))   # one number: the same for all
+      # a field given as one number: the same for every one of the n observations
+      n = length(first(x for x in (TI, TD) if x isa AbstractVector))
+      (TI, TD) = map(x -> x isa Real ? fill(x, n) : x, (TI, TD))
       return new{typeof(TI), typeof(TD)}(TI, TD)
   end
   ```

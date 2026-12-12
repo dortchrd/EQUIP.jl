@@ -266,7 +266,12 @@ expression helpers, the functions the generated code calls), the two largest pie
 `_ishoist`, `_mmhoisted` renamed `_mmhoistline`, `_mmrole`'s unused argument gone, the docstring
 examples with their `using EQUIP:` lines; the generated code the same for every `@mrimodel`
 definition (92 cases: the built-in models, the tests', the misuse errors, `newmodel`'s files).
-Next: template.jl, then rician.jl; then validation, by the plan; item 6's package choice
+template.jl done: its header with what is in the file, `_mrimodel_source`'s fallback moved to
+macro.jl, `_writemodel`'s five macro-only arguments keywords and two of its steps their own
+functions (`_fieldlines`, `_docblock`), `_roletext` an `if`; the written files' comments above
+their lines (54 lines over 100 characters in the 39 files checked, 10 now, all from the models'
+own names), their internal names (`_TMIN`) marked as such; the written code the same for every
+file (39: the built-in `@mrimodel` models, the tests', four blank ones). Next: rician.jl; then validation, by the plan; item 6's package choice
 (DataInterpolations for the quintic tables) stays the owner's, deferred.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
