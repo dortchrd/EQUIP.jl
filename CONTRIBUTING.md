@@ -304,6 +304,9 @@ end
   (`ifelse.(pinned, zero(T), one(T))`).
 - Central differences on a signal made by large matrix exponentials (QMTMAMT's) need steps of
   about 1e-4 of the value, not 1e-6: the exponential's rounding swamps a smaller step.
+- PrecompileTools 1.2 (what Julia 1.11 installs) runs `@setup_workload`'s code at the module's
+  top level: its variables become the package's globals. src/precompile.jl writes
+  `@setup_workload let`, so they stay local whichever version is installed.
 - A docstring documents the expression right after it. A blank line or a comment between them,
   and Julia drops the docstring without a word (the string becomes a statement of its own). For
   one docstring over several methods, each with its own comment: the docstring, then

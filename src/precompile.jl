@@ -14,7 +14,9 @@
 
 using PrecompileTools: @setup_workload, @compile_workload
 
-@setup_workload begin
+# `let`: the inputs stay local, not globals of EQUIP (PrecompileTools 1.2, which Julia 1.11
+# installs, does not add a `let` itself, and `te`, `b`, ... would become EQUIP's names)
+@setup_workload let
     # Code here runs during precompilation but is not itself cached: the inputs.
     te = collect(0.01:0.01:0.32)
     ti = [0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.2]

@@ -243,6 +243,9 @@ end
     mod = Module(); Base.include(mod, f)
     mw = Base.invokelatest(Base.invokelatest(getproperty, mod, :CallsT2); TE = te)
     @test Base.invokelatest(signal, mw, θc) == signal(CallsT2(TE = te), θc)
+    # the precompile workload's inputs are not EQUIP's names (with PrecompileTools 1.2, on Julia
+    # 1.11, they were, and the file imported StickZeppelin's `b` from EQUIP)
+    @test !any(s -> isdefined(EQUIP, s), (:b, :te, :ti, :td, :fa, :dti))
     f = newmodel(CallsSZ; file = joinpath(dir, "callssz.jl"))
     txt = read(f, String)
     @test occursin("using EQUIP: fiberdirection, inner, stick, zeppelin", txt)
