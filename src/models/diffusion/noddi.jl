@@ -50,9 +50,7 @@ const _ODI_MIN = 2 / π * atan(1 / 64)
 # κ from ODI = (2/π)·arctan(1/κ): κ = cot(π·ODI/2), 0 at ODI = 1
 @inline _kappa(ODI) = cot(oftype(float(ODI), π) * ODI / 2)
 
-# =================================================================================================
-# Watson: WatsonNODDI (the header)
-# =================================================================================================
+# --- Watson: WatsonNODDI -------------------------------------------------------------------------
 
 """
     WatsonNODDI(; b, g, extraneurite = tensoraverage)
@@ -119,9 +117,7 @@ derived(::WatsonNODDI, p) = (kappa = _kappa(p.ODI),)
 datastart(m::WatsonNODDI, y, p) = _tensordirection(m, y)
 relabel(::WatsonNODDI, θ) = _upperdirection(θ)
 
-# =================================================================================================
-# Bingham: BinghamNODDI (the header)
-# =================================================================================================
+# --- Bingham: BinghamNODDI -----------------------------------------------------------------------
 
 """
     BinghamNODDI(; b, g, extraneurite = tensoraverage)
