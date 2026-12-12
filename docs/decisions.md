@@ -9,6 +9,27 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-12
+
+**One rule for the tables' ranges.** The five tables (the super-Lorentzian's G, the Watson
+stick's kₗ and the Rician R, quintic; Graham's rate and Sled & Pike's Sf, Chebyshev) already fell
+back to the function computed exactly outside their ranges, each with its own check. The rule
+is now stated once, in src/numerics/tables.jl's header: check the plain value before reading,
+send anything else (outside, NaN, Inf) to the exact function or an expansion, never extrapolate,
+never raise an error. The quintic reader takes its cell from x without checking the index, so
+its three users share `_intable(tab, x)` (the table's first point up to, not at, its last; false
+for NaN; the last point stored in the table when it is made). The Rician R table was the one
+that took NaN into the table (a meaningless cell index, NaN out only because t was NaN too); it
+now sends NaN to its expansion, its 40 and expansion written once. Every value bit for bit (5236:
+the three users at their edges, outside, NaN, Inf, on dual and nested dual numbers); fits that
+read each table as fast as before (QMTYarnykh, QMTCW, WatsonNODDI, a Rician `:ml` fit: −3% to
++1%, one process; crlb with Rician noise the same in separate processes). Left as they are: the
+two Chebyshev tables (already the rule; Sf's per-image check has its reason), the formula switches
+(`_i01e`, `_besselratio`, `ricianmean`, `_meanexp`, `_watsoncos2`, Watson's series against its
+quadrature, Bingham's q² < 1e-12: each picks the accurate formula for its range), and Watson's
+and Bingham's κ ≤ 64 (documented, kept by NODDI's ODI bound; an error could trip at the bound by
+rounding). The owner: "yes, make the three changes".
+
 ## 2026-12-11
 
 **The Bessel functions keep their own Chebyshev code, in src/numerics/bessel.jl.** EQUIP had two
