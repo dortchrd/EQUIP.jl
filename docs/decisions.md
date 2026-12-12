@@ -11,6 +11,23 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-12
 
+**Versioning: three packages in one repository, each with its own version.** The owner asked to
+look at KomaMRI.jl ("i like how this is organized into multiple packages. let's think about that
+and how the code is versioned etc"). KomaMRI keeps five packages in one repository (KomaMRIBase,
+the sequences and phantoms; KomaMRICore, the simulation; KomaMRIFiles; KomaMRIPlots; KomaMRI,
+an umbrella that re-exports them and holds the UI), each with its own version and `[compat]` on
+the others, tested one by one, registered from its folder and tagged `KomaMRIPlots-v0.14.1`.
+EQUIP already has that shape where it pays: MRImages (files, useful without EQUIP) and EQUIPCLI
+(the command line, its own dependencies) beside EQUIP. Adopted: KomaMRI's versioning rules,
+written in CONTRIBUTING.md ("Versions and releases"). Not adopted now: splitting EQUIP's core
+(design.md's reason holds: crlb, Monte Carlo and the design all need the model, its Jacobian and
+the fitter, and several versions kept in step cost more than they give while the API changes;
+the signs to split are another project wanting only the models, or the load time, which A5
+measures), an umbrella package (useful only after a split), and Julia 1.12's `[workspace]` and
+apps (EQUIP supports 1.11; the `[sources]` paths do the workspace's job until then). The owner:
+"yes, write the versioning rules and record it - no change right now othwerise. will revisot
+koma thing later after full audit".
+
 **The time forms call their rate forms: a body may call another model.** The owner changed
 their mind on two entries below ("Relaxometry with `@mrimodel`, each form its own equation",
 2026-12-07, and "The time forms keep their division", 2026-12-11): "i think i have changed my

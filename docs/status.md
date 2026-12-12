@@ -291,9 +291,10 @@ anonymous functions and nested maps in src/models made plainer, done (the owner:
 like interface.jl, sparingly). (3) A final audit of src/models, done: docstring examples that
 bring in the public names they use, one style of section heading, comments with history or
 plans, builtin.jl's header since `@hoist`, two unnamed mixed conditions (decisions.md,
-2026-12-12, "src/models' last pass"). src/models is finished. Then KomaMRI.jl's layout in several
-packages and its versioning, to discuss for EQUIP and MRImages (the owner: "i like how this is
-organized into multiple packages").
+2026-12-12, "src/models' last pass"). src/models is finished. KomaMRI.jl's layout in several
+packages and its versioning, discussed: its versioning rules adopted (CONTRIBUTING.md, "Versions
+and releases"), no other change; the owner will revisit the layout after the full audit
+(decisions.md, 2026-12-12, "Versioning").
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
@@ -371,8 +372,11 @@ names only, unless a change is measured.
 5. Ready to install: from a clean depot on Julia 1.11 and 1.12 (the README's `] dev url`, with
    MRImages a `[sources]` path, not yet tried that way); the precompile workload with the lab's
    pulsed-MT protocol; `using EQUIP`'s load time and each dependency's share (Optim: only the
-   design's Nelder–Mead polish); bench/'s dated records to `experiments`; a CHANGELOG.md; tag
-   v0.4.0.
+   design's Nelder–Mead polish); bench/'s dated records to `experiments`; a CHANGELOG.md per
+   package; the versions by CONTRIBUTING's rules ("Versions and releases"): EQUIP 0.4.0 (this
+   branch breaks users' code: the NODDIs renamed, names public, not exported), EQUIPCLI's
+   `EQUIP = "0.4"` and its own 0.2.0, MRImages unchanged at 0.1.0; tags `v0.4.0` and
+   `EQUIPCLI-v0.2.0`.
 
 Deferred until validation is under way: the internals of crlb, derivatives and search; one
 Chebyshev implementation (the Rician fits' hot path, so with its benchmark). (design.md, also
