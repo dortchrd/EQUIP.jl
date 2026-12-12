@@ -101,50 +101,39 @@ function _t1grid(t)
     return _loggrid(tmin / 5, 5 * tmax, 30)
 end
 
-# Grouped by area, one file per model (or per family of closely related models). Names put the
-# quantity first, then the method: T1IR, T1MFA, T2Decay, QMTSIR, ...
-include("relaxometry/t1_ir.jl")         # T1IR, R1IR, T1IRTD, R1IRTD: inversion recovery
-include("relaxometry/t1_sr.jl")         # T1SR, R1SR: saturation recovery
-include("relaxometry/t1_mfa.jl")        # T1MFA, R1MFA: multiple flip angles (spoiled gradient echo)
-include("relaxometry/t2_decay.jl")      # T2Decay, R2Decay and their offset versions
+# The models, by area, one file per model (or per family of closely related models). Names put
+# the quantity first, then the method: T1IR, T1MFA, T2Decay, QMTSIR, ...
+
+# Relaxometry
+include("relaxometry/t1_ir.jl")           # T1IR, R1IR, T1IRTD, R1IRTD: inversion recovery
+include("relaxometry/t1_sr.jl")           # T1SR, R1SR: saturation recovery
+include("relaxometry/t1_mfa.jl")          # T1MFA, R1MFA: multiple flip angles
+include("relaxometry/t2_decay.jl")        # T2Decay, R2Decay and their offset versions
 include("relaxometry/t2_biexp_decay.jl")  # T2BiexpDecay, R2BiexpDecay: two T2 components
-include("diffusion/directions.jl")      # checkencoding, fiberdirection, uniformdirections
-include("diffusion/compartments.jl")    # the compartments: iso, stick, zeppelin and their view
-                                        # powder (exported), for the diffusion models below
-include("diffusion/dispersion.jl")      # their dispersed views: watson, bingham (signal averaged
-                                        # over a distribution of directions), tensoraverage; NODDI's
-                                        # integrals
-include("diffusion/adc_decay.jl")       # ADCDecay
-include("diffusion/adc_kurtosis.jl")    # ADCKurtosis: diffusion with kurtosis, one direction
-include("diffusion/dti.jl")             # DTI: the diffusion tensor, an image per gradient direction
-include("diffusion/dki.jl")             # DKI: diffusion kurtosis (V = MD²·W), MK, AK, RK as DIPY's
-include("diffusion/smt.jl")             # SMT, SMTFreeWater, SMTT2: the spherical mean technique;
-                                        #   sphericalmean
-include("diffusion/multicompartment.jl") # StickZeppelin, StickZeppelinBall, BallStick: compartments
-                                         #   along a direction, every image
-include("diffusion/noddi.jl")           # WatsonNODDI, BinghamNODDI: sticks and a zeppelin dispersed
-                                        #   (Watson, Bingham), a ball
-include("diffusion/ivim.jl")            # IVIM: perfusion and diffusion, the segmented start
-include("magnetizationtransfer/rf.jl")              # lineshapes, RF pulses, saturation (γH,
-                                                    #   saturationrate, Sm) and inversion (Sf),
-                                                    #   Graham's rate
-include("magnetizationtransfer/blochmcconnell.jl")  # the two-pool equations and their solutions:
-                                                    #   the pulsed models' operators
+
+# Diffusion: what the models share (directions, compartments, dispersion), then the models
+include("diffusion/directions.jl")        # checkencoding, fiberdirection, uniformdirections
+include("diffusion/compartments.jl")      # iso, stick, zeppelin, and the view powder
+include("diffusion/dispersion.jl")        # watson, bingham, tensoraverage: the dispersed views
+include("diffusion/adc_decay.jl")         # ADCDecay
+include("diffusion/adc_kurtosis.jl")      # ADCKurtosis: kurtosis along one direction
+include("diffusion/dti.jl")               # DTI: the diffusion tensor
+include("diffusion/dki.jl")               # DKI: diffusion kurtosis; MK, AK, RK
+include("diffusion/smt.jl")               # SMT, SMTFreeWater, SMTT2; sphericalmean
+include("diffusion/multicompartment.jl")  # StickZeppelin, StickZeppelinBall, BallStick
+include("diffusion/noddi.jl")             # WatsonNODDI, BinghamNODDI
+include("diffusion/ivim.jl")              # IVIM: perfusion and diffusion
+
+# Magnetization transfer: what the models share (RF, the two-pool equations), then the models
+include("magnetizationtransfer/rf.jl")              # lineshapes, RF pulses, saturation, inversion
+include("magnetizationtransfer/blochmcconnell.jl")  # the two-pool equations and their solutions
 include("magnetizationtransfer/sir.jl")             # QMTSIR, QMTSIREqualR1: selective inversion
-                                                    #   recovery
-include("magnetizationtransfer/cw.jl")              # QMTCW: two pools under CW saturation; the
-                                                    #   family's parameters
-include("magnetizationtransfer/pulsedmt.jl")        # pulsed MT: its two sequences; what the
-                                                    #   interleaved models share
-include("magnetizationtransfer/yarnykh.jl")         # QMTYarnykh: interleaved pulsed MT, Yarnykh's
-include("magnetizationtransfer/ramani.jl")          # QMTRamani: Ramani's (CW at the MT pulses'
-                                                    #   mean power)
-include("magnetizationtransfer/sledpike.jl")        # QMTSledPike: Sled & Pike's (Sf, and the
-                                                    #   rectangle over the FWHM)
-include("magnetizationtransfer/mamt.jl")            # QMTMAMT: the pulses played (MAMT);
-                                                    #   mamtsegments
+include("magnetizationtransfer/cw.jl")              # QMTCW: CW saturation; the family's parameters
+include("magnetizationtransfer/pulsedmt.jl")        # pulsed MT: what its models share
+include("magnetizationtransfer/yarnykh.jl")         # QMTYarnykh
+include("magnetizationtransfer/ramani.jl")          # QMTRamani
+include("magnetizationtransfer/sledpike.jl")        # QMTSledPike
+include("magnetizationtransfer/mamt.jl")            # QMTMAMT: the pulses played; mamtsegments
 include("magnetizationtransfer/derived.jl")         # what the MT models derive: MPF, SIR's Sm
-include("magnetizationtransfer/mtr.jl")             # MTR, calculated from images (not a model);
-                                                    #   its B1 corrections
-include("magnetizationtransfer/mtsat.jl")           # MTsat, calculated from three FLASH images;
-                                                    #   its B1 correction's C
+include("magnetizationtransfer/mtr.jl")             # MTR from images (not a model); B1 corrections
+include("magnetizationtransfer/mtsat.jl")           # MTsat from three FLASH images; B1 correction
