@@ -262,7 +262,6 @@ end
 # scanners write per direction (995, 1000, 1005). Made when EQUIP is precompiled and only read
 # after: threads read it at once, nothing writes it.
 const _STICK_TABLE = _QuinticTable(_stickk, 0.0, 0.05, ceil(Int, _WATSON_βMAX / 0.05) + 3)
-const _STICK_TOP = _tabletop(_STICK_TABLE)                     # the table's last point, 12.85
 
 # kₗ(β) read from the table
 @inline _stickkinterp(β) = _interp(_STICK_TABLE, β)
@@ -271,11 +270,9 @@ const _STICK_TOP = _tabletop(_STICK_TABLE)                     # the table's las
 const _SERIES_FAC = SVector{_WATSON_NL}(ntuple(i -> (4(i - 1) + 1) / 2, Val(_WATSON_NL)))
 
 # the series coefficients, (2l + 1)/2 · kₗ(β) · wₗ/w₀: kₗ from the table where 0 ≤ β < 12.85, and
-# made exactly anywhere else (β < 0, a zeppelin with D∥ < D⊥; past the table; NaN), so the table
-# is never read outside its range
+# made exactly anywhere else (β < 0, a zeppelin with D∥ < D⊥; past the table; NaN)
 @inline function _shellcoeffs(β, w)
-    pβ = _plain(β)
-    k = 0 <= pβ < _STICK_TOP ? _stickkinterp(β) : first(_stickk(β))
+    k = _intable(_STICK_TABLE, β) ? _stickkinterp(β) : first(_stickk(β))
     return _SERIES_FAC .* k .* w
 end
 

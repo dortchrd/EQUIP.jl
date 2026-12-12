@@ -4,6 +4,13 @@
 #   _QuinticTable, _interp           one variable: quintic Hermite interpolation on a uniform grid
 #   _chebcoefficients, _chebeval     two or three variables: a Chebyshev series (below)
 #
+# Ranges, for both: each table covers a range, stated with its accuracy above the table. Its user
+# checks the plain value (`_plain`: a dual number does not change the branch) before reading, with
+# `_intable` for a quintic table and on [−1, 1] for a Chebyshev series, and sends anything else
+# (outside, NaN, Inf) to the function computed exactly or to its expansion: a table is never
+# extrapolated and never raises an error. A quintic table must not be read outside its range: its
+# reader takes the cell from x and does not check the index.
+#
 # One variable:
 #
 #   f(x) ≈ H0·fᵢ + h·H1·f′ᵢ + h²·H2·f″ᵢ + H3·fᵢ₊₁ + h·H4·f′ᵢ₊₁ + h²·H5·f″ᵢ₊₁
@@ -15,7 +22,6 @@
 # EQUIP is precompiled) from their exact values and two derivatives, and only read after: the
 # Watson stick's kₗ(β) (models/diffusion/dispersion.jl), the super-Lorentzian lineshape's
 # G(x) (models/magnetizationtransfer/rf.jl) and the Rician factor R(s) (models/rician.jl).
-# Each user checks its argument is inside the table and computes the function exactly outside it.
 #
 # EQUIP's own, not a package's (docs/design.md, item 30): DataInterpolations' QuinticHermiteSpline
 # is the same method, but runs a fit's dual numbers through the basis, where this file's chain
@@ -60,6 +66,7 @@ end
 struct _QuinticTable{T}
     x0::Float64                 # the first point
     h::Float64                  # the spacing
+    top::Float64                # the last point
     v::_ReadOnly{T}             # f at the points
     d1::_ReadOnly{T}            # f′
     d2::_ReadOnly{T}            # f″
@@ -68,15 +75,17 @@ end
 # made from a function returning (f, f′, f″) at x, at n points
 function _QuinticTable(f, x0, h, n)
     tab = [f(x0 + i * h) for i in 0:(n - 1)]
-    return _QuinticTable(Float64(x0), Float64(h), _ReadOnly(getindex.(tab, 1)),
+    top = Float64(x0) + (n - 1) * Float64(h)
+    return _QuinticTable(Float64(x0), Float64(h), top, _ReadOnly(getindex.(tab, 1)),
                          _ReadOnly(getindex.(tab, 2)), _ReadOnly(getindex.(tab, 3)))
 end
 
-# the last point
-_tabletop(tab::_QuinticTable) = tab.x0 + (length(tab.v) - 1) * tab.h
+# x inside the table, from its first point up to, not at, its last (the cell's second point is
+# read): false outside it and for NaN
+@inline _intable(tab::_QuinticTable, x) = tab.x0 <= _plain(x) < tab.top
 
 # The m-th derivative in x of the interpolant (m = 0: f itself) at a plain x in [x₀, the last
-# point): the basis' m-th derivatives in t, over hᵐ. The caller checks the range.
+# point): the basis' m-th derivatives in t, over hᵐ. The caller checks the range (`_intable`).
 @inline function _interp(tab::_QuinticTable, x::Real, ::Val{m}) where {m}
     y = (x - tab.x0) / tab.h
     i = unsafe_trunc(Int, y)
@@ -113,9 +122,8 @@ end
 # quadrature of f·Tᵢ, its weights π/(n + 1); the series then interpolates f at the nodes), read by
 # Clenshaw's recurrence, one variable inside another, the first outermost: put the variables a fit
 # holds fixed (maps, plain numbers) last, so the inner sums run in plain numbers and only the
-# outermost in dual numbers. Each user keeps its own ranges and what to do outside them. Not
-# FastChebInterp's, which makes every coordinate a dual number and depends on FFTW, a GPL library
-# (docs/design.md, item 30).
+# outermost in dual numbers. Not FastChebInterp's, which makes every coordinate a dual number and
+# depends on FFTW, a GPL library (docs/design.md, item 30).
 #
 # The Bessel functions have their own Chebyshev series of one variable (numerics/bessel.jl): two
 # series of one point summed in one loop, since they run at every observation of a Rician fit and

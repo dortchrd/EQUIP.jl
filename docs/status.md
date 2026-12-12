@@ -248,8 +248,11 @@ rician.jl; dates, timings and bench pointers out, the reasons pointing to design
 weights once, `_simpsonweight` in quadrature.jl; the Rician values bit for bit). Then the
 numerics' structure, item 6 below: the Bessel functions keep their own Chebyshev code (tables.jl's
 measured slower in fits), moved from rician.jl to src/numerics/bessel.jl unchanged (2026-12-11,
-decisions.md; the values bit for bit). Next: the rest of item 6 (one pattern for ranges, checks
-and fallbacks; the reasons said once), the owner's to decide; then validation.
+decisions.md; the values bit for bit). Then the ranges (2026-12-12): one rule, stated in
+tables.jl's header, and `_intable` for the three quintic tables; the Rician R table, the one that
+took NaN into the table, now sends it to its expansion, its 40 and expansion written once; every
+value bit for bit (decisions.md). Next: validation, by the plan; item 6's package choice
+(DataInterpolations for the quintic tables) stays the owner's, deferred.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
@@ -428,17 +431,19 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
    - Gauss–Legendre (`_gausslegendre01`, src/numerics/quadrature.jl, FastGaussQuadrature's
      nodes): the super-Lorentzian outside its table, the Watson dispersion's fallback, Graham's
      spectral sums;
-   - each user keeps its own range, its own check and its own way outside it (the exact
-     function, a quadrature, the pulse's samples).
+   - one rule for ranges (tables.jl's header, 2026-12-12): each user checks the plain value (a
+     quintic table with `_intable`, a Chebyshev series on [−1, 1]) and sends anything else,
+     NaN and Inf too, to the exact function, a quadrature, an expansion or the pulse's samples:
+     never extrapolated, never an error.
    The choices and the packages measured: design.md item 30, "The one-variable tables against
    the interpolation packages" (which method where, and why), and the "tried and not adopted"
    table (FastChebInterp: 8.7× slower in a fit, FFTW a GPL dependency); architecture.md,
    "Hand-written numerical tools". Not measured: ApproxFun (its license, its dependencies, FFTW
    among them or not, and its speed with dual numbers, under the owner's rule for packages). For
    the audit: whether fewer methods would do (the Bessel functions' Chebyshev onto tables.jl's:
-   measured, kept apart, 2026-12-11), one pattern for ranges, checks and fallbacks, where each
-   lives (src/numerics/ or the model file; the Bessel functions moved to src/numerics/), and the
-   reasons said once. Measured in whole fits on 2026-12-04 (the owner: "Before
+   measured, kept apart, 2026-12-11), one pattern for ranges, checks and fallbacks (done
+   2026-12-12, above), where each lives (src/numerics/ or the model file; the Bessel functions
+   moved to src/numerics/), and the reasons said once. Measured in whole fits on 2026-12-04 (the owner: "Before
    committing to maintaining our own interpolation routines ... benchmark actual model fitting
    times"; bench/tables_packages_fits.jl, its header the figures; design.md item 30, "The tables
    against the packages again, in fits"): keep EQUIP's Chebyshev tables (in QMTSledPike's fit

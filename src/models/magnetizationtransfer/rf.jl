@@ -486,13 +486,10 @@ end
 
 # the table, made when EQUIP is precompiled
 const _SL_TABLE = _QuinticTable(_slnode, -14.0, 0.01, 1751)
-const _SL_TTOP = _tabletop(_SL_TABLE)                           # its last t, 3.5
 
-# G from the table inside its range, by quadrature outside it (x < 8e-7, x ≥ 33, x = 0, NaN), so
-# the table is never read out of range
+# G from the table inside its range, by quadrature outside it (x < 8e-7, x ≥ 33, x = 0, NaN)
 @inline function _slG(x)
-    xplain = _plain(x)
-    intable = xplain > 0 && _SL_TABLE.x0 <= log(xplain) < _SL_TTOP
+    intable = _plain(x) > 0 && _intable(_SL_TABLE, log(_plain(x)))
     intable || return _slGexact(x)
 
     t = log(x)

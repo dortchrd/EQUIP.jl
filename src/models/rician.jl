@@ -70,11 +70,16 @@ Hermite interpolation, within 5e-12 of the quadrature), the expansion above s = 
 """
 ricianinformation(A::Real, σ::Real) = _ricianRtable(abs(A) / σ) / σ^2
 
+# R(s) at high SNR, 1 − 1/(2s²) − 1/(4s⁴), used above s = 40 (at 40 within 1.2e-10 of the
+# quadrature)
+const _R_SMAX = 40.0
+_ricianRexpansion(s) = 1 - 1 / (2s^2) - 1 / (4s^4)
+
 # R(s) by quadrature over u (Simpson, 1201 points over s ± 12, where the density lies); the
 # expansion above s = 40. The reference the table is made from (and tested against).
 function _ricianR(s::Real)
     s <= 0 && return 0.0
-    s > 40 && return 1 - 1 / (2s^2) - 1 / (4s^4)
+    s > _R_SMAX && return _ricianRexpansion(s)
 
     n = 1201
     lo, hi = max(0.0, s - 12), s + 12
@@ -105,14 +110,14 @@ function _ricianRnode(s)
 end
 
 # One point past s = 40 (40.02), so that 40 itself is read from the table: the expansion only
-# above 40, where `_ricianR` switches to it too (at 40 the expansion is 1.2e-10 off)
-const _RTABLE = _QuinticTable(_ricianRnode, 0.0, 0.02, 2002)
+# above 40, where `_ricianR` switches to it too
+const _RTABLE = _QuinticTable(_ricianRnode, 0.0, 0.02, round(Int, _R_SMAX / 0.02) + 2)
 
-# R(s) for s ≥ 0: 0 at 0, the table up to 40, the expansion above
+# R(s) for s ≥ 0: 0 at 0, the table up to 40, the expansion above (and for NaN)
 function _ricianRtable(s::Real)
     s <= 0 && return zero(float(s))
-    s > 40 && return 1 - 1 / (2s^2) - 1 / (4s^4)
-    return _interp(_RTABLE, s)
+    intable = _intable(_RTABLE, s) && s <= _R_SMAX
+    return intable ? _interp(_RTABLE, s) : _ricianRexpansion(s)
 end
 
 # ρ = I₁(z)/I₀(z) and its first two derivatives, ρ′ = 1 − ρ/z − ρ², ρ″ = −ρ′/z + ρ/z² − 2ρρ′,

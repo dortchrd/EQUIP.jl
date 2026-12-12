@@ -93,7 +93,8 @@ edit: `newmodel` (src/models/template.jl, which writes the `@hoist` lines at the
 
 Shared pieces a model may use: `inner(a, b)` (src/numerics/inner.jl, every dot product); `_QuinticTable`
 (src/numerics/tables.jl, a function of one variable tabulated with its first two derivatives, with its
-own dual-number rule: the super-Lorentzian's G, the Watson stick's kₗ, the Rician factor R) and Chebyshev series in a
+own dual-number rule: the super-Lorentzian's G, the Watson stick's kₗ, the Rician factor R; read only inside
+its range, `_intable`, the function computed exactly outside: the rule in tables.jl's header) and Chebyshev series in a
 few variables (src/numerics/tables.jl, `_chebcoefficients`, `_chebeval`: the Graham rate's and Sled &
 Pike's Sf tables); the Gauss–Legendre rule on [0, 1], `_gausslegendre01` (src/numerics/quadrature.jl,
 FastGaussQuadrature's nodes, made once: the dispersed stick's, the super-Lorentzian's, Graham's
