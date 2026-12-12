@@ -14,9 +14,13 @@
 #                           field given as one number once per observation, and checks b and g
 #   a keyword constructor   the acquisition by name, the options with their defaults
 #   parameters              the default roles, for the type
-#   _obsignal               the body: the signal of one observation
+#   _obsignal               the body: the signal of one observation. A call in it to another
+#                           model made with @mrimodel, `R2Decay(TE; S0, R2 = 1 / T2)`, is that
+#                           model's signal of the observation (`_modelsignal`)
 #   _hoisted                the `@hoist` values, computed once for all observations (a model
 #                           with `@hoist` lines only)
+#   _modelsignal            the signal of one observation, its `@hoist` values computed: what
+#                           another model's body calls
 #   signal!                 the acquisition's lengths checked once, then the loop, `@inbounds`:
 #                           as fast as a hand-written loop, no allocation
 #   _with_precision         the acquisition converted to the fit's precision
@@ -28,8 +32,8 @@
 # interface", places the macro among the models.
 #
 # In this file: the two macros; `_mrimodel`, which writes the code above; reading the definition
-# (`_mmparse`, `_mmhoist`, `_mmrole`); the expression helpers; the functions the generated code
-# calls.
+# (`_mmparse`, `_mmhoist`, the calls to other models, `_mmrole`); the expression helpers; the
+# functions the generated code calls.
 # =================================================================================================
 
 # -------------------------------------------------------------------------------------------------
@@ -97,13 +101,25 @@ using EQUIP: fiberdirection, inner, iso, stick      # public, not exported
 end
 ```
 
+- **Another model's signal**: a call in the body to a model made with `@mrimodel` (defined
+  before this one) is that model's signal of the observation: its acquisition and options
+  before the `;`, in its order, and each of its parameters after it, by name. The built-in time
+  forms call their rate forms this way, so each equation is written once (the called model's
+  `@hoist` lines run at each call):
+
+```julia
+@mrimodel MyT2(TE; S0 = Free(start = :scale, lower = 0),
+                   T2 = Free(start = 0.05, lower = 1e-6)) =
+    R2Decay(TE; S0, R2 = 1 / T2)                # R2Decay's signal at R2 = 1/T2
+```
+
 A docstring before `@mrimodel` documents the model. Hooks are ordinary methods on the type,
 added afterwards: `EQUIP.datastart(m::StretchedT2, y, p) = ...`. `@macroexpand` shows the code
 written. A signal that shares work across observations in other ways (QMTSIR's amplitudes, from
 exchange rates computed once) is written by hand: see "Writing a model" in docs/guide.md.
 """
 macro mrimodel(ex)
-    return esc(_mrimodel(ex))
+    return esc(_mrimodel(ex, __module__))
 end
 
 """
@@ -144,12 +160,14 @@ end
 # Writing the code
 # -------------------------------------------------------------------------------------------------
 
-# The code for one `@mrimodel` definition, the pieces in the header's order
-function _mrimodel(ex)
+# The code for one `@mrimodel` definition, the pieces in the header's order; `mod`, the module
+# where it is written, holds the models its body may call
+function _mrimodel(ex, mod)
     name, acq, opts, pars, body = _mmparse(ex)
     fields = [acq; first.(opts)]
     pnames = first.(pars)
     hoisted, hnames, body = _mmhoist(body, acq, [fields; pnames])   # `@hoist` lines, if any
+    body = _mmcallmodels(body, mod, name)       # calls to other models: their signals
     E = EQUIP                                   # EQUIP's functions, whatever the caller imported
 
     # The struct, with its inner constructor
@@ -163,15 +181,25 @@ function _mrimodel(ex)
     roles = Expr(:tuple, (Expr(:(=), n, _mmrole(n, d, fields, pnames)) for (n, d) in pars)...)
     paramsdef = :($E.parameters(::Type{<:$name}) = $roles)
 
-    # The body: a function of one observation (the model first, for dispatch), taking the
-    # `@hoist` values too; and those, computed from the options and the parameters
-    obsdef = :(@inline function $E._obsignal(::$name, $(fields...), $(pnames...), $(hnames...))
+    # The body: a function of one observation (the model's type first, for dispatch), taking
+    # the `@hoist` values too; and those, computed from the options and the parameters
+    obsdef = :(@inline function $E._obsignal(::Type{<:$name}, $(fields...), $(pnames...),
+                                             $(hnames...))
                    $body
                end)
     hoistdef = isempty(hnames) ? nothing :
-               :(@inline function $E._hoisted(::$name, $(first.(opts)...), $(pnames...))
+               :(@inline function $E._hoisted(::Type{<:$name}, $(first.(opts)...), $(pnames...))
                      $(hoisted...)
                      return ($(hnames...),)
+                 end)
+
+    # The signal of one observation with its `@hoist` values computed: what another model's
+    # body calls, `Name(TE; S0, T2 = ...)` (`_mmcallmodels`)
+    hoistcall = isempty(hnames) ? nothing :
+                :(($(hnames...),) = $E._hoisted($name, $(first.(opts)...), $(pnames...)))
+    modeldef = :(@inline function $E._modelsignal(::Type{<:$name}, $(fields...), $(pnames...))
+                     $hoistcall
+                     return $E._obsignal($name, $(fields...), $(pnames...), $(hnames...))
                  end)
 
     # signal!, the loop over the observations
@@ -194,6 +222,7 @@ function _mrimodel(ex)
         $paramsdef
         $obsdef
         $hoistdef
+        $modeldef
         $sigdef
         $precdef
         $srcdef
@@ -250,7 +279,7 @@ function _mmsignal(name, acq, fields, pnames, hnames)
     # The arguments of `_obsignal`: the acquisition's at this observation, the options as they are
     args = [i <= nacq ? :($E._obs($v, $j)) : v for (i, v) in enumerate(fvars)]
     hoist = isempty(hnames) ? nothing :
-            :(($(hvars...),) = $E._hoisted($m, $(fvars[nacq+1:end]...), $(pvars...)))
+            :(($(hvars...),) = $E._hoisted($name, $(fvars[nacq+1:end]...), $(pvars...)))
 
     return quote
         function $E.signal!($out, $m::$name, $p)
@@ -260,7 +289,7 @@ function _mmsignal(name, acq, fields, pnames, hnames)
             $((:($v = $p.$n) for (v, n) in zip(pvars, pnames))...)
             $hoist
             @inbounds for $j in eachindex($out)
-                $out[$j] = $E._obsignal($m, $(args...), $(pvars...), $(hvars...))
+                $out[$j] = $E._obsignal($name, $(args...), $(pvars...), $(hvars...))
             end
             return $out
         end
@@ -389,6 +418,78 @@ function _mmhoistline(l, acq, names)
     return new
 end
 
+# A body's calls to other models made with @mrimodel, `R2Decay(TE; S0, R2 = 1 / T2)`: each
+# becomes that model's signal of this observation (`_modelsignal`), its arguments put in that
+# model's order. A call to anything else is left as it is.
+function _mmcallmodels(ex::Expr, mod, name)
+    ex.head === :quote && return ex
+    ex = Expr(ex.head, (_mmcallmodels(a, mod, name) for a in ex.args)...)
+    ex.head === :call || return ex
+    M = _mmresolve(ex.args[1], mod)
+    isself = ex.args[1] === name || M isa Type && nameof(M) === name   # defined yet or not
+    isself && _mmerror("`$ex`: a model cannot call itself")
+    M isa Type && M <: MRIModel || return ex
+    return _mmmodelcall(ex, M)
+end
+
+# A name, a number, a line number: as it is
+_mmcallmodels(ex, mod, name) = ex
+
+# The value a call's function names in the module, written `R2Decay` or qualified,
+# `EQUIP.R2Decay`; nothing when it is not defined there (yet)
+_mmresolve(f::Symbol, mod::Module) = isdefined(mod, f) ? getfield(mod, f) : nothing
+
+# A qualified name: its module first
+function _mmresolve(f::Expr, mod::Module)
+    isqualified = f.head === :. && length(f.args) == 2 && f.args[2] isa QuoteNode
+    isqualified || return nothing
+    m = _mmresolve(f.args[1], mod)
+    m isa Module && isdefined(m, f.args[2].value) || return nothing
+    return getfield(m, f.args[2].value)
+end
+
+# Anything else names no model
+_mmresolve(f, mod) = nothing
+
+# A call to the model M as its signal of one observation, checked: M's acquisition and options
+# before the `;`, in its order; each of its parameters after it, by name, put in its order
+function _mmmodelcall(ex, M)
+    called = nameof(M)
+    src = _mrimodel_source(M)
+    src === nothing && _mmerror("`$ex`: $called was not made with @mrimodel, so a body cannot " *
+                                "call its signal")
+    _, acq, opts, pars, _ = _mmparse(src)
+    fields, pnames = [acq; first.(opts)], first.(pars)
+
+    # The arguments: positional, then the keywords (after `;`, or written `name = value`)
+    pos, kws = Any[], Pair{Symbol,Any}[]
+    for a in ex.args[2:end]
+        if a isa Expr && a.head === :parameters
+            append!(kws, _mmkeyword.(a.args, Ref(ex)))
+        elseif a isa Expr && a.head === :kw
+            push!(kws, _mmkeyword(a, ex))
+        else
+            push!(pos, a)
+        end
+    end
+
+    length(pos) == length(fields) || _mmerror("`$ex`: give $called's acquisition and options " *
+        "before the `;`, in its order: $(join(fields, ", "))")
+    given = first.(kws)
+    matched = sort(given) == sort(pnames)
+    matched || _mmerror("`$ex`: give each of $called's parameters once, by name, after the " *
+                        "`;`: $(join(pnames, ", "))")
+    values = [last(kws[findfirst(==(n), given)]) for n in pnames]
+    return Expr(:call, GlobalRef(EQUIP, :_modelsignal), ex.args[1], pos..., values...)
+end
+
+# One keyword of a call to a model: `S0` (the caller's S0) or `R2 = 1 / T2`
+function _mmkeyword(k, ex)
+    k isa Symbol && return k => k
+    k isa Expr && k.head === :kw && k.args[1] isa Symbol && return k.args[1] => k.args[2]
+    _mmerror("`$ex`: write the parameters after the `;` as `S0` or `R2 = ...`")
+end
+
 # A parameter's default as its role.
 function _mmrole(n, d, fields, pnames)
     Free_, Fixed_ = GlobalRef(EQUIP, :Free), GlobalRef(EQUIP, :Fixed)
@@ -495,9 +596,11 @@ _hashoist(ex) = _ishoist(ex) || (ex isa Expr && any(_hashoist, ex.args))
 # The functions the generated code calls
 # -------------------------------------------------------------------------------------------------
 
-# `_obsignal` gets a method per model, `_hoisted` one per model with `@hoist` lines
+# `_obsignal` and `_modelsignal` get a method per model, `_hoisted` one per model with `@hoist`
+# lines
 function _obsignal end
 function _hoisted end
+function _modelsignal end
 
 # The definition each model made with @mrimodel keeps, for `newmodel` (nothing for the others)
 _mrimodel_source(::Type) = nothing

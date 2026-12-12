@@ -961,8 +961,12 @@ end
 @testset "mono-exponential: time vs rate form, offset versions, diffusion" begin
     te = collect(0.01:0.01:0.32)
     rng = MersenneTwister(4)
-    # the same data in both forms: the same least-squares answer, R2 = 1/T2, voxel by voxel
+    # the time forms call the rate form (R2 = 1/T2): the same signal, exactly
     mT, mR = T2Decay(TE = te), R2Decay(TE = te)
+    @test signal(mT, (S0 = 1000.0, T2 = 0.07)) == signal(mR, (S0 = 1000.0, R2 = 1 / 0.07))
+    @test signal(T2DecayOffset(TE = te), (S0 = 1000.0, T2 = 0.07, C = 30.0)) ==
+          signal(R2DecayOffset(TE = te), (S0 = 1000.0, R2 = 1 / 0.07, C = 30.0))
+    # the same data in both forms: the same least-squares answer, R2 = 1/T2, voxel by voxel
     for _ in 1:20
         y = signal(mT, (S0 = 1000.0, T2 = 0.05 + 0.1 * rand(rng))) .+ 10 .* randn(rng, length(te))
         rT, rR = fit(mT, y), fit(mR, y)
@@ -1049,8 +1053,11 @@ end
     mT, mR = T2BiexpDecay(TE = te), R2BiexpDecay(TE = te)
     θT = (S0 = 1000.0, fshort = 0.15, T2short = 0.02, T2long = 0.08)
     θR = (S0 = 1000.0, fshort = 0.15, R2short = 50.0, R2long = 12.5)
-    # the two forms are the same signal; the components can swap; fshort = 0 is mono-exponential
+    # the two forms are the same signal (exactly, at R2 = 1/T2); the components can swap;
+    # fshort = 0 is mono-exponential
     @test signal(mT, θT) ≈ signal(mR, θR)
+    @test signal(mT, θT) ==
+          signal(mR, (S0 = 1000.0, fshort = 0.15, R2short = 1 / 0.02, R2long = 1 / 0.08))
     @test signal(mT, θT) ≈ signal(mT, (S0 = 1000.0, fshort = 0.85, T2short = 0.08, T2long = 0.02))
     @test signal(mT, merge(θT, (fshort = 0.0,))) ≈ signal(T2Decay(TE = te), (S0 = 1000.0, T2 = 0.08))
     # relabel puts the shorter T2 (the larger rate) first, only when all three are free
@@ -1102,7 +1109,7 @@ end
              (T1MFA(FA = fa, TR = 0.015), R1MFA(FA = fa, TR = 0.015), (M0 = 1000.0, B1 = 1.0)))
     for (mT, mR, θ) in pairs, _ in 1:10
         T1 = 0.6 + 1.2 * rand(rng)
-        @test signal(mR, merge(θ, (R1 = 1 / T1,))) ≈ signal(mT, merge(θ, (T1 = T1,)))
+        @test signal(mR, merge(θ, (R1 = 1 / T1,))) == signal(mT, merge(θ, (T1 = T1,)))   # calls it
         y = signal(mT, merge(θ, (T1 = T1,))) .* (1 .+ 0.01 .* randn(rng, nobs(mT)))
         rT, rR = fit(mT, y), fit(mR, y)
         @test isconverged(rT) && isconverged(rR)

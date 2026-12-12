@@ -760,6 +760,19 @@ res = fit(m, data; mask)                 # crlb, montecarlo, simulate, design: a
   block, `@hoist begin ... end`; they may use the parameters, the options and earlier `@hoist`
   names, not the acquisition, and `@mrimodel` checks them when the model is defined. A fiber's
   direction is the usual case (below, with the directions).
+- **Another model's signal**: the body can call a model made with `@mrimodel`, defined before
+  it, by name: the call is that model's signal of the observation, its acquisition and options
+  before the `;`, in its order, and each of its parameters after it, by name. A time form on its
+  rate form, the equation written once, is what the built-in time forms do:
+
+  ```julia
+  @mrimodel MyT2(TE; S0 = Free(start = :scale, lower = 0),
+                     T2 = Free(start = 0.05, lower = 1e-6)) =
+      R2Decay(TE; S0, R2 = 1 / T2)            # R2Decay's signal at R2 = 1/T2
+  ```
+
+  The called model's `@hoist` lines run at each call (once per observation); `newmodel` writes
+  the called models into the file, so it stands alone.
 - A docstring before `@mrimodel` documents the model; hooks are added afterwards as ordinary
   methods (`EQUIP.datastart(m::StretchedDecay, y, p) = ...`).
 - When the model outgrows the one-line form, `newmodel(StretchedDecay)` writes it out as a file
@@ -986,9 +999,10 @@ m = StretchedDecay(TE = 0.01:0.01:0.32)  # @kwdef gives the keyword constructor
   `out` would read past the end of `TE` and return garbage instead of an error.
 - **Parametrization.** Fit the quantity you will report (T2 or R2), so standard errors, CRLB and
   Monte Carlo come out directly for it. When both forms of a model exist, they are separate
-  models (`T2Decay`, `R2Decay`), each with its own equation, `parameters` and docstring: EQUIP's
-  are written with `@mrimodel`, each in its own quantity (`S0 * exp(-TE / T2)`,
-  `S0 * exp(-R2 * TE)`). Variations such as an added offset are separate models too.
+  models (`T2Decay`, `R2Decay`), each with its own `parameters` and docstring: EQUIP's are
+  written with `@mrimodel`, the equation in the rate form (`S0 * exp(-R2 * TE)`) and the time
+  form calling it (`R2Decay(TE; S0, R2 = 1 / T2)`). Variations such as an added offset are
+  separate models too.
 - **`nobs`** (the number of observations) works for every model automatically: it is the common
   length of the model's vector fields. A model with other kinds of vector fields can define its
   own method.

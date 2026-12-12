@@ -8,10 +8,23 @@
 # Assumptions: the saturation leaves Mz = 0; the signal is proportional to Mz at TD, the
 # readout's own weighting the same at every TD and so in M0 (builtin.jl).
 #
-# Each form written with @mrimodel (macro.jl): its signal for one observation, in its own
-# quantity, and its parameters. The macro writes what a hand-written model has (the struct,
-# `parameters`, `signal!`'s loop); `newmodel(T1SR)` writes it out. Both start at T1 = 1 s.
+# Each form written with @mrimodel (macro.jl), the equation once: R1SR's signal of one
+# observation; T1SR calls it with R1 = 1/T1 (`R1SR(TD; M0, R1 = 1 / T1)`). The macro writes what
+# a hand-written model has (the struct, `parameters`, `signal!`'s loop); `newmodel(T1SR)` writes
+# it out. Both start at T1 = 1 s.
 # =================================================================================================
+
+"""
+    R1SR(; TD)
+
+[`T1SR`](@ref) with the rate R1 = 1/T1: `S = M0·(1 - exp(-R1·TD))`.
+
+- acquisition: `TD` (s), the delay after saturation, one per observation
+- parameters: `M0`, `R1` (1/s, at least 0.2 by default; widen with `R1 = Free(lower = 0)`)
+"""
+@mrimodel R1SR(TD; M0 = Free(start = :scale, lower = 0),
+                   R1 = Free(start = 1.0, lower = _R1MIN)) =
+    M0 * (1 - exp(-R1 * TD))
 
 """
     T1SR(; TD)
@@ -26,16 +39,4 @@ Rate version: [`R1SR`](@ref).
 """
 @mrimodel T1SR(TD; M0 = Free(start = :scale, lower = 0),
                    T1 = Free(start = 1.0, lower = _TMIN, upper = _T1MAX)) =
-    M0 * (1 - exp(-TD / T1))
-
-"""
-    R1SR(; TD)
-
-[`T1SR`](@ref) with the rate R1 = 1/T1: `S = M0·(1 - exp(-R1·TD))`.
-
-- acquisition: `TD` (s), the delay after saturation, one per observation
-- parameters: `M0`, `R1` (1/s, at least 0.2 by default; widen with `R1 = Free(lower = 0)`)
-"""
-@mrimodel R1SR(TD; M0 = Free(start = :scale, lower = 0),
-                   R1 = Free(start = 1.0, lower = _R1MIN)) =
-    M0 * (1 - exp(-R1 * TD))
+    R1SR(TD; M0, R1 = 1 / T1)

@@ -283,6 +283,17 @@ of a RicianMean took no MPF). The four files' review is finished. Next:
 validation, by the plan; item 6's package choice (DataInterpolations for the quintic tables)
 stays the owner's, deferred.
 
+Then the owner asked to finish src/models first (2026-12-12), three items. (1) The time forms
+call their rate forms, done: a body may call another `@mrimodel` model by name
+(`T2Decay(TE; S0, T2) = R2Decay(TE; S0, R2 = 1 / T2)`), the equation in one place; rate forms bit
+for bit, time forms by rounding, their fits 5–10% faster (decisions.md, 2026-12-12). (2) Eight
+anonymous functions and nested maps in src/models made plainer (the owner: fine in places like
+interface.jl, sparingly). (3) A final audit of src/models: docstring examples that bring in the
+public names they use, one style of section heading, comments with history or plans, builtin.jl's
+header since `@hoist`, two unnamed mixed conditions. Then KomaMRI.jl's layout in several
+packages and its versioning, to discuss for EQUIP and MRImages (the owner: "i like how this is
+organized into multiple packages").
+
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
 changed or only comments and layout, the 100-character lines, and the tests where code changed.
@@ -629,10 +640,6 @@ TR (TD) is one value, not per image: fits 16–24% faster (decisions.md, 2026-12
 check against the image before (QMTYarnykh's free recoveries, an `if` around two lines, as the
 measured T1 copies did), or in general design.md item 28's distinct values, found when the
 model is made, which `@mrimodel` could apply to any acquisition field.
-The time forms' division at each observation (T2Decay, T2DecayOffset, T2BiexpDecay, T1IR,
-T1IRTD, T1SR, T1MFA): `@hoist R2 = 1 / T2` and the body in the rate, `main`'s results again bit
-for bit; Float64 fits 6–9% faster, Float32 about the same, a signal 12–20% (decisions.md,
-2026-12-11; the owner, 2026-12-11: "leave them as is", left open to future optimization).
 
 ## The owner's own
 

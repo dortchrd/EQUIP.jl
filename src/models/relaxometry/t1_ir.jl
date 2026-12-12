@@ -11,9 +11,10 @@
 # All four share the parameters M0, Sf (inversion efficiency, −1 = perfect) and T1 or R1: T1IR is
 # T1IRTD with full recovery before each inversion (Mz(TD) = 1), so its Sf means the same.
 #
-# Each model written with @mrimodel (macro.jl): its signal for one observation, in its own
-# quantity, and its parameters. Fit the form you will report, so its standard errors and CRLB
-# come out directly.
+# Each model written with @mrimodel (macro.jl), each equation once: R1IR's and R1IRTD's signals
+# of one observation; T1IR and T1IRTD call them with R1 = 1/T1 (`R1IR(TI, magnitude; M0, Sf,
+# R1 = 1 / T1)`). Fit the form you will report, so its standard errors and CRLB come out
+# directly.
 #
 # Assumptions: the inversion multiplies Mz by Sf (an imperfect inversion is in Sf); the signal
 # is proportional to Mz at TI, the readout's own weighting (T2 in a spin echo, its flip angle)
@@ -34,6 +35,25 @@
 # =================================================================================================
 
 """
+    R1IR(; TI, magnitude = true)
+
+[`T1IR`](@ref) with the rate R1 = 1/T1: `S = M0·[Sf·exp(-R1·TI) + 1 - exp(-R1·TI)]`.
+
+- acquisition: `TI` (s), one per observation
+- option: `magnitude` (true: fit |S| for magnitude images; false: signed S)
+- parameters: `M0`, `Sf` (from -1.2 to 0), `R1` (1/s, at least 0.2 by default, T1 at most 5 s
+  as T1IR's; widen it with `R1 = Free(lower = 0)`)
+"""
+@mrimodel function R1IR(TI, magnitude = true;
+                        M0 = Free(start = :scale, lower = 0),
+                        Sf = Free(start = -0.95, lower = -1.2, upper = 0),
+                        R1 = Free(start = BestOf(1 ./ _t1grid(TI)), lower = _R1MIN))
+    E = exp(-R1 * TI)
+    S = M0 * (Sf * E + 1 - E)                    # R1IRTD's equation with Mz(TD) = 1
+    return magnitude ? abs(S) : S                # |S| for magnitude images
+end
+
+"""
     T1IR(; TI, magnitude = true)
 
 Inversion recovery with a long repetition time, so Mz has fully recovered before each
@@ -52,35 +72,38 @@ familiar `M0·(1 - 2·exp(-TI/T1))`), as in [`T1IRTD`](@ref), which this is for 
 
 Rate version: [`R1IR`](@ref).
 """
-@mrimodel function T1IR(TI, magnitude = true;
-                        M0 = Free(start = :scale, lower = 0),
-                        Sf = Free(start = -0.95, lower = -1.2, upper = 0),
-                        T1 = Free(start = BestOf(_t1grid(TI)), lower = _TMIN, upper = _T1MAX))
-    E = exp(-TI / T1)
-    S = M0 * (Sf * E + 1 - E)                    # T1IRTD's equation with Mz(TD) = 1
-    return magnitude ? abs(S) : S                # |S| for magnitude images
-end
+@mrimodel T1IR(TI, magnitude = true;
+               M0 = Free(start = :scale, lower = 0),
+               Sf = Free(start = -0.95, lower = -1.2, upper = 0),
+               T1 = Free(start = BestOf(_t1grid(TI)), lower = _TMIN, upper = _T1MAX)) =
+    R1IR(TI, magnitude; M0, Sf, R1 = 1 / T1)
 
+# -------------------------------------------------------------------------------------------------
 """
-    R1IR(; TI, magnitude = true)
+    R1IRTD(; TI, TD, magnitude = true)
 
-[`T1IR`](@ref) with the rate R1 = 1/T1: `S = M0·[Sf·exp(-R1·TI) + 1 - exp(-R1·TI)]`.
+[`T1IRTD`](@ref) with the rate R1 = 1/T1:
 
-- acquisition: `TI` (s), one per observation
+    S = M0·[Sf·Mz(TD)·exp(-R1·TI) + 1 - exp(-R1·TI)]
+    Mz(TD) = 1 - (1 - Mz_td0)·exp(-R1·TD)
+
+- acquisition: `TI` (s), one per observation; `TD` (s), one number or one per observation
 - option: `magnitude` (true: fit |S| for magnitude images; false: signed S)
-- parameters: `M0`, `Sf` (from -1.2 to 0), `R1` (1/s, at least 0.2 by default, T1 at most 5 s
-  as T1IR's; widen it with `R1 = Free(lower = 0)`)
+- free by default: `M0`, `Sf`, `R1` (1/s, at least 0.2 by default; widen it with
+  `R1 = Free(lower = 0)`)
+- fixed by default: `Mz_td0 = 0`
 """
-@mrimodel function R1IR(TI, magnitude = true;
-                        M0 = Free(start = :scale, lower = 0),
-                        Sf = Free(start = -0.95, lower = -1.2, upper = 0),
-                        R1 = Free(start = BestOf(1 ./ _t1grid(TI)), lower = _R1MIN))
+@mrimodel function R1IRTD(TI, TD, magnitude = true;
+                          M0 = Free(start = :scale, lower = 0),
+                          Sf = Free(start = -0.95, lower = -1.2, upper = 0),
+                          R1 = Free(start = BestOf(1 ./ _t1grid(TI)), lower = _R1MIN),
+                          Mz_td0 = Fixed(0.0))   # Mz at TD's start (of M0): 0 = saturated
+    Mz_td = 1 - (1 - Mz_td0) * exp(-R1 * TD)     # Mz at the end of TD (fraction of M0)
     E = exp(-R1 * TI)
-    S = M0 * (Sf * E + 1 - E)
+    S = M0 * (Sf * Mz_td * E + 1 - E)            # Li 2010, Eq. 1
     return magnitude ? abs(S) : S
 end
 
-# -------------------------------------------------------------------------------------------------
 """
     T1IRTD(; TI, TD, magnitude = true)
 
@@ -113,38 +136,9 @@ m = T1IRTD(TI = [0.03, 0.1, 0.3, 0.6, 1.2, 2.4], TD = [0.5, 3.0, 1.0, 0.2, 2.0, 
 m = T1IRTD(TI = [0.03, 0.1, 0.3, 0.6, 1.2, 2.4], TD = 1.0)     # one TD for all
 ```
 """
-@mrimodel function T1IRTD(TI, TD, magnitude = true;
-                          M0 = Free(start = :scale, lower = 0),
-                          Sf = Free(start = -0.95, lower = -1.2, upper = 0),
-                          T1 = Free(start = BestOf(_t1grid(TI)), lower = _TMIN, upper = _T1MAX),
-                          Mz_td0 = Fixed(0.0))   # Mz at TD's start (of M0): 0 = saturated
-    Mz_td = 1 - (1 - Mz_td0) * exp(-TD / T1)     # Mz at the end of TD (fraction of M0)
-    E = exp(-TI / T1)
-    S = M0 * (Sf * Mz_td * E + 1 - E)            # Li 2010, Eq. 1
-    return magnitude ? abs(S) : S
-end
-
-"""
-    R1IRTD(; TI, TD, magnitude = true)
-
-[`T1IRTD`](@ref) with the rate R1 = 1/T1:
-
-    S = M0·[Sf·Mz(TD)·exp(-R1·TI) + 1 - exp(-R1·TI)]
-    Mz(TD) = 1 - (1 - Mz_td0)·exp(-R1·TD)
-
-- acquisition: `TI` (s), one per observation; `TD` (s), one number or one per observation
-- option: `magnitude` (true: fit |S| for magnitude images; false: signed S)
-- free by default: `M0`, `Sf`, `R1` (1/s, at least 0.2 by default; widen it with
-  `R1 = Free(lower = 0)`)
-- fixed by default: `Mz_td0 = 0`
-"""
-@mrimodel function R1IRTD(TI, TD, magnitude = true;
-                          M0 = Free(start = :scale, lower = 0),
-                          Sf = Free(start = -0.95, lower = -1.2, upper = 0),
-                          R1 = Free(start = BestOf(1 ./ _t1grid(TI)), lower = _R1MIN),
-                          Mz_td0 = Fixed(0.0))
-    Mz_td = 1 - (1 - Mz_td0) * exp(-R1 * TD)
-    E = exp(-R1 * TI)
-    S = M0 * (Sf * Mz_td * E + 1 - E)            # Li 2010, Eq. 1
-    return magnitude ? abs(S) : S
-end
+@mrimodel T1IRTD(TI, TD, magnitude = true;
+                 M0 = Free(start = :scale, lower = 0),
+                 Sf = Free(start = -0.95, lower = -1.2, upper = 0),
+                 T1 = Free(start = BestOf(_t1grid(TI)), lower = _TMIN, upper = _T1MAX),
+                 Mz_td0 = Fixed(0.0)) =
+    R1IRTD(TI, TD, magnitude; M0, Sf, R1 = 1 / T1, Mz_td0)

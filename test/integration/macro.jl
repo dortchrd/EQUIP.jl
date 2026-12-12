@@ -96,6 +96,25 @@
     fit!(ch, yh)
     @test_noalloc fitallocs(ch, yh) == 0
 
+    # A body that calls another model by name: that model's signal of the observation, the same
+    # as the equation written out, bit for bit; a call of a call (T2Decay calls R2Decay); the
+    # called model's option given in order, its `@hoist` lines run at each call; a directional
+    # model called; fitted, no allocation
+    θc = (S0 = 1000.0, T2 = 0.08, C = 20.0)
+    @test signal(CallsT2(TE = te), θc) == signal(T2DecayOffset(TE = te), θc)
+    HOISTCALLS[] = 0
+    yc = signal(CallsHoist(t = th), (A = 1.5, k = 0.7))
+    @test HOISTCALLS[] == length(th)
+    @test yc == signal(HoistDecay(t = th, scale = 3.0), (A = 1.5, k = 0.7)) .+ 1
+    @test signal(CallsSZ(; DWI_ACQ...), merge(tsz, (C = 5.0,))) ==
+          signal(StickZeppelin(; DWI_ACQ...), tsz) .+ 5.0
+    mc = CallsT2(TE = te)
+    yc = signal(mc, θc)
+    @test fit(mc, yc).params.T2 ≈ 0.08
+    cc = init(mc)
+    fit!(cc, yc)
+    @test_noalloc fitallocs(cc, yc) == 0
+
     # Lengths checked once against the output
     @test occursin("MacroSIR: `TD` has 4 values for 5 observations",
                    msg(() -> signal!(zeros(5), MacroSIR(TI = TI5, TD = TD5[1:4]), resolve(mq, nominal(mq)))))
@@ -123,6 +142,22 @@
                    mmerr(:(@mrimodel H5(t; a) = (@hoist a = 2a; a * t))))
     @test occursin("only `@hoist` lines", mmerr(:(@mrimodel H6(t; a) = (@hoist c = a))))
     @test occursin("only at the start of an @mrimodel body", mmerr(:(@hoist c = 1)))
+    # a call to another model: its parameters by name, each once; its acquisition and options
+    # in order; a model made with @mrimodel, not itself
+    @test occursin("give each of HoistDecay's parameters once, by name, after the `;`: A, k",
+                   mmerr(:(@mrimodel C1(t; A, k) = HoistDecay(t, 2.0; A))))
+    @test occursin("parameters once",
+                   mmerr(:(@mrimodel C2(t; A, k) = HoistDecay(t, 2.0; A, k, k = 2))))
+    @test occursin("parameters once",
+                   mmerr(:(@mrimodel C3(t; A, k) = HoistDecay(t, 2.0; A, k, C = 1))))
+    @test occursin("give HoistDecay's acquisition and options before the `;`, in its order: " *
+                   "t, scale", mmerr(:(@mrimodel C4(t; A, k) = HoistDecay(t; A, k))))
+    @test occursin("as `S0` or `R2 = ...`",
+                   mmerr(:(@mrimodel C5(t; A, k) = HoistDecay(t, 2.0; A, k = 1, 2))))
+    @test occursin("QMTSIR was not made with @mrimodel",
+                   mmerr(:(@mrimodel C6(t; A) = QMTSIR(t; A))))
+    @test occursin("a model cannot call itself",
+                   mmerr(:(@mrimodel HoistDecay(t, s = 2.0; A, k) = HoistDecay(t, s; A, k))))
 end
 
 @testset "newmodel: a model file, blank or from an @mrimodel definition" begin
@@ -194,6 +229,30 @@ end
     Msz = Base.invokelatest(getproperty, mod, :StickZeppelin)
     @test Base.invokelatest(signal, Base.invokelatest(Msz; DWI_ACQ...), tsz) ==
           signal(StickZeppelin(; DWI_ACQ...), tsz)
+
+    # a model whose body calls other models (CallsT2 calls T2Decay, which calls R2Decay): each
+    # called model written as a function of one observation, so the file stands alone; loaded
+    # on its own (a bare module), the same signal, bit for bit; a called model's `@hoist` lines
+    # written in its function, the names they use imported
+    te, θc = collect(0.01:0.01:0.32), (S0 = 1000.0, T2 = 0.08, C = 20.0)
+    f = newmodel(CallsT2; file = joinpath(dir, "callst2.jl"))
+    txt = read(f, String)
+    @test occursin("@inline function _t2decay(TE, S0, T2)\n    _r2decay(TE, S0, 1 / T2)\nend", txt)
+    @test occursin("@inline function _r2decay(TE, S0, R2)", txt) &&
+          occursin("    _t2decay(TE, S0, T2) + C\n", txt)
+    mod = Module(); Base.include(mod, f)
+    mw = Base.invokelatest(Base.invokelatest(getproperty, mod, :CallsT2); TE = te)
+    @test Base.invokelatest(signal, mw, θc) == signal(CallsT2(TE = te), θc)
+    f = newmodel(CallsSZ; file = joinpath(dir, "callssz.jl"))
+    txt = read(f, String)
+    @test occursin("using EQUIP: fiberdirection, inner, stick, zeppelin", txt)
+    @test occursin("_stickzeppelin(b, g, S0, vax, Dax, theta, phi)\n" *
+                   "    n = fiberdirection(theta, phi)\n", txt)
+    mod = Module(); Base.include(mod, f)
+    Msz = Base.invokelatest(getproperty, mod, :CallsSZ)
+    θz = merge(tsz, (C = 5.0,))
+    @test Base.invokelatest(signal, Base.invokelatest(Msz; DWI_ACQ...), θz) ==
+          signal(CallsSZ(; DWI_ACQ...), θz)
 
     # A blank model: it loads, its roles are there, its signal is a TODO (zeros)
     f = newmodel(:BlankIR; acquisition = [:TI, :TD], parameters = [:M0, :T1],

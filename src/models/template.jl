@@ -15,8 +15,9 @@
 # outgrows the one-line form.
 #
 # In this file: `newmodel`'s two methods; `_imports`, the names the file brings in; the pieces
-# as code (`_roletext`, `_mmroletext`, `_bodytext`, `_code`, `_docstring`); the file itself
-# (`_writemodel`, with `_fieldlines` and `_docblock`).
+# as code (`_roletext`, `_mmroletext`, `_bodytext`, `_code`, `_docstring`); the models a body
+# calls, written out (`_calledmodels`); the file itself (`_writemodel`, with `_fieldlines` and
+# `_docblock`).
 # =================================================================================================
 
 """
@@ -88,14 +89,65 @@ function newmodel(M::Type{<:MRIModel}; file::AbstractString = "$(nameof(M)).jl",
     fields = [acq; first.(opts)]
     pnames = first.(pars)
     hoisted, hnames, body = _mmhoist(body, acq, [fields; pnames])   # `@hoist` lines, if any
+    body, called, calledbodies = _calledmodels(body, M)    # calls to other models, written out
 
     roles = Pair{Symbol,String}[n => _mmroletext(n, d, fields, pnames) for (n, d) in pars]
     optcode = Pair{Symbol,String}[o => string(d) for (o, d) in opts]
     optvals = Dict{Symbol,Any}(o => d for (o, d) in opts if d isa Union{Bool,Number,String})
+    imports = _imports(Expr(:block, src, calledbodies...))
     return _writemodel(file, force, name, acq, optcode, optvals, roles, _bodytext(body);
-                       doc = _docstring(M), frommacro = true, imports = _imports(src),
-                       hoisted = _bodytext(Expr(:block, hoisted...)), hnames)
+                       doc = _docstring(M), frommacro = true, imports,
+                       hoisted = _bodytext(Expr(:block, hoisted...)), hnames, called)
 end
+
+# The other models a body calls (`R2Decay(TE; S0, R2 = 1 / T2)`), so the file stands alone: each
+# written as a function of one observation, `_r2decay(TE, S0, R2)`, from its own @mrimodel
+# definition (and the models it calls in turn), and the body calling those in their place.
+# Returns the body, the functions as text, and their bodies (for the names the file imports).
+function _calledmodels(body, M)
+    queue = Any[]
+    body = _localcalls(_mmcallmodels(body, parentmodule(M), nameof(M)), parentmodule(M), queue)
+    texts, bodies, done = String[], Any[], Symbol[]
+    while !isempty(queue)
+        C = popfirst!(queue)
+        nameof(C) in done && continue
+        push!(done, nameof(C))
+
+        _, acq, opts, pars, cbody = _mmparse(Base.remove_linenums!(deepcopy(_mrimodel_source(C))))
+        fields, pnames = [acq; first.(opts)], first.(pars)
+        hoisted, _, cbody = _mmhoist(cbody, acq, [fields; pnames])
+        cbody = _localcalls(_mmcallmodels(cbody, parentmodule(C), nameof(C)), parentmodule(C),
+                            queue)
+        stmts = cbody isa Expr && cbody.head === :block ? cbody.args : Any[cbody]
+        push!(bodies, Expr(:block, hoisted..., stmts...))
+        push!(texts, """
+            # $(nameof(C))'s signal of one observation, which the model calls (written from its
+            # @mrimodel definition; its `@hoist` lines, if any, run at each call)
+            @inline function $(_obsfunction(nameof(C)))($(join([fields; pnames], ", ")))
+                $(_bodytext(Expr(:block, hoisted..., stmts...)))
+            end
+            """)
+    end
+    return body, join(texts, "\n"), bodies
+end
+
+# The calls the macro makes of another model's signal, `_modelsignal(R2Decay, ...)`, as calls to
+# the file's functions, `_r2decay(...)`; each model called added to `queue`
+function _localcalls(ex::Expr, mod, queue)
+    ex.head === :quote && return ex
+    args = Any[_localcalls(a, mod, queue) for a in ex.args]
+    ismodelcall = ex.head === :call && args[1] == GlobalRef(EQUIP, :_modelsignal)
+    ismodelcall || return Expr(ex.head, args...)
+    C = _mmresolve(args[2], mod)
+    push!(queue, C)
+    return Expr(:call, Symbol(_obsfunction(nameof(C))), args[3:end]...)
+end
+
+# A name, a number: as it is
+_localcalls(ex, mod, queue) = ex
+
+# The name of the written function of one observation: `_t2decay` for T2Decay
+_obsfunction(name) = "_" * lowercase(String(name))
 
 # The names a definition uses that `using EQUIP` does not give, as the built-in models' bounds
 # and starts do (`_TMIN`, `_t1grid`, Statistics' `mean`): the written file imports each from
@@ -205,15 +257,17 @@ function _docstring(M)
 end
 
 # The model's file, written from its pieces as code (the options, roles and body); a model made
-# with @mrimodel gives its docstring (`doc`), the names it imports and its `@hoist` lines too
+# with @mrimodel gives its docstring (`doc`), the names it imports, its `@hoist` lines and the
+# functions of the models it calls (`called`) too
 function _writemodel(file, force, name, acq, opts, optvals, roles, body; doc = nothing,
-                     frommacro = false, imports = String[], hoisted = "", hnames = Symbol[])
+                     frommacro = false, imports = String[], hoisted = "", hnames = Symbol[],
+                     called = "")
     isfile(file) && !force && throw(ArgumentError("newmodel: $file exists; give another " *
                                                   "`file`, or `force = true` to replace it"))
     dir = dirname(file)
     isempty(dir) || mkpath(dir)
 
-    fn = "_" * lowercase(String(name))                    # the signal of one observation
+    fn = _obsfunction(name)                               # the signal of one observation
     pnames = first.(roles)
     directional = (:b, :g) ⊆ acq                          # acquisition b and g
     filled = length(acq) > 1                              # a field may be given as one number
@@ -242,6 +296,7 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body; doc = n
                  "\n    # Once for all observations: the definition's `@hoist` lines\n    " *
                  hoisted * "\n"
     docblock = _docblock(doc, name, sig, acq, opts, pnames, filled)
+    calledlines = isempty(called) ? "" : "\n" * called     # the functions of the models called
 
     # The file
     origin = frommacro ? "from its @mrimodel definition" : "as a blank model"
@@ -272,7 +327,7 @@ function _writemodel(file, force, name, acq, opts, optvals, roles, body; doc = n
     parameters(::Type{<:$name}) = (
     $(join(rolelines, "\n"))
     )
-
+    $(calledlines)
     # The signal of one observation. Work that is the same for every observation and is not plain
     # arithmetic (a direction from its angles: sin, cos; exp) belongs at the top of `signal!`,
     # done once for all observations: the compiler does not move a function call out of the loop.

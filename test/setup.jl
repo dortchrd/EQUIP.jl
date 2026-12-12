@@ -99,17 +99,22 @@ end
 
 # Models made with @mrimodel, with the equations of built-in models written per observation, to
 # compare their fits (they must be the same, bit for bit), and models for its other features.
+# (The built-in time forms call their rate forms, R2 = 1/T2: written here with the rate
+# computed once, `@hoist`.)
 """T2 decay with an offset, made with @mrimodel: the same as T2DecayOffset."""
-@mrimodel MacroT2Offset(TE; S0 = Free(start = :scale, lower = 0),
-                            T2 = Free(start = mean(TE), lower = 1e-6),
-                            C = Free(start = 0.0)) =
-    S0 * exp(-TE / T2) + C
+@mrimodel function MacroT2Offset(TE; S0 = Free(start = :scale, lower = 0),
+                                 T2 = Free(start = mean(TE), lower = 1e-6),
+                                 C = Free(start = 0.0))
+    @hoist R2 = 1 / T2
+    S0 * exp(-R2 * TE) + C
+end
 
 # T1MFA's equation; TR may be one number for every flip angle.
 @mrimodel function MacroMFA(FA, TR; M0 = Free(start = :scale, lower = 0),
                             T1 = Free(start = 1.0, lower = 1e-6), B1 = 1.0)
+    @hoist R1 = 1 / T1
     sinα, cosα = sincos(B1 * deg2rad(FA))
-    E1 = exp(-TR / T1)
+    E1 = exp(-R1 * TR)
     M0 * sinα * (1 - E1) / (1 - cosα * E1)
 end
 
@@ -166,6 +171,16 @@ _counted(x) = (HOISTCALLS[] += 1; x)
     end
     a * exp(c * t)
 end
+
+# Bodies that call other models by name (their signals of one observation): T2Decay (which calls
+# R2Decay) with an offset, T2DecayOffset's equation; HoistDecay, its option given in order and its
+# `@hoist` lines run at each call; StickZeppelin, a directional model with `@hoist` lines
+@mrimodel CallsT2(TE; S0 = Free(start = :scale, lower = 0), T2 = Free(start = 0.05, lower = 1e-6),
+                  C = Free(start = 0.0)) = T2Decay(TE; S0, T2) + C
+@mrimodel CallsHoist(t; A = Free(start = 1.0), k = Free(start = 1.0, lower = 0)) =
+    HoistDecay(t, 3.0; A, k) + 1
+@mrimodel CallsSZ(b, g; S0, vax, Dax, theta, phi, C) =
+    StickZeppelin(b, g; S0, vax, Dax, theta, phi) + C
 
 # A tie by a formula of another parameter, and a free parameter with no start (given in the call).
 # T2Decay's equation written as a user writes it, relaxation as its equation, T2 fitted

@@ -10,9 +10,32 @@
 # magnetization left at each excitation); the T2* decay to the echo time, the same in every
 # image, in M0 (builtin.jl); B1 the flip angles' scale, 1 unless a B1 map is given.
 #
-# Each form written with @mrimodel (macro.jl): its signal for one observation, in its own
-# quantity, and its parameters. Fit the quantity you will report.
+# Each form written with @mrimodel (macro.jl), the equation once: R1MFA's signal of one
+# observation; T1MFA calls it with R1 = 1/T1 (`R1MFA(FA, TR; M0, R1 = 1 / T1, B1)`). Fit the
+# quantity you will report.
 # =================================================================================================
+
+"""
+    R1MFA(; FA, TR)
+
+[`T1MFA`](@ref) with the rate R1 = 1/T1 (`E1 = exp(-R1·TR)`).
+
+- acquisition: `FA` (degrees), one per observation; `TR` (s), one number for all observations
+  or one per observation
+- parameters: `M0`, `R1` (1/s, at least 0.2 by default; widen it with `R1 = Free(lower = 0)`),
+  and `B1` (relative flip angle), fixed at 1 by default
+
+```julia
+m = R1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015)
+```
+"""
+@mrimodel function R1MFA(FA, TR; M0 = Free(start = :scale, lower = 0),
+                         R1 = Free(start = 1.0, lower = _R1MIN),
+                         B1 = Fixed(1.0; lower = 0))   # a flip-angle scale: ≥ 0 when estimated
+    sinα, cosα = sincos(B1 * deg2rad(FA))            # the actual flip angle, in radians
+    E1 = exp(-R1 * TR)
+    return M0 * sinα * (1 - E1) / (1 - cosα * E1)
+end
 
 """
     T1MFA(; FA, TR)
@@ -33,32 +56,7 @@ Rate version: [`R1MFA`](@ref).
 m = T1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015)
 ```
 """
-@mrimodel function T1MFA(FA, TR; M0 = Free(start = :scale, lower = 0),
-                         T1 = Free(start = 1.0, lower = _TMIN, upper = _T1MAX),
-                         B1 = Fixed(1.0; lower = 0))   # a flip-angle scale: ≥ 0 when estimated
-    sinα, cosα = sincos(B1 * deg2rad(FA))            # the actual flip angle, in radians
-    E1 = exp(-TR / T1)
-    return M0 * sinα * (1 - E1) / (1 - cosα * E1)
-end
-
-"""
-    R1MFA(; FA, TR)
-
-[`T1MFA`](@ref) with the rate R1 = 1/T1 (`E1 = exp(-R1·TR)`).
-
-- acquisition: `FA` (degrees), one per observation; `TR` (s), one number for all observations
-  or one per observation
-- parameters: `M0`, `R1` (1/s, at least 0.2 by default; widen it with `R1 = Free(lower = 0)`),
-  and `B1` (relative flip angle), fixed at 1 by default
-
-```julia
-m = R1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015)
-```
-"""
-@mrimodel function R1MFA(FA, TR; M0 = Free(start = :scale, lower = 0),
-                         R1 = Free(start = 1.0, lower = _R1MIN),
-                         B1 = Fixed(1.0; lower = 0))
-    sinα, cosα = sincos(B1 * deg2rad(FA))
-    E1 = exp(-R1 * TR)
-    return M0 * sinα * (1 - E1) / (1 - cosα * E1)
-end
+@mrimodel T1MFA(FA, TR; M0 = Free(start = :scale, lower = 0),
+                        T1 = Free(start = 1.0, lower = _TMIN, upper = _T1MAX),
+                        B1 = Fixed(1.0; lower = 0)) =
+    R1MFA(FA, TR; M0, R1 = 1 / T1, B1)

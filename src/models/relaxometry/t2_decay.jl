@@ -13,10 +13,10 @@
 # imperfect refocusing pulses the later echoes carry stimulated echoes, which this model takes
 # for slower decay); T1 recovery at the fixed TR in S0 (builtin.jl).
 #
-# Each model written with @mrimodel (macro.jl): its signal for one observation, in its own
-# quantity, and its parameters. Fit the form you will report: each voxel's estimate converts
-# exactly (R2 = 1/T2), but its standard error and averages over voxels do not
-# (mean(T2) ≠ 1/mean(R2)).
+# Each model written with @mrimodel (macro.jl), the equation once: R2Decay's signal of one
+# observation; the others call it, the time forms with R2 = 1/T2 (`R2Decay(TE; S0, R2 = 1 / T2)`),
+# the offset forms adding C. Fit the form you will report: each voxel's estimate converts exactly
+# (R2 = 1/T2), but its standard error and averages over voxels do not (mean(T2) ≠ 1/mean(R2)).
 #
 # The rate form is the more robust: on a nearly flat curve (T2 much longer than the echo times)
 # the time form runs off to a huge T2, the rate form towards R2 = 0. Both are bounded by default
@@ -34,6 +34,28 @@
 # floor depends on the signal level (Rician bias), so a constant is not the right model: for
 # that, fit with `likelihood = :rician`, or fit the model's Rician mean, `RicianMean(m)`.
 # =================================================================================================
+
+"""
+    R2Decay(; TE)
+
+Mono-exponential decay with a rate: `S = S0·exp(-R2·TE)`. Also R2* from gradient-echo data (the
+simple mono-exponential case).
+
+- acquisition: `TE` (s), one per observation
+- free by default: `S0`, `R2` (1/s, at least 0.4 by default)
+
+Starts at `R2 = 1/mean(TE)`. The more robust of the two forms. R2's lower bound, 0.4 s⁻¹ by
+default (T2 at most 2.5 s, as [`T2Decay`](@ref)): data that do not decay end there, flagged by
+[`onbound`](@ref); widen it with `fit(m, data; R2 = Free(lower = 0))`. With an offset:
+[`R2DecayOffset`](@ref).
+
+```julia
+m = R2Decay(TE = 0.01:0.01:0.32)
+```
+"""
+@mrimodel R2Decay(TE; S0 = Free(start = :scale, lower = 0),
+                      R2 = Free(start = 1 / mean(TE), lower = _R2MIN)) =
+    S0 * exp(-R2 * TE)
 
 """
     T2Decay(; TE)
@@ -62,51 +84,7 @@ m = T2Decay(TE = 0.01:0.01:0.32)
 """
 @mrimodel T2Decay(TE; S0 = Free(start = :scale, lower = 0),
                       T2 = Free(start = :loglinear, lower = _TMIN, upper = _T2MAX)) =
-    S0 * exp(-TE / T2)
-
-"""
-    R2Decay(; TE)
-
-Mono-exponential decay with a rate: `S = S0·exp(-R2·TE)`. Also R2* from gradient-echo data (the
-simple mono-exponential case).
-
-- acquisition: `TE` (s), one per observation
-- free by default: `S0`, `R2` (1/s, at least 0.4 by default)
-
-Starts at `R2 = 1/mean(TE)`. The more robust of the two forms. R2's lower bound, 0.4 s⁻¹ by
-default (T2 at most 2.5 s, as [`T2Decay`](@ref)): data that do not decay end there, flagged by
-[`onbound`](@ref); widen it with `fit(m, data; R2 = Free(lower = 0))`. With an offset:
-[`R2DecayOffset`](@ref).
-
-```julia
-m = R2Decay(TE = 0.01:0.01:0.32)
-```
-"""
-@mrimodel R2Decay(TE; S0 = Free(start = :scale, lower = 0),
-                      R2 = Free(start = 1 / mean(TE), lower = _R2MIN)) =
-    S0 * exp(-R2 * TE)
-
-"""
-    T2DecayOffset(; TE)
-
-[`T2Decay`](@ref) plus a constant offset: `S = S0·exp(-TE/T2) + C`.
-
-A common approximation for the noise floor of magnitude images, which keeps the signal from
-decaying to zero. It is not the correct model: the noise floor (Rician bias) depends on the
-signal level, not a constant.
-
-- acquisition: `TE` (s), one per observation
-- free by default: `S0`, `T2` (s, at most 2.5 by default, as [`T2Decay`](@ref)'s; widen with
-  `T2 = Free(upper = 10)`), `C` (fix a known offset with `C = value`)
-
-```julia
-m = T2DecayOffset(TE = 0.01:0.01:0.32)
-```
-"""
-@mrimodel T2DecayOffset(TE; S0 = Free(start = :scale, lower = 0),
-                            T2 = Free(start = mean(TE), lower = _TMIN, upper = _T2MAX),
-                            C = Free(start = 0.0)) =
-    S0 * exp(-TE / T2) + C
+    R2Decay(TE; S0, R2 = 1 / T2)
 
 """
     R2DecayOffset(; TE)
@@ -128,4 +106,26 @@ m = R2DecayOffset(TE = 0.01:0.01:0.32)
 @mrimodel R2DecayOffset(TE; S0 = Free(start = :scale, lower = 0),
                             R2 = Free(start = 1 / mean(TE), lower = _R2MIN),
                             C = Free(start = 0.0)) =
-    S0 * exp(-R2 * TE) + C
+    R2Decay(TE; S0, R2) + C
+
+"""
+    T2DecayOffset(; TE)
+
+[`T2Decay`](@ref) plus a constant offset: `S = S0·exp(-TE/T2) + C`.
+
+A common approximation for the noise floor of magnitude images, which keeps the signal from
+decaying to zero. It is not the correct model: the noise floor (Rician bias) depends on the
+signal level, not a constant.
+
+- acquisition: `TE` (s), one per observation
+- free by default: `S0`, `T2` (s, at most 2.5 by default, as [`T2Decay`](@ref)'s; widen with
+  `T2 = Free(upper = 10)`), `C` (fix a known offset with `C = value`)
+
+```julia
+m = T2DecayOffset(TE = 0.01:0.01:0.32)
+```
+"""
+@mrimodel T2DecayOffset(TE; S0 = Free(start = :scale, lower = 0),
+                            T2 = Free(start = mean(TE), lower = _TMIN, upper = _T2MAX),
+                            C = Free(start = 0.0)) =
+    R2Decay(TE; S0, R2 = 1 / T2) + C

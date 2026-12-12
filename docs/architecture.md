@@ -89,9 +89,11 @@ Optional hooks: `datastart(m, y, p)` (starts from the data), `relabel`, `derived
 delta method), `fromderived` (`nominal(m; MPF = 0.12)`). `signal(m, θ)`, `resolve`, `nobs` and
 `defaults` are built on these. A model in one step: `@mrimodel` (src/models/macro.jl, from a
 function of one observation; its `@hoist` lines, at the start of the body, computed once for all
-observations by a generated `_hoisted` method and passed to the body as arguments); as a file to
-edit: `newmodel` (src/models/template.jl, which writes the `@hoist` lines at the top of
-`signal!`).
+observations by a generated `_hoisted` method and passed to the body as arguments; a call in the
+body to another `@mrimodel` model, `R2Decay(TE; S0, R2 = 1 / T2)`, resolved when the model is
+defined and written as `_modelsignal`, that model's signal of one observation, inlined); as a
+file to edit: `newmodel` (src/models/template.jl, which writes the `@hoist` lines at the top of
+`signal!`, and each called model as a function of the file's own).
 
 Shared pieces a model may use: `inner(a, b)` (src/numerics/inner.jl, every dot product); `_QuinticTable`
 (src/numerics/tables.jl, a function of one variable tabulated with its first two derivatives, with its
@@ -181,8 +183,9 @@ the "tried and not adopted" table):
 | | `QMTMAMT` (interleaved pulsed MT, MAMT: the two-pool Bloch–McConnell equations through the MT pulse; the excitation played by default, or instant with `excitation = nothing`; the RF `rf = :piecewise`, the pulses' segments, or `:continuous`, an ODE solver; its operators in magnetizationtransfer/blochmcconnell.jl, the excitation's spectrum and Graham's rate in magnetizationtransfer/rf.jl); `mamtsegments` | magnetizationtransfer/mamt.jl | main |
 | noise | `RicianMean(m)` (any model's Rician mean) | rician.jl | main |
 
-Time and rate forms are separate types, each its own equation. The relaxometry models are written
-with `@mrimodel`, the signal of one observation in its own quantity (T1 or R1, T2 or R2), and so are
+Time and rate forms are separate types. The relaxometry models are written with `@mrimodel`, the
+equation once, in the rate form, and the time form calling it (`T2Decay(TE; S0, T2) =
+R2Decay(TE; S0, R2 = 1 / T2)`: a body may call another `@mrimodel` model, below), and so are
 the diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, its segmented start and
 `relabel` hooks after it, and the SMT models) and the multi-compartment ones (StickZeppelin,
 StickZeppelinBall, BallStick: the fiber's direction, and D⊥, `@hoist` lines, computed once per

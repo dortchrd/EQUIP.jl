@@ -11,6 +11,31 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-12
 
+**The time forms call their rate forms: a body may call another model.** The owner changed
+their mind on two entries below ("Relaxometry with `@mrimodel`, each form its own equation",
+2026-12-07, and "The time forms keep their division", 2026-12-11): "i think i have changed my
+mind about the time constant forms of the relaxation models. I think we can write a one liner
+with @mrimodel that calls the rate form ... that way we only have to maintain a single form and
+we get a modest speed boost". A plain function per equation, both forms calling it, was the
+simpler route; the owner chose to teach the macro instead ("go with B"): in an `@mrimodel` body,
+a call to another model made with `@mrimodel` is that model's signal of the observation, its
+acquisition and options before the `;` in its order, each of its parameters after it by name,
+`T2Decay(TE; S0, T2) = R2Decay(TE; S0, R2 = 1 / T2)`. The equation is in the rate form; the
+time form says in one line how it relates. The macro resolves the called model when the caller
+is defined (so it comes first), checks the call (the acquisition and options in number, each
+parameter once by name, a model made with `@mrimodel`, not the model itself), and writes
+`_modelsignal(R2Decay, TE, S0, 1 / T2)`, which the compiler inlines: 1/T2 computed once before
+the loop (plain arithmetic; seen in the compiled code, Float64, Float32 and dual numbers), no
+allocation. `newmodel` writes each called model as a function of the file's own, so the file
+stands alone. The seven time forms (T2Decay, T2DecayOffset, T2BiexpDecay, T1IR, T1IRTD, T1SR,
+T1MFA) and R2DecayOffset call their rate forms. Results: the rate forms bit for bit; the time
+forms by rounding, as `main` computed them before 2026-12-07 (Float64 fits at most 7.7e-8
+relative, 3e-7 of the estimates' SD, the same iterations; Float32 at most 0.04 SD, in
+T2BiexpDecay; every voxel's convergence as before); each time form's signal equals its rate
+form's at R = 1/T exactly (a test). Speed against the time forms' division, one process,
+interleaved, 1 thread, 4000 voxels: fits of T2Decay 10% faster in Float64 and 5% in Float32,
+T1SR 5%, T1IRTD 9%. A called model's `@hoist` lines run at each call, once per observation.
+
 **Exported and public: 78 names exported, 81 public.** CONTRIBUTING's rule ("What users see")
 applied: `using EQUIP` brings the names for ordinary work (the 34 models and their protocols,
 `Free`, `Fixed`, `parameters`, `signal`, `@mrimodel`, `@hoist`, `fit` and what is read off a
@@ -79,7 +104,8 @@ Float32 at most 9e-5 and 2.4e-4, median 0; every voxel converged in each). For a
 (128 × 128 × 60, 40% in the mask: 393,216 voxels) the gain is about 0.1 s on one core for
 T2Decay in Float64, 0.03 s for T1SR, nothing in Float32: less than a run's own variation here.
 The owner: "leave them as is", the bodies read as the paper's equations; on the roadmap, open
-to future optimization (status.md, "Recorded, not ranked").
+to future optimization (status.md, "Recorded, not ranked"). Reversed 2026-12-12 (above): the time
+forms call their rate forms.
 
 **NODDI: two models, WatsonNODDI and BinghamNODDI, each with `extraneurite`.** NODDI was four
 models written by hand (NODDI, NODDIConvolved, BinghamNODDI, BinghamNODDIConvolved), each pair
@@ -377,7 +403,7 @@ field as true or false (the owner: "Do we not have the same thing for the IR cas
 should"). Second, one TR or TD filled into a vector: at first by a one-line method after the
 macro, the same day by the macro itself (the entry above). Models whose signal shares work across observations
 (QMTSIR, the other MT models) stay hand-written (CONTRIBUTING.md, section 1; builtin.jl's
-header).
+header). The time forms' own equations reversed 2026-12-12: they call their rate forms.
 
 ## 2026-12-07
 

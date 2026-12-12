@@ -51,8 +51,8 @@ rebuild. CI runs on every push, on Julia 1.11 and the latest release.
 - **The relaxometry models are written with `@mrimodel`** (src/models/macro.jl), and so are the
   diffusion models without directions (ADCDecay, ADCKurtosis, IVIM, the SMT models) and the
   multi-compartment ones (StickZeppelin, StickZeppelinBall, BallStick): the signal of one
-  observation in its own quantity, so a time form and a rate form each read as their equation
-  (`exp(-TE / T2)`, `exp(-R2 * TE)`). Work the same for every observation that is a function's
+  observation, the equation written once, in the rate form, the time form calling it
+  (`R2Decay(TE; S0, R2 = 1 / T2)`). Work the same for every observation that is a function's
   call (a fiber's direction: `sin`, `cos`) goes in `@hoist` lines at the start of the body,
   computed once; the compiler does not move a call out of the loop by itself, only plain
   arithmetic. A model whose signal shares work across observations
