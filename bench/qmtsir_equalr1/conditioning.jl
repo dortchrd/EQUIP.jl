@@ -2,6 +2,7 @@
 # Conditioning of SIR with kmf estimated: (PSR, kmf) against (PSR, k), k = kmf·(1 + PSR), the rate
 # in the signal. Dortch 2018's 5-point scheme. Same signal (QMTSIR's), two parameterizations.
 using EQUIP, Random, Statistics, Printf, LinearAlgebra
+using EQUIP: cond, cor, MRIModel
 import EQUIP: parameters, signal!
 
 # QMTSIR with k in place of kmf (k's bounds: kmf's ≥ 0, so k ≥ 0)

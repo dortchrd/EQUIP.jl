@@ -5,6 +5,7 @@
 # (SSE above the best by more than 1e-8 of Σy², or not converged), median |error| of f and D.
 #   julia -t 1 --project=. bench/models/ivim_starts.jl
 using EQUIP, Random, Statistics, Printf
+using EQUIP: BestOf
 N = 10_000; rng = MersenneTwister(5)
 uu(a, b) = a .+ (b - a) .* rand(rng, N); lu(a, b) = exp.(log(a) .+ (log(b) - log(a)) .* rand(rng, N))
 m = IVIM(b = [0.0, 10, 20, 30, 50, 80, 100, 150, 200, 300, 400, 600, 800])

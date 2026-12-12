@@ -315,12 +315,23 @@ composite7tpulse(duration::Real = 5.5e-3) =
 # calcSm_compPulse.m): the 1-ms block inversion gives Sm = 0.83 at T2m = 15 µs, the paper's
 # value. The same saturation rate W, off resonance, is what an MT pulse does in pulsed MT.
 
-# γH, the proton's gyromagnetic ratio, in rad/s per µT, to make ω1 from a B1 in µT:
-# γ/2π = 42.577478518 MHz/T (CODATA 2018). A constant like π: it takes the precision of the
-# number it multiplies, so a Float32 fit stays in Float32. Made by IrrationalConstants, as
-# packages make such constants: its own type, `_GyromagneticRatio`, not Base's
+# Made by IrrationalConstants, as packages make such constants: its own type,
+# `_GyromagneticRatio`, not Base's
 IrrationalConstants.@irrational(γH, 267.5221874410521, 2 * big(π) * big"42.577478518",
                                 _GyromagneticRatio)
+
+"""
+    γH
+
+The proton's gyromagnetic ratio in rad/s per µT, to make an RF amplitude ω1 = γH·B1 from a B1
+in µT: γ/2π = 42.577478518 MHz/T (CODATA 2018). A constant like π: it takes the precision of the
+number it multiplies, so a Float32 fit stays in Float32.
+
+```julia
+EQUIP.saturationrate(EQUIP.γH * 6.0, EQUIP.superlorentzian, 12e-6, 2000.0)   # 6 µT at 2 kHz
+```
+"""
+γH
 
 """
     saturationrate(ω1, lineshape, T2, Δ)
@@ -333,7 +344,7 @@ elsewhere the expression as it is, with its derivatives (crlb's Hessians take th
 pulsed-MT model's rates, and Yarnykh's MTR correction's.
 
 ```julia
-saturationrate(2π * 42.577 * 6.0, superlorentzian, 12e-6, 2000.0)   # 6 µT at 2 kHz
+EQUIP.saturationrate(EQUIP.γH * 6.0, EQUIP.superlorentzian, 12e-6, 2000.0)   # 6 µT at 2 kHz
 ```
 """
 @inline saturationrate(ω1, lineshape, T2, Δ) = _saturationrate(ω1, lineshape(T2, Δ))

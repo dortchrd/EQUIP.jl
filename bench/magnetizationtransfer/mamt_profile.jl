@@ -26,6 +26,7 @@
 # =================================================================================================
 
 using EQUIP, ForwardDiff, LinearAlgebra, Printf, Profile, StaticArrays
+using EQUIP: jacobian
 
 off = [1e3, 2e3, 4e3, 8e3, 16e3]
 lab(τ) = (offset = [off; off; 0.0], mtpulse = gaussianpulse(500, 25e-3; raster = τ), mtflip = [fill(500, 5); fill(1000, 5); 0],

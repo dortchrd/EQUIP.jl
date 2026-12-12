@@ -2,6 +2,7 @@
 # item 6): excitation and MT pulse as continuous rates over TR, 0 = (A − s·W + ln(C)/TR)·M + R1·M0, s = tm/TR.
 #   julia --project=test bench/magnetizationtransfer/averaged.jl
 using EQUIP, StaticArrays, LinearAlgebra, Printf, Random
+using EQUIP: lorentzian, superlorentzian
 import EQUIP: MRIModel, parameters, signal!
 struct AvgSPGR{M} <: MRIModel
     m::M

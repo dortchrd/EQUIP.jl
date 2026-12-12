@@ -5,6 +5,7 @@
 # CSF, the rest white and grey matter; magnitude data, σ = 10; a mask of every voxel (poor) and
 # one of the head only (tight); written as NIfTI for `equip fit`
 using EQUIP, MRImages, Random
+using EQUIP: MRImage
 TI = [1.007, 0.010, 0.278, 0.010]; TD = [0.010, 4.174, 2.730, 0.684]
 m = QMTSIR(TI = TI, TD = TD)
 dims = (128, 128, 30); n = prod(dims)

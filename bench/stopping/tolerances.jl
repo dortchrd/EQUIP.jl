@@ -5,6 +5,7 @@
 # reference in units of their statistical SD (the spread of the reference's errors over the
 # voxels), and what it saves. 10,000 voxels with varied truths, one thread.
 using EQUIP, Random, Statistics, Printf
+using EQUIP: LM
 N = 10_000
 rng = MersenneTwister(3)
 uu(a, b) = a .+ (b - a) .* rand(rng, N); lu(a, b) = exp.(log(a) .+ (log(b) - log(a)) .* rand(rng, N))

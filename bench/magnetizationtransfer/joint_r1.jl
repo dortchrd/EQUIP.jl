@@ -8,6 +8,7 @@
 #   joint:    the same flip-angle images in the MT model (MT pulse off), R1f fitted, no R1obs
 #   julia --project=test bench/magnetizationtransfer/joint_r1.jl
 using EQUIP, Printf
+using EQUIP: leakage, resolve
 off = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
 mt = (offset = [off; off; 0.0], B1e = [fill(4.0, 6); fill(8.0, 6); 0.0], TR = fill(0.030, 13), FA = fill(10.0, 13))
 vfa = (offset = zeros(3), B1e = zeros(3), TR = fill(0.015, 3), FA = [3.0, 10.0, 20.0])

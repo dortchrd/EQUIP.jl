@@ -10,6 +10,16 @@
 # =================================================================================================
 using EQUIP
 using EQUIP: setup, freenames      # internal functions that the tests inspect
+# EQUIP's public names the tests use (public, not exported: brought in by name)
+using EQUIP: aic, aicc, BestOf, bias, biasedcrlb, biasgradient, bic, bingham, binghamtensor, cond,
+             cor, crlb!, CRLBCache, CRLBResult, datastart, defaults, dof, dof_residual,
+             fiberdirection, fit!, FitResult, FitStatus, gaussian, hessian, informationmatrix, init,
+             inner, inversionefficiency, iso, jacobian, leakage, LM, loglikelihood, lorentzian,
+             mamtsegments, MRIModel, newmodel, noisecovariance, noisefree, onbound, powder,
+             readvalues, refit, relabel, residualsd, resolve, RFPulse, ricianbound,
+             ricianinformation, RicianMean, ricianmean, ricianvar, rss, sandwich,
+             saturationefficiency, saturationrate, signal!, sphericalmean, stick, superlorentzian,
+             Sweep, tensoraverage, tissue, TISSUES, vcov, watson, watsontensor, zeppelin
 using LinearAlgebra
 using StaticArrays: SVector, SMatrix, SOneTo
 using Random

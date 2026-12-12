@@ -42,6 +42,7 @@
 # =================================================================================================
 
 using EQUIP, OrdinaryDiffEqVerner, OrdinaryDiffEqTsit5, StaticArrays, LinearAlgebra, ForwardDiff, Printf
+using EQUIP: jacobian, RFPulse
 
 const GAMMA = 2π * 42.577478518            # rad/s/µT, as EQUIP's
 

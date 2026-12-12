@@ -59,6 +59,7 @@
 # =================================================================================================
 
 using EQUIP, BenchmarkTools, Printf, Random, Statistics, StaticArrays
+using EQUIP: fit!, init, superlorentzian
 using OrdinaryDiffEqTsit5: Tsit5
 using ForwardDiff: Dual
 using EQUIP: _grahamrate, _playedpulse, _PowerSpectrum

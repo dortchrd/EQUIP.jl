@@ -25,6 +25,8 @@
 # =================================================================================================
 
 using EQUIP, Random, LinearAlgebra, StaticArrays, Statistics, Printf
+# EQUIP's public tools, by name (not exported)
+using EQUIP: fiberdirection, inner, stick, zeppelin
 import EQUIP: parameters, signal!
 rng = MersenneTwister(11)
 

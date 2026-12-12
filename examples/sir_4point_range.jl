@@ -35,6 +35,8 @@
 # =================================================================================================
 
 using EQUIP, Random, Statistics
+# EQUIP's public tools, by name (not exported)
+using EQUIP: tissue
 
 # --- Settings: change these to try other cases ---------------------------------------------------
 const CLASSES = (:SIR_WM_I, :SIR_WM_II, :SIR_GM, :SIR_lesion)   # the published tissue classes

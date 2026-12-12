@@ -23,6 +23,8 @@
 # =================================================================================================
 
 using EQUIP, Random, Printf
+# EQUIP's public tools, by name (not exported)
+using EQUIP: powder, stick, zeppelin
 rng = MersenneTwister(7)
 show_fit(label, r, truth) = println(rpad(label, 34), join([@sprintf("%s %.4g (truth %.4g)", k, v, truth[k])
                                                              for (k, v) in pairs(r.params)], ", "))

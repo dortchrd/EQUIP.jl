@@ -20,6 +20,7 @@
 # Kept: src/numerics/tables.jl's series.
 # =================================================================================================
 using EQUIP, FastChebInterp, StaticArrays, ForwardDiff, BenchmarkTools, Printf, Random
+using EQUIP: superlorentzian
 using ForwardDiff: Dual
 sp = EQUIP._PowerSpectrum(sincpulse(1, 1e-3; tbw = 4, hann = true))
 ours = EQUIP._GrahamTable(sp, superlorentzian)

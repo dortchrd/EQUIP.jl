@@ -53,62 +53,71 @@ import MRImages                            # data files: NIfTI with BIDS sidecar
 using MRImages: MRImage, readimage, writeimage, readvalues, readbvec, samegeometry, filestem,
                 sidecarpath, writesidecar, writemat
 
-# --- Public names -------------------------------------------------------------------------------
-# `export` lists the names a user gets with `using EQUIP`. Everything else is still reachable as
-# `EQUIP.name` (e.g. `EQUIP.setup`), just not brought into scope.
+# --- What users see -----------------------------------------------------------------------------
+# `export`: the names for ordinary work, which `using EQUIP` brings into scope. `public`: tools
+# needed now and then, documented and supported, called as `EQUIP.name` or brought in by name
+# (`using EQUIP: stick, zeppelin`). Every other name is internal and may change; `?EQUIP.name`
+# says so for it (CONTRIBUTING.md, "What users see").
 
-# Models: the interface, the values and signals, the optional hooks, a model in one step
-export MRIModel, Free, Fixed, BestOf, parameters, defaults
-export resolve, signal!, signal, nobs
-export datastart, relabel, derived, fromderived
-export @mrimodel, @hoist, newmodel                       # a model in one step; as a file
+# Models: the interface, the values and signals, a model in one step
+export Free, Fixed, parameters, signal, nobs, derived
+export @mrimodel, @hoist
+public MRIModel, BestOf, defaults, resolve, signal!          # a model written by hand
+public datastart, relabel, fromderived                       # the other optional hooks
+public newmodel                                              # a model as a file
 
-# The built-in models: relaxometry, diffusion, magnetization transfer
+# The built-in models: relaxometry, diffusion, magnetization transfer; their protocols
 export T1IR, R1IR, T1IRTD, R1IRTD, T1SR, R1SR, T1MFA, R1MFA
 export T2Decay, R2Decay, T2DecayOffset, R2DecayOffset, T2BiexpDecay, R2BiexpDecay
 export ADCDecay, ADCKurtosis, DTI, DKI, SMT, SMTFreeWater, SMTT2, SMT_PROTOCOLS
 export StickZeppelin, StickZeppelinBall, BallStick, WatsonNODDI, BinghamNODDI, IVIM
 export QMTSIR, QMTSIREqualR1, SIR_5POINT, SIR_4POINT, SIR_16POINT
-export QMTYarnykh, QMTRamani, QMTMAMT, QMTSledPike, QMTCW, mamtsegments
+export QMTYarnykh, QMTRamani, QMTMAMT, QMTSledPike, QMTCW
+public mamtsegments
 
-# Diffusion's pieces: the compartments and their views, the directions
-export iso, stick, zeppelin, powder                                 # powder: the spherical mean
-export watson, bingham, watsontensor, binghamtensor, tensoraverage  # the dispersed views
-export inner                                                        # EQUIP's dot product
-export fiberdirection                                               # ξ = inner(g[j], n)
-export DiffusionDirections, checkencoding                           # a directional model's g
-export sphericalmean, uniformdirections
+# Diffusion: a protocol's directions; the compartments and their views, to write a model with
+export uniformdirections
+public iso, stick, zeppelin, powder                                 # powder: the spherical mean
+public watson, bingham, watsontensor, binghamtensor, tensoraverage  # the dispersed views
+public inner                                                        # EQUIP's dot product
+public fiberdirection                                               # ξ = inner(g[j], n)
+public DiffusionDirections, checkencoding                           # a directional model's g
+public sphericalmean
 
-# MT's pieces: lineshapes, RF pulses, SIR's inversion and saturation; MTR and MTsat from images
-export lorentzian, gaussian, superlorentzian, superlorentzianextrapolated, saturationrate
-export RFPulse, blockpulse, gaussianpulse, sincpulse, composite7tpulse
-export inversionefficiency, saturationefficiency
+# Magnetization transfer: RF pulses; MTR and MTsat from images; lineshapes, saturation, inversion
+export blockpulse, gaussianpulse, sincpulse, composite7tpulse
 export mtr, b1correctedmtr                          # MTR (its errors: propagate); B1 corrections
 export mtsat, b1correctedmtsat, mtsatcalibration    # MTsat from three FLASH images; B1 correction
+public RFPulse
+public lorentzian, gaussian, superlorentzian, superlorentzianextrapolated
+public saturationrate, γH                           # W = π·ω1²·g(Δ); ω1 from B1 in µT
+public inversionefficiency, saturationefficiency
 
 # Fitting, and a fit's statistics
-export fit, init, fit!, refit, LM, FitResult, FitStatus, isconverged
-export fitted, residuals
-export dof, dof_residual, rss, residualsd, loglikelihood, aic, aicc, bic
-export onbound
-export informationmatrix, vcov, stderror                     # StatsAPI's names (fits and crlb's)
+export fit, fitted, residuals, stderror, isconverged
+public init, fit!, refit, LM                                 # repeated fits; the solver
+public FitResult, FitStatus, onbound
+public dof, dof_residual, rss, residualsd, loglikelihood, aic, aicc, bic
+public informationmatrix, vcov                               # StatsAPI's names (fits and crlb's)
 
 # Simulation, and a fit's errors: predicted (crlb), measured (montecarlo, compare)
-export simulate, TISSUES, tissue, nominal, compare, Comparison
-export Scenario, scenarios, crlb, crlb!, CRLBCache, CRLBResult, montecarlo, MonteCarloResult, Sweep
-export noisecovariance, noisefree, bias, jacobian, hessian, biasgradient    # crlb's pieces
-export sandwich, biasedcrlb
-export ricianmean, ricianvar, ricianinformation, RicianMean, ricianbound    # Rician noise
-export cond, cor, leakage, LeakageResult                                    # diagnostics
-export propagate, Propagation                                       # functions of the parameters
+export simulate, nominal, compare, Scenario, scenarios, crlb, montecarlo, propagate
+public TISSUES, tissue, Comparison, Propagation
+public crlb!, CRLBCache, CRLBResult, MonteCarloResult, Sweep
+public noisecovariance, noisefree, bias, jacobian, hessian, biasgradient    # crlb's pieces
+public sandwich, biasedcrlb
+public ricianmean, ricianvar, ricianinformation, RicianMean, ricianbound    # Rician noise
+public cond, cor, leakage, LeakageResult                                    # diagnostics
 
 # Protocol design
-export ProtocolDesign, design, DesignResult
+export ProtocolDesign, design
+public DesignResult
 
 # Data in, maps out
-export readdata, readmap, DataInfo, writemaps, writetable
+export readdata, readmap, writemaps, writetable
 export diffusionencoding                                  # .bval + .bvec: b, g (one per image)
-export MRImage, readimage, writeimage, readvalues, readbvec           # (from MRImages)
+export readimage, writeimage                              # (from MRImages)
+public DataInfo, MRImage, readvalues, readbvec
 
 # --- Source files, in layers ----------------------------------------------------------------
 # Each layer only uses the layers above it: numerics ← models ← fit, sim ← errors ← design (fit

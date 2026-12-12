@@ -48,6 +48,7 @@
 # =================================================================================================
 
 using EQUIP, Random
+using EQUIP: tissue
 
 const ALLCASES = (:t2, :t1mfa, :t1ir, :sir4_range, :sir4_poorstart, :sir16_kmf, :sir16_kmf_snr50,
                   :sir4_lowpsr, :biexp, :biexp_snr100)

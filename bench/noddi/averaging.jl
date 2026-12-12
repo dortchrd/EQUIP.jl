@@ -3,6 +3,7 @@
 # signal (dmipy; the Standard Model's convolution). How far the signals differ, and what fitting
 # one to data made by the other does to vic, ODI and viso (SNR 100, 2000 voxels, 4 threads).
 using EQUIP, Random, Statistics, Printf, LinearAlgebra, StaticArrays
+using EQUIP: zeppelin
 # the signal-averaged one is built in: WatsonNODDI's extraneurite = zeppelin
 g = uniformdirections(30)
 acq = diffusionencoding([fill(0.0, 3); fill(1000.0, 30); fill(2500.0, 30)], reduce(hcat, [fill([0.0, 0.0, 0.0], 3); collect.(g); collect.(g)]))

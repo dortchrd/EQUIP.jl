@@ -20,6 +20,8 @@
 # =================================================================================================
 
 using EQUIP, Random
+# EQUIP's public tools, by name (not exported)
+using EQUIP: leakage
 
 rng = MersenneTwister(3)                  # the same seed gives the same data every time
 

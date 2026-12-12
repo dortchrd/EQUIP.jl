@@ -67,6 +67,7 @@
 # =================================================================================================
 
 using EQUIP, LinearAlgebra, Printf, Random, Statistics
+using EQUIP: jacobian, LM
 using OrdinaryDiffEqTsit5: Tsit5
 
 const NT = parse(Int, get(ENV, "NT", "500"))         # tissues (NT=8 for a quick check)

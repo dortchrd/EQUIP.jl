@@ -89,6 +89,7 @@
 # =================================================================================================
 
 using EQUIP, LinearAlgebra, Printf, Random, Statistics
+using EQUIP: jacobian, LM
 
 const NT = parse(Int, get(ENV, "NT", "300"))          # tissues (NT=20 for a quick check)
 const NF = parse(Int, get(ENV, "NF", "1000"))         # voxels fitted end to end (0: none)

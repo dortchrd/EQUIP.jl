@@ -20,6 +20,8 @@
 # =================================================================================================
 
 using EQUIP, LinearAlgebra, StaticArrays, Statistics, Random, Printf
+# EQUIP's public tools, by name (not exported)
+using EQUIP: inner
 
 # --- the acquisition: 6 b = 0, 30 directions at b = 1000 and at 2000 s/mm² (66 images) ----------
 # (from files: m = DKI(; diffusionencoding("dwi.bval", "dwi.bvec")...))

@@ -3,6 +3,7 @@
 # CSF, weak-signal and background (noise only) voxels, magnitude data (Rician noise, σ = 10),
 # 10,000 voxels a class, one thread: iterations, how often the 100-iteration cap is hit, time
 using EQUIP, Random, Statistics, Printf
+using EQUIP: onbound
 TI = [1.007, 0.010, 0.278, 0.010]; TD = [0.010, 4.174, 2.730, 0.684]
 m = QMTSIR(TI = TI, TD = TD)
 N = 10_000; σ = 10.0

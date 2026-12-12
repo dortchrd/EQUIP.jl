@@ -18,6 +18,8 @@
 module EQUIPCLI
 
 using EQUIP
+# EQUIP's public tools it uses, by name (not exported)
+using EQUIP: BestOf, defaults, FitStatus, readbvec, readvalues
 import MRImages
 using MRImages: filestem, writesidecar, findmeta, headerinfo
 import Dates

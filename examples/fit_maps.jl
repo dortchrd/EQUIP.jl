@@ -19,6 +19,8 @@
 # =================================================================================================
 
 using EQUIP, Random, Statistics, Printf
+# EQUIP's public tools, by name (not exported)
+using EQUIP: onbound
 
 out = joinpath(@__DIR__, "output", "fit_maps")
 mkpath(out)

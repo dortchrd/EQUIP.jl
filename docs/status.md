@@ -258,8 +258,8 @@ file-by-file review of the files the model files' review left (the owner, 2026-1
 macro.jl, template.jl, rician.jl): interface.jl done (its header an outline, Free's error and
 printing beside it, a heading for what a model defines, MRIModel's example with its `import`
 line, `_isstart` and `_tofloat` named, the display's condition named; behaviour the same: roles,
-their errors and printing, the display, resolve's errors). The export split (status item 2) under
-discussion with the owner. Next:
+their errors and printing, the display, resolve's errors). The export split (item 2, below)
+done the same day (78 exported, 81 public; decisions.md). Next:
 validation, by the plan; item 6's package choice (DataInterpolations for the quintic tables)
 stays the owner's, deferred.
 
@@ -313,12 +313,12 @@ names only, unless a change is measured.
    decision without its design.md entry gets one, else the comment is deleted, not moved). Lines
    of at most 100 characters, one keyword per line; a setup function doing several jobs split
    into named steps.
-2. The interface, before any polish: about 40 exports, the rest `public`; the keywords that only
+2. The interface, before any polish: exports for ordinary work, the rest `public` (done
+   2026-12-12: 78 exported, 81 public, decisions.md); the keywords that only
    refuse removed; `mamtsegments` checked against `rf = :continuous` (the owner's decisions,
    above); the exported names' docstrings (signature, units, an example that runs). `γH` (the
-   proton's γ, rf.jl) to be `public` with a docstring, not exported (the owner,
-   2026-12-05): users need it only with `saturationrate`, to make ω1 from µT; decide it with
-   `saturationrate` and the lineshapes, exported today.
+   proton's γ, rf.jl) `public` with a docstring (the owner, 2026-12-05; done 2026-12-12), as are
+   `saturationrate` and the lineshapes.
 3. The model files to mtr.jl's standard: MT (done, 2026-12-05), then diffusion, then
    relaxometry. Comment-only commits checked by diffing the code with the comments stripped.
 4. Checks and conversions at the user's boundary (sim/noise.jl, fit/setup.jl, design/design.jl,

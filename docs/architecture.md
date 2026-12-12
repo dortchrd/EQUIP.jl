@@ -66,7 +66,9 @@ design/   design.jl: ProtocolDesign (Eq. 5)      search.jl: design (DE, Optim's 
 io/       encoding.jl: .bval/.bvec      data.jl: readdata, readmap      maps.jl: writemaps      tables.jl
 ```
 
-`src/EQUIP.jl` includes them in this order and holds the export list; `src/precompile.jl` is the
+`src/EQUIP.jl` includes them in this order and holds what users see: the exported names, for
+ordinary work, and the `public` ones, tools called as `EQUIP.name` or brought in by name
+(CONTRIBUTING.md, "What users see"); `src/precompile.jl` is the
 precompile workload (most built-in models' fits: not DKI's, the SMT models' or QMTMAMT's;
 crlb, montecarlo, a design; 65 s to precompile, first calls then under 0.3 s).
 

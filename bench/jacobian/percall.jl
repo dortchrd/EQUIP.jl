@@ -1,5 +1,6 @@
 # One call, duals or written out (as compare.jl): julia -t 1 --project=. bench/jacobian/percall.jl duals
 using EQUIP, Random, Printf, StaticArrays
+using EQUIP: init
 import EQUIP: normal_equations, VoxelProblem, _pick
 function timeit(f, n)
     f(); t = Inf

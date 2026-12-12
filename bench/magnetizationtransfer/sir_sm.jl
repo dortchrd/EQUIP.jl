@@ -31,6 +31,7 @@
 # =================================================================================================
 
 using EQUIP, Printf
+using EQUIP: noisefree
 
 m4 = QMTSIR(; SIR_4POINT...)                                        # kmf fixed at 12.5
 TIs = exp10.(range(log10(0.005), log10(5.0), 24))

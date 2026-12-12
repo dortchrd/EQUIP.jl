@@ -61,6 +61,7 @@
 # =================================================================================================
 
 using EQUIP, LsqFit, NonlinearSolve, FastLevenbergMarquardt, BenchmarkTools
+using EQUIP: init, LM, signal!
 using ForwardDiff, LinearAlgebra, Random, StaticArrays, Statistics, Printf
 include("cases.jl")
 

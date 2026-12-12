@@ -67,6 +67,7 @@ per voxel.
 For your own loops (simulations, Monte Carlo), make a reusable cache once:
 
 ```julia
+using EQUIP: init, fit!
 cache = init(m; kmf = 15.0)
 for y in curves
     r = fit!(cache, y)          # no memory allocation per fit
@@ -75,6 +76,12 @@ end
 
 `fit`, `fit!` and `nobs` are the same functions as in StatsBase/GLM (from StatsAPI.jl), and
 `init` is SciML's (from CommonSolve.jl), so loading those packages alongside causes no clash.
+
+`using EQUIP` brings the names for ordinary work: the models, `fit`, `simulate`, `crlb`,
+`design`, the readers and writers. The tools needed now and then, such as `init` and `fit!`
+above, are *public*: documented and supported, called as `EQUIP.init` or brought in by name,
+`using EQUIP: init, fit!`, as the examples in this guide do. Any other name is internal and may
+change; asking for its help (`?EQUIP.name`) says so.
 
 ## Free and fixed parameters
 
@@ -142,6 +149,7 @@ keeps the model's default. To remove a bound the model sets, give it as infinite
 the earlier fit's setting, and the start is the earlier estimate unless a new one is given.)
 
 ```julia
+using EQUIP: BestOf
 fit(m, data; kmf = 15.0)                         # change a fixed value
 fit(m, data; Sm = sm_map)                        # a per-voxel map
 fit(m, data; PSR = 0.1)                          # fix a parameter that is free by default
@@ -250,6 +258,7 @@ estimates, with the same settings except the changes. For example, fit with kmf 
 refine with kmf free, or fix kmf at the median of a first fit:
 
 ```julia
+using EQUIP: refit
 res  = fit(m, data; mask)
 res2 = refit(res, data; kmf = Free())              # PSR, R1f, ... start from res's maps
 res3 = refit(res, data; kmf = 14.0)
@@ -270,6 +279,7 @@ StatsAPI's names (GLM's and StatsBase's). Numbers for one voxel; for a dataset, 
 like `res.params`, each voxel its own fit:
 
 ```julia
+using EQUIP: residualsd, vcov, cor, onbound, bic
 res = fit(T2Decay(TE = te), data; mask)
 stderror(res).T2            # a map of T2's standard error: σ̂²(JᵀJ)⁻¹ at each voxel's answer
 residualsd(res)             # σ̂ = √(rss/(N − P)), the noise estimated from the residuals
@@ -353,6 +363,7 @@ pool's saturation by a 1-ms block at T2m = 15 µs (Dortch et al., MRM 2018). Bot
 inversion pulse and the conditions it plays out in (B1, B0, T2m):
 
 ```julia
+using EQUIP: RFPulse, saturationefficiency, inversionefficiency
 blk = blockpulse(180, 1e-3)                                          # the 1-ms block
 cmp = RFPulse([90, 180, 90], [0, 90, 0], [0.5e-3, 1e-3, 0.5e-3])     # composite 90x-180y-90x
 saturationefficiency(blk, 15e-6)              # Sm = 0.831 (Gaussian lineshape, on resonance)
@@ -499,6 +510,7 @@ the default fit's in 99% of voxels, 0.07 at most:
   (bench/magnetizationtransfer/mamt_tolerance.jl).
 
 ```julia
+using EQUIP: mamtsegments, LM
 offsets = [1e3, 2e3, 4e3, 8e3, 16e3]
 acq = (offset = [offsets; offsets; 0], mtflip = [fill(500, 5); fill(1000, 5); 0], ts = 0.003, TR = 0.050, FA = 10)
 m = mamtsegments(QMTMAMT(; acq..., mtpulse = gaussianpulse(500, 25e-3; raster = 5e-6)))   # seconds
@@ -760,8 +772,8 @@ res = fit(m, data; mask)                 # crlb, montecarlo, simulate, design: a
 
 ### Compartments
 
-The diffusion compartments EQUIP's own models are made of, exported by EQUIP for writing yours
-(`using EQUIP` brings them; b in s/mm², D in mm²/s). The names are Microstructure.jl's (Gong &
+The diffusion compartments EQUIP's own models are made of, public in EQUIP for writing yours
+(bring them in by name, `using EQUIP: iso, stick, zeppelin, powder`; b in s/mm², D in mm²/s). The names are Microstructure.jl's (Gong &
 Yendiki, Imaging Neuroscience 2026), for the compartments of Panagiotaki et al.'s taxonomy
 (NeuroImage 2012), where `iso` is the "ball":
 
@@ -809,6 +821,7 @@ same arguments as `zeppelin` (over W the averaged tensor is again a zeppelin alo
 accurate (2e-8) for κ up to 64 at any b; Bingham by quadrature, about 0.6 µs an image.
 
 ```julia
+using EQUIP: watson, stick, powder
 w = watson(5.0)                                      # once per voxel
 stick(2500.0, 1.7e-3, w(0.8))                        # the gradient at cosine 0.8 to the axis
 stick(2500.0, 1.7e-3, watson(0.0)(0.8)) ≈ stick(2500.0, 1.7e-3, powder)   # κ = 0: powder
@@ -821,6 +834,7 @@ paper writes it: `exp(-TE / T2)`, `1 - 2exp(-TI / T1)`, and a compartment's T2 a
 
 ```julia
 using EQUIP
+using EQUIP: stick, zeppelin, powder
 
 @mrimodel ThreePool(TE; S0 = Free(start = :scale, lower = 0), fmw = Free(start = 0.1, lower = 0, upper = 0.5),
                     fcsf = Free(start = 0.05, lower = 0, upper = 0.5), T2mw = Free(start = 0.015),
@@ -868,6 +882,7 @@ the model is made (a direction per b-value, unit vectors where b > 50). `newmode
 struct out too. A struct written by hand gets the same with two lines:
 
 ```julia
+using EQUIP: MRIModel, DiffusionDirections, checkencoding
 @kwdef struct MyModel{A<:AbstractVector,G<:DiffusionDirections} <: MRIModel
     b::A                                # b-values (s/mm²)
     g::G                                # gradient direction of each image (a unit SVector{3})
@@ -892,6 +907,7 @@ The built-in `StickZeppelin`, `StickZeppelinBall` and `BallStick` are written th
 (src/models/diffusion/multicompartment.jl):
 
 ```julia
+using EQUIP: fiberdirection, inner, stick, zeppelin
 @mrimodel function MyStickZeppelin(b, g; S0 = Free(start = :scale, lower = 0),
                                    vax = Free(start = 0.5, lower = 0, upper = 1),
                                    Dax = Free(start = 2e-3, lower = 0, upper = 3e-3),
@@ -912,6 +928,7 @@ model is a struct, a `parameters` method and a `signal!` method:
 
 ```julia
 using EQUIP
+using EQUIP: MRIModel
 import EQUIP: parameters, signal!     # we add methods to these functions
 
 @kwdef struct StretchedDecay{A<:AbstractVector} <: MRIModel
@@ -1064,6 +1081,7 @@ about the same axis, which D then needs: AD ≠ RD), or V's elements as paramete
 them back:
 
 ```julia
+using EQUIP: fiberdirection
 θ = nominal(DTI; S0 = 1000, MD = 0.8e-3, FA = 0.7, direction = fiberdirection(0.3, 1.2))
 θ = nominal(DKI; S0 = 1000, AD = 1.7e-3, RD = 0.35e-3, direction = (1, 0, 0), MK = 1.0, AK = 0.8, RK = 1.3)
 derived(DKI(; acq...), θ)                     # (MD = 0.0008, FA = 0.762, ..., MK = 1.0, AK = 0.8, RK = 1.3, MKT = ...)
@@ -1278,7 +1296,7 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   data make the parameters to tell apart; free of units and of the parameters' values, and
   independent of the noise level; `Inf` when they cannot be determined), and `cor(c)`, the
   predicted correlations of the estimates (`NaN` for a parameter held on a bound); `cor(mc)` the
-  measured ones. They are LinearAlgebra's `cond` and Statistics' `cor`, re-exported; for a
+  measured ones. They are LinearAlgebra's `cond` and Statistics' `cor` (public in EQUIP); for a
   sweep, `cond.(s.results)`.
 - **Leakage: which assumptions matter.** `leakage(m, s)` (or `leakage(m, θ; kmf = 12.5)`) gives,
   for each parameter the fit holds at a number, dθ̂/dc: how far the noise-free fit's answer
@@ -1329,6 +1347,7 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   slope))`, δR1obs = ε + slope·δB1. The R1 map's own model gives both:
 
   ```julia
+  using EQUIP: leakage
   mr = R1MFA(FA = [3, 10, 20], TR = 0.015); θr = (M0 = 1000.0, R1 = 1.1, B1 = 1.0)
   σR1 = crlb(mr, θr; snr = 800).sd.R1                        # its noise
   slope = leakage(mr, θr).absolute.B1.R1                     # its slope on B1 (1/s per unit B1)
@@ -1344,6 +1363,7 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   cache's):
 
   ```julia
+  using EQUIP: CRLBCache, crlb!
   c = CRLBCache(m, s)
   [crlb!(c, θ; snr) for snr in (50, 100, 200)]
   ```
@@ -1369,6 +1389,8 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   | `biasedcrlb(∇b, F)` | (I + ∇b)F⁻¹(I + ∇b)ᵀ, Eq. 3 |
 
   ```julia
+  using EQUIP: noisefree, sandwich, hessian, jacobian, noisecovariance, biasedcrlb, biasgradient,
+               informationmatrix
   r = noisefree(m, s)                                   # kmf held at 12.5: wrong
   sandwich(hessian(r, signal(m, θ)), jacobian(r), noisecovariance(m, s; snr = 200))
   biasedcrlb(biasgradient(m, s), informationmatrix(m, s; snr = 200))   # = crlb's two covariances
@@ -1688,7 +1710,7 @@ alone):
 
 ```
 src/
-  EQUIP.jl                the module: dependencies, exports, includes
+  EQUIP.jl                the module: dependencies, exports and public names, includes
   models/                 interface.jl (MRIModel, Free, Fixed, signal!, ...), builtin.jl (includes)
     relaxometry/          t1_ir.jl, t1_sr.jl, t1_mfa.jl, t2_decay.jl, t2_biexp_decay.jl
     diffusion/            adc_decay.jl, adc_kurtosis.jl

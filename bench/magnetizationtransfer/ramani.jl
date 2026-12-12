@@ -5,6 +5,7 @@
 # whole brain of 294,912 voxels on the threads started).
 #   julia -t 4 --project=test bench/magnetizationtransfer/ramani.jl
 using EQUIP, Printf, Random
+using EQUIP: fit!, init, resolve, signal!
 off = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
 acq(FA) = (offset = [off; off; 0.0], B1e = [fill(4.0, 6); fill(8.0, 6); 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = FA)
 println("| excitation | kmf | PSR bias | kmf bias | T2m bias | T2f bias |")

@@ -16,6 +16,7 @@
 # and 2000).
 #   julia -t 4 --project=test bench/prepare/prepare.jl
 using EQUIP, Random, Statistics, Printf, LinearAlgebra, StaticArrays
+using EQUIP: fiberdirection, fit!, init, iso, stick, watson, watsontensor, zeppelin
 import EQUIP: MRIModel, parameters, signal!, datastart, relabel, _kappa, _watsoncoeffs, _jacobisum,
               _shellcoeffs, _WATSON_βMAX, _WATSON_NL, _tensordirection, _upperdirection, _kurtosisweights,
               _kurtosisvector

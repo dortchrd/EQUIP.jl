@@ -17,6 +17,7 @@
 module EQUIPMATExt
 
 using EQUIP
+using EQUIP: readvalues
 using EQUIP: MRImages
 using MAT: MAT
 using PrecompileTools: @setup_workload, @compile_workload

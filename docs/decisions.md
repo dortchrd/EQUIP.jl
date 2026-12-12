@@ -11,6 +11,25 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-12
 
+**Exported and public: 78 names exported, 81 public.** CONTRIBUTING's rule ("What users see")
+applied: `using EQUIP` brings the names for ordinary work (the 34 models and their protocols,
+`Free`, `Fixed`, `parameters`, `signal`, `@mrimodel`, `@hoist`, `fit` and what is read off a
+fit, `simulate`, `nominal`, `crlb`, `montecarlo`, `design`, the MT pulses, MTR and MTsat, the
+readers and writers); the tools needed now and then are `public` (Julia 1.11), called as
+`EQUIP.name` or brought in by name, `using EQUIP: stick, zeppelin`: a model written by hand and
+the other hooks, diffusion's compartments and views, the lineshapes and saturation, `γH` (now
+documented), repeated fits and the solver, the fit's StatsAPI statistics but `stderror`, crlb's
+pieces, the Rician functions, the result types. Why `public` rather than simply not exported
+(the owner asked): it promises the name is supported (a change to it is a breaking change),
+where every other name may change; and Julia's help warns for a name that is neither ("may be
+internal; they may change or be removed"), which would be the wrong message for `stick`. The
+owner moved four names back to export, used in ordinary work in the README and the examples:
+`scenarios`, `uniformdirections`, `derived` (`derived(res)`: DTI's and DKI's maps) and `nobs`
+(the examples' noise). The FitStatus values (`EQUIP.MaxIterations`) stay internal: public, each
+would need its own docstring repeating FitStatus's table. The tests, examples, guide, command line,
+extension and bench bring the public names they use in by name (one line each; the tests' in
+test/setup.jl), found by parsing every file.
+
 **One rule for the tables' ranges.** The five tables (the super-Lorentzian's G, the Watson
 stick's kₗ and the Rician R, quintic; Graham's rate and Sled & Pike's Sf, Chebyshev) already fell
 back to the function computed exactly outside their ranges, each with its own check. The rule

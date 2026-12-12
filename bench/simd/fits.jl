@@ -2,6 +2,7 @@
 # Whole fits: QMTSIREqualR1 against a copy whose exp is branch-free (vectorized across
 # observations), 10,000 voxels, one thread, best of 3; the maps compared
 using EQUIP, ForwardDiff, Random, Statistics, Printf
+using EQUIP: MRIModel
 import EQUIP: parameters, signal!
 import ForwardDiff: Dual, value, partials
 include(joinpath(@__DIR__, "bexp.jl"))

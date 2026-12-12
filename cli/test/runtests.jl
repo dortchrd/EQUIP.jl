@@ -1,5 +1,6 @@
 # Tests of EQUIPCLI: julia --project=cli -e 'using Pkg; Pkg.test()'
 using EQUIPCLI, EQUIP, Test, Random
+using EQUIP: readvalues, zeppelin      # public, not exported
 using Random: Xoshiro
 import JSON
 using NIfTI: NIVolume, niwrite, niread

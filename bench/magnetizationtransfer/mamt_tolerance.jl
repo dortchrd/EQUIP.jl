@@ -45,6 +45,7 @@
 # =================================================================================================
 
 using EQUIP, Printf, Random, Statistics
+using EQUIP: LM
 
 const N = parse(Int, get(ENV, "N", "1000"))          # voxels (N=8 for a quick check)
 const NBRAIN = 262_144

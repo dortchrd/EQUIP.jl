@@ -223,10 +223,11 @@ end
 - **What users see.** A name is exported (`export`, usable after `using EQUIP` without a prefix)
   only if users call it in ordinary work: the models, `fit`, `simulate`, `crlb`, `design`, the
   readers and writers. A name users may need now and then (a tool for writing a model, a
-  lineshape) is declared `public`: documented and supported, called as `EQUIP.name`. A name that
-  starts with `_` is internal, free to change, and neither. The exception: a physical constant
-  keeps its name from the literature, so the equations read as in the papers (`γH`, the proton's
-  gyromagnetic ratio); internal all the same.
+  lineshape) is declared `public`: documented and supported, called as `EQUIP.name`; code outside
+  the package (tests, examples, the guide, the command line, bench) brings it in by name, `using
+  EQUIP: stick, zeppelin`. A name that starts with `_` is internal, free to change, and neither.
+  The exception: a physical constant keeps its name from the literature, so the equations read
+  as in the papers (`γH`, the proton's gyromagnetic ratio, public).
 - **Precision.** A fit's requested precision (Float32 or Float64) is its solver's, its
   parameters' and its outputs': the solver writes `T(...)` where a value enters it, and every map
   and derived quantity comes back in `T`. Intermediate calculations take the precision their

@@ -3,6 +3,7 @@
 # voxel's fit (one thread), a whole brain (294,912 voxels, threads as started).
 #   julia -t 4 --project=test bench/magnetizationtransfer/cw_form.jl
 using EQUIP, ForwardDiff, Random, Printf
+using EQUIP: fit!, init, resolve, signal!
 const D = ForwardDiff.Dual{Nothing}
 dual(x, i) = D(x, ntuple(k -> Float64(k == i), 5))
 off = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]

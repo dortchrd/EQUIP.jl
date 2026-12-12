@@ -105,6 +105,7 @@
 # =================================================================================================
 
 using EQUIP, MRIgeneralizedBloch, DelayDiffEq, OrdinaryDiffEq, QuadGK, StaticArrays, Printf, Statistics, LinearAlgebra
+using EQUIP: jacobian, RFPulse, saturationefficiency, superlorentzian
 using EQUIP: _playedpulse, _PowerSpectrum, _grahamrate, _blochmcconnell
 
 const WM = (PSR = 0.15, kmf = 20.0, T2f = 0.04, R1f = 1.0, R1m = 1.0, T2m = 12e-6)

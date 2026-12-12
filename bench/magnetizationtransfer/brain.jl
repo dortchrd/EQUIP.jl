@@ -12,6 +12,7 @@
 #   QMTSIR, QMTSIREqualR1: Dortch 2018's 5-point scheme, SNR 200 (relative to M0f)
 #   julia -t 4 --project=test bench/magnetizationtransfer/brain.jl
 using EQUIP, Random, Statistics, Printf, LinearAlgebra, StaticArrays
+using EQUIP: zeppelin
 N = round(Int, 128 * 128 * 60 * 0.3)
 u(rng, a, b) = a .+ (b - a) .* rand(rng, N)
 rng = MersenneTwister(4)

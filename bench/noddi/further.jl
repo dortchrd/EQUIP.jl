@@ -9,6 +9,7 @@
 #   LMAX=30 julia -t 4 --project=. bench/noddi/further.jl
 include(joinpath(@__DIR__, "options.jl"))
 import EQUIP: _tensorindices, _cholesky, _chol_solve
+using EQUIP: BestOf, datastart, fiberdirection, iso, MRIModel, relabel, signal!
 
 # --- A. the Jacobi series by Clenshaw ------------------------------------------------------------
 const NJ = LMAX ÷ 2                                       # P₀ … P_NJ in z

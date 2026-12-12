@@ -4,6 +4,7 @@
 # same data for each (made by BinghamNODDI with extraneurite = zeppelin); the fit only, 4 threads.
 #   julia -t 4 --project=. bench/noddi/four_brain.jl
 using EQUIP, Random, Statistics, Printf, LinearAlgebra, StaticArrays
+using EQUIP: signal!, zeppelin
 N = round(Int, 128 * 128 * 60 * 0.3)
 rng = MersenneTwister(4)
 g = uniformdirections(30)

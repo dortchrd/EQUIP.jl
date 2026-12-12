@@ -25,6 +25,7 @@
 # jittered as scanners write them, ten exact shells, and ten jittered.
 #   julia -t 1 --project=test bench/noddi/shells.jl
 using EQUIP, Printf, Random, Statistics, StaticArrays, LinearAlgebra
+using EQUIP: fiberdirection, fit!, init, iso, zeppelin
 import EQUIP: MRIModel, parameters, signal!, datastart, relabel, _kappa, _watsoncos2, _watsoncoeffs,
               _jacobisum, _shellcoeffs, _watsonstick, _watsonnorm, _plain, _STICK_TAB, _STICK_V,
               _WATSON_NL, _WATSON_βMAX, _tensordirection, _upperdirection, DiffusionDirections

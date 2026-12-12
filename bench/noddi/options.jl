@@ -12,6 +12,7 @@
 # one voxel's fit, one thread; and a dataset fit, 1000 voxels, SNR 30 (Rician), 4 threads.
 #   julia -t 4 --project=. bench/noddi/options.jl
 using EQUIP, Printf, Random, Statistics, StaticArrays, LinearAlgebra
+using EQUIP: fiberdirection, fit!, init, iso, MRIModel
 import EQUIP: parameters, signal!, datastart, relabel, _kappa, _watsoncos2, _i01e, _clenshaw2,
               _I0E_LO, _I0E_HI, _gausslegendre01, _tensordirection, _upperdirection
 for M in (:NODDI_I0, :NODDI_12, :NODDI_SH)

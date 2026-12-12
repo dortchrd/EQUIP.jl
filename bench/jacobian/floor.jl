@@ -3,6 +3,7 @@
 # on dual numbers, then the sums) against the sums alone from rows already made (the floor any
 # Jacobian method pays, plus its own arithmetic: here none). One thread.
 using EQUIP, Random, Printf, StaticArrays
+using EQUIP: init
 import EQUIP: normal_equations, VoxelProblem, _pick
 TE = collect(0.01:0.01:0.32)
 function dmodel(M)

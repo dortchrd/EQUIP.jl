@@ -3,6 +3,7 @@
 # nonlinear fit; `uncertain` adds the maps' SDs to the error budget.
 #   julia --project=test bench/magnetizationtransfer/maperrors.jl
 using EQUIP, Printf
+using EQUIP: inversionefficiency, saturationefficiency
 off = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
 m = QMTYarnykh(offset = [off; off; 0], B1e = [fill(4.0, 6); fill(8.0, 6); 0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
 θ = merge(nominal(m), (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0, R1obs = 1.1))

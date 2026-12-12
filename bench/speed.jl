@@ -21,6 +21,7 @@
 # =================================================================================================
 
 using EQUIP, Printf, Random, Statistics
+using EQUIP: crlb!, CRLBCache, defaults, fit!, init, leakage, RicianMean
 
 # The best of `reps` runs of `f()`, each run `n` calls (so that very short calls are timed well).
 function best(f, n, reps = 5)

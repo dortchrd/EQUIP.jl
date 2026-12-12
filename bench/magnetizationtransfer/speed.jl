@@ -3,6 +3,7 @@
 # versions of the code (docs/design.md, item 6). Each fits data it made, tissue varied.
 #   julia -t 4 --project=test bench/magnetizationtransfer/speed.jl
 using EQUIP, ForwardDiff, Random, Printf
+using EQUIP: fit!, init, resolve, signal!
 const D = ForwardDiff.Dual{Nothing}
 off = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
 spgr = (offset = [off; off; 0.0], B1e = [fill(4.0, 6); fill(8.0, 6); 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)

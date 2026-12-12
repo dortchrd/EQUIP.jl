@@ -72,6 +72,7 @@
 # =================================================================================================
 
 using EQUIP, BenchmarkTools, Printf, StaticArrays
+using EQUIP: jacobian, superlorentzian
 using OrdinaryDiffEqTsit5: Tsit5
 using LinearAlgebra: eigvals
 using EQUIP: _playedpulse, _grahamrate, _PowerSpectrum, _exp2x2

@@ -42,6 +42,7 @@
 # =================================================================================================
 
 using EQUIP, LinearAlgebra, StaticArrays, Statistics, Random, Printf
+using EQUIP: fiberdirection, ricianbound, RicianMean, ricianvar, TISSUES
 
 const N = parse(Int, get(ENV, "N", "2000"))
 const SNRS = parse.(Int, split(get(ENV, "SNRS", "5,10,20,50"), ","))

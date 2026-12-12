@@ -29,6 +29,7 @@
 #   call site) and @simd kept for plain floats only.
 
 using EQUIP, StaticArrays, ForwardDiff, LinearAlgebra, BenchmarkTools, Printf, InteractiveUtils
+using EQUIP: inner
 using ForwardDiff: Dual
 d(v, n) = Dual{:t}(v, ntuple(i -> v / i, n))
 plain(a, b) = a ⋅ b
