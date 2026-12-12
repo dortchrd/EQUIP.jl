@@ -19,7 +19,8 @@ module EQUIPCLI
 
 using EQUIP
 # EQUIP's public tools it uses, by name (not exported)
-using EQUIP: BestOf, defaults, FitStatus, readbvec, readvalues, tensoraverage, zeppelin
+using EQUIP: BestOf, defaults, FitStatus, readbvec, readvalues, Sweep, tensoraverage,
+             zeppelin
 import MRImages
 using MRImages: filestem, writesidecar, findmeta, headerinfo
 import Dates
