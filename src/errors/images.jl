@@ -16,10 +16,8 @@
 # within σ_B1 gives MTR an error of |∂g/∂B1|·σ_B1, which an objective adds in quadrature).
 #
 # Not propagate(c, g), crlb's: that propagates a fit's parameter covariance, and an MTR protocol
-# (a reference and a few MT images) has no qMT fit to take one from (docs/design.md, item 5).
-# The same name for the same method, the delta method, from the images instead of a fit (the
-# owner, 2026-11-28: "Keep propagate on image"). Trimmed that day: the second-order bias, uncertain
-# inputs with their correlations, the Monte Carlo twin and the result types are on branch `mtr`.
+# (a reference and a few MT images) has no qMT fit to take one from. The same name for the same
+# method, the delta method, from the images instead of a fit (docs/design.md, item 5).
 # =================================================================================================
 
 """
@@ -37,8 +35,10 @@ from `snr`, `σ`, `Σ`, `averages`):
   shaped as g's value (`e.sensitivity.PSR`, `e.sensitivity.B1`)
 
 ```julia
-m = QMTYarnykh(offset = [2e3, 8e3, 0.0], B1e = [6.0, 6.0, 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
-θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0, R1obs = 1.1, B1 = 1.0, B0 = 0.0)
+m = QMTYarnykh(offset = [2e3, 8e3, 0.0], B1e = [6.0, 6.0, 0.0], tm = 0.012, ts = 0.002,
+               TR = 0.030, FA = 10)
+θ = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0,
+     R1obs = 1.1, B1 = 1.0, B0 = 0.0)
 e = propagate(m, θ, y -> mtr(y; reference = 3)[1:2]; snr = 800)
 e.truth, e.sd, e.sensitivity.PSR       # the two MTRs, their SDs, ∂MTR/∂PSR
 ```
@@ -48,15 +48,19 @@ function propagate(m::MRIModel, θ::NamedTuple, g; snr = nothing, σ = nothing, 
     t = resolve(m, θ)
     μ = signal(m, t)
     Σy = Matrix{Float64}(noisecovariance(m, t; snr, σ, Σ, averages))
+
+    # g at the noise-free images, and its covariance by the delta method
     x0 = g(μ)
     gv(y) = _gvector(g(y))
     v = Float64.(gv(μ))
     J = ForwardDiff.jacobian(gv, μ)                          # ∂g/∂y: one row per value of g
     C = J * Σy * J'
-    # the parameters θ gives as numbers, through the model: ∂g/∂p (ties follow, as in signal)
+
+    # The parameters θ gives as numbers, through the model: ∂g/∂p (ties follow, as in signal)
     K = Tuple(k for k in keys(θ) if θ[k] isa Real)
     gp(p) = gv(signal(m, merge(θ, NamedTuple{K}(Tuple(p)))))
     Sp = ForwardDiff.jacobian(gp, Float64[θ[k] for k in K])
+
     sh(a) = x0 isa Real ? a[1] : collect(a)                  # shaped as g's value
     return (truth = sh(v), sd = sh(sqrt.(max.(diag(C), 0))), cov = C,
             sensitivity = NamedTuple{K}(Tuple(sh(Sp[:, j]) for j in eachindex(K))))
@@ -65,5 +69,5 @@ end
 # g's value as a vector, for the derivatives
 _gvector(x::Real) = [x]
 _gvector(x::AbstractVector{<:Real}) = x
-_gvector(x) = throw(ArgumentError("`g` returns a number or a vector of numbers from the images " *
-                                  "(`y -> mtr(y[1], y[2])`); got $(typeof(x))"))
+_gvector(x) = throw(ArgumentError("`g` returns a number or a vector of numbers from the " *
+                                  "images (`y -> mtr(y[1], y[2])`); got $(typeof(x))"))

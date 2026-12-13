@@ -3,29 +3,18 @@
 #
 #   s = Scenario(QMTSIR, θ; kmf = 12.5)
 #       truth    every parameter's true value: θ, as for `simulate` (numbers, or ties)
-#       roles    the fit, built from the truth:
-#                  estimated parameters as the model estimates them, with the model's bounds,
-#                  starting at their true values (`starts = :truth`, the default) or by the
-#                  model's own rules (`starts = :model`: `:scale`, `BestOf`, `:data`, as `fit`
-#                  starts a real fit);
-#                  fixed parameters held at their TRUE values;
-#                then the changes given, by `fit`'s rules (a value fixes; `Free(...)` estimates;
-#                a start or a bound given wins)
+#       roles    the fit, built from the truth: estimated parameters as the model estimates them,
+#                starting at the truth (`starts = :truth`) or by the model's rules (`:model`);
+#                fixed ones held at their TRUE values; then the changes given, by `fit`'s rules
 #       wrong    the fixed values that differ from the truth's: the source of any bias
-#       weights  the fit's weights, one per observation (`weights = nex`), or nothing
-#   crlb(m, s; snr = 200), montecarlo(m, s; noise = :rician, snr = 200)        the scenario under protocol m
+#       weights  the fit's weights, one per observation, or nothing
+#   crlb(m, s; snr = 200), montecarlo(m, s; noise = :rician, snr = 200)    under protocol m
 #
-# Why an object: crlb and montecarlo answer "how well does this fit recover this truth?". Built
-# from the truth, the fit is unbiased unless a change makes it wrong: `kmf = 12.5` against a true
-# kmf of 5 is an assumption you state, and the scenario names it (`s.wrong`). It holds no
-# acquisition, so the same scenario is judged under any protocol, as a protocol search needs.
-# The keyword forms, `crlb(m, θ; kmf = 12.5)`, build one inside.
-#
-# The starts: crlb's noise-free fit always starts at the truth, whatever `starts` says (the
-# pseudo-true value is the minimum nearest the truth); montecarlo's fits start where the scenario
-# says, so `starts = :model` measures the model's starting rules too. In a sweep over true values
-# (`vary`), the starts taken from the truth follow each setting's truth, and the fixed values stay
-# as they are: vary changes the truth, never the fit. docs/design.md, "Scenario".
+# An object because the fit is unbiased unless a change makes it wrong (`kmf = 12.5` against a
+# true 5 is an assumption stated, and named in `s.wrong`), and because it holds no acquisition,
+# so one scenario is judged under any protocol. `crlb(m, θ; kmf = 12.5)` builds one inside.
+# crlb's noise-free fit always starts at the truth; montecarlo's fits start where the scenario
+# says. A sweep (`vary`) changes the truth, never the fit. docs/design.md, "Scenario".
 # =================================================================================================
 
 """
@@ -76,15 +65,16 @@ truth follow each setting's truth; the fixed values stay (the fit does not chang
 s = Scenario(QMTSIR, θ; kmf = 12.5)                    # the fit assumes 12.5: s.wrong.kmf
 crlb(QMTSIR(; SIR_4POINT...), s; snr = 200)            # under the 4-point protocol
 crlb(QMTSIR(; SIR_5POINT...), Scenario(QMTSIR, θ; kmf = Free()); snr = 200)
-montecarlo(QMTSIR(; SIR_4POINT...), Scenario(QMTSIR, θ; kmf = 12.5, starts = :model); noise = :rician, snr = 200)
+s2 = Scenario(QMTSIR, θ; kmf = 12.5, starts = :model)  # the fits start by the model's rules
+montecarlo(QMTSIR(; SIR_4POINT...), s2; noise = :rician, snr = 200)
 ```
 """
 struct Scenario{M,T<:NamedTuple,R<:NamedTuple,W<:NamedTuple,A<:Tuple,V,G<:NamedTuple}
     model::Type{M}        # the model's type, without an acquisition (e.g. QMTSIR)
     truth::T              # every parameter's true value, in model order, as given (ties kept)
-    roles::R              # every parameter's role in the fit: Free(start, bounds) or Fixed(value)
+    roles::R              # every parameter's role in the fit: Free(start, bounds), Fixed(value)
     starts::Symbol        # :truth or :model: where estimated parameters start, unless given
-    wrong::W              # (name = (fit = value, truth = value), ...): the fixed values that are wrong
+    wrong::W              # the fixed values that are wrong: (name = (fit = ..., truth = ...), ...)
     attruth::A            # the estimated parameters that start at their true value
     weights::V            # nothing, or the fit's weights (Vector{Float64}, one per observation)
     given::G              # the truth as given: `truth`, or the derived quantities it was given by
@@ -92,6 +82,9 @@ struct Scenario{M,T<:NamedTuple,R<:NamedTuple,W<:NamedTuple,A<:Tuple,V,G<:NamedT
     method::Symbol        # the Rician fit's (:ml, :mean, :wmean); :none for least squares
 end
 
+# Made from the model's type, or from a model (its type only). `Base.typename(T).wrapper` is the
+# type without its parameters: QMTSIR for a QMTSIR{Vector{Float64}}, so the scenario fits a
+# QMTSIR with any kind of acquisition vectors.
 Scenario(M::Type{<:MRIModel}, θ::NamedTuple; starts::Symbol = :truth, weights = nothing,
          likelihood = :gaussian, method = nothing, changes...) =
     _scenario(Base.typename(M).wrapper, _roles(M), θ, starts, changes, weights,
@@ -110,6 +103,7 @@ function _noisemodel(likelihood, method, weights)
             ":mean or :wmean); least squares, the default, has none"))
         return (:gaussian, :none)
     end
+
     method === nothing && (method = :ml)
     method in _METHODS || throw(ArgumentError("`method` is one of $(join(repr.(_METHODS), ", ")) " *
         "(:ml, the full Rician model, by default), got $(repr(method))"))
@@ -117,20 +111,20 @@ function _noisemodel(likelihood, method, weights)
         "(method = :wmean weights by the Rician variance)"))
     return (:rician, method)
 end
-# `Base.typename(T).wrapper` is the type without its parameters: QMTSIR for a
-# QMTSIR{Vector{Float64}}, so the scenario fits a QMTSIR with any kind of acquisition vectors.
 
 # A model's own roles: its type's, where the model declares them for its type (a start that
 # depends on the acquisition stays a function, computed for each protocol the scenario meets);
 # otherwise the model's own method's (`parameters(m::MyModel)`).
 _ownroles(m::MRIModel) = applicable(parameters, typeof(m)) ? parameters(typeof(m)) : parameters(m)
 
+# The scenario: the truth checked and completed, the fit built from it, then the changes.
 function _scenario(M, own::NamedTuple, θ::NamedTuple, starts::Symbol, changes, weights = nothing,
                    likelihood = :gaussian, method = :none)
     starts in (:truth, :model) || throw(ArgumentError("`starts` must be :truth (every " *
         "estimated parameter starts at its true value) or :model (the model's own starting " *
         "rules, as `fit` starts a real fit), got $(repr(starts))"))
     name = nameof(M)
+
     # A truth given by derived quantities (DTI's MD, FA and direction: the model's `fromderived`)
     # becomes its parameters; kept as given too, for a sweep that varies one (`_truth_of`).
     asgiven = θ
@@ -144,7 +138,8 @@ function _scenario(M, own::NamedTuple, θ::NamedTuple, starts::Symbol, changes, 
     # held at the true value. `map` over named tuples with the same names in the same order
     # calls `base(own[n], truth[n], θt[n])` for each n, and Julia picks the method by the role.
     base(r::Fixed, t, v) = Fixed(t)
-    base(r::Free, t, v) = starts === :truth ? Free(start = float(v), lower = r.lower, upper = r.upper) : r
+    base(r::Free, t, v) =
+        starts === :truth ? Free(start = float(v), lower = r.lower, upper = r.upper) : r
     roles = map(base, own, truth, θt)
 
     # The changes, by fit's rules (`_role`, fit/setup.jl): a value fixes; Free(...) estimates,
@@ -153,37 +148,52 @@ function _scenario(M, own::NamedTuple, θ::NamedTuple, starts::Symbol, changes, 
     # value, `starts = :model`).
     given = ()                                # the parameters given a start here
     for (n, x) in pairs(changes)
-        haskey(roles, n) || throw(n in (:noise, :averages, :averaging) ? _noise_refused("Scenario", n) :
-            ArgumentError(n in _OPTIONS ?
-                "`$n` is an option of the fit, not a parameter's role: give it to montecarlo" :
-                "`$n` is not a parameter of $name; the parameters are $(join(keys(own), ", "))"))
+        haskey(roles, n) || throw(_notaparameter(n, name, own))
         _hasmap(x) && throw(ArgumentError("`$n`: a scenario is one voxel: give numbers, not maps"))
         x isa Free && x.start === :scale && _check_scale(name, own, n)
-        r = if x isa Free && roles[n] isa Fixed        # held by the model (own[n] is its Fixed)
-            x.start !== nothing ? _freed(own[n], x, x.start) :
-            starts === :truth ? _freed(own[n], x, float(θt[n])) :
-            _override(own[n], x, n)
+
+        if x isa Free && roles[n] isa Fixed            # held by the model (own[n] is its Fixed)
+            if x.start !== nothing
+                r = _freed(own[n], x, x.start)
+            elseif starts === :truth
+                r = _freed(own[n], x, float(θt[n]))
+            else
+                r = _override(own[n], x, n)
+            end
         else
-            _role(roles[n], x, n)
+            r = _role(roles[n], x, n)
         end
+
         x isa Free && x.start !== nothing && (given = (given..., n))
         roles = merge(roles, NamedTuple{(n,)}((r,)))
     end
+
     # The weights, checked as `fit` checks them (finite, ≥ 0, one positive); their number is
     # checked against a protocol's observations when the scenario meets one (`_check_protocol`).
     w = weights === nothing ? nothing : _checked_weights(weights, length(weights), Float64)
     return _checked_scenario(M, truth, θt, roles, starts, given, w, asgiven, likelihood, method)
 end
 
+# The error for a change that names no parameter: a noise setting (crlb's and montecarlo's), an
+# option of the fit (montecarlo's), or a name the model does not have.
+function _notaparameter(n, name, own)
+    n in (:noise, :averages, :averaging) && return _noise_refused("Scenario", n)
+    n in _OPTIONS && return ArgumentError("`$n` is an option of the fit, not a parameter's " *
+                                          "role: give it to montecarlo")
+    return ArgumentError("`$n` is not a parameter of $name; the parameters are " *
+                         "$(join(keys(own), ", "))")
+end
+
 # The rest in a function of its own (a "function barrier"): after the changes the compiler no
 # longer knows the roles' type in the function above (a change can make any parameter Free or
 # Fixed); here it does again, so the `map`s below compile to straight-line code, not a lookup
-# per parameter (the constructor 2.5× faster; docs/design.md, "Scenario").
+# per parameter (docs/design.md, "Scenario").
 function _checked_scenario(M, truth, θt, roles::NamedTuple{K}, starts, given, w, asgiven,
                            likelihood = :gaussian, method = :none) where {K}
     # Checked as `setup` checks a fit's roles (`_check_roles`, fit/setup.jl): something to
     # estimate, ties that name a parameter that is not a tie, bounds in order.
     _check_roles(roles)
+
     isfree = map(r -> r isa Free, roles)
     fitvalues = map((r, v) -> r isa Fixed ? r.value : v, roles, θt)   # free ones at the truth
     names = NamedTuple{K}(K)                  # each parameter's name, by name
@@ -194,7 +204,7 @@ end
 
 # The names whose flag is true, in order; the entries of `x` with those names.
 _names(flags::NamedTuple{K}) where {K} = Tuple(K[i] for i in eachindex(K) if flags[i])
-_subset(flags::NamedTuple, x::NamedTuple) = (w = _names(flags); NamedTuple{w}(map(n -> x[n], w)))
+_subset(flags::NamedTuple, x::NamedTuple) = NamedTuple{_names(flags)}(x)
 
 # The fixed values that differ from the truth's, each as (fit = ..., truth = ...): the fit's
 # value, its ties followed at the truth, against the true value, the truth's own ties followed.
@@ -221,31 +231,36 @@ function _check_protocol(m::MRIModel, s::Scenario)
     m isa s.model || throw(ArgumentError("the scenario is for $(nameof(s.model)); the model is " *
                                          "a $(nameof(typeof(m)))"))
     s.weights === nothing || length(s.weights) == nobs(m) || throw(DimensionMismatch("the " *
-        "scenario's fit has $(length(s.weights)) weights; the protocol has $(nobs(m)) observations"))
+        "scenario's fit has $(length(s.weights)) weights; the protocol has $(nobs(m)) " *
+        "observations"))
     return true
 end
 
 # Several scenarios side by side, by name: `(fixed = Scenario(...), free = Scenario(...))`, at
 # least one. One more axis of a sweep (crlb, montecarlo).
 const _Scenarios = NamedTuple{N,<:Tuple{Scenario,Vararg{Scenario}}} where {N}
+
+# One scenario or several, as a tuple of them.
 _scenarios(s::Scenario) = (s,)
 _scenarios(ss::NamedTuple) = values(ss)
 
-# -------------------------------------------------------------------------------------------------
-# Display: one row per parameter, its true value and its role in the fit; wrong values marked
-# -------------------------------------------------------------------------------------------------
+# --- Display -------------------------------------------------------------------------------------
 
+# At the REPL: one row per parameter, its true value and its role in the fit; wrong values marked.
 function Base.show(io::IO, ::MIME"text/plain", s::Scenario)
     cell(x) = x isa Real ? repr(x; context = :compact => true) : _showvalue(x)
     setting(r::Free) = r.start isa Function ? "from the protocol" : cell(r.start)
     setting(r::Fixed) = _istie(r.value) ? cell(r.value) * " (tie)" : cell(r.value)
-    bounds(r::Free) = "[" * cell(something(r.lower, -Inf)) * ", " * cell(something(r.upper, Inf)) * "]"
-    bounds(r::Fixed) = r.lower === nothing && r.upper === nothing ? "" :
-                       "freed: [" * cell(something(r.lower, -Inf)) * ", " * cell(something(r.upper, Inf)) * "]"
+    interval(r) = "[" * cell(something(r.lower, -Inf)) * ", " * cell(something(r.upper, Inf)) * "]"
+    bounds(r::Free) = interval(r)
+    bounds(r::Fixed) = r.lower === nothing && r.upper === nothing ? "" : "freed: " * interval(r)
+    item(n, w) = "$n = $(cell(w.fit)) (true $(cell(w.truth)))"       # a wrong fixed value
+
     print(io, "Scenario for ", nameof(s.model), ": a truth and the fit judged against it")
     print(io, "\nstarts: ", s.starts === :truth ? "the truth" :
           "the model's rules, as `fit` starts a real fit (montecarlo; crlb's noise-free fit " *
           "starts at the truth)")
+
     rows = [["name", "true", "role", "start/value", "bounds", ""]]
     for (n, r) in pairs(s.roles)
         push!(rows, [string(n), cell(s.truth[n]), r isa Free ? "free" : "fixed", setting(r),
@@ -255,9 +270,13 @@ function Base.show(io::IO, ::MIME"text/plain", s::Scenario)
     for row in rows
         print(io, "\n", rstrip("  " * join(rpad.(row, widths), "  ")))
     end
-    print(io, isempty(s.wrong) ? "\nnothing fixed is wrong: the fit is unbiased" :
-          "\nwrong: " * join(("$n = $(cell(w.fit)) (true $(cell(w.truth)))" for (n, w) in pairs(s.wrong)), ", ") *
-          ": the fit is biased")
+
+    if isempty(s.wrong)
+        print(io, "\nnothing fixed is wrong: the fit is unbiased")
+    else
+        wrong = join((item(n, w) for (n, w) in pairs(s.wrong)), ", ")
+        print(io, "\nwrong: ", wrong, ": the fit is biased")
+    end
     s.weights === nothing || print(io, "\nweighted fit: ", _weightstext(s.weights))
     s.likelihood === :rician && print(io, "\nthe fit: likelihood = :rician, method = :", s.method,
                                       " (magnitude data; σ the data's noise)")
@@ -270,6 +289,7 @@ function _weightstext(w)
     return "weights $span ($(length(w)) observations)"
 end
 
+# On one line: the model and what is wrong.
 Base.show(io::IO, s::Scenario) = print(io, "Scenario(", nameof(s.model), "; ",
     isempty(s.wrong) ? "unbiased" : "wrong: " * join(keys(s.wrong), ", "),
     s.likelihood === :rician ? "; Rician, :$(s.method)" : "", ")")

@@ -9,7 +9,6 @@
 # against g at the truth, SD √(∇g C ∇gᵀ) and the covariance ∇g C ∇gᵀ between several (C crlb's
 # covariance, ∇g taken with dual numbers), and with `secondorder = true` the noise's own,
 # ∇g·b + ½ tr(∇²g C). After the fact, from a result: one crlb, then as many functions as wanted.
-# (The tier 2 plan, step 7; roadmap item 16, "Outputs".)
 # =================================================================================================
 
 """
@@ -63,6 +62,7 @@ function propagate(c::CRLBResult, g)
     F = _freenames(c)
     P = length(F)
     fixed = map(_tie, c.fixed)                      # the fit's fixed values, ties as ties
+
     # g of the free values θ (a static vector, of dual numbers for the derivatives), as a
     # named tuple of numbers: a number becomes `(value = x,)` and is given back as a number
     function gθ(θ)
@@ -72,17 +72,22 @@ function propagate(c::CRLBResult, g)
         throw(ArgumentError("propagate: `g` returns a number or a named tuple of numbers " *
             "(`p -> 1 / p.T1`, `p -> (R1 = 1 / p.T1, R2 = 1 / p.T2)`); got $(typeof(x))"))
     end
+
+    # g at the noise-free fit and at the truth
     θ̂ = SVector{P,Float64}(Tuple(c.fit[F]))
     ĝ = map(Float64, gθ(θ̂))
     G = keys(ĝ)
     xt = g(resolve(c.model, c.truth))                # g at the true values
     scalar = xt isa Real                             # a number in, numbers out
     gt = map(Float64, scalar ? (value = xt,) : xt)
+
+    # Its covariance and SD by the delta method (Inf when crlb's is)
     ∇g = ForwardDiff.jacobian(θ -> SVector(values(gθ(θ))), θ̂)        # length(G) × P
     C = SMatrix{P,P,Float64}(c.cov)
     finite = all(isfinite, C)
     Cg = finite ? Matrix(∇g * C * ∇g') : fill(Inf, length(G), length(G))
     sd = NamedTuple{G}(Tuple(finite ? sqrt.(max.(diag(Cg), 0)) : fill(Inf, length(G))))
+
     # The noise's own bias, when crlb computed the parameters' (`secondorder = true`), from the
     # image noise's covariance; with uncertain inputs too, c.cov holds theirs as well
     nb = if c.noisebias === nothing
@@ -93,6 +98,7 @@ function propagate(c::CRLBResult, g)
         b2 = SVector{P,Float64}(Tuple(c.noisebias[F]))
         NamedTuple{G}(Tuple(_derivednoisebias(gθ, θ̂, ∇g, b2, C)))
     end
+
     e = _quantityerrors(ĝ, gt, sd, nb)               # bias, RMSE, relative (crlb.jl)
 
     # Each as `g` gave it: a number for a number, else the named tuple
@@ -104,6 +110,7 @@ function propagate(c::CRLBResult, g)
                        out(e.relsd), out(e.relrmse), Cg, out(nb), c)
 end
 
+# At the REPL: one row per quantity, its true and noise-free-fit values and errors.
 function Base.show(io::IO, ::MIME"text/plain", r::Propagation)
     f(x) = isfinite(x) ? string(round(x; sigdigits = 4)) : string(x)
     pct(x) = isfinite(x) ? string(round(100 * x; sigdigits = 3), "%") : string(x)
@@ -111,13 +118,16 @@ function Base.show(io::IO, ::MIME"text/plain", r::Propagation)
     print(io, "propagate for ", nameof(typeof(c.model)), ": crlb's ",
           _noisetext(c.σ, c.Σ, c.averages), ", by the delta method",
           r.noisebias === nothing ? "" : "; bias with the noise's own, to second order")
+
     as(x) = x isa NamedTuple ? x : (value = x,)
     nb = r.noisebias === nothing ? nothing : as(r.noisebias)
-    header = ("quantity", "true", "noise-free fit", "bias", (nb === nothing ? () : ("noise bias",))...,
-              "rel bias", "SD", "rel SD", "RMSE", "rel RMSE")
+    header = ("quantity", "true", "noise-free fit", "bias",
+              (nb === nothing ? () : ("noise bias",))..., "rel bias", "SD", "rel SD", "RMSE",
+              "rel RMSE")
     rows = [(string(n), f(as(r.truth)[n]), f(as(r.fit)[n]), f(as(r.bias)[n]),
              (nb === nothing ? () : (f(nb[n]),))..., pct(as(r.relbias)[n]), f(as(r.sd)[n]),
              pct(as(r.relsd)[n]), f(as(r.rmse)[n]), pct(as(r.relrmse)[n])) for n in keys(as(r.fit))]
+
     w = [maximum(length, (header[j], (x[j] for x in rows)...)) for j in eachindex(header)]
     print(io, "\n  ", rstrip(join((rpad(header[j], w[j]) for j in eachindex(header)), "  ")))
     for x in rows
@@ -125,6 +135,7 @@ function Base.show(io::IO, ::MIME"text/plain", r::Propagation)
     end
 end
 
+# On one line: the model and the quantities.
 Base.show(io::IO, r::Propagation) =
     print(io, "Propagation(", nameof(typeof(r.crlb.model)), ": ",
           r.fit isa NamedTuple ? join(keys(r.fit), ", ") : "one quantity", ")")

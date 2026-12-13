@@ -6,17 +6,12 @@
 #   statistics over the n estimates (mean, bias, SD, RMSE, ± standard errors) ◀┘
 #   next to crlb's prediction for the same scenario (truth and fit) and noise
 #
-# Why both this and `crlb` (crlb.jl): crlb predicts from derivatives, first order in
-# the noise, for Gaussian noise; Monte Carlo shows the actual estimator, with what the
-# derivatives leave out: Rician noise (the magnitude floor at low signal), bounds, local minima
-# and the fit's own starts (`:scale`, `:data`, `BestOf`), nonlinearity at low SNR. Where both
-# apply they should agree within the Monte Carlo's standard errors: Dortch et al., MRM
-# 2018;80:1824, Fig. 1 (Rician Monte Carlo against the CRLB at SNR 200); Lankford & Does, MRM
-# 2013;69:127 (within 8%, at very high SNR for the 7-parameter mcDESPOT fit).
-#
-# One case (a Scenario: the truth and the fit, with the fit's starts), or a sweep (`snr = [...]`,
-# `vary = (kmf = 5:2.5:20,)`, sweep.jl), scenarios side by side and data from another model
-# (`simulate_with`); docs/design.md, "montecarlo".
+# Why both this and `crlb` (crlb.jl): crlb predicts from derivatives, first order in the noise,
+# for Gaussian noise; Monte Carlo shows the actual estimator, with what the derivatives leave out
+# (Rician noise, bounds, local minima, the fit's own starts, nonlinearity at low SNR). Where both
+# apply they agree within the Monte Carlo's standard errors (Dortch et al., MRM 2018;80:1824,
+# Fig. 1; Lankford & Does, MRM 2013;69:127). One scenario, or a sweep (sweep.jl), scenarios side
+# by side, or data from another model (`simulate_with`); docs/design.md, "montecarlo".
 # =================================================================================================
 
 """
@@ -33,8 +28,8 @@ with the names and meanings of [`CRLBResult`](@ref)'s so the two line up:
 
 and `converged` (the fraction of the `n` fits that converged), `n`, `noise` (`:rician` or
 `:gaussian`), `σ` (the noise SD of each observation, σ/√NEX with averages), `averages` and
-`averaging` (`nothing`, or as given), `crlb` (the [`crlb`](@ref) prediction at
-the same truth, noise and fit), `result` (the [`FitResult`](@ref) of the noisy copies: the estimates themselves,
+`averaging` (`nothing`, or as given), `crlb` (the [`crlb`](@ref) prediction at the same truth,
+noise and fit), `result` (the [`FitResult`](@ref) of the noisy copies: the estimates themselves,
 e.g. `mc.result.params.PSR` for a histogram), `truth`, `fixed` (the fit's fixed values), `model`
 and `data` (`nothing`, or the `model => truth` the data came from, with `simulate_with`).
 [`vcov`](@ref)`(mc)` is the covariance matrix of the estimates, [`stderror`](@ref)`(mc)` their
@@ -68,10 +63,12 @@ end
 
 """
     montecarlo(m, s::Scenario; snr or σ or Σ, n = 10_000, noise, averages, averaging, rng,
-               vary, simulate_with, solver, precision, uncertain, secondorder) -> MonteCarloResult or Sweep
+               vary, simulate_with, solver, precision, uncertain, secondorder)
+        -> MonteCarloResult or Sweep
     montecarlo(m, θ; ..., starts = :truth, changes...)
     montecarlo(m, (name1 = s1, name2 = s2, ...); ...) -> Sweep
-    montecarlo(m, set; snr or σ or Σ, n, noise, averages, averaging, rng, solver, precision) -> Sweep   (`scenarios`)
+    montecarlo(m, set; snr or σ or Σ, n, noise, averages, averaging, rng, solver, precision)
+        -> Sweep                                       (a set from `scenarios`)
 
 Simulate `n` noisy copies of one voxel with a [`Scenario`](@ref)'s true values, fit them with
 its fit, and measure each fitted parameter's bias, SD and RMSE, with standard errors, next to
@@ -138,10 +135,14 @@ m = QMTSIR(; SIR_4POINT...)
 θ = nominal(m, :SIR_WM_I)                                   # kmf = 5 in this tissue
 mc = montecarlo(m, θ; noise = :rician, snr = 200, kmf = 12.5)   # the fit assumes kmf = 12.5
 mc.bias.PSR, mc.sd.PSR, mc.sd.PSR / mc.crlb.sd.PSR          # measured, and against the CRLB
-montecarlo(m, θ; noise = :rician, snr = 200, starts = :model, rng = MersenneTwister(1))   # fit's own starts
-montecarlo(m, nominal(m, :SIR_WM_II); noise = :rician, snr = 200, kmf = 12.5, vary = (kmf = 5:2.5:20,))  # Fig. 2B
+# the fit's own starts, as `fit` starts a real fit
+montecarlo(m, θ; noise = :rician, snr = 200, starts = :model, rng = MersenneTwister(1))
+# Fig. 2B: the true kmf varied, the fit assuming 12.5
+montecarlo(m, nominal(m, :SIR_WM_II); noise = :rician, snr = 200, kmf = 12.5,
+           vary = (kmf = 5:2.5:20,))
 m5 = QMTSIR(; SIR_5POINT...)
-montecarlo(m5, (fixed = Scenario(m5, θ), free = Scenario(m5, θ; kmf = Free())); noise = :rician, snr = 200)
+montecarlo(m5, (fixed = Scenario(m5, θ), free = Scenario(m5, θ; kmf = Free()));
+           noise = :rician, snr = 200)
 ```
 """
 function montecarlo(m::MRIModel, θ::NamedTuple; snr = nothing, σ = nothing, Σ = nothing,
@@ -153,6 +154,7 @@ function montecarlo(m::MRIModel, θ::NamedTuple; snr = nothing, σ = nothing, Σ
     # The scenario from the truth and the changes: every keyword that is not one of
     # montecarlo's own, as for `fit` (whose options, `solver` and `precision`, are among them).
     haskey(changes, :mask) && throw(ArgumentError("`mask`: montecarlo fits every copy"))
+
     ch = _fitsettings("montecarlo", m, changes, (:snr, :σ, :Σ, :n, :noise, :averages,
                                                  :averaging, :rng, :vary, :simulate_with,
                                                  :solver, :precision, :starts, :uncertain,
@@ -161,6 +163,8 @@ function montecarlo(m::MRIModel, θ::NamedTuple; snr = nothing, σ = nothing, Σ
                       averaging, rng, vary, simulate_with, solver, precision, uncertain,
                       secondorder)
 end
+
+# One scenario or several side by side: one setting, or a sweep of them.
 function montecarlo(m::MRIModel, s::Union{Scenario,_Scenarios}; snr = nothing, σ = nothing,
                     Σ = nothing, n::Integer = 10_000, noise = nothing, averages = nothing,
                     averaging = nothing, rng::AbstractRNG = Random.default_rng(), vary = (;),
@@ -173,9 +177,11 @@ function montecarlo(m::MRIModel, s::Union{Scenario,_Scenarios}; snr = nothing, �
     _check_simulate_with(simulate_with)
     noise = _checked_kind(noise)             # :rician or :gaussian, given (no default)
     averaging = _checked_averaging(averaging, noise, averages)    # Rician with averages
+
     seed = rand(rng, UInt64)                 # the noise's seed: one draw, for every setting
     options = (; solver, precision)          # the fits' options, as for `fit`
     fits = s isa Scenario ? (;) : s          # side by side: one more axis, by name
+
     if _issweep(snr, vary, fits)             # a sweep: one run per setting (sweep.jl)
         settings = _sweep_settings(_datamodel(m, simulate_with), snr, vary, fits)
         results = [_montecarlo(m, _scenario_of(st, s),
@@ -212,7 +218,8 @@ function _montecarlo(m, s, truth, snr, σ, Σ, n, options, noise, averages, aver
     dm, dt = simulate_with === nothing ? (m, truth) : (simulate_with.first, simulate_with.second)
     Y = simulate(dm, dt; snr, σ, Σ, noise, averages, averaging, n, rng = Xoshiro(seed))
     # Uncertain inputs: each copy fitted with its own value of each (a fixed map over the copies)
-    roles = merge(_roles_at(s, m, θ), c.uncertain === nothing ? (;) : _inputdraws(s, c.uncertain, n, seed))
+    draws = c.uncertain === nothing ? (;) : _inputdraws(s, c.uncertain, n, seed)
+    roles = merge(_roles_at(s, m, θ), draws)
     res = fit(m, Y; options..., weights = s.weights, _rician_fit(s, c, noise, averages)...,
               roles...)                                      # the scenario's fit
 
@@ -224,14 +231,16 @@ function _montecarlo(m, s, truth, snr, σ, Σ, n, options, noise, averages, aver
     used = (res.status .!= NotFitted) .& (res.status .!= InvalidData)
     k = count(used)
     k >= 2 || throw(ErrorException("montecarlo: fewer than 2 copies could be fitted"))
+
     stat(f) = NamedTuple{F}(map(p -> f(Float64.(est[p][used]), truths[p]), F))
     meanv = stat((x, t) -> mean(x))
     bias = stat((x, t) -> mean(x) - t)
     sd = stat((x, t) -> std(x))
     rmse = stat((x, t) -> sqrt(mean(abs2, x .- t)))
     rel(q) = NamedTuple{F}(map(p -> q[p] / abs(truths[p]), F))
-    se_mean = map(s -> s / sqrt(k), sd)
-    se_sd = map(s -> s / sqrt(2 * (k - 1)), sd)
+
+    se_mean = map(x -> x / sqrt(k), sd)
+    se_sd = map(x -> x / sqrt(2 * (k - 1)), sd)
     return MonteCarloResult(meanv, bias, sd, rmse, rel(bias), rel(sd), rel(rmse), se_mean, se_sd,
                             count(isconverged, res.status) / n, Int(n), noise, c.σ, c, res,
                             truth, c.fixed, m, simulate_with, c.averages, averaging)
@@ -241,11 +250,14 @@ end
 # observation: the fit takes no σ per observation yet). Of magnitude data only.
 _rician_fit(s::Scenario, c, noise, averages) = s.likelihood === :rician ?
     _rician_fitkeywords(s, c, noise, averages) : (;)
+
+# Its keywords, checked: magnitude data, one σ.
 function _rician_fitkeywords(s, c, noise, averages)
     noise === :rician || throw(ArgumentError("a fit with likelihood = :rician fits magnitude " *
         "data: simulate them with noise = :rician"))
-    (averages === nothing && allequal(c.σ)) || throw(ArgumentError("a fit with likelihood = " *
-        ":rician takes one σ for every observation: not yet with averages or σ per observation"))
+    onesigma = averages === nothing && allequal(c.σ)
+    onesigma || throw(ArgumentError("a fit with likelihood = :rician takes one σ for every " *
+        "observation: not yet with averages or σ per observation"))
     return (likelihood = :rician, method = s.method, σ = c.σ[1])
 end
 
@@ -279,20 +291,22 @@ function _estimates(mc::MonteCarloResult)
     return reduce(hcat, (Float64.(r.params[p][used]) for p in keys(r.params)))
 end
 
-# -------------------------------------------------------------------------------------------------
-# Display: measured and predicted side by side, one row per free parameter
-# -------------------------------------------------------------------------------------------------
+# --- Display -------------------------------------------------------------------------------------
 
+# At the REPL: measured and predicted side by side, one row per free parameter, then the derived
+# quantities.
 function Base.show(io::IO, ::MIME"text/plain", mc::MonteCarloResult)
     f(x) = isfinite(x) ? string(round(x; sigdigits = 4)) : string(x)
     f2(x) = isfinite(x) ? string(round(x; sigdigits = 2)) : string(x)      # standard errors
     pct(x) = isfinite(x) ? string(round(100 * x; sigdigits = 3), "%") : string(x)
+
     c = mc.crlb
     print(io, "montecarlo for ", nameof(typeof(mc.model)), ", ", length(c.σ), " observations, ",
           _noisetext(mc.σ, c.Σ, mc.averages), ", ", mc.noise, " noise",
           mc.averaging === nothing ? "" : ", $(mc.averaging) averaging", ": ", mc.n,
           " noisy copies, ",
           string(round(100 * mc.converged; sigdigits = 4)), "% converged")
+
     _print_data(io, mc.data)
     _print_fixed(io, mc.fixed, resolve(mc.model, mc.truth))
     _print_uncertain(io, c.uncertain)
@@ -301,6 +315,7 @@ function Base.show(io::IO, ::MIME"text/plain", mc::MonteCarloResult)
           c.rician === :none ? "sandwich, Gaussian noise" :
           "the fit with likelihood = :rician, method = :$(c.rician), first order",
           c.noisebias === nothing ? "" : "; its bias with the noise's own, to second order", ")")
+
     header = ("parameter", "true", "mean", "rel bias", "crlb", "SD", "crlb", "SD/crlb",
               "rel RMSE", "crlb")
     function row(p)                          # one per quantity, in the header's columns
@@ -310,7 +325,9 @@ function Base.show(io::IO, ::MIME"text/plain", mc::MonteCarloResult)
                 pct(c.relbias[p]), f(mc.sd[p]) * " ± " * f2(mc.se_sd[p]), f(c.sd[p]),
                 f(ratio) * " ± " * f2(se_ratio), pct(mc.relrmse[p]), pct(c.relrmse[p]))
     end
+
     rows = row.(collect(keys(mc.sd)))
+
     w = [maximum(length, (header[j], (r[j] for r in rows)...)) for j in eachindex(header)]
     print(io, "\n  ", rstrip(join((rpad(header[j], w[j]) for j in eachindex(header)), "  ")))
     P = length(_freenames(mc))               # then the model's derived quantities, if any
@@ -320,6 +337,7 @@ function Base.show(io::IO, ::MIME"text/plain", mc::MonteCarloResult)
     end
 end
 
+# On one line: the model, the quantities and the number of copies.
 Base.show(io::IO, mc::MonteCarloResult) =
     print(io, "MonteCarloResult(", nameof(typeof(mc.model)), ": ", join(keys(mc.sd), ", "),
           "; n = ", mc.n, ")")

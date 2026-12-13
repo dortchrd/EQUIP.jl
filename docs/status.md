@@ -305,9 +305,11 @@ parameter); "on the roadmap" out of two errors. Then a second pass for the owner
 comments cut to their reasons, blank lines added, `_firstvoxel` for the three
 `map(x -> _pick(x, 1, T), ...)`, named locals in `_movable` and `_check_roles`; results bit for
 bit. src/sim reviewed (2026-12-13; decisions.md): the four files to the standard, with the same
-three checks; `_noisy` for the noise draw; `ricianbound` checks its averages. Next by the owner's
-order: src/errors, design and io, then A2's rest, A4 and A5, then validation; each gets the same
-three checks.
+three checks; `_noisy` for the noise draw; `ricianbound` checks its averages. src/errors reviewed
+(2026-12-13; decisions.md): the nine files to the standard, with the same three checks; one
+Cholesky inverse (the fit's `_cholinverse`); `_quantityerrors` for the derived quantities'
+errors; the `vary` error message no longer suggests the pairs form. Next by the owner's order:
+design and io, then A2's rest, A4 and A5, then validation; each gets the same three checks.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

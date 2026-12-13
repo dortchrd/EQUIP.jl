@@ -11,6 +11,37 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-13
 
+**src/errors' review: one Cholesky inverse, one helper for the derived quantities' errors.** The
+owner: "yes, make the src/errors changes including both". The nine files to the standard, with
+the owner's three checks: headers and long comments cut to their reasons, one-line section
+headings, a comment above each function, blank lines between steps; nested ternaries became `if`
+blocks (crlb's `b2` and `nb`, the kernel's H/G line, the displays' noise texts, `Sweep`'s kind, a
+freed role in `_scenario`, `_check_set`); named steps where lambdas nested (leakage's tables and
+joint roles, the uncertain inputs' draws, `_allnumbers`, `iscenter`, `_settingcells`,
+`_notaparameter`). (A) `sandwich` and `biasgradient` use the fit's `_cholinverse`;
+derivatives.jl's `_chol_inv`, the same algorithm, is gone. (B) `_quantityerrors` (crlb.jl): the
+derived quantities' bias (with the noise's own), RMSE and relative errors, written once for
+`_derivedcrlb` and `propagate`. One stale error message corrected: `vary` given a value that is
+not a vector suggested the pairs form (`:kmf => 5:2.5:20`), refused since 2026-11-13; it now
+suggests `(kmf = 5:2.5:20,)`. Checked against the code before: 109 recorded results (crlb in
+every form, sweeps, scenarios, leakage, correlated uncertain inputs, propagate, compare, seeded
+montecarlo, their displays, 36 error messages) identical but that message, a file path inside
+one MethodError and an uninitialised buffer of the cache; `crlb!` timed old against new, within
+the container's noise (T2Decay 1–2 µs a call, QMTSIR 7–26 µs, DTI 8–10 µs, either way). The
+measurements taken out of the comments: a solver tolerance of 1e-13 took up to 2.6× the
+iterations; the kernel 1–16 µs a call, `_crlb_varied!` 1.1–1.4 µs a setting; the unbiased
+kernel's row copy 25–35% faster; the inlined pieces' compile time, 17 s at 10 parameters, 76 s
+at 13, unfinished after 23 minutes at 22 (DKI), hence `_CRLB_INLINE_MAXP = 8`; a boxed variable
+in the result, 12.1 µs and 18 kB against 4.6 µs and 4.2 kB; the check against a negative
+variance found 2026-12-01 (biexponential T2 at three distinct echo times: pivot² 1.1e-11,
+variances −1.8e12); sweeps' typed tables (60% slower otherwise) and `_settingrows`' barrier (the
+truth resolved per row had been 61% of a crlb sweep); the Scenario constructor's barrier, 2.5×
+faster; T1MFA's second-order bias, −0.0708 s predicted against montecarlo's −0.0713 ± 0.0012 (the
+noise's part +0.0236 with the residual's term, +0.026 without); an uncertain input's slope taken
+at the fit's value, not the truth's (T1MFA, a B1 map 5% high with a 3% SD, SNR 1000, 20,000
+copies: SD 0.0572 s predicted at B1 = 1.05, 0.0576 measured, 0.0657 predicted at the truth's B1
+= 1); leakage's curvature terms 21–26% of the answer away from the truth.
+
 **src/sim's review: `ricianbound` checks its averages; one draw of the noise.** The owner: "yes,
 make the src/sim changes including both". The four files to the standard, with the owner's three
 checks (comments cut to their reasons, blank lines between steps, no needless nested maps or

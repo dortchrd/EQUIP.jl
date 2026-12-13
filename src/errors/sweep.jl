@@ -35,16 +35,18 @@ struct Sweep{R}
     results::Vector{R}
     rows::Vector{NamedTuple}
 end
+
+# A sweep is used as its results' vector: its length, `s[i]`, `for r in s`.
 Base.length(s::Sweep) = length(s.results)
 Base.getindex(s::Sweep, i) = s.results[i]
 Base.iterate(s::Sweep, state...) = iterate(s.results, state...)
 Base.eltype(::Type{Sweep{R}}) where {R} = R
 
+# Whether a call is a sweep: several noise levels, true values varied, or scenarios side by side.
 _issweep(snr, vary, fits = (;)) = snr isa AbstractVector || !isempty(vary) || !isempty(fits)
 
 # `vary`: the true values by name, a named tuple of axes, `(kmf = 5:2.5:20,)` or several, `(kmf =
-# 5:5:20, PSR = [0.1, 0.2])`, as every value given by name (`_byname`, derivatives.jl). It also
-# took pairs, `:kmf => 5:2.5:20`, until 2026-11-13: one form now, the package's.
+# 5:5:20, PSR = [0.1, 0.2])`, as every value given by name (`_byname`, derivatives.jl).
 _varyaxes(v) = _byname(v, "vary", "(kmf = 5:2.5:20,)")
 
 # Every combination of the noise levels and the varied values, the first keyword slowest.
@@ -54,15 +56,18 @@ function _sweep_settings(m::_ModelOrType, snr, vary::NamedTuple, fits::NamedTupl
     roles = parameters(m)
     for (k, v) in pairs(vary)
         k === :fit && throw(ArgumentError("`vary = (fit = ...,)`: `fit` names the fits in a " *
-            "sweep; for several fits, give scenarios side by side: `crlb(m, (a = s1, b = s2); ...)`"))
+            "sweep; for several fits, give scenarios side by side: " *
+            "`crlb(m, (a = s1, b = s2); ...)`"))
         M = m isa Type ? m : typeof(m)
         haskey(roles, k) || k in fromderived(M) || throw(ArgumentError("`vary = ($k = ...,)`: " *
             "not a parameter of $(_modelname(m)); the parameters are $(keys(roles))" *
             (isempty(fromderived(M)) ? "" :
              ", and the derived quantities it takes, $(join(fromderived(M), ", "))")))
-        v isa AbstractVector && !isempty(v) || throw(ArgumentError("`vary = ($k = ...,)`: give " *
-            "the values as a vector or a range, e.g. `:$k => [5.0, 10.0]` or `:$k => 5:2.5:20`"))
+        isaxis = v isa AbstractVector && !isempty(v)
+        isaxis || throw(ArgumentError("`vary = ($k = ...,)`: give the values as a vector or a " *
+            "range, e.g. `($k = [5.0, 10.0],)` or `($k = 5:2.5:20,)`"))
     end
+
     ax = map(collect, vary)                    # the axes: the values of each keyword
     snr isa AbstractVector && (ax = merge((snr = collect(snr),), ax))   # the noise level first
     isempty(fits) || (ax = merge(ax, (fit = collect(keys(fits)),)))     # the scenarios last
@@ -84,6 +89,7 @@ _truth_of(setting, s::Scenario, ::Pair) = s.truth
 function _truth_of(setting, s::Scenario, ::Nothing)
     v = _varied(setting)
     all(n -> haskey(s.truth, n), keys(v)) && return merge(s.truth, v)   # parameters varied
+
     # A derived quantity varied (`vary = (FA = ...,)`): each setting's truth made again from the
     # truth as given (`s.given`, e.g. MD, FA and the direction), with the varied values in place,
     # so that what stays fixed is what the truth was given by: with MD and FA given, MD.
@@ -95,6 +101,8 @@ function _truth_of(setting, s::Scenario, ::Nothing)
     end
     return _fromderived(s.model, merge(s.given, v), keys(s.truth))
 end
+
+# The data's model and truth for a setting (`simulate_with`): its truth with the setting's values.
 _data_of(setting, ::Nothing) = nothing
 _data_of(setting, s::Pair) = s.first => merge(s.second, _varied(setting))   # derived: `_datasource`
 
@@ -105,12 +113,16 @@ function _print_sweep_fixed(io::IO, s::Sweep)
     if haskey(s.settings[1], :fit)
         for name in unique(st.fit for st in s.settings)
             r = s.results[findfirst(st -> st.fit === name, s.settings)]
-            isempty(r.fixed) ? print(io, "\nfixed in fit `", name, "`: nothing") :
-                               _print_fixed(io, r.fixed, θt(r), "fixed in fit `$name`")
+            if isempty(r.fixed)
+                print(io, "\nfixed in fit `", name, "`: nothing")
+            else
+                _print_fixed(io, r.fixed, θt(r), "fixed in fit `$name`")
+            end
         end
     else
         _print_fixed(io, s.results[1].fixed, θt(s.results[1]))
     end
+
     d = s.results[1].data                   # with simulate_with: the data's model
     d === nothing ||
         print(io, "\ndata from ", nameof(typeof(d.first)), " (its truth as in each setting)")
@@ -120,8 +132,7 @@ end
 # Each setting's rows come from a function of their own (`_settingrows`, a "function barrier":
 # the setting's and the result's types are known there, so each row is built directly rather
 # than looked up name by name), with the free parameters' true values found once per setting
-# (`_freetruth`, below). Before: the whole truth resolved for every row, 61% of a crlb
-# sweep's time.
+# (`_freetruth`, below), not the whole truth resolved for every row.
 function _rows(settings, results)
     rows = NamedTuple[]
     sizehint!(rows, sum(r -> length(r.sd), results))     # one row per setting and parameter
@@ -144,35 +155,46 @@ function _freetruth(r)
     return NamedTuple{F}(map(p -> Float64(θt[p]), F))
 end
 
+# One setting's rows: crlb's numbers ...
 _settingrows(st::NamedTuple, c::CRLBResult, θt) =
-    map(p -> (; st..., parameter = p, truth = _truthcell(θt, p, _truevalue(c, p)), noisefree = c.fit[p],
-              bias = c.bias[p], _noisebiascell(c, p)..., relbias = c.relbias[p], sd = c.sd[p],
-              relsd = c.relsd[p], rmse = c.rmse[p], relrmse = c.relrmse[p]), keys(c.fit))
-# With `secondorder = true`, the table's column of the noise's own bias (in `bias` too).
-_noisebiascell(c::CRLBResult, p) = c.noisebias === nothing ? (;) : (noisebias = c.noisebias[p],)
+    map(p -> (; st..., parameter = p, truth = _truthcell(θt, p, _truevalue(c, p)),
+              noisefree = c.fit[p], bias = c.bias[p], _noisebiascell(c, p)...,
+              relbias = c.relbias[p], sd = c.sd[p], relsd = c.relsd[p], rmse = c.rmse[p],
+              relrmse = c.relrmse[p]), keys(c.fit))
+
+# ... and montecarlo's, measured, then crlb's prediction.
 _settingrows(st::NamedTuple, r::MonteCarloResult, θt) =
-    map(p -> (; st..., parameter = p, truth = _truthcell(θt, p, r.mean[p] - r.bias[p]), mean = r.mean[p],
-              bias = r.bias[p], relbias = r.relbias[p], sd = r.sd[p], relsd = r.relsd[p],
-              rmse = r.rmse[p], relrmse = r.relrmse[p], se_mean = r.se_mean[p],
-              se_sd = r.se_sd[p], converged = r.converged, crlb_fit = r.crlb.fit[p],
+    map(p -> (; st..., parameter = p, truth = _truthcell(θt, p, r.mean[p] - r.bias[p]),
+              mean = r.mean[p], bias = r.bias[p], relbias = r.relbias[p], sd = r.sd[p],
+              relsd = r.relsd[p], rmse = r.rmse[p], relrmse = r.relrmse[p],
+              se_mean = r.se_mean[p], se_sd = r.se_sd[p], converged = r.converged,
+              crlb_fit = r.crlb.fit[p],
               crlb_bias = r.crlb.bias[p], crlb_relbias = r.crlb.relbias[p],
               crlb_sd = r.crlb.sd[p], crlb_relsd = r.crlb.relsd[p],
               crlb_relrmse = r.crlb.relrmse[p]), keys(r.sd))
+
+# With `secondorder = true`, the table's column of the noise's own bias (in `bias` too).
+_noisebiascell(c::CRLBResult, p) = c.noisebias === nothing ? (;) : (noisebias = c.noisebias[p],)
 
 # A row's true value: a free parameter's exactly, as given (`_freetruth`); a derived quantity's
 # (after the parameters, `derived`) from the result, the noise-free fit's value (or the mean)
 # minus its bias.
 _truthcell(θt, p, fromresult) = haskey(θt, p) ? Float64(θt[p]) : fromresult
 
-# -------------------------------------------------------------------------------------------------
-# Display: the settings' columns, then the numbers; a setting's values on its first row only
-# -------------------------------------------------------------------------------------------------
+# --- Display: the settings' columns, then the numbers; a setting's values on its first row only
 
 # A setting's value in a table cell: a fit setting by its name (`free`, not `:free`), a value
 # as it is written (a tie keeps its colon: `:R1f`).
-_settingvalue(name, x) = name === :fit || (name === :tissue && x isa Symbol) ? string(x) :
-                         _showvalue(x)
+function _settingvalue(name, x)
+    byname = name === :fit || (name === :tissue && x isa Symbol)
+    return byname ? string(x) : _showvalue(x)
+end
 
+# A row's setting cells: the setting's values on its first row, blank on the others.
+_settingcells(names, st, first::Bool) =
+    ntuple(j -> first ? _settingvalue(names[j], st[names[j]]) : "", length(names))
+
+# A table: the header, then the rows, each column as wide as its widest cell.
 function _print_table(io::IO, header, rows)
     w = [maximum(length, (header[j], (r[j] for r in rows)...)) for j in eachindex(header)]
     print(io, "\n  ", rstrip(join((rpad(header[j], w[j]) for j in eachindex(header)), "  ")))
@@ -181,43 +203,53 @@ function _print_table(io::IO, header, rows)
     end
 end
 
+# At the REPL, a crlb sweep: the settings, then each parameter's noise-free fit and errors.
 function Base.show(io::IO, ::MIME"text/plain", s::Sweep{<:CRLBResult})
     f(x) = isfinite(x) ? string(round(x; sigdigits = 4)) : string(x)
     pct(x) = isfinite(x) ? string(round(100 * x; sigdigits = 3), "%") : string(x)
     c1 = s.results[1]
     σ = c1.σ
-    noise = !haskey(s.settings[1], :snr) ? ", " * _noisetext(σ, c1.Σ, c1.averages) :
-            c1.averages === nothing ? "" : ", " * _averagestext(c1.averages)
+    noise = _sweepnoise(s.settings[1], σ, c1.Σ, c1.averages)
     print(io, "crlb sweep for ", nameof(typeof(c1.model)), ", ", length(σ), " observations: ",
           length(s), " settings of ", join(keys(s.settings[1]), ", "), noise, ", covariance: ",
           c1.method)
     _print_sweep_fixed(io, s)                # the fit's assumptions (the truth varies)
+
     names = collect(keys(s.settings[1]))
     header = (string.(names)..., "parameter", "noise-free fit", "rel bias", "rel SD", "rel RMSE")
-    rows = [(ntuple(j -> k == 1 ? _settingvalue(names[j], st[names[j]]) : "", length(names))...,
-             string(p), f(c.fit[p]), pct(c.relbias[p]), pct(c.relsd[p]), pct(c.relrmse[p]))
+    rows = [(_settingcells(names, st, k == 1)..., string(p), f(c.fit[p]), pct(c.relbias[p]),
+             pct(c.relsd[p]), pct(c.relrmse[p]))
             for (st, c) in zip(s.settings, s.results) for (k, p) in enumerate(keys(c.fit))]
     _print_table(io, header, rows)
 end
 
+# The noise in a sweep's first line: the level when every setting has the same, else the averages.
+function _sweepnoise(setting, σ, Σ, averages)
+    haskey(setting, :snr) || return ", " * _noisetext(σ, Σ, averages)
+    averages === nothing && return ""
+    return ", " * _averagestext(averages)
+end
+
+# At the REPL, a montecarlo sweep: the settings, then each parameter's measured errors next to
+# crlb's.
 function Base.show(io::IO, ::MIME"text/plain", s::Sweep{<:MonteCarloResult})
     f(x) = isfinite(x) ? string(round(x; sigdigits = 4)) : string(x)
     f2(x) = isfinite(x) ? string(round(x; sigdigits = 2)) : string(x)
     pct(x) = isfinite(x) ? string(round(100 * x; sigdigits = 3), "%") : string(x)
     r1 = s.results[1]
-    noise = !haskey(s.settings[1], :snr) ? ", " * _noisetext(r1.σ, r1.crlb.Σ, r1.averages) :
-            r1.averages === nothing ? "" : ", " * _averagestext(r1.averages)
+    noise = _sweepnoise(s.settings[1], r1.σ, r1.crlb.Σ, r1.averages)
     print(io, "montecarlo sweep for ", nameof(typeof(r1.model)), ", ", length(r1.crlb.σ),
           " observations: ", length(s), " settings of ", join(keys(s.settings[1]), ", "), ", ",
           r1.n, " noisy copies each, ", r1.noise, " noise",
           r1.averaging === nothing ? "" : ", $(r1.averaging) averaging", noise)
     _print_sweep_fixed(io, s)                # the fit's assumptions (the truth varies)
     print(io, "\nmeasured (± standard error) and predicted by crlb (sandwich, Gaussian noise)")
+
     names = collect(keys(s.settings[1]))
     header = (string.(names)..., "parameter", "rel bias", "crlb", "SD/crlb", "rel RMSE", "crlb",
               "converged")
-    rows = [(ntuple(j -> k == 1 ? _settingvalue(names[j], st[names[j]]) : "", length(names))...,
-             string(p), pct(r.relbias[p]), pct(r.crlb.relbias[p]),
+    rows = [(_settingcells(names, st, k == 1)..., string(p), pct(r.relbias[p]),
+             pct(r.crlb.relbias[p]),
              f(r.sd[p] / r.crlb.sd[p]) * " ± " * f2(r.se_sd[p] / r.crlb.sd[p]),
              pct(r.relrmse[p]), pct(r.crlb.relrmse[p]),
              k == 1 ? string(round(100 * r.converged; sigdigits = 4), "%") : "")
@@ -225,25 +257,35 @@ function Base.show(io::IO, ::MIME"text/plain", s::Sweep{<:MonteCarloResult})
     _print_table(io, header, rows)
 end
 
+# On one line: how many results, of what, over which settings.
 function Base.show(io::IO, s::Sweep)
-    kind = eltype(s) <: CRLBResult ? "crlb" : eltype(s) <: MonteCarloResult ? "montecarlo" :
-           eltype(s) <: Scenario ? "scenario" : "?"
+    if eltype(s) <: CRLBResult
+        kind = "crlb"
+    elseif eltype(s) <: MonteCarloResult
+        kind = "montecarlo"
+    elseif eltype(s) <: Scenario
+        kind = "scenario"
+    else
+        kind = "?"
+    end
     print(io, "Sweep(", length(s), " ", kind, " results: ", join(keys(s.settings[1]), ", "), ")")
 end
 
-# -------------------------------------------------------------------------------------------------
-# A set of scenarios: tissues, boxes of true values, or both (what a protocol design is judged
-# over; the MATLAB calcVmax's 'single', 'multiple' and 'ranges', Dortch et al. 2018)
+# --- A set of scenarios: tissues, boxes of true values, or both ----------------------------------
 #
-#   scenarios(QMTSIR, :SIR_WM_I; kmf = 12.5)                         one
-#   scenarios(QMTSIR, [:SIR_WM_I, :SIR_GM]; kmf = 12.5)              discrete tissues
-#   scenarios(QMTSIR, θ; vary = (PSR = [0.05, 0.2], ...), midpoint = true)   a box: corners + center
-#   scenarios(QMTSIR, tissues; vary = (Sm = [0.78, 0.83, 0.88],), Sm = 0.83)   each tissue × each value
+# What a protocol design is judged over (the MATLAB calcVmax's 'single', 'multiple' and 'ranges',
+# Dortch et al. 2018):
+#
+#   scenarios(QMTSIR, :SIR_WM_I; kmf = 12.5)                      one
+#   scenarios(QMTSIR, [:SIR_WM_I, :SIR_GM]; kmf = 12.5)           discrete tissues
+#   scenarios(QMTSIR, θ; vary = (PSR = [0.05, 0.2], ...), midpoint = true)
+#                                                                 a box: corners + center
+#   scenarios(QMTSIR, tissues; vary = (Sm = [0.78, 0.83, 0.88],), Sm = 0.83)
+#                                                                 each tissue × each value
 #
 # A sweep of the truth, as `vary` is for crlb and montecarlo (the same forms and order; the fit
-# never changes), whose results are the scenarios themselves rather than their numbers: a
-# `Sweep` of `Scenario`s, so `settings` says which tissue and values each one has.
-# -------------------------------------------------------------------------------------------------
+# never changes), whose results are the scenarios themselves: a `Sweep` of `Scenario`s, so
+# `settings` says which tissue and values each one has.
 
 """
     scenarios(M, truths; vary, midpoint = false, starts = :truth, changes...) -> Sweep
@@ -299,10 +341,11 @@ the set's settings (`crlb(m, robust; snr = 200)`).
 
 ```julia
 tissues = [:SIR_WM_I, :SIR_WM_II, :SIR_GM, :SIR_lesion]
-s4 = scenarios(QMTSIR, tissues; kmf = 12.5)                       # Dortch 2018 (calcVmax 'multiple')
+s4 = scenarios(QMTSIR, tissues; kmf = 12.5)             # Dortch 2018 (calcVmax 'multiple')
 box = scenarios(QMTSIR, nominal(QMTSIR); kmf = 12.5, midpoint = true,   # 'ranges': 2⁴ + 1
                 vary = (PSR = [0.05, 0.2], kmf = [5, 20], R1f = [0.5, 1.5], Sf = [-1, -0.8]))
-robust = scenarios(QMTSIR, tissues; vary = (Sm = [0.78, 0.83, 0.88],), kmf = 12.5, Sm = 0.83)  # 4 × 3
+# each tissue with each Sm: 4 × 3
+robust = scenarios(QMTSIR, tissues; vary = (Sm = [0.78, 0.83, 0.88],), kmf = 12.5, Sm = 0.83)
 d = ProtocolDesign(QMTSIR(; SIR_4POINT..., magnitude = false), robust; snr = 200,
                    acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)),
                    scantime = m -> sum(m.TI .+ m.TD .+ 0.3))
@@ -313,7 +356,8 @@ function scenarios(M::_ModelOrType, truths; vary = (;), midpoint::Bool = false,
                    starts::Symbol = :truth, changes...)
     named = _named_truths(M, truths)               # name => complete truth, or nothing => one
     ax = _varyaxes(vary)
-    haskey(ax, :tissue) && throw(ArgumentError("`vary = (tissue = ...,)`: `tissue` names the truths; give several truths instead"))
+    haskey(ax, :tissue) && throw(ArgumentError("`vary = (tissue = ...,)`: `tissue` names the " *
+                                               "truths; give several truths instead"))
     for n in keys(ax)      # a derived quantity the model takes (others: "not a parameter", below)
         haskey(parameters(M), n) || !(n in fromderived(M isa Type ? M : typeof(M))) ||
             throw(ArgumentError("`scenarios`: `vary = ($n = ...,)` takes " *
@@ -321,20 +365,24 @@ function scenarios(M::_ModelOrType, truths; vary = (;), midpoint::Bool = false,
             "derived quantities: `crlb(m, (S0 = ..., MD = ..., FA = ..., direction = ...); " *
             "vary = (FA = ...,))`"))
     end
+
     # Every combination of the varied values (crlb's order: the first slowest), then the box's
     # center first, as calcVmax evaluates it first.
     combos = isempty(ax) ? NamedTuple[(;)] : _sweep_settings(M, nothing, ax)
     if midpoint && !isempty(ax)
-        all(v -> all(x -> x isa Real, v), values(ax)) ||
-            throw(ArgumentError("`midpoint`: the varied values must be numbers (a tie has no " *
-                                "midpoint); give `midpoint = false`"))
+        _allnumbers(ax) || throw(ArgumentError("`midpoint`: the varied values must be numbers " *
+                                               "(a tie has no midpoint); give `midpoint = false`"))
+
         # Halfway, rounded to 12 significant digits so that the rounding of the sum does not
         # show: (0.78 + 0.88)/2 is 0.8300000000000001 in floating point, which a fit assuming
         # 0.83 would count as wrong. A combination within 1e-12 of it is the center already.
         center = map(v -> round((minimum(v) + maximum(v)) / 2; sigdigits = 12), ax)
         near(a, b) = isapprox(a, b; rtol = 1e-12, atol = 1e-15)
-        any(c -> all(k -> near(c[k], center[k]), keys(ax)), combos) || pushfirst!(combos, center)
+        iscenter(c) = all(k -> near(c[k], center[k]), keys(ax))
+        any(iscenter, combos) || pushfirst!(combos, center)
     end
+
+    # One scenario per truth and combination, the truth slowest
     settings = NamedTuple[]
     list = Scenario[]
     for (name, θ) in named, c in combos
@@ -348,39 +396,53 @@ end
 # The truths by name: one (no name: `nothing`), or several, each named by its tissue name, its
 # key (a named tuple of truths) or its place; each complete, as `nominal` fills it in.
 _named_truths(M, t::Symbol) = [t => nominal(M, t)]
-_named_truths(M, t::NamedTuple) = all(x -> x isa NamedTuple, values(t)) && !isempty(t) ?
-    [k => nominal(M, v) for (k, v) in pairs(t)] : [nothing => nominal(M, t)]
+
+# A named tuple: one truth, or several by name.
+function _named_truths(M, t::NamedTuple)
+    several = !isempty(t) && all(x -> x isa NamedTuple, values(t))   # (wm = θ1, gm = θ2)
+    return several ? [k => nominal(M, v) for (k, v) in pairs(t)] : [nothing => nominal(M, t)]
+end
+
+# A vector or tuple of truths: each named by its tissue name, or its place.
 function _named_truths(M, ts::Union{AbstractVector,Tuple})
     isempty(ts) && throw(ArgumentError("give at least one truth"))
     return [(t isa Symbol ? t : i) => _one_truth(M, t) for (i, t) in enumerate(ts)]
 end
+
+# Anything else: the error.
 _named_truths(M, t) = throw(ArgumentError("a truth is a tissue name (e.g. :SIR_WM_I) or a " *
     "named tuple of true values, or several of them; got $(repr(t))"))
+
+# One truth of several: a tissue name or a named tuple, else the error above.
 _one_truth(M, t::Union{Symbol,NamedTuple}) = nominal(M, t)
-_one_truth(M, t) = _named_truths(M, t)            # the error above
+_one_truth(M, t) = _named_truths(M, t)
 
 # At the REPL: how many, the fit (if the same for all), and one row per scenario: its setting and
 # what the fit gets wrong in it.
 function Base.show(io::IO, ::MIME"text/plain", s::Sweep{<:Scenario})
     cell(x) = x isa Real ? repr(x; context = :compact => true) : _showvalue(x)
+    fixed(x) = NamedTuple(n => r.value for (n, r) in pairs(x.roles) if r isa Fixed)
+    free(x) = Tuple(n for (n, r) in pairs(x.roles) if r isa Free)
+    value(k, x) = k === :tissue && x isa Symbol ? string(x) : cell(x)     # WM, not :WM
+    item(n, w) = "$n (true $(cell(w.truth)))"                             # a wrong fixed value
+    wrong(x) = isempty(x.wrong) ? "nothing" :
+               join((item(n, w) for (n, w) in pairs(x.wrong)), ", ")
+
     sc = s.results
     print(io, length(sc), " scenario", length(sc) == 1 ? "" : "s", " for ", nameof(sc[1].model))
     ks = keys(s.settings[1])
     isempty(ks) || print(io, ": ", join(ks, " × "))
-    fixed(x) = NamedTuple(n => r.value for (n, r) in pairs(x.roles) if r isa Fixed)
-    free(x) = Tuple(n for (n, r) in pairs(x.roles) if r isa Free)
-    if all(x -> free(x) == free(sc[1]) && isequal(fixed(x), fixed(sc[1])), sc)
+
+    samefit(x) = free(x) == free(sc[1]) && isequal(fixed(x), fixed(sc[1]))
+    if all(samefit, sc)
         print(io, "\nthe fit: ", join(free(sc[1]), ", "), " free; ",
               join(("$n = $(cell(v))" for (n, v) in pairs(fixed(sc[1]))), ", "))
     else
         print(io, "\nthe fits differ (fixed values that follow each truth)")
     end
+
     header = (string.(ks)..., "wrong in the fit")
-    value(k, x) = k === :tissue && x isa Symbol ? string(x) : cell(x)     # WM, not :WM
-    rows = [((value(k, st[k]) for k in ks)...,
-             isempty(x.wrong) ? "nothing" :
-             join(("$n (true $(cell(w.truth)))" for (n, w) in pairs(x.wrong)), ", "))
-            for (st, x) in zip(s.settings, sc)]
+    rows = [((value(k, st[k]) for k in ks)..., wrong(x)) for (st, x) in zip(s.settings, sc)]
     w = [maximum(length, (header[j], (r[j] for r in rows)...)) for j in eachindex(header)]
     print(io, "\n  ", rstrip(join((rpad(header[j], w[j]) for j in eachindex(header)), "  ")))
     for r in rows
@@ -397,6 +459,7 @@ function crlb(m::MRIModel, set::Sweep{<:Scenario}; snr = nothing, σ = nothing, 
     noise, averaging = _crlb_noise(set.results, noise, averaging, averages)
     _check_set(set, vary, simulate_with)
     foreach(x -> _check_protocol(m, x), set.results)
+
     caches = [_CRLBCache(m, sc, cov) for sc in set.results]          # one per scenario, once
     uncs = [_uncertain(m, sc, uncertain; noise) for sc in set.results]   # and their leakage
     levels = snr isa AbstractVector ? collect(snr) : [snr]
@@ -406,6 +469,8 @@ function crlb(m::MRIModel, set::Sweep{<:Scenario}; snr = nothing, σ = nothing, 
                for x in levels for i in eachindex(caches)]
     return Sweep(settings, results, _rows(settings, results))
 end
+
+# ... and montecarlo's: one run per scenario (and noise level), every run with the same seed.
 function montecarlo(m::MRIModel, set::Sweep{<:Scenario}; snr = nothing, σ = nothing,
                     Σ = nothing, n::Integer = 10_000, noise = nothing, averages = nothing,
                     averaging = nothing, rng::AbstractRNG = Random.default_rng(), vary = (;),
@@ -417,6 +482,7 @@ function montecarlo(m::MRIModel, set::Sweep{<:Scenario}; snr = nothing, σ = not
     n >= 2 || throw(ArgumentError("montecarlo needs at least 2 noisy copies (n = $n)"))
     noise = _checked_kind(noise)             # :rician or :gaussian, given (no default)
     averaging = _checked_averaging(averaging, noise, averages)    # Rician with averages
+
     seed = rand(rng, UInt64)                 # one seed for every setting (common random numbers)
     options = (; solver, precision)
     levels = snr isa AbstractVector ? collect(snr) : [snr]
@@ -426,11 +492,16 @@ function montecarlo(m::MRIModel, set::Sweep{<:Scenario}; snr = nothing, σ = not
                for x in levels for sc in set.results]
     return Sweep(settings, results, _rows(settings, results))
 end
-_check_set(set, vary, simulate_with) =
-    !isempty(vary) ? throw(ArgumentError("`vary`: the set's truths are given; vary them in " *
-                                         "`scenarios` (its `vary`)")) :
-    simulate_with !== nothing ? throw(ArgumentError("`simulate_with` is for one scenario, not a " *
-                                                    "set")) : nothing
+
+# A set's truths are given: no `vary`, and no data from another model.
+function _check_set(set, vary, simulate_with)
+    isempty(vary) || throw(ArgumentError("`vary`: the set's truths are given; vary them in " *
+                                         "`scenarios` (its `vary`)"))
+    simulate_with === nothing || throw(ArgumentError("`simulate_with` is for one scenario, not " *
+                                                     "a set"))
+    return nothing
+end
+
 # The noise level first (slowest), then the set's own settings.
 _set_settings(set, snr, levels) = snr isa AbstractVector ?
     NamedTuple[(; snr = x, st...) for x in levels for st in set.settings] : copy(set.settings)

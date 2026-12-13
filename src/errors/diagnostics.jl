@@ -57,10 +57,11 @@ end
     cor(c::CRLBResult) -> Matrix
 
 The predicted correlations of the estimates of the fit's free parameters (in model order, as
-`vcov(c)`: the first names of `c.fit`, before the model's derived quantities), from the covariance [`vcov`](@ref)`(c)`: Cᵢⱼ / (SDᵢ·SDⱼ), 1 on the diagonal (as
-Statistics' `cor`). Near ±1: noise moves the two estimates together (what makes `cond(c)`
-large). `NaN` off the diagonal for a parameter held on a bound (SD 0) or not determined by the
-data (SD `Inf`). [`cor`](@ref)`(mc)` measures the same from a Monte Carlo's estimates.
+`vcov(c)`: the first names of `c.fit`, before the model's derived quantities), from the
+covariance [`vcov`](@ref)`(c)`: Cᵢⱼ / (SDᵢ·SDⱼ), 1 on the diagonal (as Statistics' `cor`). Near
+±1: noise moves the two estimates together (what makes `cond(c)` large). `NaN` off the
+diagonal for a parameter held on a bound (SD 0) or not determined by the data (SD `Inf`).
+[`cor`](@ref)`(mc)` measures the same from a Monte Carlo's estimates.
 
 ```julia
 c = crlb(m, θ; snr = 200, kmf = 12.5)
@@ -85,8 +86,7 @@ derivatives: [`cor`](@ref)`(mc.crlb)`.
 """
 cor(mc::MonteCarloResult) = cor(_estimates(mc))
 
-# -------------------------------------------------------------------------------------------------
-# Leakage: how an error in each fixed parameter moves the fitted ones
+# --- Leakage: how an error in each fixed parameter moves the fitted ones -------------------------
 #
 #   the fit's gradient  G(θ̂; c) = J₀ᵀ r = 0   for every value c the fit assumes for a fixed
 #                                              parameter (r = g(θ̂; c) − y, y the true signal)
@@ -94,13 +94,12 @@ cor(mc::MonteCarloResult) = cor(_estimates(mc))
 #   with the blocks of the cost's Hessian over (θ, c):  H_θθ = Σᵢ JᵢJᵢᵀ + rᵢ∇²_θθ gᵢ (crlb's H)
 #                                                       H_θc = Σᵢ Jᵢ(∂gᵢ/∂c)ᵀ + rᵢ∂²gᵢ/∂θ∂c
 #   at the truth (r = 0): −(JᵀJ)⁻¹Jᵀ∂g/∂c, the linear leakage; away from it (a fixed value
-#   already wrong) the curvature terms are 21–26% of the answer (docs/design.md, "Diagnostics")
+#   already wrong) the curvature terms count too (docs/design.md, "Diagnostics")
 #
 # Times an error Δc, dθ̂/dc is the first-order bias, b ≈ (dθ̂/dc)·Δc, for every fixed parameter at
 # once and without a fit per assumed value. Both blocks come from one evaluation of the model:
 # a second cache in which the fixed numbers are free parameters too (`joint`), so `hessian!`
 # seeds them with the free ones, as it seeds the free ones for crlb.
-# -------------------------------------------------------------------------------------------------
 
 # Made once per fit: crlb's cache (the noise-free fit, θ̂) and the joint one (the free parameters
 # and the fixed numbers C, in model order, all seeded: H over (θ, c)). `C` (their names) and `K`
@@ -110,18 +109,25 @@ struct LeakageCache{C,K,A<:CRLBCache,B<:CRLBCache}
     joint::B
 end
 
+# The leakage cache for a protocol and a scenario.
 function _LeakageCache(m::MRIModel, s::Scenario)
     c = _CRLBCache(m, s, :sandwich)               # checks the protocol against the scenario
+
     # The fixed parameters held at a number (a tie, R1m = :R1f, follows the parameter it names:
     # its own leakage, of a deviation from the tie, is for later).
     C = Tuple(n for n in keys(s.roles) if s.roles[n] isa Fixed && s.roles[n].value isa Real)
     isempty(C) && throw(ArgumentError("leakage: the fit fixes no parameter at a number"))
+
     # The joint fit: the same roles with those fixed numbers free. Nothing is fitted with it, so
     # the starts are placeholders (a number each, so that no `:data` or `BestOf` is worked out).
-    joint = map(n -> n in C ? Free(start = 0.0) :
-                     s.roles[n] isa Free ? Free(start = 0.0, lower = s.roles[n].lower,
-                                                upper = s.roles[n].upper) : s.roles[n],
-                NamedTuple{keys(s.roles)}(keys(s.roles)))
+    function jointrole(n)
+        r = s.roles[n]
+        n in C && return Free(start = 0.0)
+        r isa Free && return Free(start = 0.0, lower = r.lower, upper = r.upper)
+        return r
+    end
+
+    joint = map(jointrole, NamedTuple{keys(s.roles)}(keys(s.roles)))
     a = _crlbcache(m, c.mT, _spec(c.mT, joint, Float64, s.weights), false)   # the same weights
     return LeakageCache{C,length(C),typeof(c),typeof(a)}(c, a)
 end
@@ -239,6 +245,8 @@ function leakage(m::MRIModel, θ::NamedTuple; changes...)
     ch = _fitsettings("leakage", m, changes, ())
     return leakage(m, Scenario(m, θ; ch...))
 end
+
+# For a scenario: its leakage cache, then the kernel at its truth.
 function leakage(m::MRIModel, s::Scenario)
     s.likelihood === :rician && throw(ArgumentError("leakage of a fit with likelihood = " *
         ":rician: not yet (its least-squares fit's, without the keyword, is)"))
@@ -254,28 +262,33 @@ function _leakageresult(lc::LeakageCache{C,K}, truth, t) where {C,K}
     P = length(F)
     k = _leakage!(lc, c.mT, t)
     cv = map(n -> Float64(getfield(c.fixed, n)), C)            # the values the fit assumes
-    bytable(f) = NamedTuple{C}(ntuple(j -> NamedTuple{F}(ntuple(i -> f(k.D[i, j], k.truth[i], cv[j]),
-                                                                Val(P))), Val(K)))
-    return LeakageResult(bytable((d, θ, x) -> d), bytable((d, θ, x) -> d / abs(θ)),
-                         bytable((d, θ, x) -> d * abs(x) / abs(θ)), NamedTuple{F}(Tuple(k.fit)),
-                         truth, map(_untie, c.fixed), Symbol[F[j] for j in 1:P if k.pinned[j]],
+
+    # A table by fixed parameter (column j of D), then free parameter (row i): f(slope, true
+    # value, fixed value)
+    column(f, j) = NamedTuple{F}(ntuple(i -> f(k.D[i, j], k.truth[i], cv[j]), Val(P)))
+    bytable(f) = NamedTuple{C}(ntuple(j -> column(f, j), Val(K)))
+    absolute(d, θ, x) = d
+    relative(d, θ, x) = d / abs(θ)
+    elasticity(d, θ, x) = d * abs(x) / abs(θ)
+
+    onbound = Symbol[F[j] for j in 1:P if k.pinned[j]]
+    return LeakageResult(bytable(absolute), bytable(relative), bytable(elasticity),
+                         NamedTuple{F}(Tuple(k.fit)), truth, map(_untie, c.fixed), onbound,
                          k.status, c.model)
 end
 
-# -------------------------------------------------------------------------------------------------
-# Uncertain inputs: a fixed parameter whose value was measured (a B1 map, a T1 for MTsat), with
-# the SD of that measurement (the tier 2 plan, step 9; roadmap item 16)
+# --- Uncertain inputs: a fixed parameter whose value was measured --------------------------------
+#
+# A B1 map, a T1 for MTsat, with the SD of that measurement:
 #
 #   the fit's value c = c₀ + ε, ε ~ N(0, s²), independent of the image noise (another scan)
 #   so θ̂(c) ≈ θ̂(c₀) + D·ε, D = dθ̂/dc (leakage's slope, at c₀: where the fit runs)
 #   and the covariance adds D·diag(s²)·Dᵀ to the image noise's (crlb's), to first order in both
 #
 # The bias of a wrong c₀ (a B1 map 5% high) is already crlb's, at that fixed value; this adds its
-# random part. The slope is taken where the fit runs, at the fit's c₀, not at the truth: measured
-# (T1MFA, FA 2–30°, a B1 map 5% high with a 3% SD, SNR 1000, 20,000 copies, 2026-11-05), SD
-# 0.0572 s predicted at B1 = 1.05 against 0.0576 measured, 0.0657 at the truth's B1 = 1 (14%
-# high: VFA's T1 goes as 1/B1²). montecarlo takes the same keyword and draws each copy's value.
-# -------------------------------------------------------------------------------------------------
+# random part. The slope is taken where the fit runs, at the fit's c₀, not at the truth, as
+# montecarlo confirms (docs/decisions.md). montecarlo takes the same keyword and draws each
+# copy's value.
 
 # Inputs whose errors are correlated: an input's error may include other inputs' errors, each
 # times a slope, `R1obs = (sd = 0.02, B1 = 2.0)`: δR1obs = ε + 2.0·δB1, ε its own error (SD 0.02),
@@ -294,10 +307,14 @@ struct _Uncertain{L<:LeakageCache,K,U<:NamedTuple,KK}
     V::SMatrix{K,K,Float64,KK}
     sd::U
 end
+
+# An input given by its SD alone, or as `(sd = ..., B1 = slope, ...)`: its SD, and its slopes.
 _inputsd(x::Real) = x
 _inputsd(x::NamedTuple) = x.sd
 _inputslopes(x::Real) = (;)
 _inputslopes(x::NamedTuple) = Base.structdiff(x, NamedTuple{(:sd,)})
+
+# The fixed parameters a leakage cache was made for.
 _fixednames(::LeakageCache{C}) where {C} = C
 
 # `uncertain` checked against the scenario and made into an `_Uncertain`; `nothing` for none.
@@ -306,11 +323,13 @@ _fixednames(::LeakageCache{C}) where {C} = C
 function _uncertain(m::MRIModel, s::Scenario, u; noise = :gaussian, simulate_with = nothing)
     u = _byname(u, "uncertain", "(B1 = 0.03,)")
     isempty(u) && return nothing
+
     s.likelihood === :rician && throw(ArgumentError("`uncertain` with likelihood = :rician: " *
         "not yet (leakage of a Rician fit is not yet)"))
     noise === :rician && throw(ArgumentError("`uncertain` with noise = :rician: not yet (the " *
         "slopes of a fit to the Rician mean)"))
     simulate_with === nothing || throw(ArgumentError("`uncertain` with `simulate_with`: not yet"))
+
     M = nameof(s.model)
     for (n, x) in pairs(u)
         haskey(s.roles, n) || throw(ArgumentError("`uncertain`: `$n` is not a parameter of $M " *
@@ -319,29 +338,36 @@ function _uncertain(m::MRIModel, s::Scenario, u; noise = :gaussian, simulate_wit
         (r isa Fixed && r.value isa Real) || throw(ArgumentError("`uncertain`: `$n` is " *
             (r isa Free ? "estimated by the fit" : "tied to another parameter") * "; an " *
             "uncertain input is a parameter the fit holds at a measured number (`$n = value`)"))
+
         if x isa NamedTuple                          # its own SD, and slopes on other inputs
-            haskey(x, :sd) || throw(ArgumentError("`uncertain`: `$n = (sd = ..., B1 = slope, ...)`: " *
-                "give its own SD as `sd`, and a slope for each input its error moves with"))
+            haskey(x, :sd) || throw(ArgumentError("`uncertain`: `$n = (sd = ..., B1 = slope, " *
+                "...)`: give its own SD as `sd`, and a slope for each input its error moves with"))
             for (j, sl) in pairs(_inputslopes(x))
-                haskey(u, j) && u[j] isa Real || throw(ArgumentError("`uncertain`: `$n` moves with " *
-                    "`$j`, which must be an uncertain input given by its SD (`$j = ...`)"))
+                bysd = haskey(u, j) && u[j] isa Real          # an input given by its SD alone
+                bysd || throw(ArgumentError("`uncertain`: `$n` moves with `$j`, which must be an " *
+                    "uncertain input given by its SD (`$j = ...`)"))
                 (sl isa Real && isfinite(sl)) || throw(ArgumentError("`uncertain`: the slope of " *
                     "`$n` on `$j` must be a finite number ($n's units per $j's), got $(repr(sl))"))
             end
         end
+
         sd = _inputsd(x)
         (sd isa Real && isfinite(sd) && sd >= 0) || throw(ArgumentError("`uncertain`: the SD of " *
             "`$n` must be a number ≥ 0 (in $n's units), got $(repr(sd))"))
     end
+
+    # The fixed values' input covariance V = L·diag(sd²)·Lᵀ, in the leakage cache's order
     lc = _LeakageCache(m, s)
     C = _fixednames(lc)
     K = length(C)
+
     var = [haskey(u, n) ? Float64(_inputsd(u[n]))^2 : 0.0 for n in C]
     L = Matrix{Float64}(I, K, K)
     for (i, n) in enumerate(C), (j, c) in enumerate(C)
         haskey(u, n) && haskey(_inputslopes(u[n]), c) && (L[i, j] = Float64(_inputslopes(u[n])[c]))
     end
     V = SMatrix{K,K,Float64}(L * Diagonal(var) * L')
+
     given = map(x -> x isa NamedTuple ? map(Float64, x) : Float64(x), u)
     return _Uncertain(lc, V, given)
 end
@@ -362,10 +388,19 @@ end
 function _inputdraws(s::Scenario, u::NamedTuple, n::Integer, seed)
     rng = Xoshiro(hash(seed, hash(:uncertain)))
     value(k) = Float64(s.roles[k].value)
-    # each input's own errors, in the order given (the same draws as before correlated inputs)
-    own = NamedTuple{keys(u)}(Tuple(value(k) .+ Float64(_inputsd(u[k])) .* randn(rng, n) for k in keys(u)))
-    # an input that moves with others: plus each one's error times its slope, copy by copy
-    moved(k) = foldl((d, (j, sl)) -> d .+ Float64(sl) .* (own[j] .- value(j)), pairs(_inputslopes(u[k])); init = own[k])
+
+    # Each input's own errors, in the order given (the same draws as before correlated inputs)
+    draw(k) = value(k) .+ Float64(_inputsd(u[k])) .* randn(rng, n)
+    own = NamedTuple{keys(u)}(Tuple(draw(k) for k in keys(u)))
+
+    # An input that moves with others: plus each one's error times its slope, copy by copy
+    function moved(k)
+        d = own[k]
+        for (j, sl) in pairs(_inputslopes(u[k]))
+            d = d .+ Float64(sl) .* (own[j] .- value(j))
+        end
+        return d
+    end
     return NamedTuple{keys(u)}(Tuple(moved(k) for k in keys(u)))
 end
 
@@ -374,19 +409,23 @@ end
 function Base.show(io::IO, ::MIME"text/plain", l::LeakageResult)
     num(x) = isfinite(x) ? string(iszero(x) ? 0 : round(x; sigdigits = 3)) : string(x)
     pct(x) = isfinite(x) ? num(100 * x) * "%" : string(x)
+
     print(io, "leakage for ", nameof(typeof(l.model)), ", ", nobs(l.model), " observations: ",
           "how the noise-free fit moves per unit of error in each fixed value")
     _print_fixed(io, l.fixed, resolve(l.model, l.truth))
-    isconverged(l.status) ||
-        print(io, "\nthe noise-free fit did not converge ($(l.status)): the slopes may be inaccurate")
-    isempty(l.onbound) ||
-        print(io, "\non a bound in the noise-free fit (held there, slope 0): ", join(l.onbound, ", "))
+    isconverged(l.status) || print(io, "\nthe noise-free fit did not converge ($(l.status)): " *
+                                       "the slopes may be inaccurate")
+    isempty(l.onbound) || print(io, "\non a bound in the noise-free fit (held there, slope 0): ",
+                                join(l.onbound, ", "))
+
     F = keys(l.fit)
-    for (title, tab, f) in (("relative: % of each true value per unit of the fixed value", l.relative, pct),
-                            ("elasticity: % of each true value per 1% of the fixed value", l.elasticity, num))
+    tables = (("relative: % of each true value per unit of the fixed value", l.relative, pct),
+              ("elasticity: % of each true value per 1% of the fixed value", l.elasticity, num))
+    for (title, tab, f) in tables
         print(io, "\n", title)
         header = ("fixed", "value", string.(F)...)
-        rows = [(string(n), _showvalue(l.fixed[n]), (f(tab[n][p]) for p in F)...) for n in keys(tab)]
+        rows = [(string(n), _showvalue(l.fixed[n]), (f(tab[n][p]) for p in F)...)
+                for n in keys(tab)]
         w = [maximum(length, (header[j], (r[j] for r in rows)...)) for j in eachindex(header)]
         print(io, "\n  ", rstrip(join((rpad(header[j], w[j]) for j in eachindex(header)), "  ")))
         for r in rows
