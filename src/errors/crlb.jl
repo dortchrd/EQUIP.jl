@@ -81,10 +81,10 @@ struct CRLBResult{M<:MRIModel,N<:NamedTuple,Tr<:NamedTuple,X<:NamedTuple,D,S,G}
 end
 
 """
-    crlb(m, s::Scenario; snr or σ or Σ, averages, cov = :sandwich, vary, simulate_with,
-         uncertain, secondorder) -> CRLBResult or Sweep
-    crlb(m, θ; snr or σ or Σ, averages, cov, vary, simulate_with, uncertain, secondorder,
-         changes...)
+    crlb(m, s::Scenario; snr or σ or Σ, averages, noise, averaging, cov = :sandwich, vary,
+         simulate_with, uncertain, secondorder) -> CRLBResult or Sweep
+    crlb(m, θ; snr or σ or Σ, averages, noise, averaging, cov, vary, simulate_with, uncertain,
+         secondorder, changes...)
     crlb(m, (name1 = s1, name2 = s2, ...); ...) -> Sweep
     crlb(m, set; snr or σ or Σ, averages, cov) -> Sweep          (a set from `scenarios`)
 
@@ -108,9 +108,24 @@ SD from the derivatives at that fit's answer, first order in the noise.
   Chosen by type, so the common case, one σ for every observation ("pulled out" of
   JᵀΣ⁻¹J = JᵀJ/σ²), costs nothing extra.
 - `averages`: the number of averages (NEX) of each observation, or one for all, with `snr` or
-  `σ` given for one average: σⱼ = σ/√NEXⱼ, as [`simulate`](@ref) makes the data. To first order
-  in the noise this holds however the averages were combined, so crlb takes no `averaging`;
-  the noise floor that averaging magnitude images keeps is [`montecarlo`](@ref)'s to measure.
+  `σ` given for one average: σⱼ = σ/√NEXⱼ, as [`simulate`](@ref) makes the data. With Gaussian
+  noise that holds however the averages were combined; with Rician noise it matters how
+  (`averaging`, below).
+- `noise = :rician`: magnitude data, with Rician noise (Gaussian by default); `snr` or `σ` only
+  (independent noise). A least-squares fit of it is biased by the noise floor: crlb fits the
+  data's mean, the Rician mean of the signal ([`RicianMean`](@ref)), and the SD is the sandwich
+  with the Rician variance. With `averages`, `averaging` as for [`simulate`](@ref): `:complex`
+  (the scanner's; Rician with σ/√NEX, the floor falls) or `:magnitude` (the mean of NEX
+  magnitude images, a spherical mean's too; the floor stays).
+- A fit with `likelihood = :rician` (a change, as for [`fit`](@ref); `method = :ml`, the
+  default, `:mean` or `:wmean`): its bias and SD on such data, Rician noise implied. `:ml`: its
+  noise-free answer is the likelihood's pseudo-truth, where the expected score is zero (found by
+  Newton's steps when something fixed is wrong: about 20 ms for 32 images, against microseconds
+  otherwise); its SD the inverse Rician information ([`ricianbound`](@ref)) when nothing is
+  wrong, the misspecified sandwich when something is. `:mean`: least squares on the Rician mean,
+  as with `noise = :rician`. `:wmean`: the same, weighted by the Rician variance; with something
+  fixed wrong not predicted (NaN: its weights, from its own previous values, then move its
+  answer and add to its SD), [`montecarlo`](@ref) measures it. The sandwich only.
 - `uncertain`: fixed parameters whose values were measured, with the SD of that measurement,
   in the parameter's units: `uncertain = (B1 = 0.03,)` for a B1 map with a 3% SD on B1 ≈ 1.
   Each adds D·s²·Dᵀ to the covariance, D = dθ̂/dc the fit's sensitivity to that value
@@ -126,15 +141,20 @@ SD from the derivatives at that fit's answer, first order in the noise.
   the same keyword.
 - `secondorder = true`: add the noise's own bias, to second order. A fit is biased by the noise
   even when nothing fixed is wrong (the signal is curved in its parameters: T1 from VFA at SNR
-  100 comes out 2.6% long), which the first order (the default) leaves out. For least squares,
-  Box's bias (J R Stat Soc B 1971) when the fit is exact, in general with the residual's third
-  derivatives too (a fixed value wrong, data from another model, Rician magnitude data's floor).
-  For a fit with `likelihood = :rician`, the maximum-likelihood fit's (`method = :ml`, the
-  default), Cox and Snell's (J R Stat Soc B 1968): the signal's curvature as in Box's, weighted
-  by the Rician information, and the likelihood's own asymmetry where the signal nears the
-  floor (T2 decay in WM at SNR 10: +0.78%, montecarlo +0.83 ± 0.10%); for `:mean`, Box's on the
-  Rician mean; not yet for `:wmean`. Added to `bias` (and so to the RMSE), and kept apart in
-  `c.noisebias`; for the derived quantities, ∇q·b + ½ tr(∇²q C). Computed with nested dual
+  100 comes out 2.6% long), which the first order (the default) leaves out. For least squares:
+  Box's bias (J R Stat Soc B 1971) when the fit is exact; with a residual (a fixed value wrong,
+  data from another model, Rician magnitude data's floor), the general expansion of which Box's
+  is the special case, with the residual's third derivatives too. For a fit with
+  `likelihood = :rician`, `method = :ml` (the default): the expansion of the likelihood's
+  equation about its pseudo-truth (Rilstone, Srivastava and Ullah, J Econometrics 1996), which is
+  Cox and Snell's (J R Stat Soc B 1968) when nothing is wrong: the signal's curvature as in
+  Box's, weighted by the Rician information, and the likelihood's own asymmetry where the
+  signal nears the floor (T2 decay in WM at SNR 10: +0.78%, montecarlo +0.83 ± 0.10%; with an
+  offset of 0.1 fixed at 0, at SNR 20, +55.75%, montecarlo +55.8 ± 0.07%). With Gaussian noise
+  and σ known, least squares is the maximum-likelihood fit, and the two are the same. For
+  `:mean`, Box's on the Rician mean; not yet for `:wmean`. Added to `bias` (and so to the RMSE),
+  and kept apart in `c.noisebias`; for the derived quantities, ∇q·b + ½ tr(∇²q C). Computed with
+  nested dual
   numbers, allocating: under 1 ms a call for DTI, 8 ms for DKI (a Rician fit's about 10 ms more
   for each 100 images, its moments by quadrature), and the first call compiles (9 s for DTI,
   94 s for DKI). With the sandwich only. Near a bound or at very low SNR the expansion fails:
@@ -164,8 +184,8 @@ SD from the derivatives at that fit's answer, first order in the noise.
   AK, RK and MKT), after the parameters in each named tuple: g(θ̂) the noise-free fit's value,
   g(θ̂) − g(truth) the bias, the SD by the delta method, √(∇g·C·∇gᵀ) with C the parameters'
   covariance and ∇g from dual numbers through `derived`. First order in the noise, as the
-  parameters' (the noise's own bias of a nonlinear g, e.g. FA's at low SNR, is not in it:
-  [`montecarlo`](@ref) measures it). Where `derived` has no derivative, NaN: DTI's AD, RD and
+  parameters'; with `secondorder = true`, the noise's own bias of a nonlinear g too (FA's at
+  low SNR, above). Where `derived` has no derivative, NaN: DTI's AD, RD and
   V1, and DKI's AK and RK, where λ1 = λ2 (the principal direction is not defined); DKI's MK and
   RK where two of D's eigenvalues are equal and W is not symmetric about the third axis (the
   truths `nominal` makes from derived quantities are symmetric: finite there).
@@ -176,14 +196,15 @@ SD from the derivatives at that fit's answer, first order in the noise.
   parameter; `vary` changes `θ2`. The sandwich only: Eq. 3 needs the true model's derivatives
   with respect to `m`'s parameters.
 
-A free parameter that ends on a bound in the noise-free fit is held there (SD 0; `c.onbound`).
-Parameters the data cannot determine (a singular Jacobian) get SD `Inf`. The fit is the
-scenario's, weighted or not (`weights = nex`, as for `fit`): with σ per observation or a full Σ,
-the sandwich is the SD of the unweighted fit, H⁻¹J₀ᵀΣJ₀H⁻¹, or of the weighted one,
-H⁻¹J₀ᵀWΣWJ₀H⁻¹ (H with the weights); with W = Σ⁻¹ and nothing fixed wrong, that is the bound
-(JᵀΣ⁻¹J)⁻¹, which `:biased` gives for any fit (the weights change its ∇b, not F). Rician noise,
-bounds hit by noisy fits and nonlinearity at low SNR are not modelled: simulate and fit for
-those ([`montecarlo`](@ref)).
+A free parameter that ends on a bound in the noise-free fit is held there (SD 0; `c.onbound`). The
+noisy fits are not held (they fall on one side of the bound), so its SD and the others' are too
+small there: [`montecarlo`](@ref) measures them, and a protocol design scores such a protocol `Inf`.
+Parameters the data cannot determine (a singular Jacobian) get SD `Inf`. The fit is the scenario's,
+weighted or not (`weights = nex`, as for `fit`): with σ per observation or a full Σ, the sandwich is
+the SD of the unweighted fit, H⁻¹J₀ᵀΣJ₀H⁻¹, or of the weighted one, H⁻¹J₀ᵀWΣWJ₀H⁻¹ (H with the
+weights); with W = Σ⁻¹ and nothing fixed wrong, that is the bound (JᵀΣ⁻¹J)⁻¹, which `:biased` gives
+for any fit (the weights change its ∇b, not F). Bounds hit by noisy fits and the noise beyond second
+order (very low SNR) are not modelled: simulate and fit for those ([`montecarlo`](@ref)).
 
 For many noise levels or truths with the same fit, make the setup once:
 `c = CRLBCache(m, s; cov)`, then [`crlb!`](@ref)`(c, θ; snr)` (sweeps do this themselves).
@@ -477,11 +498,12 @@ end
 # barrier: the Rician branch's σ2 is a vector, least squares' often a number).
 function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dmT, dtt, Σn, Σk, σ2, Σ, simulate_with,
                      averages, noise, averaging, unc, so) where {F,P,T}
-    # Uncertain inputs: their covariance added to the image noise's (diagnostics.jl), before
-    # anything is computed from it (SD, RMSE, the derived quantities' delta method). `k` is
-    # assigned once: `rel` below captures it, and a captured variable that is reassigned is
-    # boxed, which slows every call.
-    k0 = _crlb!(c, c.mT, t, σ2, dmT, dtt)
+    # The kernel; a maximum-likelihood fit with something wrong then moved on to the likelihood's
+    # pseudo-truth (`_mlpseudotruth`). Uncertain inputs: their covariance added to the image
+    # noise's (diagnostics.jl), before anything is computed from it (SD, RMSE, the derived
+    # quantities' delta method). `k` is assigned once: `rel` below captures it, and a captured
+    # variable that is reassigned is boxed, which slows every call.
+    k0, mlinfo = _mlpseudotruth(c, _crlb!(c, c.mT, t, σ2, dmT, dtt), Σn)
     D = unc === nothing ? nothing : _inputleakage(unc, t, k0.cov)   # dθ̂/dc, P × K (or nothing)
     k = D === nothing ? k0 : merge(k0, (cov = k0.cov + D * unc.V * D',))
 
@@ -504,19 +526,7 @@ function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dmT, dtt, Σn, Σk, σ2, Σ,
     nt(x) = NamedTuple{F}(Tuple(x))
     rel(x) = x ./ abs.(k.truth)
 
-    # The information matrices at θ̂, over every free parameter: the Fisher (expected)
-    # J₀ᵀΣ⁻¹J₀, and the observed, the Hessian of the negative log-likelihood of the noise-free
-    # data, which adds Σᵢ wᵢ∇²gᵢ, w = Σ⁻¹r₀; they agree when the fit is exact (r₀ = 0). With one
-    # σ, the observed one is H/σ².
-    rows = k.exact ? c.jbuf : c.hbuf
-    info = Matrix(information(rows, σ2))
-    if k.exact
-        observed = copy(info)
-    else
-        w = Σk \ ([_val(d) for d in c.hbuf] .- c.y)          # Σ⁻¹r₀
-        observed = Matrix(_sym(info + curvature(c.hbuf, w)))
-    end
-
+    info, observed = mlinfo === nothing ? _informations(c, k, σ2, Σk) : mlinfo
     onbound = Symbol[F[j] for j in 1:P if k.pinned[j]]
 
     # The model's derived quantities after the parameters (`_derivedcrlb`, below); the
@@ -535,8 +545,18 @@ function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dmT, dtt, Σn, Σk, σ2, Σ,
         nb = merge(nt(b2), g.noisebias)
     end
 
+    # :wmean with a residual is not predicted (above `_rician_crlbcache`): NaN, from the noise-free
+    # fit on, the derived quantities' too (montecarlo measures it)
+    cov = Matrix(k.cov)
+    if c.rician === :wmean && !k.exact
+        q = map(_nans, q)
+        fill!(cov, NaN)
+        fill!(info, NaN)
+        fill!(observed, NaN)
+    end
+
     return CRLBResult(q.fit, q.bias, q.sd, q.rmse, q.relbias, q.relsd, q.relrmse,
-                      Matrix(k.cov), k.G, onbound, k.status,
+                      cov, k.G, onbound, k.status,
                       c.biased ? :biased : :sandwich, sqrt.(diag(Σn)), truth,
                       map(_untie, c.fixed), c.model, simulate_with,
                       Σ === nothing ? nothing : Matrix{Float64}(Σ), info, observed,
@@ -573,17 +593,18 @@ end
 #
 #   :mean    least squares on the Rician mean: the model RicianMean(m; σ), the data's mean
 #            RicianMean(dm; σ) (with a wrong fixed value, the noise-free fit to it gives the
-#            bias), the noise Var|y| = ricianvar(A*, σ) at the true magnitudes A*: the sandwich
-#            H⁻¹J₀ᵀVJ₀H⁻¹
-#   :wmean   the same, weighted by 1/Var: H⁻¹J₀ᵀV⁻¹J₀H⁻¹, (J₀ᵀV⁻¹J₀)⁻¹ when nothing is wrong (the
-#            fit's weights, from its previous values, are 1/Var at the noise-free fit's: here
-#            at the truth's, the same to first order)
+#            bias: least squares' expected cost is least there), the noise Var|y| =
+#            ricianvar(A*, σ) at the true magnitudes A*: the sandwich H⁻¹J₀ᵀVJ₀H⁻¹
+#   :wmean   the same, weighted by 1/Var: (J₀ᵀV⁻¹J₀)⁻¹ when nothing is wrong. The fit takes its
+#            weights from its own previous values, the truth's when nothing is wrong; with a
+#            residual they are not, which moves its answer, and they move with the noise, which
+#            adds to its SD: not predicted, NaN (`_crlbresult`; montecarlo measures it)
 #   :ml      maximum likelihood: the model's magnitude |S| fitted to the true |S*|, weighted by
 #            the Rician information R(A*/σ)/σ², with the noise σ²/R: the sandwich is then
 #            (Σ R/σ² JJᵀ)⁻¹, the inverse Rician information, `ricianbound`'s, when nothing is
-#            wrong; with a wrong fixed value, its noise-free fit is the likelihood's to first
-#            order (the expected score Σ J·(A − E[y·I₁/I₀(yA/σ²)])/σ² is R·(A − A*)/σ² near the
-#            truth, the information-weighted gradient), and the sandwich the misspecified one.
+#            wrong. With something wrong that fit is the likelihood's pseudo-truth to first order
+#            in the misfit only (the expected score is R·(A − A*)/σ² near the truth, the
+#            information-weighted gradient): moved on to it by `_mlpseudotruth`, below.
 #
 # The cache (`_rician_crlbcache`) holds the method's model; each call sets its σ (the data's,
 # from `snr` or `σ`) and weights from the truth's magnitudes (`_rician!`).
@@ -620,6 +641,92 @@ function _rician!(c::CRLBCache, dbase, dt, Σn)
     return v, dbase === c.mT.model ? c.mT : RicianMean(dbase, copy(σ))
 end
 
+# The pseudo-truth's Newton steps: at most so many, and done when a step is below 1e-8 SD (its
+# squared length in the information's metric, the Newton decrement, below 1e-16).
+const _ML_STEPS = 20
+const _ML_DONE = 1e-16
+
+# A maximum-likelihood fit with something wrong (a fixed value, or data from another model): the
+# kernel's noise-free fit θ0 is the likelihood's pseudo-truth to first order in the misfit only.
+# Near the floor, where the Rician score is curved in the amplitude, it can be half an SD away
+# (docs/decisions.md, 2026-12-13). The pseudo-truth θ* is where the expected score is zero;
+# Newton's steps from θ0 reach it. With uᵢ, vᵢ the Rician log-likelihood's first two derivatives
+# in Aᵢ (their moments over the data from `_ricianmoments`, as `_mlnoisebias` below) and Jᵢ = ∇Aᵢ:
+#
+#   θ ← θ − H⁻¹ Σᵢ E[uᵢ]Jᵢ,   H = Σᵢ (E[vᵢ]JᵢJᵢᵀ + E[uᵢ]∇²Aᵢ), the expected log-likelihood's Hessian
+#
+# and at θ* the SD is the misspecified sandwich H⁻¹KH⁻¹, K = Σᵢ Var(uᵢ)JᵢJᵢᵀ. A parameter that a
+# step takes onto a bound is held there, as the kernel holds one. Returns the kernel's result with
+# fit, bias, cov, pinned, H (−H above) and G (Σᵢ R(A*ᵢ/σᵢ)/σᵢ² JᵢJᵢᵀ, the kernel's) at θ*, and the
+# information matrices (the Fisher one G, the observed one −H); for any other fit, an exact one
+# (nothing wrong: θ0 is θ*) or one the data cannot determine, the kernel's and `nothing`. When the
+# steps fail (H not negative definite, or no convergence), the kernel's with status Failed, which
+# the display flags. Allocating: the moments by quadrature, about 3 ms a step for 32 images.
+function _mlpseudotruth(c::CRLBCache{F,P,T}, k, Σn) where {F,P,T}
+    (c.rician === :ml && !k.exact && all(isfinite, k.cov)) || return k, nothing
+    σ = sqrt.(diag(Σn))
+    gsig, hess = _signalfunctions(c)
+    N = length(c.y)
+
+    # The expected score, its Hessian and K at θ, over every free parameter; J for G
+    function expected(θ)
+        A = gsig(θ)
+        J = ForwardDiff.jacobian(gsig, θ)
+        H2 = hess(θ)
+        mo = [_ricianmoments(A[i] / σ[i], c.y[i] / σ[i]) for i in 1:N]
+        s = sum(mo[i].u / σ[i] * J[i, :] for i in 1:N)
+        H = sum(mo[i].v / σ[i]^2 * J[i, :] * J[i, :]' + mo[i].u / σ[i] * H2[i, :, :]
+                for i in 1:N)
+        K = sum(mo[i].uu / σ[i]^2 * J[i, :] * J[i, :]' for i in 1:N)
+        return s, H, K, J
+    end
+
+    # Newton's steps over the parameters not on a bound
+    θ = Vector{Float64}(k.fit)
+    pinned = Vector{Bool}(k.pinned)
+    s, H, K, J = expected(θ)
+    done = false
+    for _ in 1:_ML_STEPS
+        U = findall(!, pinned)
+        HU = Symmetric(H[U, U])
+        isposdef(-HU) || break
+        δ = -(HU \ s[U])
+        θ[U] = clamp.(θ[U] .+ δ, c.lower[U], c.upper[U])
+        pinned .|= _near.(θ, c.lower) .| _near.(θ, c.upper)
+        done = -dot(δ, HU * δ) <= _ML_DONE
+        done && break
+        s, H, K, J = expected(θ)
+    end
+    done || return merge(k, (status = Failed,)), nothing
+
+    # The sandwich over the parameters not on a bound (0 for those held, as the kernel's)
+    U = findall(!, pinned)
+    C = zeros(P, P)
+    HUi = inv(H[U, U])
+    C[U, U] = _sym(HUi * K[U, U] * HUi)
+    G = _sym(sum(c.w[i] * J[i, :] * J[i, :]' for i in 1:N))
+    observed = _sym(-H)
+    k = merge(k, (fit = SVector{P,T}(θ), bias = SVector{P,T}(θ) - k.truth,
+                  cov = SMatrix{P,P,T}(C), pinned = SVector{P,Bool}(pinned),
+                  H = SMatrix{P,P,T}(observed), G = SMatrix{P,P,T}(G)))
+    return k, (Matrix(G), Matrix(observed))
+end
+
+# The information matrices at θ̂, over every free parameter: the Fisher (expected) J₀ᵀΣ⁻¹J₀, and
+# the observed, the Hessian of the negative log-likelihood of the noise-free data, which adds
+# Σᵢ wᵢ∇²gᵢ, w = Σ⁻¹r₀; they agree when the fit is exact (r₀ = 0). With one σ, the observed one is
+# H/σ².
+function _informations(c::CRLBCache, k, σ2, Σk)
+    rows = k.exact ? c.jbuf : c.hbuf
+    info = Matrix(information(rows, σ2))
+    k.exact && return info, copy(info)
+    w = Σk \ ([_val(d) for d in c.hbuf] .- c.y)          # Σ⁻¹r₀
+    return info, Matrix(_sym(info + curvature(c.hbuf, w)))
+end
+
+# A named tuple of NaN in place of its numbers (a quantity crlb does not predict).
+_nans(x::NamedTuple) = map(_ -> NaN, x)
+
 # The model's derived quantities (its `derived` hook, e.g. DTI's MD and FA), each g a function
 # of the parameters, as crlb reports the parameters themselves:
 #
@@ -628,8 +735,8 @@ end
 #   the SD (the delta method)    √diag(∇g·C·∇gᵀ), ∇g = ∂g/∂θ at θ̂ over the free parameters
 #
 # C is the parameters' covariance (sandwich or Eq. 3), so the SD is first order in the noise, as
-# theirs. So is the bias: the noise's own second-order term, ½tr(∇²g·C) (FA's noise bias at low
-# SNR), is not in it, as the parameters' (Box's) is not in theirs. ∇g by dual
+# theirs; so is the bias, unless `secondorder` adds the noise's own, ∇g·b2 + ½tr(∇²g·C0) (FA's
+# noise bias at low SNR; `_derivednoisebias`), as it adds the parameters'. ∇g by dual
 # numbers through `derived` (no allocation: P partials, static matrices); NaN where `derived`
 # is not differentiable (a repeated eigenvalue: AD and V1 where λ1 = λ2). The parameters on a
 # bound have C's rows 0, so they add nothing; when the data cannot determine the parameters
@@ -800,9 +907,11 @@ end
 # matters where the signal nears the floor. For Gaussian noise the moments are 0, −1/σ², 0, 1/σ²
 # and 0, and this is `_noisebias` above, term for term (checked).
 #
-# θ0 is the kernel's noise-free fit: the truth when the model is right; with a fixed value wrong,
-# the likelihood's pseudo-truth to first order (`_rician!`), where the moments are then taken at
-# the model's magnitudes against the data's (E[uᵢ] ≠ 0). σ the data's noise, one per observation;
+# θ0 is the likelihood's pseudo-truth, where E[ψ] = 0 as the expansion needs: the truth when the
+# model is right; with something wrong, `_mlpseudotruth`'s, where the moments are taken at the
+# model's magnitudes against the data's (each E[uᵢ] ≠ 0, their sum along Jᵢ zero). With the
+# kernel's first-order fit in its place, E[ψ] ≠ 0 there and the expansion misses by up to half
+# an SD near the floor (docs/decisions.md, 2026-12-13). σ the data's noise, one per observation;
 # `moments` the noise model's (a, as) -> (u, v, w, uu, vu) in units of σ: the Rician one, or for
 # the tests, the Gaussian one, with which this is least squares' (`_noisebias`).
 function _mlnoisebias(c::CRLBCache{F,P,T}, k, σ, moments = _ricianmoments) where {F,P,T}
@@ -940,6 +1049,9 @@ function Base.show(io::IO, ::MIME"text/plain", c::CRLBResult)
     c.rician === :none ||
         print(io, "\nthe fit: likelihood = :rician, method = :", c.rician, " (magnitude data, ",
               "Rician noise; first order in the noise)")
+    c.rician === :wmean && any(isnan, c.fit) &&
+        print(io, "\nnot predicted (NaN): with something fixed wrong, :wmean's weights (from its ",
+              "own previous values) move its answer and add to its SD; montecarlo measures it")
     isconverged(c.status) ||
         print(io, "\nthe noise-free fit did not converge ($(c.status)): the bias may be inaccurate")
     isempty(c.onbound) ||
@@ -962,9 +1074,15 @@ function Base.show(io::IO, ::MIME"text/plain", c::CRLBResult)
 end
 
 # The true value of a result's parameter or derived quantity: the noise-free fit less its bias
-# (and the noise's own, when `secondorder` added it to the bias).
-_truevalue(c::CRLBResult, n) =
-    c.fit[n] - c.bias[n] + (c.noisebias === nothing ? 0.0 : c.noisebias[n])
+# (and the noise's own, when `secondorder` added it to the bias); from the truth itself where the
+# fit is not predicted (NaN: :wmean with something fixed wrong).
+function _truevalue(c::CRLBResult, n)
+    if isnan(c.fit[n])
+        θt = resolve(c.model, c.truth)
+        return haskey(θt, n) ? Float64(θt[n]) : Float64(derived(c.model, θt)[n])
+    end
+    return c.fit[n] - c.bias[n] + (c.noisebias === nothing ? 0.0 : c.noisebias[n])
+end
 
 # The fit's fixed values, with the truth where it differs (`_wrong`, scenario.jl: a tie
 # followed at the truth too, e.g. R1m = :R1f against a true R1m of 1.0): the source of any bias.

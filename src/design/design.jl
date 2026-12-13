@@ -66,7 +66,8 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
   `m -> sum(m.TI .+ m.TD .+ 0.3)` (t_FSE is the readout's, which the model does not hold).
 - `constraints`: a function of the protocol whose values must all be ≥ 0, or `nothing`: e.g.
   `m -> m.TI .+ m.TD .- 0.5` (TR ≥ 0.8 s with t_FSE = 0.3 s, for SAR). `d(x)` is `Inf` where a
-  constraint is broken.
+  constraint is broken (and where a scenario's noise-free fit leaves a free parameter on a
+  bound: there crlb holds it, SD 0, which the noisy fits do not; a truth on a bound is refused).
 - `weights`: per free parameter, by name (default 1 each, as Eq. 5); `weights = (PSR = 1,
   R1f = 1, Sf = 0, M0f = 0)`.
 - `budget`: `nothing` (default, × T: precision per unit time, Eq. 5), or a scan time B (s):
@@ -236,6 +237,19 @@ function _scenariogroups(m, ss, snr, σ, averages, weights, cov)
     return Tuple(_group(m, ss, idx, snr, σ, averages, weights, cov) for idx in members)
 end
 
+# A scenario whose true value of a free parameter lies on one of the fit's bounds: its noise-free
+# fit would hold it there whatever the protocol, which scores Inf (`_scenariovalues!`): refused.
+function _check_inside(c::CRLBCache{F}, t, s) where {F}
+    θt = _freevalues(c, t)
+    for (j, n) in enumerate(F)
+        onbound = _near(θt[j], c.lower[j]) || _near(θt[j], c.upper[j])
+        onbound && throw(ArgumentError("ProtocolDesign: scenario $s's true $n ($(θt[j])) is on " *
+            "a bound of its fit: the noise-free fit would be held there whatever the protocol " *
+            "(scored Inf); give the fit a bound past the truth"))
+    end
+    return nothing
+end
+
 # What makes two scenarios' fits the same, for the cache: which parameters are free, their
 # bounds, and the fixed values (starts aside: the kernel starts at the truth).
 _fitkey(r::Free) = (:free, r.lower, r.upper)
@@ -253,6 +267,9 @@ end
 # A separate function so that F and P are known here (a function barrier).
 function _groupof(c::CRLBCache{F,P}, m, ss, idx, snr, σ, averages, weights) where {F,P}
     truths = [_crlb_truth(m, ss[i].truth) for i in idx]
+    for (i, t) in zip(idx, truths)
+        _check_inside(c, t, i)
+    end
 
     # Each scenario's noise in the kernel's form: one variance (a number), or one per point (a
     # vector: σ per point, or averages that differ), so that the group's vector has one
@@ -294,8 +311,9 @@ end
 
 The objective at the acquisition values `x` (the varied fields one after the other, as
 `acquisition` lists them) or at a protocol `m` (a model of the same kind, with as many points).
-`Inf` where a constraint is broken or the data cannot determine the parameters. `x` is not
-checked against the bounds (the search keeps it within them).
+`Inf` where a constraint is broken, the data cannot determine the parameters, or a scenario's
+noise-free fit leaves a free parameter on a bound. `x` is not checked against the bounds (the
+search keeps it within them).
 """
 (d::ProtocolDesign)(x::AbstractVector{<:Real}) = _objective(d, _protocol(d, x))
 (d::ProtocolDesign)(m::MRIModel) = _objective(d, _checked(d, m))
@@ -347,7 +365,11 @@ _acquisitionviolation(::MRIModel) = 0.0
     @inbounds for i in eachindex(g.truths)
         k = _crlb!(g.cache, p, g.truths[i], g.σ2[i])
         e = sum(g.weights .* (k.bias .^ 2 .+ τ .* diag(k.cov)) ./ k.truth .^ 2)
-        v[g.index[i]] = isfinite(e) ? e : Inf            # undetermined parameters: Inf
+
+        # Inf where the data cannot determine the parameters, and where the noise-free fit leaves
+        # one on a bound: held there with SD 0, it would score better than the noisy fits do
+        # (they leave the bound, and the others' SDs grow; docs/decisions.md, 2026-12-13)
+        v[g.index[i]] = isfinite(e) && !any(k.pinned) ? e : Inf
     end
     _scenariovalues!(v, Base.tail(groups), p, τ)
 end

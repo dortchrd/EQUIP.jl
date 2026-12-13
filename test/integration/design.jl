@@ -40,6 +40,19 @@
     @test_noalloc allocs(d4, x4) == 0
     # a broken constraint: Inf; the options: weights, a budget, another aggregate, a shared TD
     @test d4([0.01, 0.01, 0.278, 0.1, 4.171, 0.684, 2.73, 0.01]) == Inf     # TI + TD < 0.5
+    # a free parameter on its bound in a noise-free fit: Inf, not the SD 0 crlb holds it at (here
+    # WM_I's Sf on −1.05; the noisy fits fall on both sides of the truth, −1.0), whatever its
+    # value without the bound; a truth on its fit's bound refused, every protocol being Inf
+    xp = [6.755, 0.025, 1.467, 0.3, 6.587, 7.531, 1.878, 7.917]
+    mp = QMTSIR(; TI = xp[1:4], TD = xp[5:8], magnitude = false)
+    @test :Sf in crlb(mp, s4[1]; snr = 200).onbound && d4(xp) == Inf
+    s4p = [Scenario(QMTSIR, nominal(QMTSIR, t); kmf = 12.5, bounds4...,
+                    Sf = Free(lower = -1.5, upper = 0)) for t in tissues]
+    @test isfinite(ProtocolDesign(m4, s4p; snr = 200, acquisition = space, scantime = st,
+                                  constraints = g)(xp))
+    @test occursin("on a bound", msg(() -> ProtocolDesign(m4,
+        [Scenario(QMTSIR, nominal(QMTSIR, :SIR_WM_I); kmf = 12.5, Sf = Free(lower = -1.0, upper = 0))];
+        snr = 200, acquisition = space, scantime = st)))
     cs = [crlb(m4, s; snr = 200) for s in s4]
     dw = ProtocolDesign(m4, s4; snr = 200, acquisition = space, scantime = st, weights = (R1f = 0, Sf = 0, M0f = 0))
     @test dw(m4) ≈ maximum(c.relrmse.PSR^2 for c in cs) * st(m4) rtol = 1e-12

@@ -200,11 +200,42 @@ end
     @test all(<(3), z(mc, :T2))
     mq = QMTSIR(; SIR_5POINT...)
     θq = nominal(mq, :SIR_WM_I)
-    for method in (:ml, :mean, :wmean)
+    for method in (:ml, :mean)
         mcq = montecarlo(mq, θq; snr = 200, noise = :rician, likelihood = :rician, method, kmf = 12.5,
                          n = 4000, rng = MersenneTwister(3))
         @test mcq.crlb.bias.PSR < -0.05 && all(<(3), z(mcq, :PSR))
     end
+    #    :ml with something fixed wrong near the floor: crlb's fit is the likelihood's
+    #    pseudo-truth, where the expected score is zero, not the information-weighted fit of the
+    #    first order (T2 +55% against +62%: half an SD apart), and with the second order it is
+    #    the maximum-likelihood fit's mean (T2 decay with an offset of 0.1 fitted as 0, SNR 20:
+    #    +55.75% against montecarlo's +55.8 ± 0.07% at 40,000 copies)
+    mf = T2DecayOffset(TE = collect(0.01:0.01:0.32))
+    θo = (S0 = 1.0, T2 = 0.05, C = 0.1)
+    co = crlb(mf, θo; σ = 0.05, likelihood = :rician, C = 0.0)
+    Ao(x) = signal(mf, (S0 = x[1], T2 = x[2], C = 0.0))
+    xo = [co.fit.S0, co.fit.T2]
+    Jo = EQUIP.ForwardDiff.jacobian(Ao, xo)
+    uo = [EQUIP._ricianmoments(a / 0.05, as / 0.05).u / 0.05 for (a, as) in zip(Ao(xo), signal(mf, θo))]
+    @test norm(Jo' * uo) < 1e-10 * norm(Jo' * abs.(uo))
+    Ro = EQUIP._ricianR.(signal(mf, θo) ./ 0.05) ./ 0.05^2
+    f1 = fit(mf, signal(mf, θo); weights = Ro, C = 0.0)
+    @test co.fit.T2 < f1.params.T2 - co.sd.T2 / 4
+    mco = montecarlo(mf, θo; snr = 20, noise = :rician, likelihood = :rician, secondorder = true,
+                     C = 0.0, n = 4000, rng = MersenneTwister(7))
+    @test all(<(3), z(mco, :T2))
+    #    :wmean with something fixed wrong: not predicted (its weights, from its own previous
+    #    values, move its answer and add to its SD), NaN with the truth shown; montecarlo
+    #    measures it, its crlb NaN alongside
+    cw = crlb(mf, θo; σ = 0.05, likelihood = :rician, method = :wmean, C = 0.0)
+    @test all(isnan, values(cw.fit)) && all(isnan, values(cw.sd)) && all(isnan, cw.cov)
+    txt = sprint(show, MIME"text/plain"(), cw)
+    @test occursin("not predicted", txt) && occursin("0.05", txt)
+    @test all(isfinite, values(crlb(mf, θo; σ = 0.05, likelihood = :rician, method = :wmean,
+                                    C = 0.1).sd))
+    mcw = montecarlo(mq, θq; snr = 200, noise = :rician, likelihood = :rician, method = :wmean,
+                     kmf = 12.5, n = 400, rng = MersenneTwister(3))
+    @test isnan(mcw.crlb.bias.PSR) && mcw.bias.PSR < -0.05
     # 4. The second-order bias (`secondorder = true`). :ml is Cox and Snell's (J R Stat Soc B 1968),
     #    written here from its closed form with the model right, every piece from the signal or
     #    the moments: b = I⁻¹ Σᵢ Jᵢ [(Cov(vᵢ,uᵢ) + ½E[wᵢ])·JᵢᵀI⁻¹Jᵢ − ½(Rᵢ/σ²)·tr(I⁻¹∇²Aᵢ)]

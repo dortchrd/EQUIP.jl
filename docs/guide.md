@@ -1270,11 +1270,11 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
 - **Noise:** `snr` (relative to M0), `σ` (a number, or one SD per observation, e.g. different
   bandwidths) or `Σ` (the full covariance matrix between observations, for correlated noise),
   for `crlb`, `montecarlo` and `simulate`; `averages = nex` with `snr` or `σ` (one average's:
-  σ/√NEX per observation), also for `ProtocolDesign`. crlb takes no `averaging`: to first order
-  averages give σ/√NEX however they were combined; the floor that magnitude averaging keeps is
-  montecarlo's to measure (`montecarlo(m, θ; snr, averages, noise = :rician, averaging =
-  :magnitude)`). One σ, the usual case for separately acquired images with the same readout,
-  costs nothing extra.
+  σ/√NEX per observation), also for `ProtocolDesign`. With Gaussian noise that holds however
+  the averages were combined; with Rician noise (`noise = :rician`) it matters how:
+  `averaging = :complex` (the scanner's; the floor falls) or `:magnitude` (the floor stays), for
+  crlb, montecarlo and simulate alike (below). One σ, the usual case for separately acquired
+  images with the same readout, costs nothing extra.
 - **Derived quantities** (a model's `derived`, above, e.g. DTI's MD, FA, AD, RD and V1,
   DKI's MK, AK, RK, MKT) come after the parameters in every named tuple, `c.sd.FA`,
   `mc.bias.MK`, in the tables and in a sweep's rows. crlb's: the noise-free fit's value g(θ̂),
@@ -1328,17 +1328,24 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   biased by the noise itself, at second order, because the signal is curved in its parameters:
   VFA's T1 at SNR 100 comes out 2.6% long with nothing wrong (crlb +0.0261 s; montecarlo, 40,000
   copies, +0.0256 ± 0.0013). It is the leading term, exact as the noise falls (measured to 0.3%
-  from SNR 400 up); the next one, which it leaves out, adds 2.7% of it at SNR 100 and 12% at 50. `crlb(m, θ; snr = 100, secondorder = true)` adds it to `bias` (and
+  from SNR 400 up); the next one, which it leaves out, adds 2.7% of it at SNR 100 and 12% at 50.
+  `crlb(m, θ; snr = 100, secondorder = true)` adds it to `bias` (and
   the RMSE), keeps it apart in `c.noisebias`, shows it as a column, and gives the derived
-  quantities theirs (DTI's FA at SNR 20: +1.18e-3, montecarlo +1.05e-3 ± 0.19e-3). It is Box's
-  bias (J R Stat Soc B 1971) when the fit is exact, and also holds with something fixed wrong
-  and for least squares on Rician magnitude data (the floor's bias plus the noise's). For a fit
-  with `likelihood = :rician` (maximum likelihood, the default `method = :ml`) it is Cox and
-  Snell's (J R Stat Soc B 1968): the maximum-likelihood fit removes the floor's bias but keeps a
-  second-order bias of its own, from the signal's curvature and from the Rician likelihood's
-  asymmetry near the floor. Measured (montecarlo, 20,000 copies, SNR 10): T2 in white matter
-  +0.83 ± 0.10%, predicted +0.78%; T1 by inversion recovery +2.51 ± 0.12%, predicted +2.26%
-  (first order: 0). Where it is as large as the floor's bias, maximum likelihood is not better
+  quantities theirs (DTI's FA at SNR 20: +1.18e-3, montecarlo +1.05e-3 ± 0.19e-3). For least
+  squares it is Box's bias (J R Stat Soc B 1971) when the fit is exact; with a residual
+  (something fixed wrong, or least squares on Rician magnitude data: the floor's bias plus the
+  noise's) it is the general expansion, of which Box's is the special case. For a fit with
+  `likelihood = :rician` (maximum likelihood, the default `method = :ml`) it is the expansion of
+  the likelihood's equation about its pseudo-truth (Rilstone, Srivastava and Ullah, J
+  Econometrics 1996), which is Cox and Snell's (J R Stat Soc B 1968) when nothing is wrong. With
+  Gaussian noise and σ known, least squares is the maximum-likelihood fit and the two are the
+  same. The maximum-likelihood fit removes the floor's bias but keeps a second-order bias of its
+  own, from the signal's curvature and from the Rician likelihood's asymmetry near the floor.
+  Measured (montecarlo, 20,000 copies, SNR 10): T2 in white matter +0.83 ± 0.10%, predicted
+  +0.78%; T1 by inversion recovery +2.51 ± 0.12%, predicted +2.26% (first order: 0). With
+  something fixed wrong (T2 decay, 32 echoes, an offset of 0.1 fitted as 0; montecarlo 40,000
+  copies): T2 +45.6% predicted at SNR 10, +45.8 ± 0.13% measured; +55.75% and +55.8 ± 0.07% at
+  SNR 20. Where it is as large as the floor's bias, maximum likelihood is not better
   than least squares: compare the two with `crlb(m, θ; snr, likelihood = :rician, secondorder =
   true)` and `crlb(m, θ; snr, noise = :rician, secondorder = true)` before scanning. `:mean`
   takes Box's bias on the Rician mean; not yet `:wmean`. Allocating: under 1 ms for DTI (a Rician
@@ -1413,9 +1420,16 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
 - Fits with the Rician noise model (`likelihood = :rician`, under "Free and fixed parameters"):
   give crlb and montecarlo the same keywords as the fit. `crlb(m, θ; snr = 10, likelihood =
   :rician)` predicts that fit (`method = :ml` by default; `:mean`, `:wmean`), its σ the noise
-  given: for `:ml` the inverse Rician information (`ricianbound`'s) when nothing fixed is wrong,
-  and with a wrong fixed value the likelihood's bias and the misspecified sandwich, to first
-  order; for `:mean` the sandwich with the Rician variance. `montecarlo(m, θ; snr, noise =
+  given: for `:ml` the inverse Rician information (`ricianbound`'s) when nothing fixed is wrong;
+  with a wrong fixed value, the likelihood's pseudo-truth (where its expected score is zero,
+  found by Newton's steps: about 20 ms for 32 images) and the misspecified sandwich there. The
+  fit of the magnitudes weighted by the Rician information, which the first order gives, is that
+  pseudo-truth only to first order in the misfit, and near the floor it is up to half an SD off
+  (the offset above at SNR 10: T2 +53% against the pseudo-truth's +43%). For `:mean` the
+  sandwich with the Rician variance. For `:wmean` the same, weighted, but with a wrong fixed
+  value not predicted (NaN): its weights, from its own previous values, then move its answer
+  (T2 +54% against the weighted fit's +48%, at SNR 20) and add to its SD; montecarlo measures
+  it. `montecarlo(m, θ; snr, noise =
   :rician, likelihood = :rician)` fits each copy that way, its crlb alongside the same fit's
   (checked: within 3 Monte Carlo standard errors for T2 decay at SNR 20, and for the 5-point SIR
   with kmf fixed at 12.5 at SNR 200). A scenario carries it too: `Scenario(m, θ; likelihood =
@@ -1458,8 +1472,14 @@ r.protocol, r.value             # 0.243255 (the paper's optimum before rounding:
 r.rounded, r.rounded_value      # to the ms: 0.243309
 ```
 
-- `d(x)`, x the varied values (the TIs, then the TDs), takes 11 µs here and allocates nothing:
+- `d(x)`, x the varied values (the TIs, then the TDs), takes 8 µs here and allocates nothing:
   one cache per fit (the four tissues share one), the kernel once per scenario.
+- A protocol where a free parameter ends on its bound in a scenario's noise-free fit scores
+  `Inf`. crlb holds the parameter there (SD 0) but the noisy fits are not held, so such a
+  protocol would otherwise look better than it is: with Sf bounded at −1.05 against a true −1.0
+  in Table 2's design, 84 of the 100 best of 20,000 random protocols put Sf on the bound,
+  scoring on median 0.44 of the same protocols' values without it. A scenario whose truth is
+  on a bound of its fit is refused (every protocol would score `Inf`).
 - A model's own rules between acquisition fields are kept as constraints without being given:
   for pulsed MT (`QMTYarnykh`, `QMTRamani`) TR ≥ tm + ts, so a search over TR does not
   return a TR the MT pulse cannot fit in. Rules on one field (tm > 0) are the bounds' to keep.

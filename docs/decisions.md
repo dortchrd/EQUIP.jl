@@ -11,6 +11,46 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-13
 
+**crlb's review, four fixes: the maximum-likelihood fit's pseudo-truth by Newton's steps; `:wmean`
+with something fixed wrong not predicted; a protocol with a parameter on its bound scored `Inf`; the
+docs on Rician noise and second-order bias.** The owner asked four questions of crlb ("assess these
+issues before making changes. Preserve the performance and readability of the main CRLB kernel"),
+then: "yes, make all four". (1) For `likelihood = :rician, method = :ml` with something fixed wrong,
+the kernel's noise-free fit (the magnitudes fitted to the true ones, weighted by the Rician
+information) is the likelihood's pseudo-truth only to first order in the misfit. Measured on T2
+decay with an offset of 0.1 fitted as 0 (32 echoes; montecarlo 40,000 copies,
+bench/crlb_review/ml_pseudotruth.jl): at SNR 10, T2 +53.3% from that fit against +43.0% at the
+pseudo-truth, where the expected score is zero; with the second-order bias, +57.6% against +45.6%,
+montecarlo +45.8 ± 0.13%; at SNR 20, +62.8% against +55.75%, montecarlo +55.8 ± 0.07%; at SNR 50,
+64.8% against 63.85%, montecarlo 63.87 ± 0.03%. So the second-order expansion (Rilstone et al.'s,
+about a point where the expected score is zero) was taken about the wrong point. `_mlpseudotruth`
+(crlb.jl) now takes Newton's steps from that fit to the zero of the expected score (the moments by
+quadrature, `_ricianmoments`), and the sandwich H⁻¹KH⁻¹ there: crlb now gives the numbers above, its
+SD 13.9% against montecarlo's 13.95% at SNR 20 (25.5% against 26.9% at SNR 10). Only for :ml with a
+residual: an exact fit (nothing wrong) is the truth already, and keeps the kernel's microseconds; a
+misspecified one now takes about 20 ms for 32 images (three or four passes of the moments). `:mean`
+was already right (its expected cost is least at the kernel's fit: within 0.3 Monte Carlo standard
+errors). (2) `:wmean` takes its weights from its own previous fit, which with a residual is not the
+truth, so the weights move its answer (T2 +54.0% after its two passes at SNR 20, montecarlo +54.8 ±
+0.07%, against the weighted fit's +48.0%) and, moving with the noise, its SD (13.9% against 15.7%
+with the weights held; montecarlo 14.06%). Predicting that means differentiating the passes;
+refusing the call, as proposed, would stop montecarlo, which computes crlb alongside and is the
+reference here, and end a sweep at its first misspecified setting. So crlb returns NaN for it (with
+the truth shown and a line saying why) and montecarlo runs: a change from what the owner approved,
+put to them. (3) In a protocol design, a free parameter on its bound in a noise-free fit is held
+there with SD 0, which the noisy fits are not: in Table 2's design with Sf bounded at −1.05 (truth
+−1.0), 84 of the 100 best of 20,000 random protocols put WM_I's Sf there, scoring on median 0.44 of
+the same protocols with the bound at −1.5 (bench/crlb_review/design_onbound.jl; the search's optimum
+was not among them, and is unchanged). Such a protocol now scores `Inf`, and a scenario whose truth
+is on its fit's bound is refused (every protocol would be `Inf`). (4) crlb's docstring and the
+guide: `noise`, `averaging` and `likelihood = :rician` described (crlb "takes no `averaging`" was
+wrong since it took them); Box's bias as the special case of the general expansion (exact fit), Cox
+and Snell's as that of Rilstone et al.'s (nothing wrong), and the two the same for least squares
+with Gaussian noise and σ known; the derived quantities' second-order bias (said to be missing,
+though `secondorder` adds it); a parameter on a bound. Tests: the expected score zero at crlb's fit,
+montecarlo against it (rician.jl), :wmean's NaN, the pinned protocol's `Inf` and the refusal
+(design.jl).
+
 **src/design's review: each objective's methods beside its type; `ProtocolDesign`'s constructor
 in named steps.** The owner: "yes, make the src/design changes including all four". The three
 files to the standard, with the owner's three checks: headers and long comments cut to their
