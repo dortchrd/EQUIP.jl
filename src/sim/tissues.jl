@@ -69,19 +69,23 @@ const TISSUES = (
     optic_nerve = (T1 = 1.083, T2 = 0.078),
     spinal_cord = (T1 = 0.993, T2 = 0.078),
     blood = (T1 = 1.932, T2 = 0.275),
+
     # Bojorquez et al. 2017, Table 1c: T1, the mean of the three inversion recovery studies (in
     # vivo, 3 T). T2: the middle of the usual 1.5-2 s, a placeholder (no reference chosen yet).
     CSF = (T1 = 4.124, T2 = 1.75),
+
     # Dortch et al. 2018, Table 1: PSR (fraction), kmf and R1f (1/s), and the shared Sf, Sm
     SIR_WM_I = (PSR = 0.20, kmf = 5.0, R1f = 1.5, Sf = -1.0, Sm = 0.83),
     SIR_WM_II = (PSR = 0.12, kmf = 10.0, R1f = 1.0, Sf = -1.0, Sm = 0.83),
     SIR_GM = (PSR = 0.08, kmf = 15.0, R1f = 0.7, Sf = -1.0, Sm = 0.83),
     SIR_lesion = (PSR = 0.05, kmf = 20.0, R1f = 0.5, Sf = -1.0, Sm = 0.83),
+
     # Devan et al. 2020, Table 1 (from Bagnato et al. 2019): v_ax (fraction), D_ax (μm²/ms → mm²/s)
     SMT_NWM = (vax = 0.607, Dax = 1.9e-3),
     SMT_NAWM = (vax = 0.450, Dax = 1.8e-3),
     SMT_T2lesion = (vax = 0.365, Dax = 1.7e-3),
     SMT_cBH = (vax = 0.241, Dax = 1.7e-3),
+
     # Lätt et al. 2013, Table 1 (36 healthy adults, 3 T): MD (μm²/ms → mm²/s) and FA, MK and RK.
     # Derived quantities, for models that take them (`fromderived`: DTI's MD and FA; DKI's MK and
     # RK too, with AK given in the call, since the paper did not report it); a direction too.
@@ -95,10 +99,12 @@ const TISSUES = (
     DKI_thalamus = (MD = 0.87e-3, FA = 0.32, MK = 0.86, RK = 0.92),
     DKI_putamen = (MD = 0.79e-3, FA = 0.15, MK = 0.67, RK = 0.61),
     DKI_caudate = (MD = 0.87e-3, FA = 0.14, MK = 0.61, RK = 0.59),    # caudate head
+
     # Maiter et al. 2021, Sci Rep 11:8857, Results (9 healthy adults, 3 T, DKE): whole gray and
     # white matter by segmentation, MD (×10⁻³ mm²/s → mm²/s), FA, MK, AK and RK from one analysis.
     DKI_GM = (MD = 0.81e-3, FA = 0.21, MK = 0.84, AK = 0.98, RK = 0.74),
     DKI_WM = (MD = 0.66e-3, FA = 0.51, MK = 1.27, AK = 1.22, RK = 1.40),
+
     # Free water as a truth (not a measurement): isotropic, Gaussian, MD 3.0e-3 mm²/s at body
     # temperature (Pasternak et al., Magn Reson Med 2009); a direction is still given in the call.
     DKI_CSF = (MD = 3.0e-3, FA = 0.0, MKT = 0.0),
@@ -180,11 +186,14 @@ nominal(m::_ModelOrType, values::NamedTuple; changes...) =
 _call(m::MRIModel) = "nominal(m"
 _call(M::Type{<:MRIModel}) = "nominal($(nameof(M))"
 
+# The body of `nominal`: each parameter's value from the keywords, the tissue or the model, in
+# that order; then checked: every parameter has a value, and every tie names a parameter.
 function _nominal(m::_ModelOrType, props::NamedTuple, call, starts::Bool; changes...)
     roles = _roles(m)                            # a model's starts computed for its acquisition
     ch = _fromderived(m, values(changes), keys(roles), props)   # derived quantities → parameters
     _check_names("nominal(m; ...)", keys(ch), keys(roles))
     _reject_roles(ch)
+
     function pick(n)                             # the keyword's value, the tissue's, the model's
         haskey(ch, n) && return ch[n]
         haskey(props, n) && return props[n]
@@ -192,24 +201,25 @@ function _nominal(m::_ModelOrType, props::NamedTuple, call, starts::Bool; change
         return x === nothing ? _model_value(roles[n], starts) : x
     end
     q = NamedTuple{keys(roles)}(map(pick, keys(roles)))
+
     missing = Tuple(n for n in keys(q) if q[n] === nothing)
     isempty(missing) || _nominal_error(m, roles, q, call, starts, missing)
     _check_ties(q)                       # a tie given as a keyword must name a real parameter
     return q
 end
 
-# The keywords that are not parameters go to the model's `fromderived` (derived quantities, e.g.
-# DTI's MD and FA, and what else it takes, such as a direction), with the tissue's values of the
-# names it takes (`fromderived(M)`; a keyword wins over the tissue's value); the parameters it
-# makes join the keywords that are parameters. A name that is neither a parameter nor one the
-# model takes (`fromderived(M)`) is refused here, once for every model with the hook; a parameter
-# both given and made is refused. A model without the hook (`nothing`): the keywords as given, so
-# that `_check_names` names the unknown ones. Also how a scenario's truth, `simulate`'s and
-# crlb's data truth may be given by derived quantities (no tissue there).
+# Keywords that are not parameters go to the model's `fromderived` (derived quantities, such as
+# DTI's MD, FA and direction), with the tissue's values of the names it takes (a keyword wins);
+# the parameters it makes join the keywords that are parameters. Refused here, for every model
+# with the hook: a name that is neither a parameter nor one it takes, and a parameter both given
+# and made. Without the hook, the keywords as given (`_check_names` then names the unknown ones).
+# Also how `simulate`'s, crlb's and a scenario's truth take derived quantities.
 function _fromderived(m::_ModelOrType, ch::NamedTuple{K}, names, props::NamedTuple = (;)) where {K}
     # The usual case, parameters only and no tissue: K and the names are known when compiling,
     # so this is one check, folded (crlb! takes this path for every truth).
     isempty(props) && all(n -> n in names, K) && return ch
+
+    # The names that are not parameters, checked against those the model takes.
     M = m isa Type ? m : typeof(m)
     extra = Tuple(n for n in keys(ch) if !(n in names))
     takes = fromderived(M)
@@ -219,33 +229,46 @@ function _fromderived(m::_ModelOrType, ch::NamedTuple{K}, names, props::NamedTup
             "neither a parameter ($(join(names, ", "))) nor a derived quantity it takes " *
             "($(join(takes, ", ")))"))
     end
+
+    # The parameters made from them, with the tissue's values of the names the model takes.
     fromtissue = Tuple(n for n in keys(props) if n in takes && !(n in names) && !haskey(ch, n))
     isempty(extra) && isempty(fromtissue) && return ch       # the usual case: parameters only
-    q = merge(NamedTuple{fromtissue}(map(n -> props[n], fromtissue)),
-              NamedTuple{extra}(map(n -> ch[n], extra)))
+    q = merge(props[fromtissue], ch[extra])
     made = fromderived(M, q)
     made === nothing && return ch
+
+    # Joined to the keywords that are parameters, none given twice.
     both = Tuple(n for n in keys(made) if haskey(ch, n))
-    isempty(both) || throw(ArgumentError("$(_modelname(m)): $(join(("`$n`" for n in both), ", ")) " *
-        "given, and also made from $(join(("`$n`" for n in keys(q)), ", ")): give one or the other"))
+    if !isempty(both)
+        throw(ArgumentError("$(_modelname(m)): $(join(("`$n`" for n in both), ", ")) given, " *
+            "and also made from $(join(("`$n`" for n in keys(q)), ", ")): give one or the other"))
+    end
     given = Tuple(n for n in keys(ch) if n in names)
-    return merge(NamedTuple{given}(map(n -> ch[n], given)), made)
+    return merge(ch[given], made)
 end
 
 # A free parameter without a value: say why, how to give it, and what `nominal` takes for every
 # parameter (the table the model's REPL display shows).
 function _nominal_error(m, roles, q, call, starts, missing)
-    start(n) = roles[n] isa Free ? roles[n].start : nothing
-    why(n) = start(n) === :data ? "it starts from the data" :
-             start(n) === :loglinear ? "it starts from the log-linear fit" :
-             start(n) isa BestOf ? "it starts from BestOf values" :
-             start(n) isa Function ? "its start is computed from the acquisition" :
-             "it has no start"
+    # Why a parameter has no value: how it starts, when starts may be used (without a tissue).
+    function why(n)
+        start = roles[n] isa Free ? roles[n].start : nothing
+        start === :data && return "it starts from the data"
+        start === :loglinear && return "it starts from the log-linear fit"
+        start isa BestOf && return "it starts from BestOf values"
+        start isa Function && return "its start is computed from the acquisition"
+        return "it has no start"
+    end
+
     one = length(missing) == 1
-    list = starts ? join(("`$n` ($(why(n)))" for n in missing), ", ") :
-        join(("`$n`" for n in missing), ", ") *
-        (one ? ", a free parameter" : ", free parameters") * " the tissue does not give (a " *
-        "start is a guess for fitting, not a tissue value)"
+    if starts
+        list = join(("`$n` ($(why(n)))" for n in missing), ", ")
+    else
+        list = join(("`$n`" for n in missing), ", ") *
+            (one ? ", a free parameter" : ", free parameters") * " the tissue does not give " *
+            "(a start is a guess for fitting, not a tissue value)"
+    end
+
     table = sprint(_print_parameters, roles, q, call * ")")
     give = join(("$n = value" for n in missing), ", ")
     throw(ArgumentError("$(_modelname(m)): no value for $list; give $(one ? "it" : "them"): " *

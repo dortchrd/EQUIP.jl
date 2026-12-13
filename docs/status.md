@@ -304,8 +304,10 @@ parameter); "on the roadmap" out of two errors. Then a second pass for the owner
 (comment length, blank lines between steps, no needless nested maps or anonymous functions): long
 comments cut to their reasons, blank lines added, `_firstvoxel` for the three
 `map(x -> _pick(x, 1, T), ...)`, named locals in `_movable` and `_check_roles`; results bit for
-bit. Next by the owner's order: src/sim, errors, design and io, then A2's rest, A4 and A5, then
-validation; each gets the same three checks.
+bit. src/sim reviewed (2026-12-13; decisions.md): the four files to the standard, with the same
+three checks; `_noisy` for the noise draw; `ricianbound` checks its averages. Next by the owner's
+order: src/errors, design and io, then A2's rest, A4 and A5, then validation; each gets the same
+three checks.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

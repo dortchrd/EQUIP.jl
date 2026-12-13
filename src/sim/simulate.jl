@@ -76,8 +76,17 @@ function simulate(m::MRIModel, truth::NamedTuple; snr = nothing, σ = nothing, �
 
     # The voxels: the size of the maps, or n copies, or one voxel.
     maps = filter(x -> x isa AbstractArray, Tuple(values(q)))
-    sz = isempty(maps) ? (n === nothing ? () : (Int(n),)) : size(first(maps))
-    all(x -> size(x) == sz, maps) || throw(DimensionMismatch("all maps in `truth` must have the same size"))
+    if !isempty(maps)
+        sz = size(first(maps))
+    elseif n !== nothing
+        sz = (Int(n),)
+    else
+        sz = ()
+    end
+
+    # The maps all the same size; `n` only without maps.
+    all(x -> size(x) == sz, maps) ||
+        throw(DimensionMismatch("all maps in `truth` must have the same size"))
     isempty(maps) || n === nothing ||
         throw(ArgumentError("`n` is for numbers only: with maps, the maps give the voxels"))
 
@@ -89,26 +98,23 @@ function simulate(m::MRIModel, truth::NamedTuple; snr = nothing, σ = nothing, �
     return out
 end
 
-# The voxels, one at a time, into the rows of Y. A separate function (a "function barrier"):
-# Julia compiles it for the types of its arguments (the truth's, the noise level's, `averaging`
-# a Symbol or nothing), which the caller only knows at run time, so the loop below is compiled
-# code with known types. Nothing is allocated per voxel: one signal buffer, written by `signal!`
-# (the model's own function, as `fit` calls it), and for correlated noise three more, of M
-# numbers each. The random numbers are drawn in the same order as one call of `signal` and
-# `randn` per voxel would (the same data, draw for draw).
+# The voxels, one at a time, into the rows of Y. A separate function (a "function barrier"): it is
+# compiled for its arguments' types, which the caller knows only at run time, so the loop runs with
+# known types and allocates nothing per voxel. The random numbers are drawn in the same order as
+# one call of `signal` and `randn` per voxel would: the same data, draw for draw.
 function _simulate!(Y, m, q, scale, snr, σ, L, noise, averaging, nex, rng)
     M = size(Y, 2)
     s = Vector{_signaltype(m, _voxel(q, 1))}(undef, M)          # the signal, voxel by voxel
     k = L === nothing ? 0 : M                    # correlated noise only: L·z, Σ = LLᵀ
     z, e1, e2 = Vector{Float64}(undef, k), Vector{Float64}(undef, k), Vector{Float64}(undef, k)
+
     for v in axes(Y, 1)
         p = _voxel(q, v)                                         # this voxel's parameters
         signal!(s, m, p)
+
         if L === nothing
-            # Independent noise: one σ, or one per observation (one average's, with
-            # `averages`). (The order of the random draws is the same either way, so one σ given
-            # as a vector gives the same data; so do `averages` combined in complex and
-            # σ/√NEX given as a vector.)
+            # Independent noise: one average's σ, one or one per observation. (The draws are in
+            # the same order either way: one σ given as a vector gives the same data.)
             σv = σ === nothing ? getfield(p, _name(scale)) / snr : σ
             for j in 1:M
                 σj = σv isa AbstractVector ? σv[j] : σv
@@ -117,14 +123,13 @@ function _simulate!(Y, m, q, scale, snr, σ, L, noise, averaging, nex, rng)
                     # average's σ (its floor does not fall with the averages).
                     acc = 0.0
                     for _ in 1:nex[j]
-                        acc += hypot(s[j] + σj * randn(rng), σj * randn(rng))
+                        acc += _noisy(rng, s[j], σj, :rician)
                     end
                     Y[v, j] = acc / nex[j]
                 else
                     # One image, or the average of complex (or real) images: σ/√NEX.
                     nex === nothing || (σj = σj / sqrt(nex[j]))
-                    Y[v, j] = noise === :rician ? hypot(s[j] + σj * randn(rng), σj * randn(rng)) :
-                                                  s[j] + σj * randn(rng)
+                    Y[v, j] = _noisy(rng, s[j], σj, noise)
                 end
             end
         else
@@ -141,6 +146,11 @@ function _simulate!(Y, m, q, scale, snr, σ, L, noise, averaging, nex, rng)
     end
     return Y
 end
+
+# One noisy observation of the signal s: Gaussian, s + σ·n, or Rician, |s + σ·(n₁ + i·n₂)|, the
+# magnitude of complex data (the real channel drawn first).
+@inline _noisy(rng, s, σ, noise) =
+    noise === :rician ? hypot(s + σ * randn(rng), σ * randn(rng)) : s + σ * randn(rng)
 
 # Voxel v's parameters: the maps read at v, numbers kept, then the ties followed (`R1m = :R1f`:
 # R1f's value in this voxel). Both are `map`s over named tuples, which the compiler unrolls

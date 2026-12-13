@@ -11,6 +11,21 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-13
 
+**src/sim's review: `ricianbound` checks its averages; one draw of the noise.** The owner: "yes,
+make the src/sim changes including both". The four files to the standard, with the owner's three
+checks (comments cut to their reasons, blank lines between steps, no needless nested maps or
+anonymous functions): `_fromderived` selects named tuples by name (`props[fromtissue]`, not
+`NamedTuple{...}(map(n -> props[n], ...))`); five nested ternaries became `if` blocks; the noise
+errors' messages unchanged word for word. (A) `_simulate!` draws each noisy observation with one
+`_noisy(rng, s, σ, noise)`, in place of the same Gaussian or Rician draw written three times; the
+draws in the same order, so the data are the same bit for bit, and the time the same within
+noise (1 thread, 20,000 voxels, two runs: −2% to +3%, about 250–780 ns a voxel). (B)
+`ricianbound` checks `averages` with `_check_averages` and `_averages`, as `simulate` and
+`noisecovariance` do; it had its own conversion, which gave SDs of Inf for `[1, 2, 0, 1]` without
+an error, and InexactError, DomainError or a weights error for 0.5, −1 or 0. Valid averages give
+the same results bit for bit; a tuple of averages, which it took, is now refused, as `simulate`
+refuses it.
+
 **src/fit's review: one check of the roles, and the measurements moved out of the comments.**
 The owner: "make the layout and comment changes, code changes 1–6, and A and B". The ten files
 to CONTRIBUTING's standard (no dates, timings or history in comments; lines of at most 100

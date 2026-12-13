@@ -235,4 +235,8 @@ end
     end
     # A bound: never below the Gaussian information's SD at the same σ
     @test ricianbound(m, θ; snr = 20).sd.vax >= crlb(m, θ; snr = 20, weights = ones(3)).sd.vax
+    # `averages` checked as simulate checks them (a zero gave an SD of Inf, without an error)
+    @test_throws "`averages` must be whole numbers, at least 1" ricianbound(m, θ; snr = 20,
+        averages = [1, 0, 1])
+    @test_throws "`averages` has 2 values" ricianbound(m, θ; snr = 20, averages = [1, 2])
 end
