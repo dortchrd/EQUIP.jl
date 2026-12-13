@@ -267,9 +267,6 @@ end
 # A separate function so that F and P are known here (a function barrier).
 function _groupof(c::CRLBCache{F,P}, m, ss, idx, snr, σ, averages, weights) where {F,P}
     truths = [_crlb_truth(m, ss[i].truth) for i in idx]
-    for (i, t) in zip(idx, truths)
-        _check_inside(c, t, i)
-    end
 
     # Each scenario's noise in the kernel's form: one variance (a number), or one per point (a
     # vector: σ per point, or averages that differ), so that the group's vector has one
@@ -285,6 +282,9 @@ function _groupof(c::CRLBCache{F,P}, m, ss, idx, snr, σ, averages, weights) whe
     for t in truths, j in 1:P
         w[j] > 0 && _freevalues(c, t)[j] == 0 && throw(ArgumentError("`$(F[j])` is 0 in a " *
             "scenario's truth: its relative error is not defined; give it weight 0"))
+    end
+    for (i, t) in zip(idx, truths)
+        _check_inside(c, t, i)
     end
     return _Group(c, truths, σ2, w, collect(idx))
 end
