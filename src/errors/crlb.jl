@@ -9,34 +9,17 @@
 #                     :biased    (I+∇b) F⁻¹ (I+∇b)ᵀ,  I+∇b = H⁻¹J₀ᵀJ_t,  F = J_tᵀΣ⁻¹J_t
 #   ④ report          SD = √diag, RMSE = √(b² + SD²), absolute and relative to the truth
 #
-# Each step is a function of its own (derivatives.jl: `noisefree!`, `hessian!`, `meat`,
-# `information`, `crossgram`, `sandwich`, `biasgradient`, `biasedcrlb`), and the kernel
-# `_crlb!` below is their composition: static P×P matrices, no allocation, 1–16 µs a call, so
-# the protocol optimizer can call it millions of times. `crlb!(cache, θ; noise)` adds the checks
-# and the result; `crlb(m, s; ...)` makes the cache first (most of a one-off call's time), and
-# `crlb(m, θ; changes...)` the scenario before that (scenario.jl: the fit built from the truth,
-# fixed parameters at their true values, so it is unbiased unless a change makes it wrong).
+# Each step is a function in derivatives.jl, and the kernel `_crlb!` below composes them on static
+# P×P matrices without allocating, so protocol design can call it millions of times.
+# `crlb!(cache, θ; noise)` adds the checks and the result; `crlb(m, s; ...)` makes the cache first,
+# and `crlb(m, θ; changes...)` the scenario before that (scenario.jl).
 #
-# Why a bias at all: a fit that fixes a parameter at a wrong value (kmf = 12.5 for a tissue with
-# kmf = 5) cannot reproduce the data, even without noise. Its noise-free answer θ̂ (the
-# "pseudo-true" value) differs from the truth by the bias b; noise then spreads the fit around
-# θ̂, not around the truth. When nothing fixed is wrong, θ̂ = θ, b = 0, r₀ = 0, H = JᵀJ, and both
-# covariances are the classical CRLB σ²(JᵀJ)⁻¹.
-#
-# The two covariances (both first order in σ; see docs/design.md, "crlb"):
-# - the sandwich, H⁻¹(J₀ᵀΣJ₀)H⁻¹: what the least-squares fit itself achieves. Noise ε moves the
-#   fit by δ = H⁻¹J₀ᵀε (expand the fit's zero-gradient condition around θ̂), so Cov(δ) is the
-#   "meat" J₀ᵀΣJ₀ (how hard the noise pushes) between two slices of "bread" H⁻¹ (how stiff the
-#   cost function is). Huber–White (White, Econometrica 1982;50:1), the misspecified CRB
-#   (Fortunati et al., IEEE Signal Process Mag 2017;34(6):142).
-# - Eq. 3 of Dortch et al., MRM 2018;80:1824, (I + ∇b)F⁻¹(I + ∇b)ᵀ: a bound for any estimator
-#   with this bias gradient. Written out, σ²H⁻¹J₀ᵀP_tJ₀H⁻¹ with P_t = J_t(J_tᵀJ_t)⁻¹J_tᵀ, so it
-#   is never larger than the sandwich. Equal when the fit is exact (as many observations as
-#   free parameters, e.g. the 4-point scheme).
-#
-# ∇b without extra fits (the slow part of the MATLAB code, which refits perturbed data): the
-# fit's gradient G(θ̂, θ) = J₀ᵀ[g(θ̂) − g(θ; true)] is 0 for every truth θ, so differentiating it
-# (implicit function theorem) gives ∂θ̂/∂θ = −H⁻¹·∂G/∂θ = H⁻¹J₀ᵀJ_t, one linear solve.
+# Why a bias: a fit that fixes a parameter at a wrong value (kmf = 12.5 for a tissue with kmf = 5)
+# cannot reproduce the data even without noise, so its noise-free answer θ̂ differs from the truth,
+# and noise spreads the fit around θ̂. The sandwich is what the least-squares fit itself achieves
+# (Huber–White; `sandwich`); Eq. 3 of Dortch et al., MRM 2018;80:1824 bounds any estimator with
+# the same bias gradient, and is never larger. When nothing fixed is wrong, both are the classical
+# σ²(JᵀJ)⁻¹ (docs/design.md, "crlb").
 # =================================================================================================
 
 """
@@ -51,16 +34,17 @@ like `res.params.PSR` of a [`FitResult`](@ref)), then the quantities the model d
 - `relbias`, `relsd`, `relrmse`: the same divided by |truth|
 
 and `cov` (the covariance matrix of the free parameters in model order, the derived quantities
-not in it), `onbound` (free parameters
-on a bound in the noise-free fit: held there, SD 0), `status` (the noise-free fit's
-[`FitStatus`](@ref)), `method` (`:sandwich` or `:biased`), `σ` (the noise SD per observation,
-σ/√NEX with averages), `truth`, `fixed` (the fit's fixed values), `model`, `data` (`nothing`,
-or the `model => truth` the data came from, with `simulate_with`), `Σ` (`nothing`, or the
-noise covariance matrix given), `averages` (`nothing`, or the number of averages of each
-observation), `weights` (`nothing`, or the fit's weights), `uncertain` (`nothing`, or the SD
-of each uncertain fixed value given) and `noisebias` (`nothing`, or with `secondorder = true`
-the noise's own bias to second order, by parameter then derived quantity: already in `bias`). [`informationmatrix`](@ref)`(c)`, [`vcov`](@ref)`(c)` and [`stderror`](@ref)`(c)` give
-the information and covariance matrices and the SDs, under StatsAPI's names.
+not in it), `onbound` (free parameters on a bound in the noise-free fit: held there, SD 0),
+`status` (the noise-free fit's [`FitStatus`](@ref)), `method` (`:sandwich` or `:biased`), `σ`
+(the noise SD per observation, σ/√NEX with averages), `truth`, `fixed` (the fit's fixed
+values), `model`, `data` (`nothing`, or the `model => truth` the data came from, with
+`simulate_with`), `Σ` (`nothing`, or the noise covariance matrix given), `averages` (`nothing`,
+or the number of averages of each observation), `weights` (`nothing`, or the fit's weights),
+`uncertain` (`nothing`, or the SD of each uncertain fixed value given) and `noisebias`
+(`nothing`, or with `secondorder = true` the noise's own bias to second order, by parameter
+then derived quantity: already in `bias`). [`informationmatrix`](@ref)`(c)`, [`vcov`](@ref)`(c)`
+and [`stderror`](@ref)`(c)` give the information and covariance matrices and the SDs, under
+StatsAPI's names.
 
 Diagnostics, computed when called (as `fitted(res)` is for a fit): [`cond`](@ref)`(c)`, how hard
 the data make the parameters to tell apart, and [`cor`](@ref)`(c)`, the predicted correlations
@@ -97,8 +81,10 @@ struct CRLBResult{M<:MRIModel,N<:NamedTuple,Tr<:NamedTuple,X<:NamedTuple,D,S,G}
 end
 
 """
-    crlb(m, s::Scenario; snr or σ or Σ, averages, cov = :sandwich, vary, simulate_with, uncertain, secondorder) -> CRLBResult or Sweep
-    crlb(m, θ; snr or σ or Σ, averages, cov, vary, simulate_with, uncertain, secondorder, changes...)
+    crlb(m, s::Scenario; snr or σ or Σ, averages, cov = :sandwich, vary, simulate_with,
+         uncertain, secondorder) -> CRLBResult or Sweep
+    crlb(m, θ; snr or σ or Σ, averages, cov, vary, simulate_with, uncertain, secondorder,
+         changes...)
     crlb(m, (name1 = s1, name2 = s2, ...); ...) -> Sweep
     crlb(m, set; snr or σ or Σ, averages, cov) -> Sweep          (a set from `scenarios`)
 
@@ -161,8 +147,9 @@ SD from the derivatives at that fit's answer, first order in the noise.
 - Sweeps: `snr = [50, 100, 200]` (several noise levels), `vary = (kmf = 5:2.5:20,)` (several
   true values of a parameter; several parameters in one named tuple, `(kmf = 5:5:20, Sm =
   [0.78, 0.88])`, every combination). The fit stays the scenario's, so with `kmf = 12.5` this is
-  the bias of that assumption against the true kmf (Dortch 2018 Fig. 2B). Every combination is computed, the first keyword varying
-  slowest; the result is a [`Sweep`](@ref), with a table in `s.rows`. A derived quantity too,
+  the bias of that assumption against the true kmf (Dortch 2018 Fig. 2B). Every combination is
+  computed, the first keyword varying slowest; the result is a [`Sweep`](@ref), with a table in
+  `s.rows`. A derived quantity too,
   when the truth is given by derived quantities ([`fromderived`](@ref)): `crlb(m, (S0 = 1000.0,
   MD = 0.8e-3, FA = 0.7, direction = (1, 0, 0)); snr = 50, vary = (FA = 0.2:0.1:0.9,))`, the
   others held as given (here MD and the direction).
@@ -236,40 +223,50 @@ function crlb(m::MRIModel, θ::NamedTuple; snr = nothing, σ = nothing, Σ = not
     return crlb(m, Scenario(m, θ; ch...); snr, σ, Σ, averages, noise, averaging, cov, vary,
                 simulate_with, uncertain, secondorder)
 end
+
+# From a scenario, fits side by side by name, or a set from `scenarios`.
 function crlb(m::MRIModel, s::Union{Scenario,_Scenarios}; snr = nothing, σ = nothing,
               Σ = nothing, averages = nothing, cov::Symbol = :sandwich, vary = (;),
               simulate_with = nothing, noise = nothing, averaging = nothing,
               uncertain = (;), secondorder::Bool = false)
     noise, averaging = _crlb_noise(_scenarios(s), noise, averaging, averages)
-    # Uncertain inputs (diagnostics.jl): each scenario's leakage cache, made once
-    unc(x) = _uncertain(m, x, uncertain; noise, simulate_with)
     foreach(x -> _check_protocol(m, x), _scenarios(s))
     vary = _varyaxes(vary)
     _check_simulate_with(simulate_with)
+
+    # Uncertain inputs (diagnostics.jl): each scenario's leakage cache, made once
+    unc(x) = _uncertain(m, x, uncertain; noise, simulate_with)
     fits = s isa Scenario ? (;) : s                # side by side: one more axis, by name
     if _issweep(snr, vary, fits)
-        # A sweep (sweep.jl): one cache per scenario, reused for every noise level and truth.
+        # A sweep (sweep.jl): one cache per scenario, reused for every noise level and truth
         settings = _sweep_settings(_datamodel(m, simulate_with), snr, vary, fits)
-        caches = map(x -> _CRLBCache(m, x, cov), s isa Scenario ? (one = s,) : s)
+        byfit = s isa Scenario ? (one = s,) : s
+        caches = map(x -> _CRLBCache(m, x, cov), byfit)
+        uncs = map(unc, byfit)
         cacheof(st) = haskey(st, :fit) ? caches[st.fit] : caches.one
-        uncs = map(unc, s isa Scenario ? (one = s,) : s)
         uncof(st) = haskey(st, :fit) ? uncs[st.fit] : uncs.one
+
         # Numbers varied in the fitted model's truth: each setting's truth needs no second check
-        # (`_crlb_varied!`); otherwise (a tie varied, data from another model) `crlb!` checks it.
-        # (A derived quantity varied, `vary = (FA = ...,)`: each truth made again and checked.)
-        numbers = simulate_with === nothing && all(v -> all(x -> x isa Real, v), values(vary)) &&
+        # (`_crlb_varied!`); otherwise (a tie or a derived quantity varied, data from another
+        # model) `crlb!` checks it
+        numbers = simulate_with === nothing && _allnumbers(vary) &&
                   all(k -> haskey(parameters(m), k), keys(vary))
-        resultof(st) = numbers ?
-            _crlb_varied!(cacheof(st), _truth_of(st, _scenario_of(st, s), nothing);
-                          snr = _snr_of(st, snr), σ, Σ, averages, noise, averaging,
-                          uncertain = uncof(st), secondorder) :
-            crlb!(cacheof(st), _truth_of(st, _scenario_of(st, s), simulate_with);
-                  snr = _snr_of(st, snr), σ, Σ, averages, noise, averaging,
-                  simulate_with = _data_of(st, simulate_with), uncertain = uncof(st),
-                  secondorder)
+        function resultof(st)
+            if numbers
+                return _crlb_varied!(cacheof(st), _truth_of(st, _scenario_of(st, s), nothing);
+                                     snr = _snr_of(st, snr), σ, Σ, averages, noise, averaging,
+                                     uncertain = uncof(st), secondorder)
+            end
+            return crlb!(cacheof(st), _truth_of(st, _scenario_of(st, s), simulate_with);
+                         snr = _snr_of(st, snr), σ, Σ, averages, noise, averaging,
+                         simulate_with = _data_of(st, simulate_with), uncertain = uncof(st),
+                         secondorder)
+        end
+
         results = [resultof(st) for st in settings]
         return Sweep(settings, results, _rows(settings, results))
     end
+
     return crlb!(_CRLBCache(m, s, cov), s.truth; snr, σ, Σ, averages, noise, averaging,
                  simulate_with, uncertain = unc(s), secondorder)
 end
@@ -291,11 +288,14 @@ function _crlb_noise(ss, noise, averaging, averages)
         "of magnitude-averaged data (the mean of NEX Rician values is not Rician): not yet"))
     return noise, averaging
 end
+
+# Whether a scenario or a cache is a fit with likelihood = :rician.
 _isricianfit(s::Scenario) = s.likelihood === :rician
 _isricianfit(c::CRLBCache) = c.rician !== :none
 
 """
-    crlb!(c::CRLBCache, truth; snr or σ or Σ, averages, noise, averaging, simulate_with) -> CRLBResult
+    crlb!(c::CRLBCache, truth; snr or σ or Σ, averages, noise, averaging,
+          simulate_with) -> CRLBResult
 
 [`crlb`](@ref) with the fit and the covariance already in a [`CRLBCache`](@ref): for many noise
 levels or truths with the same fit, the setup is made once. The fit stays the cache's: with a
@@ -314,11 +314,15 @@ function crlb!(c::CRLBCache, truth::NamedTuple; snr = nothing, σ = nothing, Σ 
     # a cache alone has no scenario to make one from.)
     uncertain isa NamedTuple && throw(ArgumentError("`uncertain`: give it to `crlb(m, θ; ...)` " *
         "or `crlb(m, s; ...)`, which make the leakage cache it needs from the scenario"))
+
+    # The data's noise; Eq. 3 needs the data to be the fitted model's own
     noise, averaging = _crlb_noise((c,), noise, averaging, averages)
-    (simulate_with === nothing && noise === :gaussian) || !c.biased ||
-        throw(ArgumentError("with data from another model (`simulate_with`, or the Rician " *
-        "mean of magnitude data, `noise = :rician`), the sandwich only: Eq. 3 needs the true " *
-        "model's derivatives with respect to the fitted model's parameters"))
+    ownmodel = simulate_with === nothing && noise === :gaussian   # the data the fitted model's
+    ownmodel || !c.biased || throw(ArgumentError("with data from another model " *
+        "(`simulate_with`, or the Rician mean of magnitude data, `noise = :rician`), the " *
+        "sandwich only: Eq. 3 needs the true model's derivatives with respect to the fitted " *
+        "model's parameters"))
+
     # The data: from the model at `truth`, or from another model (`simulate_with = m2 => θ2`),
     # with `truth` then the reference values the fit is judged against; `snr` is relative to
     # the data's scale parameter. Either may be given by derived quantities (`fromderived`).
@@ -326,14 +330,16 @@ function crlb!(c::CRLBCache, truth::NamedTuple; snr = nothing, σ = nothing, Σ 
     dm, dt = _datasource(c.model, truth, simulate_with)
     t = _crlb_truth(c.model, truth)                  # checked; in the kernel's form
     Σn = noisecovariance(dm, dt; snr, σ, Σ, averages)
+
     # Two calls rather than one with `_secondorder(c, secondorder)` (`nothing` or the type): each
     # then has a concrete type, so the default compiles the noise bias away with no dispatch on it
-    # (crlb! as fast as before, interleaved timings, docs/design.md "Step 8, built and measured")
-    return _secondorder(c, secondorder) === nothing ?
-        _crlbresult(c, truth, t, dm, dt, Σn, Σ, simulate_with, averages, noise, averaging,
-                    uncertain, nothing) :
-        _crlbresult(c, truth, t, dm, dt, Σn, Σ, simulate_with, averages, noise, averaging,
-                    uncertain, _SecondOrder())
+    # (docs/design.md, "Step 8, built and measured")
+    if _secondorder(c, secondorder) === nothing
+        return _crlbresult(c, truth, t, dm, dt, Σn, Σ, simulate_with, averages, noise, averaging,
+                           uncertain, nothing)
+    end
+    return _crlbresult(c, truth, t, dm, dt, Σn, Σ, simulate_with, averages, noise, averaging,
+                       uncertain, _SecondOrder())
 end
 
 # Every parameter's name, from the cache's types (its free ones and its fixed ones): known when
@@ -342,31 +348,31 @@ _parameternames(c::CRLBCache{F}) where {F} = (F..., keys(c.fixed)...)
 
 # One setting of a sweep: `truth` is a scenario's truth (checked when the scenario was made: in
 # model order, every parameter, no roles, no maps) with numbers in place of the varied values,
-# so it goes to the kernel's form without being checked again (1.1–1.4 µs a setting). The
-# sweep takes this path only when every varied value is a number and the data are the fitted
-# model's own.
+# so it goes to the kernel's form without being checked again. The sweep takes this path only
+# when every varied value is a number and the data are the fitted model's own.
 function _crlb_varied!(c::CRLBCache, truth::NamedTuple; snr, σ, Σ, averages = nothing,
                        noise = :gaussian, averaging = nothing, uncertain = nothing,
                        secondorder::Bool = false)
     Σn = noisecovariance(c.model, truth; snr, σ, Σ, averages)
-    so = _secondorder(c, secondorder)            # (two calls: concrete types, as in crlb!)
-    return so === nothing ?
-        _crlbresult(c, truth, map(_tie, truth), c.model, truth, Σn, Σ, nothing, averages, noise,
-                    averaging, uncertain, nothing) :
-        _crlbresult(c, truth, map(_tie, truth), c.model, truth, Σn, Σ, nothing, averages, noise,
-                    averaging, uncertain, _SecondOrder())
+    if _secondorder(c, secondorder) === nothing   # (two calls: concrete types, as in crlb!)
+        return _crlbresult(c, truth, map(_tie, truth), c.model, truth, Σn, Σ, nothing, averages,
+                           noise, averaging, uncertain, nothing)
+    end
+    return _crlbresult(c, truth, map(_tie, truth), c.model, truth, Σn, Σ, nothing, averages,
+                       noise, averaging, uncertain, _SecondOrder())
 end
 
-# The kernel's pieces, inlined for models with few free parameters and called as functions for
-# many (roadmap items 11 and 17). Inlined, the pieces' unrolled P×P static-array code becomes one
-# function, and the compiler's time grows much faster than that code's size: the first crlb took
-# 17 s at P = 10, 76 s at P = 13 and did not finish in 23 minutes at P = 22 (DKI), while each
-# piece alone compiles in seconds. Called as functions above `_CRLB_INLINE_MAXP`, which costs the
-# small models' kernel nothing measurable where it is inlined; P is a type parameter, so the
-# choice is made when compiling (the `? :` is folded) and costs nothing at run time.
-# Measurements: docs/design.md, "crlb at many parameters".
+# Whether every value varied is a number (not a tie).
+_allnumbers(vary) = all(x -> x isa Real, Iterators.flatten(values(vary)))
+
+# The kernel's pieces, inlined for models with few free parameters and called as functions above
+# `_CRLB_INLINE_MAXP`: inlined, the pieces' unrolled P×P code becomes one function, whose compile
+# time grows much faster than its size (DKI's did not finish), while each piece alone compiles in
+# seconds. P is a type parameter, so the choice is made when compiling (docs/design.md, "crlb at
+# many parameters").
 const _CRLB_INLINE_MAXP = 8
 
+# `@_piece f(...)`: the call, kept out of line when P is above `_CRLB_INLINE_MAXP`.
 macro _piece(call)
     esc(:(P > _CRLB_INLINE_MAXP ? (@noinline $call) : $call))
 end
@@ -384,6 +390,8 @@ number, a vector (one variance per observation) or a `_FullNoise` (`_kernelnoise
 and `dt` the data come from another model (the sandwich only).
 """
 _crlb!(c::CRLBCache, m::MRIModel, t::NamedTuple, σ2) = _crlb!(c, m, t, σ2, m, t)
+
+# With the data's model and truth: the fitted model's own (above), or another's.
 function _crlb!(c::CRLBCache{F,P,T}, m::MRIModel, t::NamedTuple, σ2, dm::MRIModel,
                 dt::NamedTuple) where {F,P,T}
     # ① The noise-free fit θ̂, from the truth's free values θt. A parameter it leaves on a bound
@@ -397,10 +405,10 @@ function _crlb!(c::CRLBCache{F,P,T}, m::MRIModel, t::NamedTuple, σ2, dm::MRIMod
     #    1 on the diagonal, so H⁻¹ leaves them be. When the fit stopped at its start with a
     #    residual of exactly 0 (nothing fixed is wrong, the usual unbiased case), the solver's one
     #    evaluation there already holds the rows of J₀ (the same model, point, fixed values and
-    #    duals): copied, not evaluated again (the unbiased kernel 25–35% faster, results
-    #    identical).
+    #    duals): copied, not evaluated again.
     exact = r.sse <= _EXACT^2 * _sumsq(c.y, c.w)      # (weighted: Σwr² against Σwy²)
-    H, G = r.iterations == 0 && iszero(r.sse) && θ̂ == r.θ ? (@_piece _startrows!(c)) : (@_piece hessian!(c, m, θ̂, exact))
+    atstart = r.iterations == 0 && iszero(r.sse) && θ̂ == r.θ
+    H, G = atstart ? (@_piece _startrows!(c)) : (@_piece hessian!(c, m, θ̂, exact))
     Hm = (u * u') .* H + Diagonal(one(T) .- u)
     nan = fill(T(NaN), SMatrix{P,P,T})
     out(C, ∇b) = (fit = θ̂, truth = θt, bias = θ̂ - θt, cov = C, status = r.status, pinned,
@@ -416,19 +424,21 @@ function _crlb!(c::CRLBCache{F,P,T}, m::MRIModel, t::NamedTuple, σ2, dm::MRIMod
     # ④ The covariance. The sandwich, H⁻¹(J₀ᵀΣJ₀)H⁻¹ ... A negative variance in it means H was
     #    singular but for rounding, its inverse meaningless: Inf, as for an exactly singular one.
     #    The pivots `_determined` tests carry that rounding too, and can sit just above its
-    #    threshold (found 2026-12-01: biexponential T2 at three distinct echo times for four
-    #    parameters, a last pivot² of 1.1e-11, variances −1.8e12; the protocol search took the
-    #    negative values as its best, and crlb threw on their square root).
+    #    threshold (biexponential T2 at three distinct echo times, four parameters), where a
+    #    protocol search would take the negative values as its best.
     if !c.biased
-        M = exact ? (@_piece meat(c.jbuf, σ2, u, c.w)) : (@_piece meat(c.hbuf, σ2, u, c.w))    # J₀ᵀWΣWJ₀
+        M = exact ? (@_piece meat(c.jbuf, σ2, u, c.w)) :         # J₀ᵀWΣWJ₀
+                    (@_piece meat(c.hbuf, σ2, u, c.w))
         C = @_piece sandwich(Hm, M)
         all(j -> C[j, j] >= 0, 1:P) || return out(_infcov(u), nan)
         return out(C, nan)
     end
+
     #    ... or Eq. 3: J_t (the true signal's Jacobian at the truth, in `c.fitbuf`), the bias
     #    gradient ∇b = H⁻¹J₀ᵀJ_t − I, and F = J_tᵀΣ⁻¹J_t.
     @_piece attruth!(c.fitbuf, c, m, t, θt)
-    K = exact ? (@_piece crossgram(c.jbuf, c.fitbuf, u, c.w)) : (@_piece crossgram(c.hbuf, c.fitbuf, u, c.w))
+    K = exact ? (@_piece crossgram(c.jbuf, c.fitbuf, u, c.w)) :
+                (@_piece crossgram(c.hbuf, c.fitbuf, u, c.w))
     ∇b = @_piece biasgradient(Hm, K)
     Fm = @_piece information(c.fitbuf, σ2)
     _, okF = @_piece _cholesky(Fm)
@@ -441,7 +451,12 @@ end
 function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dm, dt, Σn, Σ, simulate_with,
                      averages = nothing, noise = :gaussian, averaging = nothing,
                      unc = nothing, so = nothing) where {F,P,T}
-    dmT, dtt = simulate_with === nothing ? (c.mT, t) : (_with_precision(dm, Float64), _crlb_truth(dm, dt))
+    if simulate_with === nothing                     # the data's model and truth
+        dmT, dtt = c.mT, t
+    else
+        dmT, dtt = _with_precision(dm, Float64), _crlb_truth(dm, dt)
+    end
+
     if c.rician !== :none                            # a fit with likelihood = :rician (below)
         σ2r, dmr = _rician!(c, simulate_with === nothing ? c.mT.model : dmT, dtt, Σn)
         return _crlbresult(c, truth, t, dmr, dtt, Σn, Diagonal(σ2r), σ2r, Σ, simulate_with,
@@ -451,9 +466,12 @@ function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dm, dt, Σn, Σ, simulate_wi
         return _crlbresult(c, truth, t, dmr, dtt, Σn, Diagonal(σ2r), σ2r, Σ, simulate_with,
                            averages, noise, averaging, unc, so)
     end
+
+    # Least squares on data with Gaussian noise
     return _crlbresult(c, truth, t, dmT, dtt, Σn, Σn, _kernelnoise(Σn, P), Σ, simulate_with,
                        averages, noise, averaging, unc, so)
 end
+
 # The rest, given the kernel's noise σ2 (and Σk, the same as a matrix) and the data's model: a
 # function of its own, so that each branch above calls it with concrete types (a function
 # barrier: the Rician branch's σ2 is a vector, least squares' often a number).
@@ -462,21 +480,30 @@ function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dmT, dtt, Σn, Σk, σ2, Σ,
     # Uncertain inputs: their covariance added to the image noise's (diagnostics.jl), before
     # anything is computed from it (SD, RMSE, the derived quantities' delta method). `k` is
     # assigned once: `rel` below captures it, and a captured variable that is reassigned is
-    # boxed (measured: 12.1 µs and 18 kB a crlb! call, against 4.6 µs and 4.2 kB).
+    # boxed, which slows every call.
     k0 = _crlb!(c, c.mT, t, σ2, dmT, dtt)
-    D = unc === nothing ? nothing : _inputleakage(unc, t, k0.cov)    # dθ̂/dc, P × K (nothing if Inf)
+    D = unc === nothing ? nothing : _inputleakage(unc, t, k0.cov)   # dθ̂/dc, P × K (or nothing)
     k = D === nothing ? k0 : merge(k0, (cov = k0.cov + D * unc.V * D',))
+
     # The noise's own bias to second order (`secondorder = true`, below), from the image noise's
     # covariance alone (k0's), added to the noise-free fit's: Box's for a least-squares fit
     # (`:mean`'s too, on the Rician mean with the Rician variance), Cox and Snell's for the
     # maximum-likelihood one
-    b2 = so === nothing ? nothing : c.rician === :ml ? _mlnoisebias(c, k0, sqrt.(diag(Σn))) :
-                                     _noisebias(c, k0, Σk)
+    if so === nothing
+        b2 = nothing
+    elseif c.rician === :ml
+        b2 = _mlnoisebias(c, k0, sqrt.(diag(Σn)))
+    else
+        b2 = _noisebias(c, k0, Σk)
+    end
+
+    # The parameters' bias, SD and RMSE
     bias = b2 === nothing ? k.bias : k.bias + b2
     sd = sqrt.(diag(k.cov))
     rmse = sqrt.(bias .^ 2 .+ sd .^ 2)
     nt(x) = NamedTuple{F}(Tuple(x))
     rel(x) = x ./ abs.(k.truth)
+
     # The information matrices at θ̂, over every free parameter: the Fisher (expected)
     # J₀ᵀΣ⁻¹J₀, and the observed, the Hessian of the negative log-likelihood of the noise-free
     # data, which adds Σᵢ wᵢ∇²gᵢ, w = Σ⁻¹r₀; they agree when the fit is exact (r₀ = 0). With one
@@ -489,14 +516,25 @@ function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dmT, dtt, Σn, Σk, σ2, Σ,
         w = Σk \ ([_val(d) for d in c.hbuf] .- c.y)          # Σ⁻¹r₀
         observed = Matrix(_sym(info + curvature(c.hbuf, w)))
     end
+
     onbound = Symbol[F[j] for j in 1:P if k.pinned[j]]
+
     # The model's derived quantities after the parameters (`_derivedcrlb`, below); the
     # parameters alone for a model that derives none.
     q = (fit = nt(k.fit), bias = nt(bias), sd = nt(sd), rmse = nt(rmse),
          relbias = nt(rel(bias)), relsd = nt(rel(sd)), relrmse = nt(rel(rmse)))
     g = _derivedcrlb(c, k, truth, b2, k0.cov, D === nothing ? nothing : (unc, D))
     q = g === nothing ? q : map(merge, q, Base.structdiff(g, NamedTuple{(:noisebias,)}))
-    nb = b2 === nothing ? nothing : g === nothing ? nt(b2) : merge(nt(b2), g.noisebias)
+
+    # The noise's own bias, kept apart too: the parameters', then the derived quantities'
+    if b2 === nothing
+        nb = nothing
+    elseif g === nothing
+        nb = nt(b2)
+    else
+        nb = merge(nt(b2), g.noisebias)
+    end
+
     return CRLBResult(q.fit, q.bias, q.sd, q.rmse, q.relbias, q.relsd, q.relrmse,
                       Matrix(k.cov), k.G, onbound, k.status,
                       c.biased ? :biased : :sandwich, sqrt.(diag(Σn)), truth,
@@ -507,12 +545,12 @@ function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dmT, dtt, Σn, Σk, σ2, Σ,
                       noise, averaging, unc === nothing ? nothing : unc.sd, nb)
 end
 
-# A least-squares fit of magnitude data (`noise = :rician`; `riciannoise`'s keywords until
-# 2026-11-12): the data's mean is the Rician mean of the data model's signal, RicianMean(dm; σ),
-# whose noise-free fit gives the floor's bias, and their noise the Rician variance, the sandwich's
-# SD. With `averages`: averaged as complex images (the scanner's), Rician with σ/√NEX (the floor
-# falls); as magnitudes (a spherical mean over directions is one), the mean of NEX Rician values
-# with one average's σ (the floor stays), its variance Var|y|/NEX. Σn holds σ²/NEX.
+# A least-squares fit of magnitude data (`noise = :rician`): the data's mean is the Rician mean of
+# the data model's signal, RicianMean(dm; σ), whose noise-free fit gives the floor's bias, and
+# their noise the Rician variance, the sandwich's SD. With `averages`: averaged as complex images
+# (the scanner's), Rician with σ/√NEX (the floor falls); as magnitudes (a spherical mean over
+# directions is one), the mean of NEX Rician values with one average's σ (the floor stays), its
+# variance Var|y|/NEX. Σn holds σ²/NEX.
 function _riciandata(dm, dt, Σn, averages, averaging)
     isdiag(Σn) || throw(ArgumentError("`noise = :rician`: independent noise only (`snr` or " *
         "`σ`, not a full `Σ`)"))
@@ -520,6 +558,7 @@ function _riciandata(dm, dt, Σn, averages, averaging)
     a = similar(s)
     signal!(a, dm, _resolve_ties(dt))
     a .= abs.(a)
+
     if averaging === :magnitude
         σ1 = s .* sqrt.(_averages(averages, length(s)))     # one average's σ
         return ricianvar.(a, σ1) ./ _averages(averages, length(s)), RicianMean(dm, σ1)
@@ -527,10 +566,10 @@ function _riciandata(dm, dt, Σn, averages, averaging)
     return ricianvar.(a, s), RicianMean(dm, s)
 end
 
-# -------------------------------------------------------------------------------------------------
-# crlb of a fit with likelihood = :rician (src/fit/rician.jl), on magnitude data with Rician
-# noise, by the same kernel. First order in the noise, as crlb is, each method is a least-squares
-# fit the kernel already knows:
+# --- crlb of a fit with likelihood = :rician -----------------------------------------------------
+
+# On magnitude data with Rician noise (src/fit/rician.jl), by the same kernel. First order in the
+# noise, as crlb is, each method is a least-squares fit the kernel already knows:
 #
 #   :mean    least squares on the Rician mean: the model RicianMean(m; σ), the data's mean
 #            RicianMean(dm; σ) (with a wrong fixed value, the noise-free fit to it gives the
@@ -566,12 +605,15 @@ function _rician!(c::CRLBCache, dbase, dt, Σn)
     a = similar(σ)
     signal!(a, dbase, _resolve_ties(dt))
     a .= abs.(a)
+
     if c.rician === :ml
         R = _ricianRtable.(a ./ σ)
         c.w .= R ./ σ .^ 2                           # the information; 0 where A* = 0
         σ2 = [r > 0 ? s^2 / r : s^2 for (r, s) in zip(R, σ)]
         return σ2, _Magnitude(dbase)
     end
+
+    # :mean and :wmean
     c.mT.σ .= σ                                      # the fitted RicianMean's σ
     v = ricianvar.(a, σ)
     c.rician === :wmean && (c.w .= 1 ./ v)
@@ -586,8 +628,8 @@ end
 #   the SD (the delta method)    √diag(∇g·C·∇gᵀ), ∇g = ∂g/∂θ at θ̂ over the free parameters
 #
 # C is the parameters' covariance (sandwich or Eq. 3), so the SD is first order in the noise, as
-# theirs. So is the bias: the noise's own second-order term, ½tr(∇²g·C) (item 16: FA's noise
-# bias at low SNR), is not in it, as the parameters' (Box's) is not in theirs. ∇g by dual
+# theirs. So is the bias: the noise's own second-order term, ½tr(∇²g·C) (FA's noise bias at low
+# SNR), is not in it, as the parameters' (Box's) is not in theirs. ∇g by dual
 # numbers through `derived` (no allocation: P partials, static matrices); NaN where `derived`
 # is not differentiable (a repeated eigenvalue: AD and V1 where λ1 = λ2). The parameters on a
 # bound have C's rows 0, so they add nothing; when the data cannot determine the parameters
@@ -602,6 +644,8 @@ function _derivedcrlb(c::CRLBCache{F,P,T}, k, truth, b2 = nothing, C0 = nothing,
     G = keys(ĝ)
     gt = map(Float64, derived(c.mT, map(float, resolve(c.model, truth))))   # at the truth
     ∇g = ForwardDiff.jacobian(θ -> SVector(values(g(θ))), k.fit)          # length(G) × P
+
+    # The SD: the delta method, with the uncertain inputs' part when given
     sd = if !all(isfinite, k.cov)
         fill(Inf, SVector{length(G),Float64})
     elseif inputs === nothing
@@ -613,27 +657,39 @@ function _derivedcrlb(c::CRLBCache{F,P,T}, k, truth, b2 = nothing, C0 = nothing,
         # a direct part (MPF, from PSR alone) the same as ∇g·cov·∇gᵀ, cov = C0 + D V Dᵀ.
         unc, D = inputs
         C = _fixednames(unc.lc)
-        q(cv) = SVector(values(derived(c.mT, _params(Val(F), k.fit, merge(c.fixed, NamedTuple{C}(Tuple(cv)))))))
+        fixedat(cv) = merge(c.fixed, NamedTuple{C}(Tuple(cv)))          # the inputs at cv
+        q(cv) = SVector(values(derived(c.mT, _params(Val(F), k.fit, fixedat(cv)))))
         ∇c = ForwardDiff.jacobian(q, SVector(map(n -> Float64(c.fixed[n]), C)))   # length(G) × K
         A = ∇g * D + ∇c
         sqrt.(max.(diag(∇g * C0 * ∇g' + A * unc.V * A'), 0))
     end
     ĝ = map(Float64, ĝ)
+
     # With `secondorder = true` (b2: the parameters' second-order noise bias; C0: the image
     # noise's covariance), each derived quantity's own: ∇q·b2 + ½ tr(∇²q C0) (below)
-    nb = b2 === nothing ? nothing : NamedTuple{G}(Tuple(_derivednoisebias(g, k.fit, ∇g, b2, C0)))
-    b = nb === nothing ? map(-, ĝ, gt) : map((x, t, n) -> x - t + n, ĝ, gt, nb)
+    nb = nothing
+    if b2 !== nothing
+        nb = NamedTuple{G}(Tuple(_derivednoisebias(g, k.fit, ∇g, b2, C0)))
+    end
     s = NamedTuple{G}(Tuple(sd))
-    r = map((b, s) -> sqrt(b^2 + s^2), b, s)
-    rel(x) = map((x, t) -> x / abs(t), x, gt)
-    return (fit = ĝ, bias = b, sd = s, rmse = r, relbias = rel(b), relsd = rel(s),
-            relrmse = rel(r), noisebias = nb)
+    e = _quantityerrors(ĝ, gt, s, nb)
+    return (fit = ĝ, bias = e.bias, sd = s, rmse = e.rmse, relbias = e.relbias,
+            relsd = e.relsd, relrmse = e.relrmse, noisebias = nb)
 end
 
-# -------------------------------------------------------------------------------------------------
-# The noise's own bias, to second order (`secondorder = true`; the tier 2 plan, step 8; roadmap
-# item 16)
-#
+# The errors of quantities computed from the fit (named tuples by name), from their noise-free
+# fit's values ĝ, true values gt, SDs s and the noise's own bias nb (or nothing): the bias,
+# g(θ̂) − g(truth) with nb added, the RMSE √(bias² + SD²), and each relative to |truth|. Shared
+# by the derived quantities above and `propagate`.
+function _quantityerrors(ĝ, gt, s, nb)
+    b = nb === nothing ? map(-, ĝ, gt) : map(+, map(-, ĝ, gt), nb)
+    r = map((b, s) -> sqrt(b^2 + s^2), b, s)
+    rel(x) = map((x, t) -> x / abs(t), x, gt)
+    return (bias = b, rmse = r, relbias = rel(b), relsd = rel(s), relrmse = rel(r))
+end
+
+# --- The noise's own bias, to second order (`secondorder = true`) --------------------------------
+
 # A least-squares fit is biased at second order in the noise even when nothing fixed is wrong:
 # the signal is curved in the parameters, so noise that moves the estimate one way does not move
 # it back as far the other (Box, J R Stat Soc B 1971;33:171). With the fit's equation
@@ -644,23 +700,19 @@ end
 # where, per row l, Σⱼₖ Cⱼₖ ∂²ψ_l/∂θⱼ∂θₖ = τ_l + 2 Σᵢ wᵢ (∇²gᵢ C J)ᵢₗ + Σᵢ J_il wᵢ tr(C∇²gᵢ),
 # and τ_l = ∂/∂θ_l Σᵢ wᵢr₀ᵢ tr(C∇²gᵢ(θ)), the residual's third-derivative term. With an exact
 # fit (r₀ = 0: nothing fixed is wrong) and W = I, Σ = σ²I, τ = 0 and E[b] is Box's
-# −½(JᵀJ)⁻¹Jᵀ·d, dᵢ = tr(C∇²gᵢ) (tested equal). The general form matters when a fixed value is
-# wrong: measured (T1MFA, the fit's B1 = 1.05 for a true 1.0, SNR 100, 40,000 copies), T1's
-# total bias −0.0708 s predicted against −0.0713 ± 0.0012 measured; the noise's part is +0.0236
-# with the residual's term, +0.026 without it.
+# −½(JᵀJ)⁻¹Jᵀ·d, dᵢ = tr(C∇²gᵢ) (tested equal); the residual's term matters when a fixed value
+# is wrong (montecarlo agrees: docs/decisions.md).
 #
-# It depends on the noise's second moments only (Σ), so it holds for a least-squares fit of
-# Rician magnitude data too (`noise = :rician`: the Rician mean and variance). Computed with
-# nested ForwardDiff duals on the model's signal, allocating (opt-in, outside the allocation-free
-# kernel); the third-derivative term only when the fit is not exact. Parameters held on a bound
-# are left out (their bias stays the noise-free fit's: near a bound the expansion does not hold;
-# montecarlo is the reference). For a derived quantity q: ∇q·E[b] + ½ tr(∇²q C).
-# -------------------------------------------------------------------------------------------------
+# It needs the noise's second moments only (Σ), so it holds for least squares on Rician magnitude
+# data too. Nested ForwardDiff duals, allocating (opt-in, outside the kernel). Parameters held on
+# a bound are left out: near a bound the expansion does not hold (montecarlo is the reference).
+# For a derived quantity q: ∇q·E[b] + ½ tr(∇²q C).
 
 # What `secondorder = true` passes down: a type with one value, so that `nothing` (the default)
 # compiles the noise bias away and crlb! costs what it did.
 struct _SecondOrder end
 
+# The keyword checked: `nothing`, or the type.
 function _secondorder(c::CRLBCache, on::Bool)
     on || return nothing
     c.rician === :wmean && throw(ArgumentError("`secondorder` with likelihood = :rician and " *
@@ -678,6 +730,8 @@ function _noisebias(c::CRLBCache{F,P,T}, k, Σk) where {F,P,T}
     all(isfinite, k.cov) || return zero(SVector{P,Float64})
     U = [j for j in 1:P if !k.pinned[j]]
     isempty(U) && return zero(SVector{P,Float64})
+
+    # The derivatives at θ0, over the parameters not on a bound
     N, Q = length(c.y), length(U)
     gsig, hess = _signalfunctions(c)
     θ0 = Vector{Float64}(k.fit)
@@ -686,15 +740,22 @@ function _noisebias(c::CRLBCache{F,P,T}, k, Σk) where {F,P,T}
     w = c.w === nothing ? ones(N) : Vector{Float64}(c.w)
     v = w .* (gsig(θ0) .- c.y)                               # wᵢ r₀ᵢ
     C = Matrix(k.cov)[U, U]
+
+    # E[b]'s terms
     H = J' * (w .* J) + sum(v[i] * Hs[i, :, :] for i in 1:N)
     C1 = H \ (J' * (Diagonal(w) * Σk * Diagonal(w)))         # H⁻¹JᵀWΣW, Q × N
     term1 = [sum(Hs[i, l, j] * C1[j, i] for i in 1:N, j in 1:Q) for l in 1:Q]
     HC = [sum(Hs[i, l, j] * C[j, kk] for j in 1:Q) for i in 1:N, l in 1:Q, kk in 1:Q]
     A2 = [2 * sum(w[i] * HC[i, l, kk] * J[i, kk] for i in 1:N, kk in 1:Q) for l in 1:Q]
     A3 = [sum(J[i, l] * w[i] * tr(C * Hs[i, :, :]) for i in 1:N) for l in 1:Q]
+
     # τ: the residual's third-derivative term (0 for an exact fit)
-    s(θ) = (h = hess(θ); sum(v[i] * sum(C .* h[i, U, U]) for i in 1:N))
+    function s(θ)
+        h = hess(θ)
+        return sum(v[i] * sum(C .* h[i, U, U]) for i in 1:N)
+    end
     τ = k.exact ? zeros(Q) : ForwardDiff.gradient(s, θ0)[U]
+
     b = zeros(P)
     b[U] = H \ (term1 .- (τ .+ A2 .+ A3) ./ 2)
     return SVector{P,Float64}(b)
@@ -704,8 +765,11 @@ end
 # derivatives) and its Hessians, one P×P per observation: for the second-order biases (allocating)
 function _signalfunctions(c::CRLBCache{F,P}) where {F,P}
     N = length(c.y)
-    gsig(θ) = (out = Vector{eltype(θ)}(undef, N);
-               signal!(out, c.mT, _params(Val(F), SVector{P}(θ), c.fixed)); out)
+    function gsig(θ)
+        out = Vector{eltype(θ)}(undef, N)
+        signal!(out, c.mT, _params(Val(F), SVector{P}(θ), c.fixed))
+        return out
+    end
     hess(θ) = reshape(ForwardDiff.jacobian(t -> vec(ForwardDiff.jacobian(gsig, t)), θ), N, P, P)
     return gsig, hess
 end
@@ -722,7 +786,8 @@ end
 #   θ̂ = θ0 + a + b + ...:  a = −H⁻¹ψ, Cov a = C = H⁻¹KH⁻¹ with K = E[ψψᵀ] = Σᵢ Var(uᵢ)JᵢJᵢᵀ
 #   E[b] = −H⁻¹ ( E[V a] + ½ Σⱼₖ Cⱼₖ E[∂²ψ/∂θⱼ∂θₖ] ),  per row l
 #   E[V a]_l = −Σᵢ [ Cov(vᵢ,uᵢ)·J_il·(JᵢᵀH⁻¹Jᵢ) + Var(uᵢ)·(∇²AᵢH⁻¹Jᵢ)_l ]
-#   Σⱼₖ Cⱼₖ E[∂²ψ_l/∂θⱼ∂θₖ] = Σᵢ [ E[wᵢ]·J_il·(JᵢᵀCJᵢ) + E[vᵢ]·(2(∇²AᵢCJᵢ)_l + J_il·tr(C∇²Aᵢ)) ] + τ_l
+#   Σⱼₖ Cⱼₖ E[∂²ψ_l/∂θⱼ∂θₖ] = Σᵢ [ E[wᵢ]·J_il·(JᵢᵀCJᵢ)
+#                                     + E[vᵢ]·(2(∇²AᵢCJᵢ)_l + J_il·tr(C∇²Aᵢ)) ] + τ_l
 #
 # τ_l = ∂/∂θ_l Σᵢ E[uᵢ]·tr(C∇²Aᵢ(θ)), the third derivatives' term, 0 when the model is right. Then
 # E[uᵢ] = 0 and Var(uᵢ) = −E[vᵢ] = Rᵢ/σᵢ² (Bartlett), H = −I (I the Rician information), C = I⁻¹,
@@ -744,6 +809,8 @@ function _mlnoisebias(c::CRLBCache{F,P,T}, k, σ, moments = _ricianmoments) wher
     all(isfinite, k.cov) || return zero(SVector{P,Float64})
     U = [j for j in 1:P if !k.pinned[j]]
     isempty(U) && return zero(SVector{P,Float64})
+
+    # The derivatives at θ0, over the parameters not on a bound, and the moments
     N, Q = length(c.y), length(U)
     gsig, hess = _signalfunctions(c)
     θ0 = Vector{Float64}(k.fit)
@@ -756,21 +823,30 @@ function _mlnoisebias(c::CRLBCache{F,P,T}, k, σ, moments = _ricianmoments) wher
     Ew = [mo[i].w / σ[i]^3 for i in 1:N]
     Vu = [mo[i].uu / σ[i]^2 for i in 1:N]
     Cvu = [mo[i].vu / σ[i]^3 for i in 1:N]
+
+    # H, K and C = H⁻¹KH⁻¹
     H = sum(Ev[i] * J[i, :] * J[i, :]' + Eu[i] * Hs[i, :, :] for i in 1:N)
     K = sum(Vu[i] * J[i, :] * J[i, :]' for i in 1:N)
     Hi = inv(H)
     C = Hi * K * Hi
     C = (C + C') / 2
+
+    # E[b]'s terms
     HJ = Hi * J'                                             # Q × N: H⁻¹Jᵢ
     CJ = C * J'
-    EVa = [-sum(Cvu[i] * J[i, l] * inner(J[i, :], HJ[:, i]) + Vu[i] * inner(Hs[i, l, :], HJ[:, i])
-                for i in 1:N) for l in 1:Q]
+    EVa = [-sum(Cvu[i] * J[i, l] * inner(J[i, :], HJ[:, i]) +
+                Vu[i] * inner(Hs[i, l, :], HJ[:, i]) for i in 1:N) for l in 1:Q]
     S = [sum(Ew[i] * J[i, l] * inner(J[i, :], CJ[:, i]) +
-             Ev[i] * (2 * inner(Hs[i, l, :], CJ[:, i]) + J[i, l] * tr(C * Hs[i, :, :])) for i in 1:N)
-         for l in 1:Q]
+             Ev[i] * (2 * inner(Hs[i, l, :], CJ[:, i]) + J[i, l] * tr(C * Hs[i, :, :]))
+             for i in 1:N) for l in 1:Q]
+
     # τ: the third derivatives' term (0 when the model is right)
-    s(θ) = (h = hess(θ); sum(Eu[i] * sum(C .* h[i, U, U]) for i in 1:N))
+    function s(θ)
+        h = hess(θ)
+        return sum(Eu[i] * sum(C .* h[i, U, U]) for i in 1:N)
+    end
     τ = k.exact ? zeros(Q) : ForwardDiff.gradient(s, θ0)[U]
+
     b = zeros(P)
     b[U] = -(H \ (EVa .+ (S .+ τ) ./ 2))
     return SVector{P,Float64}(b)
@@ -801,14 +877,12 @@ end
 # The fit's free parameters, in model order: the first P names of a result's named tuples (the
 # model's derived quantities come after them), and the rows of `c.cov`. Read from the result's
 # type, the names K of its named tuples and P from its static P×P `gram`, so that the compiler
-# knows them (`keys(c.fit)[1:P]` with P read at run time would not: the sweep's tables 60%
+# knows them (`keys(c.fit)[1:P]` with P read at run time would not, and every table would be
 # slower).
 _freenames(::CRLBResult{M,<:NamedTuple{K},Tr,X,D,S,<:StaticMatrix{P}}) where {M,K,Tr,X,D,S,P} =
     ntuple(i -> K[i], Val(P))
 
-# -------------------------------------------------------------------------------------------------
-# StatsAPI's names (as for `fit` and `nobs`): the information matrix, the covariance, the SDs
-# -------------------------------------------------------------------------------------------------
+# --- StatsAPI's names: the information matrix, the covariance, the SDs ---------------------------
 
 """
     informationmatrix(c::CRLBResult; expected = true) -> Matrix
@@ -837,10 +911,9 @@ order. StatsAPI's functions: the parameters only, not the model's derived quanti
 vcov(c::CRLBResult) = c.cov
 stderror(c::CRLBResult) = [c.sd[p] for p in _freenames(c)]
 
-# -------------------------------------------------------------------------------------------------
-# Display: at the REPL a table, one row per free parameter, in the style of `compare`
-# -------------------------------------------------------------------------------------------------
+# --- Display: at the REPL a table, one row per free parameter ------------------------------------
 
+# The settings, then a table: the parameters, then the model's derived quantities, if any.
 function Base.show(io::IO, ::MIME"text/plain", c::CRLBResult)
     f(x) = isfinite(x) ? string(round(x; sigdigits = 4)) : string(x)
     pct(x) = isfinite(x) ? string(round(100 * x; sigdigits = 3), "%") : string(x)
@@ -848,10 +921,17 @@ function Base.show(io::IO, ::MIME"text/plain", c::CRLBResult)
     noise = _noisetext(σ, c.Σ, c.averages)
     how = c.method === :sandwich ? "sandwich (the least-squares fit)" :
                                    "biased CRLB (Dortch 2018 Eq. 3)"
+    if c.noise !== :rician
+        rician = ""
+    elseif c.averaging === nothing
+        rician = ", Rician noise (magnitude data)"
+    else
+        rician = ", Rician noise (magnitude data, $(c.averaging) averaging)"
+    end
     print(io, "crlb for ", nameof(typeof(c.model)), ", ", length(σ), " observations, ", noise,
-          c.noise === :rician ? ", Rician noise (magnitude data" *
-              (c.averaging === nothing ? ")" : ", $(c.averaging) averaging)") : "",
-          ", covariance: ", how)
+          rician, ", covariance: ", how)
+
+    # The settings that shape the result
     _print_data(io, c.data)
     # The fit's fixed values, with the truth where it differs: the source of any bias.
     _print_fixed(io, c.fixed, resolve(c.model, c.truth))
@@ -868,8 +948,11 @@ function Base.show(io::IO, ::MIME"text/plain", c::CRLBResult)
     nb === nothing ||
         print(io, "\nbias: the noise-free fit's, plus the noise's own to second order (`noise ",
               "bias`; Box 1971)")
-    header = ("parameter", "true", "noise-free fit", "bias", (nb === nothing ? () : ("noise bias",))...,
-              "rel bias", "SD", "rel SD", "RMSE", "rel RMSE")
+
+    # The table
+    noisecol = nb === nothing ? () : ("noise bias",)
+    header = ("parameter", "true", "noise-free fit", "bias", noisecol..., "rel bias", "SD",
+              "rel SD", "RMSE", "rel RMSE")
     rows = [(string(n), f(_truevalue(c, n)), f(c.fit[n]), f(c.bias[n]),
              (nb === nothing ? () : (f(nb[n]),))..., pct(c.relbias[n]),
              f(c.sd[n]), pct(c.relsd[n]), f(c.rmse[n]), pct(c.relrmse[n])) for n in keys(c.fit)]
@@ -884,7 +967,8 @@ end
 
 # The true value of a result's parameter or derived quantity: the noise-free fit less its bias
 # (and the noise's own, when `secondorder` added it to the bias).
-_truevalue(c::CRLBResult, n) = c.fit[n] - c.bias[n] + (c.noisebias === nothing ? 0.0 : c.noisebias[n])
+_truevalue(c::CRLBResult, n) =
+    c.fit[n] - c.bias[n] + (c.noisebias === nothing ? 0.0 : c.noisebias[n])
 
 # The fit's fixed values, with the truth where it differs (`_wrong`, scenario.jl: a tie
 # followed at the truth too, e.g. R1m = :R1f against a true R1m of 1.0): the source of any bias.
@@ -908,17 +992,25 @@ _print_uncertain(io::IO, ::Nothing) = nothing
 _print_uncertain(io::IO, u::NamedTuple) =
     print(io, "\nuncertain fixed values (SD, independent of the noise; first order): ",
           join((_inputtext(n, x) for (n, x) in pairs(u)), ", "))
-# an input as given: `B1 ± 0.03`, or with the inputs it moves with, `R1obs ± 0.02 + 2.0·δB1`
+
+# An input as given: `B1 ± 0.03`, or with the inputs it moves with, `R1obs ± 0.02 + 2.0·δB1`.
 _inputtext(n, x::Real) = "$n ± $(_showvalue(x))"
-_inputtext(n, x::NamedTuple) = "$n ± $(_showvalue(x.sd))" *
-    join(" $(sl < 0 ? "−" : "+") $(_showvalue(abs(sl)))·δ$j" for (j, sl) in pairs(Base.structdiff(x, NamedTuple{(:sd,)})))
+function _inputtext(n, x::NamedTuple)
+    slopes = pairs(Base.structdiff(x, NamedTuple{(:sd,)}))
+    term(j, sl) = " $(sl < 0 ? "−" : "+") $(_showvalue(abs(sl)))·δ$j"
+    return "$n ± $(_showvalue(x.sd))" * join(term(j, sl) for (j, sl) in slopes)
+end
 
 # The noise, in words: one σ, σ per observation (its range), or a covariance matrix; with
 # averages, one average's σ (σ·√NEX, the level given) and the averages' range.
 function _noisetext(σ, Σ, averages = nothing)
     f(x) = string(round(x; sigdigits = 4))
+
     # One value, or the range (as printed: σ·√NEX is one average's σ to rounding)
-    span(x, g) = (v = g.(x); all(==(v[1]), v) ? v[1] : "$(g(minimum(x))) to $(g(maximum(x)))")
+    function span(x, g)
+        v = g.(x)
+        return all(==(v[1]), v) ? v[1] : "$(g(minimum(x))) to $(g(maximum(x)))"
+    end
     averages === nothing ||
         return "σ = $(span(σ .* sqrt.(averages), f)) per average, " * _averagestext(averages)
     range = all(==(σ[1]), σ) ? "σ = $(f(σ[1]))" : "σ = $(f(minimum(σ))) to $(f(maximum(σ)))"
@@ -937,5 +1029,6 @@ _print_data(io::IO, d::Pair) =
     print(io, "\ndata from ", nameof(typeof(d.first)), ": ",
           join(("$n = $(_showvalue(x))" for (n, x) in pairs(d.second)), ", "))
 
+# One line: the model and the quantities reported.
 Base.show(io::IO, c::CRLBResult) =
     print(io, "CRLBResult(", nameof(typeof(c.model)), ": ", join(keys(c.fit), ", "), ")")

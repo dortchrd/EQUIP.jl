@@ -93,12 +93,15 @@ function propagate(c::CRLBResult, g)
         b2 = SVector{P,Float64}(Tuple(c.noisebias[F]))
         NamedTuple{G}(Tuple(_derivednoisebias(gθ, θ̂, ∇g, b2, C)))
     end
-    bias = nb === nothing ? map(-, ĝ, gt) : map((x, t, n) -> x - t + n, ĝ, gt, nb)
-    rmse = map((b, s) -> sqrt(b^2 + s^2), bias, sd)
-    rel(x) = map((x, t) -> x / abs(t), x, gt)
-    out(x) = x === nothing ? nothing : scalar ? x.value : x
-    return Propagation(out(ĝ), out(gt), out(bias), out(sd), out(rmse), out(rel(bias)),
-                       out(rel(sd)), out(rel(rmse)), Cg, out(nb), c)
+    e = _quantityerrors(ĝ, gt, sd, nb)               # bias, RMSE, relative (crlb.jl)
+
+    # Each as `g` gave it: a number for a number, else the named tuple
+    function out(x)
+        x === nothing && return nothing
+        return scalar ? x.value : x
+    end
+    return Propagation(out(ĝ), out(gt), out(e.bias), out(sd), out(e.rmse), out(e.relbias),
+                       out(e.relsd), out(e.relrmse), Cg, out(nb), c)
 end
 
 function Base.show(io::IO, ::MIME"text/plain", r::Propagation)

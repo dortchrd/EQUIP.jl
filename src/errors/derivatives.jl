@@ -1,53 +1,28 @@
 # =================================================================================================
-# crlb's pieces, one function each, fast: a cache made once per fit setting, and functions that
-# sum static P×P matrices over the observations and allocate nothing
+# crlb's pieces, one function each: a cache made once per fit, and sums over the observations into
+# static P×P matrices that allocate nothing (crlb.jl's kernel composes them)
 #
-#   c = CRLBCache(m, s; cov)            once, for a scenario's fit under protocol m: the free
-#                                       parameters (in the type), bounds, fixed values, buffers;
-#                                       what `init` is for fitting
-#   noisefree!(c, m, t)                 θ̂: the fit of the noise-free data, started at the truth
-#   hessian!(c, m, θ̂, exact)            H = Σᵢ JᵢJᵢᵀ + rᵢ∇²gᵢ and G = Σᵢ JᵢJᵢᵀ, at θ̂
-#   attruth!(buf, c, m, t, θ)           the rows Jᵢ of the true signal's Jacobian, at the truth
-#   meat(rows, σ², u)                   J₀ᵀΣJ₀
-#   information(rows, σ²)               JᵀΣ⁻¹J, the Fisher information (Dortch 2018, Eq. 4)
-#   crossgram(rows₀, rowsₜ, u)           J₀ᵀJ_t
-#   curvature(rows, w)                  Σᵢ wᵢ∇²gᵢ
-#   sandwich(H, M)                      H⁻¹MH⁻¹
-#   biasgradient(H, K)                  ∇b = H⁻¹K − I, K = J₀ᵀJ_t (the implicit function theorem)
-#   biasedcrlb(∇b, F)                   (I + ∇b)F⁻¹(I + ∇b)ᵀ (Dortch et al., MRM 2018, Eq. 3)
+#   c = CRLBCache(m, s; cov)     once per fit: free parameters (in the type), bounds, fixed values
+#   noisefree!(c, m, t)          θ̂: the fit of the noise-free data, started at the truth
+#   hessian!(c, m, θ̂, exact)     H = Σᵢ JᵢJᵢᵀ + rᵢ∇²gᵢ and G = Σᵢ JᵢJᵢᵀ, at θ̂
+#   attruth!(buf, c, m, t, θ)    the rows Jᵢ of the true signal's Jacobian
+#   meat, information            J₀ᵀΣJ₀, and JᵀΣ⁻¹J (Dortch 2018, Eq. 4)
+#   crossgram, curvature         J₀ᵀJ_t, and Σᵢ wᵢ∇²gᵢ
+#   sandwich, biasgradient       H⁻¹MH⁻¹, and ∇b = H⁻¹K − I (the implicit function theorem)
+#   biasedcrlb                   (I + ∇b)F⁻¹(I + ∇b)ᵀ (Dortch 2018, Eq. 3)
 #
-# How: one evaluation of the model with dual numbers gives every observation's value gᵢ with its
-# gradient Jᵢ, a row of J (with nested duals, ∇²gᵢ too), and each sum is accumulated into a static
-# P×P matrix one row at a time, as the solver's `normal_equations` sums JᵀJ (levmar.jl). The N×P
-# matrix J is never stored, nothing is allocated, and the compiler knows every size (P is in the
-# cache's type). `crlb`'s kernel (crlb.jl) is their composition. The textbook versions
-# (ForwardDiff.jacobian and ForwardDiff.hessian on `signal`, plain matrices, `\`) are in the
-# tests, as the reference these are checked against. Measurements: docs/design.md, "crlb".
+# One evaluation of the model with dual numbers gives each observation's value gᵢ and row Jᵢ (with
+# nested duals, ∇²gᵢ too), and each sum adds one row at a time, as the solver sums JᵀJ: the N×P
+# matrix J is never stored. The tests check them against ForwardDiff on `signal`.
 #
-# From a model and a scenario, one call each (a cache made inside; allocating results, for the
-# REPL):
-#
-#   noisecovariance(m, s; snr | σ | Σ)     Σ (N×N)
-#   noisefree(m, s)                        θ̂, a FitResult;  bias(m, s): θ̂ − θ
-#   jacobian(m, s), jacobian(r)            J (N×P)
-#   hessian(m, s, y; Σ), hessian(r, y)
-#   informationmatrix(m, s; noise)         JᵀΣ⁻¹J, or the observed information
-#   biasgradient(m, s; method)             ∇b (P×P)
-#
-# `s` is a `Scenario` (scenario.jl): the truth θ and the fit judged against it, built from the
-# truth (fixed parameters held at their true values) with the changes given. Each function also
-# takes the truth and the changes as keywords, `jacobian(m, θ; kmf = Free())`, and builds the
-# scenario itself. What runs a fit (`noisefree`, `bias`, `biasgradient`) uses all of the fit: its
-# fixed values are its assumptions, and the truth gives the start. The derivatives (`jacobian`,
-# `hessian`, `informationmatrix`) are taken AT θ: the fit says which parameters are free (the
-# columns of J), and every value is θ's. So for a fit that fixes kmf at 12.5 in a tissue with
-# kmf = 5, `jacobian(m, θ; kmf = 12.5)` is the true signal's J_t (kmf = 5) and
-# `jacobian(noisefree(m, θ; kmf = 12.5))` the fit's J₀ at its answer (kmf = 12.5).
+# Then, for the REPL, one call each from a model and a scenario (a cache made inside):
+# noisecovariance, noisefree, bias, jacobian, hessian, informationmatrix, biasgradient. Each also
+# takes the truth and the fit's changes as keywords, `jacobian(m, θ; kmf = Free())`.
 # =================================================================================================
 
 # The noise-free fit's solver: the step tolerance alone, and room to get there. 1e-10 gives θ̂ to
-# a few 1e-9 (relative), about as well as the flat minimum defines it; 1e-13 took up to 2.6 times
-# the iterations for digits that were not real (docs/design.md, "crlb").
+# a few 1e-9 (relative), about as well as the flat minimum defines it; a tighter one costs
+# iterations for digits that are not real (docs/design.md, "crlb").
 const _CRLB_SOLVER = LM(maxiter = 1000, xtol = 1e-10, ftol = 0.0, gtol = 0.0)
 
 # The noise-free fit is exact (it reproduces the data) when ‖r‖ ≤ 1e-12 ‖y‖: every case where
@@ -55,9 +30,7 @@ const _CRLB_SOLVER = LM(maxiter = 1000, xtol = 1e-10, ftol = 0.0, gtol = 0.0)
 # Then H = JᵀJ (the curvature term Σᵢ rᵢ∇²gᵢ is 0), and first-order duals suffice.
 const _EXACT = 1e-12
 
-# -------------------------------------------------------------------------------------------------
-# The cache
-# -------------------------------------------------------------------------------------------------
+# --- The cache -----------------------------------------------------------------------------------
 
 """
     CRLBCache(m, s::Scenario; cov = :sandwich)
@@ -94,9 +67,11 @@ struct CRLBCache{F,P,T,M,MT,X,B1,B2,W}
                                # :wmean): mT is then its model, w and σ set per call (`_rician!`)
 end
 
+# From a scenario, or from the truth and the fit's changes.
 CRLBCache(m::MRIModel, s::Scenario; cov::Symbol = :sandwich) = _CRLBCache(m, s, cov)
 CRLBCache(m::MRIModel, θ::NamedTuple; cov::Symbol = :sandwich, changes...) =
     _CRLBCache(m, Scenario(m, θ; _fitsettings("CRLBCache", m, changes, (:cov,))...), cov)
+
 # What the functions below call. The scenario's roles go to the fit's setup whole (`_spec`,
 # fit/setup.jl), each start computed for this protocol; a one-voxel fit's own settings
 # (`_cacheof`, below) go through `setup`, as `fit` uses them.
@@ -109,13 +84,18 @@ function _CRLBCache(m::MRIModel, s::Scenario, cov::Symbol)
     spec = _spec(mT, roles, Float64, s.weights)
     return _crlbcache(m, mT, spec, cov === :biased)
 end
+
+# From a one-voxel fit's own settings (`_cacheof`, below).
 function _CRLBCache(m::MRIModel, fit::NamedTuple, cov::Symbol)
     _check_cov(cov)
     mT = _with_precision(m, Float64)
     return _crlbcache(m, mT, setup(mT, Float64; fit...), cov === :biased)
 end
+
+# The covariance's form: the sandwich, or Eq. 3.
 _check_cov(cov) = cov in (:sandwich, :biased) ||
     throw(ArgumentError("`cov` must be :sandwich or :biased, got $(repr(cov))"))
+
 # A separate function so that P is a type parameter, to make the buffers' types.
 function _crlbcache(m, mT, spec::FitSpec{F,P,T}, biased::Bool, rician::Symbol = :none) where {F,P,T}
     n = nobs(mT)
@@ -130,12 +110,13 @@ end
 
 # For a weighted fit (the cache's `w`): the observations that count (a weight 0 leaves one out),
 # and the data's weighted sum of squares Σwy², the scale of the exactness test. Unweighted, the
-# count and Σy², as before weights existed.
+# count and Σy².
 @inline _ncounted(c::CRLBCache) = c.w === nothing ? length(c.y) : count(>(0), c.w)
 @inline _sumsq(y, ::Nothing) = sum(abs2, y)
 @inline _sumsq(y, w::AbstractVector) = sum(i -> w[i] * abs2(y[i]), eachindex(y, w))
 _crlbnames(::CRLBCache{F}) where {F} = F
 
+# One line: the model, the fit's free parameters and the covariance's form.
 Base.show(io::IO, c::CRLBCache{F}) where {F} =
     print(io, "CRLBCache(", nameof(typeof(c.model)), ": ", join(F, ", "), "; ",
           c.biased ? "Eq. 3" : "sandwich", ")")
@@ -152,9 +133,7 @@ _crlb_truth(m::MRIModel, truth::NamedTuple) =
     return SVector{P,T}(ntuple(j -> T(getfield(θres, F[j])), Val(P)))
 end
 
-# -------------------------------------------------------------------------------------------------
-# Dual numbers: one evaluation of the model gives the rows of J (and ∇²g)
-# -------------------------------------------------------------------------------------------------
+# --- Dual numbers: one evaluation of the model gives the rows of J (and ∇²g) ---------------------
 
 # A second tag for the outer layer of nested dual numbers (second derivatives), distinct from
 # the solver's FitTag (first derivatives).
@@ -165,9 +144,10 @@ struct CRLBTag end
 @inline function _seed2(θ::SVector{P,T}) where {P,T}
     inner = _seed(θ)                           # Dual{FitTag}: value θⱼ, partials eⱼ
     D = eltype(inner)
-    return SVector(ntuple(j -> Dual{CRLBTag}(inner[j], ntuple(k -> ifelse(k == j, one(D), zero(D)),
-                                                             Val(P))), Val(P)))
+    unit(j) = ntuple(k -> ifelse(k == j, one(D), zero(D)), Val(P))   # eⱼ, the outer partials
+    return SVector(ntuple(j -> Dual{CRLBTag}(inner[j], unit(j)), Val(P)))
 end
+
 # The seed for a buffer's kind of dual: first order, or nested.
 @inline _seedfor(::AbstractVector{<:Dual{FitTag}}, θ) = _seed(θ)
 @inline _seedfor(::AbstractVector{<:Dual{CRLBTag}}, θ) = _seed2(θ)
@@ -184,9 +164,11 @@ end
     return SMatrix{P,P,T}(ntuple(n -> partials(ps[(n - 1) ÷ P + 1]).values[(n - 1) % P + 1],
                                  Val(P * P)))
 end
+
 # A zero P×P matrix for a buffer's rows.
 @inline _zeroPP(::AbstractVector{Dual{FitTag,T,P}}) where {T,P} = zero(SMatrix{P,P,T})
-@inline _zeroPP(::AbstractVector{Dual{CRLBTag,Dual{FitTag,T,P},P}}) where {T,P} = zero(SMatrix{P,P,T})
+@inline _zeroPP(::AbstractVector{Dual{CRLBTag,Dual{FitTag,T,P},P}}) where {T,P} =
+    zero(SMatrix{P,P,T})
 
 # Evaluate the model into `buf` (first-order or nested duals) at the free values θ, the other
 # values the fit's (`atfit!`: its fixed values and ties, as in the fit) or the truth's
@@ -197,9 +179,7 @@ end
 @inline attruth!(buf, c::CRLBCache{F}, m, t, θ) where {F} =
     signal!(buf, m, _resolve_ties(merge(t, NamedTuple{F}(Tuple(_seedfor(buf, θ))))))
 
-# -------------------------------------------------------------------------------------------------
-# ① The noise-free fit, ② the Hessian of its cost
-# -------------------------------------------------------------------------------------------------
+# --- ① The noise-free fit, ② the Hessian of its cost ---------------------------------------------
 
 """
     noisefree!(c, m, t, dm, dt) -> (θ̂, θt, r)
@@ -234,6 +214,8 @@ model is evaluated with first-order duals (into `c.jbuf`) instead of nested ones
         G = _gram(c.jbuf, c.w, T)
         return G, G
     end
+
+    # Not exact: nested duals, and the residual's curvature added to H
     atfit!(c.hbuf, c, m, θ̂)
     H = zero(SMatrix{P,P,T})
     G = zero(SMatrix{P,P,T})
@@ -249,7 +231,7 @@ model is evaluated with first-order duals (into `c.jbuf`) instead of nested ones
 end
 
 # The Gauss–Newton matrix J₀ᵀWJ₀ from a buffer's rows: unweighted, J₀ᵀJ₀ (`information` with
-# σ² = 1, as before weights existed); weighted, Σ wᵢJᵢJᵢᵀ.
+# σ² = 1); weighted, Σ wᵢJᵢJᵢᵀ.
 @inline _gram(buf, ::Nothing, ::Type{T}) where {T} = information(buf, one(T))
 @inline function _gram(buf, w::AbstractVector, ::Type{T}) where {T}
     G = _zeroPP(buf)
@@ -268,14 +250,12 @@ end
     return G, G
 end
 
-# -------------------------------------------------------------------------------------------------
-# The sums that involve the noise, by its form (Julia picks the method by the type of σ²): one
-# variance for every observation (a number: "pulled out"), one per observation (a vector), or a
-# full covariance Σ = LLᵀ (`_FullNoise`, whitening the rows). Sums of squares, so neither gives
-# a negative variance. `u` masks the rows of parameters held on a bound (1 for the others). None
-# of them writes anything: each whitened row is made where it is used, so one noise can be shared
-# by every task.
-# -------------------------------------------------------------------------------------------------
+# --- The sums that involve the noise -------------------------------------------------------------
+
+# By the noise's form (Julia picks the method by the type of σ²): one variance for every
+# observation (a number), one per observation (a vector), or a full covariance Σ = LLᵀ
+# (`_FullNoise`, whitening the rows). Sums of squares, so never a negative variance. `u` masks the
+# rows of parameters held on a bound. None writes anything, so one noise is shared by every task.
 
 # A full noise covariance by its Cholesky factor (Σ = LLᵀ, lower triangle) and the factor's
 # inverse, stored transposed, (L⁻¹)ᵀ (upper triangle), both made once: `meat` whitens with L,
@@ -286,8 +266,9 @@ struct _FullNoise{T}
     Linvt::Matrix{T}           # (L⁻¹)ᵀ: Linvt[i, k] = (L⁻¹)ₖᵢ
 end
 
-@inline _at(s::Real, i) = s                          # σ²: one number for every observation,
-@inline _at(s::AbstractVector, i) = @inbounds s[i]   # or one per observation
+# σᵢ²: one number for every observation, or one per observation.
+@inline _at(s::Real, i) = s
+@inline _at(s::AbstractVector, i) = @inbounds s[i]
 
 """
     meat(rows, σ², u[, w]) -> SMatrix{P,P}
@@ -304,6 +285,8 @@ fit (weights `w`), J₀ᵀWΣWJ₀: each row Jᵢ times wᵢ (Σᵢ wᵢ²σᵢ�
     end
     return M
 end
+
+# With a full Σ: the rows wₖ of LᵀJ₀, each made where it is used.
 function meat(buf, n::_FullNoise, u::SVector{P,T}) where {P,T}
     L = n.L
     M = zero(SMatrix{P,P,T})
@@ -317,6 +300,7 @@ function meat(buf, n::_FullNoise, u::SVector{P,T}) where {P,T}
     end
     return M
 end
+
 # The fit's weights: none, the meat above; else each row times its weight.
 @inline meat(buf, σ2, u, ::Nothing) = meat(buf, σ2, u)
 @inline function meat(buf, σ2::Union{Real,AbstractVector}, u::SVector{P,T},
@@ -328,6 +312,8 @@ end
     end
     return M
 end
+
+# Weighted, with a full Σ: the rows of LᵀWJ₀.
 function meat(buf, n::_FullNoise, u::SVector{P,T}, wt::AbstractVector) where {P,T}
     L = n.L
     M = zero(SMatrix{P,P,T})
@@ -357,6 +343,8 @@ The Fisher information JᵀΣ⁻¹J (Dortch et al., MRM 2018, Eq. 4): Σᵢ Jᵢ
     end
     return Fm
 end
+
+# With a full Σ: the rows vₖ of L⁻¹J, each made where it is used.
 function information(buf, n::_FullNoise)
     Wt = n.Linvt
     Fm = _zeroPP(buf)
@@ -383,6 +371,8 @@ rows masked by `u`), for the bias gradient; for a weighted fit J₀ᵀWJ_t.
     end
     return K
 end
+
+# The fit's weights: none, the sum above; else J₀ᵀWJ_t.
 @inline crossgram(b0, bt, u, ::Nothing) = crossgram(b0, bt, u)
 @inline function crossgram(b0, bt, u::SVector{P,T}, w::AbstractVector) where {P,T}
     K = zero(SMatrix{P,P,T})
@@ -406,9 +396,7 @@ for the negative log-likelihood).
     return S
 end
 
-# -------------------------------------------------------------------------------------------------
-# ③ The formulas: on static P×P matrices (the kernel), and on ordinary matrices (at the REPL)
-# -------------------------------------------------------------------------------------------------
+# --- ③ The formulas: on static P×P matrices (the kernel), and on ordinary ones -------------------
 
 """
     sandwich(H, M) -> matrix
@@ -423,10 +411,12 @@ the noise pushes) between two slices of "bread" H⁻¹ (how stiff the cost is). 
 Mag 2017;34(6):142). With H = JᵀJ (the fit exact) and Σ = σ²I: the classical σ²(JᵀJ)⁻¹.
 """
 @inline function sandwich(H::SMatrix{P,P,T}, M::SMatrix{P,P,T}) where {P,T}
-    Hi = _chol_inv(first(_cholesky(H)))
+    Hi = _cholinverse(first(_cholesky(H)))
     C = Hi * M * Hi
     return (C + C') / 2
 end
+
+# On ordinary matrices (at the REPL).
 sandwich(H::AbstractMatrix, M::AbstractMatrix) = _sym(H \ M / H)
 sandwich(H::AbstractMatrix, J::AbstractMatrix, Σ) = sandwich(H, J' * Σ * J)
 
@@ -440,7 +430,9 @@ function theorem) gives I + ∇b = ∂θ̂/∂θ = H⁻¹K, K = J₀ᵀJ_t ([`cr
 row and column of H masked to the identity, its row of K 0) gets the row −eⱼ: ∂θ̂ⱼ/∂θ = 0.
 """
 @inline biasgradient(H::SMatrix{P,P,T}, K::SMatrix{P,P,T}) where {P,T} =
-    _chol_inv(first(_cholesky(H))) * K - one(SMatrix{P,P,T})
+    _cholinverse(first(_cholesky(H))) * K - one(SMatrix{P,P,T})
+
+# On ordinary matrices (at the REPL).
 biasgradient(H::AbstractMatrix, K::AbstractMatrix) = H \ K - I
 
 """
@@ -457,6 +449,8 @@ X = L⁻¹(I + ∇b)ᵀ with F = LLᵀ: a sum of squares, so never a negative va
     X = hcat(ntuple(j -> _fwd_solve(L, D[j, :]), Val(P))...)   # L⁻¹Dᵀ
     return X' * X
 end
+
+# On ordinary matrices (at the REPL).
 function biasedcrlb(∇b::AbstractMatrix, F::AbstractMatrix)
     X = cholesky(Symmetric(F)).L \ (I + ∇b)'
     return X' * X
@@ -473,11 +467,8 @@ _sym(A) = (A + A') / 2
     SMatrix{P,P,T}(ntuple(n -> u[(n - 1) % P + 1] > 0 && u[(n - 1) ÷ P + 1] > 0 ? T(Inf) : zero(T),
                           Val(P * P)))
 
-# Inverse from a Cholesky factor, column by column (P is small), and forward substitution
-# (L z = b) alone; `_cholesky` and `_chol_solve` are the solver's (levmar.jl).
-@inline _chol_inv(L::SMatrix{P,P,T}) where {P,T} =
-    hcat(ntuple(j -> _chol_solve(L, SVector{P,T}(ntuple(k -> ifelse(k == j, one(T), zero(T)),
-                                                        Val(P)))), Val(P))...)
+# Forward substitution (L z = b) alone. `_cholesky` and `_chol_solve` are the solver's (levmar.jl),
+# and the inverse from the factor, `_cholinverse`, the fit's statistics' (fit/statistics.jl).
 @inline function _fwd_solve(L::SMatrix{P,P,T}, b::SVector{P,T}) where {P,T}
     z = MVector{P,T}(b)
     @inbounds for i in 1:P
@@ -490,12 +481,12 @@ _sym(A) = (A + A') / 2
     return SVector(z)
 end
 
+# --- The noise: at a scenario's truth, and in the form the sums take -----------------------------
 
-# -------------------------------------------------------------------------------------------------
-# The noise: at a scenario's truth, and in the form the sums take (the noise model itself,
-# `noisecovariance(m, θ)` and its checks, is sim/noise.jl, shared with `simulate`)
-# -------------------------------------------------------------------------------------------------
+# The noise model itself, `noisecovariance(m, θ)` and its checks, is sim/noise.jl, shared with
+# `simulate`.
 
+# The noise at a scenario's truth.
 function noisecovariance(m::MRIModel, s::Scenario; snr = nothing, σ = nothing, Σ = nothing,
                          averages = nothing)
     _check_protocol(m, s)
@@ -517,9 +508,7 @@ _kernelnoise(Σ::Diagonal, P) = allequal(Σ.diag) ? Float64(Σ.diag[1]) : Vector
 _kernelnoise(Σ::AbstractMatrix, P) = _fullnoise(Σ, size(Σ, 1))
 _kernelnoise(Σ::UniformScaling, P) = Float64(Σ.λ)
 
-# -------------------------------------------------------------------------------------------------
-# From a model and values, one call each (a cache made inside; allocating results)
-# -------------------------------------------------------------------------------------------------
+# --- From a model and values, one call each (a cache made inside) --------------------------------
 
 """
     noisefree(m, s::Scenario; simulate_with) -> FitResult
@@ -544,6 +533,8 @@ function noisefree(m::MRIModel, s::Scenario; simulate_with = nothing)
     roles = map(r -> _at_acquisition(r, c.mT), s.roles)
     return _noisefree(c, _crlb_truth(m, s.truth), dmT, _crlb_truth(dm, dθ), roles)
 end
+
+# The noise-free fit as a FitResult, its settings kept as `fit` keeps them.
 function _noisefree(c::CRLBCache{F}, t, dm, dt, roles) where {F}
     θ̂, _, r = noisefree!(c, c.mT, t, dm, dt)
     settings = (; precision = Float64, solver = _CRLB_SOLVER, roles...)   # as `fit` keeps them
@@ -576,6 +567,7 @@ function _cacheof(r::FitResult)
     _onevoxel(r) || throw(ArgumentError("give a one-voxel FitResult"))
     return _CRLBCache(r.model, Base.structdiff(r.settings, NamedTuple{_OPTIONS}), :sandwich)
 end
+
 # A fit's values in the cache's order, as a static vector.
 _freevalues(c::CRLBCache{F,P,T}, r::FitResult) where {F,P,T} =
     SVector{P,T}(ntuple(j -> T(getfield(r.params, F[j])), Val(P)))
@@ -632,10 +624,14 @@ jacobian(m::MRIModel, θ::NamedTuple; changes...) =
     jacobian(m, Scenario(m, θ; _fitsettings("jacobian", m, changes, ())...))
 jacobian(m::MRIModel, s::Scenario) = _jacobian(_CRLBCache(m, s, :sandwich), _crlb_truth(m, s.truth))
 jacobian(r::FitResult) = _jacobian(_cacheof(r), r)
+
+# J at the truth.
 function _jacobian(c::CRLBCache, t::NamedTuple)
     attruth!(c.fitbuf, c, c.mT, t, _freevalues(c, t))
     return _matrix(c.fitbuf)
 end
+
+# J at a fit's answer, with its own fixed values.
 function _jacobian(c::CRLBCache, r::FitResult)
     atfit!(c.jbuf, c, c.mT, _freevalues(c, r))
     return _matrix(c.jbuf)
@@ -665,11 +661,17 @@ hessian(m::MRIModel, θ::NamedTuple, y::AbstractVector; Σ = I, changes...) =
 hessian(m::MRIModel, s::Scenario, y::AbstractVector; Σ = I) =
     _hessian(_CRLBCache(m, s, :sandwich), _crlb_truth(m, s.truth), y, Σ)
 hessian(r::FitResult, y::AbstractVector; Σ = I) = _hessian(_cacheof(r), r, y, Σ)
+
+# H at a fit's answer or at the truth (`at`), from nested duals.
 function _hessian(c::CRLBCache{F,P}, at, y, Σ) where {F,P}
-    length(y) == length(c.y) ||
-        throw(DimensionMismatch("`y` has $(length(y)) values; the model has $(length(c.y)) observations"))
-    at isa FitResult ? atfit!(c.hbuf, c, c.mT, _freevalues(c, at)) :
-                       attruth!(c.hbuf, c, c.mT, at, _freevalues(c, at))
+    length(y) == length(c.y) || throw(DimensionMismatch("`y` has $(length(y)) values; the " *
+        "model has $(length(c.y)) observations"))
+
+    if at isa FitResult
+        atfit!(c.hbuf, c, c.mT, _freevalues(c, at))
+    else
+        attruth!(c.hbuf, c, c.mT, at, _freevalues(c, at))
+    end
     r = [_val(c.hbuf[i]) - y[i] for i in eachindex(y)]
     H = information(c.hbuf, _kernelnoise(Σ, P)) + curvature(c.hbuf, Σ \ r)
     return Matrix(_sym(H))
@@ -680,13 +682,13 @@ end
     informationmatrix(m, s::Scenario; snr or σ or Σ, averages, expected = true, y) -> Matrix
 
 The information matrix of the free parameters (as for [`jacobian`](@ref)) at the values θ (or a
-scenario's truth), for
-Gaussian noise (the noise as for [`noisecovariance`](@ref)). `expected = true`: the Fisher
-information F = JᵀΣ⁻¹J (Dortch et al., MRM 2018, Eq. 4: JᵀJ/σ² for one σ); its inverse is the
-CRLB of an unbiased estimator, and at the truth it is the F of Eq. 3. `expected = false`: the
-observed information, the Hessian of the negative log-likelihood of the data `y`
-([`hessian`](@ref) with Σ), which adds the residual's curvature; `y` is the noise-free signal at
-θ when left out, and then the two are equal. StatsAPI's function, with EQUIP's methods.
+scenario's truth), for Gaussian noise (the noise as for [`noisecovariance`](@ref)).
+`expected = true`: the Fisher information F = JᵀΣ⁻¹J (Dortch et al., MRM 2018, Eq. 4: JᵀJ/σ²
+for one σ); its inverse is the CRLB of an unbiased estimator, and at the truth it is the F of
+Eq. 3. `expected = false`: the observed information, the Hessian of the negative log-likelihood
+of the data `y` ([`hessian`](@ref) with Σ), which adds the residual's curvature; `y` is the
+noise-free signal at θ when left out, and then the two are equal. StatsAPI's function, with
+EQUIP's methods.
 
 ```julia
 F = informationmatrix(m, θ; snr = 200)       # at the truth
@@ -704,6 +706,8 @@ function informationmatrix(m::MRIModel, s::Scenario; snr = nothing, σ = nothing
     expected || return hessian(m, s, something(y, signal(m, s.truth)); Σ = Σn)
     return _information(_CRLBCache(m, s, :sandwich), _crlb_truth(m, s.truth), Σn)
 end
+
+# F = JᵀΣ⁻¹J at the truth.
 function _information(c::CRLBCache{F,P}, t, Σn) where {F,P}
     attruth!(c.fitbuf, c, c.mT, t, _freevalues(c, t))
     return Matrix(information(c.fitbuf, _kernelnoise(Σn, P)))
@@ -738,6 +742,8 @@ function biasgradient(m::MRIModel, s::Scenario; method::Symbol = :implicit, step
     method === :unrolled && return _biasgradient_unrolled(m, s, steps)
     return _biasgradient(_CRLBCache(m, s, :biased), _crlb_truth(m, s.truth))
 end
+
+# ∇b from crlb's kernel (a cache made with `cov = :biased`).
 _biasgradient(c::CRLBCache{F,P,T}, t) where {F,P,T} = Matrix(_crlb!(c, c.mT, t, one(T)).∇b)
 
 # ∂θ̂/∂θ by differentiating `steps` Gauss–Newton iterations from the truth: the noise-free data
@@ -750,10 +756,14 @@ function _biasgradient_unrolled(m::MRIModel, s::Scenario, steps::Integer)
     spec = _spec(m, map(r -> _at_acquisition(r, m), s.roles), Float64, s.weights)
     F = freenames(spec)
     θfit = merge(θ, map(_untie, spec.fixed))     # the values the fit assumes
-    g(vals, x) = signal(m, merge(vals, NamedTuple{F}(Tuple(x))))
     w = spec.weights                             # the fit's weights, or nothing
-    # One Gauss–Newton step: (JᵀJ)⁻¹Jᵀr, or (JᵀWJ)⁻¹JᵀWr for a weighted fit.
+
+    # The signal at the free values x, the others `vals`'s; one Gauss–Newton step, (JᵀJ)⁻¹Jᵀr,
+    # or (JᵀWJ)⁻¹JᵀWr for a weighted fit
+    g(vals, x) = signal(m, merge(vals, NamedTuple{F}(Tuple(x))))
     step(J, r) = w === nothing ? (J' * J) \ (J' * r) : (J' * (w .* J)) \ (J' * (w .* r))
+
+    # The fit θ̂ of the noise-free data at the true values x: `steps` iterations from the truth
     function θ̂(x)
         y = g(θ, x)                              # the noise-free data, true values x
         φ = x                                    # the fit, started at the truth
@@ -763,27 +773,27 @@ function _biasgradient_unrolled(m::MRIModel, s::Scenario, steps::Integer)
         end
         return φ
     end
+
     θt = resolve(m, θ)
     return ForwardDiff.jacobian(θ̂, [Float64(θt[n]) for n in F]) - I
 end
 
-# -------------------------------------------------------------------------------------------------
-# Checks shared by crlb, montecarlo and the functions above
-# -------------------------------------------------------------------------------------------------
+# --- Checks shared by crlb, montecarlo and the functions above -----------------------------------
 
 # Values given by name (`vary`, `uncertain`, protocol design's `weights` and `acquisition`) are a
 # named tuple, the shape of EQUIP's results (`res.params.T2`, `c.sd.PSR`): one rule for the whole
-# package (the owner, 2026-11-13; docs/design.md, item 24). Anything else is refused with the form
-# written out. The usual slip is one entry without its comma: `(B1 = 0.03)` is, to Julia, the
-# value 0.03 in parentheses, so the keyword gets a number (`(; B1 = 0.03)` also makes one).
+# package (docs/design.md, item 24). Anything else is refused with the form written out. The
+# usual slip is one entry without its comma: `(B1 = 0.03)` is, to Julia, the value 0.03 in
+# parentheses, so the keyword gets a number (`(; B1 = 0.03)` also makes one).
 function _byname(x, what::AbstractString, example::AbstractString)
     x isa NamedTuple && return x
     got = x isa Pair ? "a pair, `$(repr(x))`" : "`$(first(repr(x), 60))`"
     throw(ArgumentError("`$what` takes values by name, as a named tuple: `$what = $example`. " *
-        "With one entry Julia needs the trailing comma, `(name = value,)`, or `(; name = value)`: " *
-        "without either, the parentheses hold just the value. Got $got"))
+        "With one entry Julia needs the trailing comma, `(name = value,)`, or " *
+        "`(; name = value)`: without either, the parentheses hold just the value. Got $got"))
 end
 
+# Whether a value is a map: an array, or a role holding one (crlb is for one voxel).
 _hasmap(x::AbstractArray) = true
 _hasmap(x::Free) = x.start isa AbstractArray
 _hasmap(x::Fixed) = x.value isa AbstractArray
@@ -801,11 +811,14 @@ function _fitsettings(fname, m::MRIModel, settings, own)
         n in own && throw(ArgumentError("$(nameof(typeof(m))) has a parameter named `$n`, " *
             "which is also an option of $fname; rename the parameter"))
     end
+
+    # Each setting: a parameter's, the scenario's noise model or weights, or refused
     for k in keys(settings)
         k === :fit && throw(ArgumentError("give the fit's settings as keywords, as for `fit`: " *
             "`$fname(m, θ; kmf = 12.5)`, not `fit = (kmf = 12.5,)`"))
         k === :fits && throw(ArgumentError("`fits`: give the fits side by side as scenarios, by " *
-            "name: `$fname(m, (fixed = Scenario(m, θ), free = Scenario(m, θ; kmf = Free())); ...)`"))
+            "name: `$fname(m, (fixed = Scenario(m, θ), free = Scenario(m, θ; " *
+            "kmf = Free())); ...)`"))
         k === :starts && throw(ArgumentError("`starts`: $fname's noise-free fit starts at the " *
             "truth; `starts` is for montecarlo's fits"))
         k in (:likelihood, :method) && continue  # the fit's noise model: part of the scenario
@@ -829,18 +842,25 @@ function _datasource(m::MRIModel, θ::NamedTuple, simulate_with)
         _nomaps(θ)
         return m, θ
     end
+
+    # Another model's data: its values (given by derived quantities: parameters), as many
+    # observations
     dm, dθ = simulate_with.first, simulate_with.second
-    dθ = _fromderived(dm, dθ, keys(parameters(dm)))   # given by derived quantities: parameters
+    dθ = _fromderived(dm, dθ, keys(parameters(dm)))
     _nomaps(θ)
     _nomaps(dθ)
     nobs(dm) == nobs(m) || throw(DimensionMismatch("the data's model has $(nobs(dm)) " *
         "observations, the fitted model $(nobs(m))"))
     return dm, dθ
 end
+
+# One voxel's values: no maps.
 function _nomaps(θ::NamedTuple)
     any(_hasmap, values(θ)) && throw(ArgumentError("crlb is for one voxel: give numbers, not maps"))
     return nothing
 end
+
+# `simulate_with`: nothing, or a model and its truth.
 _check_simulate_with(::Nothing) = nothing
 _check_simulate_with(s) = s isa Pair{<:MRIModel,<:NamedTuple} || throw(ArgumentError(
     "`simulate_with = model => truth`: a model and every value of its parameters, e.g. " *
