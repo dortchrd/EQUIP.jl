@@ -63,6 +63,7 @@ errors/   scenario.jl: Scenario (a truth + the fit judged against it; its roles 
   │
 design/   design.jl: ProtocolDesign (Eq. 5)      search.jl: design (DE, Optim's Nelder–Mead, rearrangement)
           objective.jl (unmerged): design(f, lower, upper), a search for an objective of your own
+          each objective's methods for the search beside its type (search.jl's header lists them)
   │
 io/       encoding.jl: .bval/.bvec      data.jl: readdata, readmap      maps.jl: writemaps      tables.jl
 ```

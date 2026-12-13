@@ -146,6 +146,10 @@
     @test occursin("give `acquisition`", msg(() -> ProtocolDesign(m4, s4; snr = 200, scantime = st)))
     @test occursin("has no field `TR`", msg(() -> ProtocolDesign(m4, s4; snr = 200, acquisition = (TR = (0.1, 1.0),), scantime = st)))
     @test occursin("not a per-observation field", msg(() -> ProtocolDesign(m4, s4; snr = 200, acquisition = (magnitude = (0, 1),), scantime = st)))
+    # a field with one value per point (`_perpoint`): N numbers, not N flags, which the search
+    # would fill with numbers
+    @test EQUIP._perpoint([0.1, 0.2, 0.3, 0.4], 4) && !EQUIP._perpoint([true, false, true, false], 4)
+    @test !EQUIP._perpoint([0.1, 0.2], 4) && !EQUIP._perpoint(0.1, 4)
     @test occursin("(lower, upper)", msg(() -> ProtocolDesign(m4, s4; snr = 200, acquisition = (TI = (1.0, 0.1),), scantime = st)))
     @test occursin("`snr` or `σ`", msg(() -> ProtocolDesign(m4, s4; acquisition = space, scantime = st)))
     @test occursin("not a free parameter", msg(() -> ProtocolDesign(m4, s4; snr = 200, acquisition = space, scantime = st, weights = (kmf = 1,))))

@@ -11,6 +11,32 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-13
 
+**src/design's review: each objective's methods beside its type; `ProtocolDesign`'s constructor
+in named steps.** The owner: "yes, make the src/design changes including all four". The three
+files to the standard, with the owner's three checks: headers and long comments cut to their
+reasons (the measurements they held are in design.md and the bench/design scripts: the bound
+repair at random, local mating, the rearrangement step, Optim's Nelder–Mead against EQUIP's own,
+one evaluation's time; the old names `optimize_protocol` and `ObjectiveDesign` and the dates
+out); one-line section headings; blank lines between steps; four nested ternaries became `if`
+blocks (`_repair`, `_roundsteps`' step, `_polish`'s objective, the result's confidence text);
+named conditions (an acquisition field's bounds, `_tuning`'s `need`, the crossover,
+`_rearrange`'s stop, the start given); `findfirst(isequal(k), …)`, `sum(_negpart, g)`, the
+offsets by `cumsum`. (A) `_drawnot` for the three distinct draws of `_three_neighbors` and
+`_three_others`: the same random numbers in the same order. (B) What the search asks of an
+objective (`_rank`, `copy`, `_start`, `_points`, `_sortedprotocol`, `_defaultround`) listed in
+search.jl's header, each objective's methods beside its type; `_x` folded into `_start`. (C)
+`ProtocolDesign`'s constructor in three named steps: `_checkeddesign`, `_protocolspace`,
+`_scenariogroups`. (D) `_perpoint`, one test for a field with one value per point, for
+`_static`, `_sortedprotocol` and the `acquisition` check, which now also refuses a vector of
+Bools (no built-in model has one; tested). Two docstring examples run as written (`using
+Random`; `wm` and `lesion` said to be the tissues' parameters). Checked against the code before:
+155 recorded results identical (the objective with every option at four protocols; the groups,
+starts, points and sorted protocols; seeded searches, nine of `ProtocolDesign`s and eight of
+objectives of one's own, every field of the result and its display; 48 error messages); the
+design tests (74) and the unit group (2051) pass; one evaluation of the SIR objective 7.8 µs
+against 9.6–10.2 µs before, a seeded search 0.32–0.34 s both (one thread, two rounds
+alternating).
+
 **src/errors' review: one Cholesky inverse, one helper for the derived quantities' errors.** The
 owner: "yes, make the src/errors changes including both". The nine files to the standard, with
 the owner's three checks: headers and long comments cut to their reasons, one-line section

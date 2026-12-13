@@ -5,20 +5,12 @@
 #                                                        of acquisition values within the bounds
 #
 # ProtocolDesign's objective is Eq. 5, a fit's errors from crlb; some protocols are judged by
-# something else: MTR's CNR between two tissues per √(scan time), from `propagate(m, θ, g)` (the
-# owner, 2026-11-27: "we often want to optimize SNR efficiency or CNR efficiency for MTR for a
-# given pulse sequence"; docs/design.md, item 5). The search is the same (search.jl:
-# differential evolution, then Nelder–Mead, starts on threads, feasibility first); the objective
-# and the protocol are the user's. f builds its candidate protocol from x with the model's keyword
-# constructor, so the model checks it, and which values vary, which are shared between images and
-# which are kept is plain code in f. (Trimmed 2026-11-28 from `ObjectiveDesign`, which took them
-# as a specification by field and image, and built candidates without the constructor's checks;
-# on branch `mtr`.)
-#
-# `constraints(x)`: values that must all be ≥ 0, checked before f is called (feasibility first,
-# as ProtocolDesign's), so f is called only where they hold: a rule the protocol's constructor
-# would refuse (TR ≥ tm + ts) is a constraint, and f never sees it broken. Not allocation-free,
-# as ProtocolDesign is: the objective is the user's code.
+# something else, such as MTR's CNR between two tissues per √(scan time), from `propagate`. The
+# search is the same (search.jl); the objective and the protocol are the user's: f builds its
+# candidate protocol from x with the model's keyword constructor, so the model checks it, and
+# which values vary, which are shared between images and which are kept is plain code in f.
+# `constraints(x)` are checked before f is called (feasibility first, as ProtocolDesign's), so f
+# never sees a protocol its constructor would refuse (TR ≥ tm + ts) if that rule is a constraint.
 # =================================================================================================
 
 # The objective as the search takes it: f, its bounds, a start (or none) and the constraints
@@ -39,11 +31,19 @@ function _rank(d::VectorObjective, x::AbstractVector{<:Real})
     return (0.0, isnan(y) ? Inf : y)
 end
 
-# The search's other needs: a copy per start (nothing to copy: no buffers of EQUIP's), the start,
-# the result's protocol (the values themselves), no rounding unless asked
+# A copy per start: nothing to copy (no buffers of EQUIP's; f is the user's)
 Base.copy(d::VectorObjective) = d
+
+# The point start 1's population includes, if any
 _start(d::VectorObjective) = d.start
+
+# No points for the rearrangement step: the values are not a protocol's points
+_points(::VectorObjective) = (1, Int[])
+
+# The result's protocol: the values themselves
 _sortedprotocol(d::VectorObjective, x) = copy(x)
+
+# No rounding unless asked
 _defaultround(::VectorObjective) = nothing
 
 """
@@ -71,8 +71,10 @@ calls.
 
 ```julia
 # MTR's CNR between two tissues per √s: x = (offset, B1e, TR, FA), one MT image and its
-# MT-off reference at one TR and flip angle
-protocol(x) = QMTYarnykh(offset = [x[1], 0.0], B1e = [x[2], 0.0], tm = 0.012, ts = 0.002, TR = x[3], FA = x[4])
+# MT-off reference at one TR and flip angle; `wm` and `lesion` are each tissue's parameters, a
+# named tuple (as in examples/mtr_design.jl)
+protocol(x) = QMTYarnykh(offset = [x[1], 0.0], B1e = [x[2], 0.0], tm = 0.012, ts = 0.002,
+                         TR = x[3], FA = x[4])
 function cnrefficiency(x)
     p = protocol(x)
     g(y) = mtr(y[1], y[2])
@@ -90,17 +92,23 @@ function design(f, lower::AbstractVector{<:Real}, upper::AbstractVector{<:Real};
                 rng::AbstractRNG = Random.default_rng(), popsize = nothing,
                 generations::Integer = 1000, polish::Bool = true, tuning = (;))
     D = length(lower)
-    D >= 1 && length(upper) == D ||
-        throw(DimensionMismatch("design: `lower` and `upper` have $D and $(length(upper)) values"))
+    samelength = D >= 1 && length(upper) == D
+    samelength || throw(DimensionMismatch("design: `lower` and `upper` have $D and " *
+                                          "$(length(upper)) values"))
     for j in 1:D
-        isfinite(lower[j]) && isfinite(upper[j]) && lower[j] < upper[j] ||
-            throw(ArgumentError("design: value $j's bounds must be finite, lower < upper; got $(lower[j]), $(upper[j])"))
+        inorder = isfinite(lower[j]) && isfinite(upper[j]) && lower[j] < upper[j]
+        inorder || throw(ArgumentError("design: value $j's bounds must be finite, lower < " *
+                                       "upper; got $(lower[j]), $(upper[j])"))
     end
     start === nothing || length(start) == D ||
         throw(DimensionMismatch("design: `start` has $(length(start)) values for $D bounds"))
+
     lo, hi = Float64.(collect(lower)), Float64.(collect(upper))
     s = start === nothing ? nothing : clamp.(Float64.(collect(start)), lo, hi)
     d = VectorObjective(f, lo, hi, s, constraints)
-    _rank(d, something(s, (lo .+ hi) ./ 2))         # once, so a mistake in f or the constraints shows here
-    return design(d; starts, rng, popsize = something(popsize, 10 * D), generations, polish, round, tuning)
+    # once, so a mistake in f or the constraints shows here
+    _rank(d, something(s, (lo .+ hi) ./ 2))
+
+    popsize = something(popsize, 10 * D)
+    return design(d; starts, rng, popsize, generations, polish, round, tuning)
 end
