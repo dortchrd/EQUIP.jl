@@ -4,11 +4,12 @@
 # Each free parameter's start says where it comes from (see `Free`). θ0, the voxel's starting
 # point (one value per free parameter), already holds the numbers and this voxel's value of any
 # start map; then, per voxel, in this order (called from `_fit_voxel` in voxel.jl):
-#   1. parameters starting at `:data`: the model's estimates from the data (`datastart`)   _data_start
-#   2. parameters starting at `:loglinear`: the weighted fit of ln y with ln S         _loglinear_start
-#      (in loglinear.jl, as the part of the start that needs most explaining)
-#   3. a parameter starting from `BestOf(values)`: the value that fits best              _best_start
-#      or else the `:scale` parameter (M0, S0, ...) at its best value                     _scale_start
+#   1. `_data_start`: parameters starting at `:data`, at the model's estimates from the data
+#      (`datastart`)
+#   2. `_loglinear_start`: parameters starting at `:loglinear`, at the weighted fit of ln y with
+#      ln S (in loglinear.jl, as the part of the start that needs most explaining)
+#   3. `_best_start`: a parameter starting from `BestOf(values)`, at the value that fits best;
+#      or else `_scale_start`: the `:scale` parameter (M0, S0, ...) at its best value
 #
 # Step 3 rests on one calculation, `_score`: the signal at a candidate starting point with the
 # scale parameter solved exactly, and the SSE there. BestOf scores each of its values; the scale
@@ -26,10 +27,12 @@
 # The model is evaluated with plain numbers; storing them in the dual buffer just sets the
 # derivative parts to zero, so no extra buffer is needed and nothing is allocated.
 # `@inline`: BestOf calls this once per value (30 times per voxel for T1IR), and Julia does not
-# inline a function this size by itself; without it, T1IR fits were 8% slower (measured).
+# inline a function this size by itself; called, T1IR's fits were measurably slower
+# (docs/design.md).
 @inline function _score(prob::VoxelProblem{F}, θ::SVector{P,T}, sc, lo, hi, buf) where {F,P,T}
     sc > 0 && (θ = Base.setindex(θ, one(T), sc))           # the signal at scale 1: its shape
     signal!(buf, prob.model, _params(Val(F), θ, prob.fixed))
+
     sy = ss = yy = zero(T)
     @inbounds for i in eachindex(buf)
         s, y = T(value(buf[i])), T(prob.y[i])
@@ -39,9 +42,11 @@
         ss += ws * s
         yy += w * y * y
     end
+
     sc > 0 || return θ, yy - 2 * sy + ss                     # Σ (s - y)²
     a = sy / ss
-    a = clamp(isfinite(a) && a > 0 ? a : one(T), lo[sc], hi[sc])
+    usable = isfinite(a) && a > 0
+    a = clamp(usable ? a : one(T), lo[sc], hi[sc])
     return Base.setindex(θ, a, sc), yy - 2 * a * sy + a^2 * ss    # θ with its scale, Σ (a·s - y)²
 end
 

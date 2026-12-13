@@ -319,6 +319,9 @@ end
 
 And EQUIP:
 
+- A test's probe inside a model's `signal!` must not yield (a lock, printing, logging): a
+  Float32 dataset fit sets the thread's flush-to-zero mode per chunk, and a task that yields can
+  resume on another thread and restore the wrong one's (fit/dataset.jl). Count with atomics.
 - Every vector field of a model must have one value per image. A pulse shape is held as an
   `RFPulse` (as QMTSIR's `pulse`), not as a vector of samples.
 - A model's keyword constructor is `@kwdef`'s, wherever the keywords are the stored fields and

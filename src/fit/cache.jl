@@ -30,12 +30,12 @@ struct FitCache{M,S<:FitSpec,T,B,K,L}
     logpass::L          # nothing, or the `:loglinear` start's first pass, the same in every voxel
 end
 
+# Adding a method to `Base.show` controls how the object prints in the REPL. `nameof(M)` is the
+# model's bare type name, e.g. `QMTSIR`.
 function Base.show(io::IO, c::FitCache{M,S,T}) where {M,S,T}
     print(io, "FitCache(", nameof(M), "; free ", freenames(c.spec), ", fixed ", keys(c.spec.fixed),
           ", ", length(c.y), " observations, ", T, ")")
 end
-# Adding a method to `Base.show` controls how the object prints in the REPL. `nameof(M)` is the
-# model's bare type name, e.g. `QMTSIR`.
 
 """
     init(model; precision = Float64, solver = LM(), weights, params...) -> FitCache
@@ -66,11 +66,13 @@ function CommonSolve.init(model::MRIModel; precision::Type{<:AbstractFloat} = Fl
         "assumes: :gaussian (least squares, the default) or :rician (magnitude data, with `σ`), " *
         "got $(repr(likelihood))"))
     likelihood === :rician && return _rician_init(model, method, precision, solver, weights, params)
+
     method === nothing || throw(ArgumentError("`method` is for likelihood = :rician (:ml, " *
         ":mean or :wmean); least squares, the default, has none"))
     haskey(params, :σ) && !(:σ in keys(parameters(model))) && throw(ArgumentError("`σ`, the " *
         "noise SD, is for likelihood = :rician; to give it to the standard errors of a least-" *
         "squares fit, `stderror(res; σ)`"))
+
     T = precision
     n = nobs(model)                                # also checks the acquisition's lengths
     spec = setup(model, T; weights, params...)     # the parameter keywords, the weights
@@ -92,5 +94,5 @@ _cache(model, spec::FitSpec{F,P,T}, opts, n, settings) where {F,P,T} =
 
 # Same setup, fresh buffers: one copy per task (chunk of voxels) in a dataset fit. The log
 # start's first pass is read only, so the copies share it.
-_copycache(c::FitCache) = FitCache(c.model, c.spec, c.opts, similar(c.buf), similar(c.y), c.settings,
-                                   c.logpass)
+_copycache(c::FitCache) =
+    FitCache(c.model, c.spec, c.opts, similar(c.buf), similar(c.y), c.settings, c.logpass)

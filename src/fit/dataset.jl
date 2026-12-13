@@ -83,7 +83,7 @@ fit(model::MRIModel, data::AbstractArray, roles::NamedTuple; kwargs...) =
 # or reshaped map has the right count but puts its values in the wrong voxels, silently (a
 # transposed B1 map gave T1 errors up to 92%). Trailing dimensions of length 1 are ignored, so a
 # 64×64 map fits 64×64×1×M data. (The cache interface, `fit!(c, y; voxel = v)`, reads maps by
-# linear index, as before.)
+# linear index.)
 function _check_maps(nt::NamedTuple, spatial, kind)
     for (name, x) in pairs(nt)
         x isa AbstractArray && !_samesize(size(x), spatial) &&
@@ -91,6 +91,8 @@ function _check_maps(nt::NamedTuple, spatial, kind)
                 "size (all dimensions but the last) is $spatial: a map must match it"))
     end
 end
+
+# The same size, apart from trailing dimensions of 1 (a 64×64 map fits 64×64×1×M data).
 _samesize(a::Tuple, b::Tuple) = _droptrailing1(a) == _droptrailing1(b)
 _droptrailing1(s::Tuple) = isempty(s) || last(s) != 1 ? s : _droptrailing1(Base.front(s))
 
@@ -118,10 +120,8 @@ function _fit_maps(cache, Y, voxels, spatial)
         # - Many chunks: the run ends when the last chunk ends, so the wait at the end is about
         #   one chunk's duration. Small chunks keep that short when slow voxels (noise,
         #   background) are clustered in one region.
-        # - Not too small: each task costs ~1 µs to create and schedule, compared with a few µs
-        #   per voxel fit, so a chunk needs at least a few dozen voxels.
-        # (Measured, 4 threads, 200k voxels with a clustered slow quarter: 1 chunk/thread 546 ms,
-        # 8/thread 258 ms, 64/thread 218 ms; 2k voxels with 1 voxel/chunk: 2.4× slower.)
+        # - Not too small: each task costs about as much to create and schedule as a voxel's fit,
+        #   so a chunk needs at least a few dozen voxels.
         chunksize = max(16, cld(n, 64 * Threads.nthreads()))
         # `@sync` waits for every task `Threads.@spawn`ed inside it. Each task writes different
         # voxels of the output arrays, so they never write to the same element.
@@ -137,17 +137,15 @@ end
 # below the type's smallest normal value (1.2e-38 in Float32) take a slow path in the CPU, tens
 # of times slower per operation, and they arise in real models: in the 5-point SIR scheme,
 # exp(-R1⁺·TD) at TD = 4.489 s is 6.8e-33, and its products with the amplitudes' derivatives are
-# 4e-40. Measured (fit! per voxel, Float64 → Float32 → Float32 flushing): 5-point SIR, lesion,
-# kmf free 8.27 → 11.79 → 7.40 µs; 16-point, lesion 18.3 → 22.8 → 17.3 µs; every case at least as
-# fast as Float64 when flushing. Values that small cannot change a Float32 fit (they are 1e-31 of
-# the terms they are added to). Once per chunk, not per voxel: switching the mode costs about
-# 15 ns, but around a single `fit!` it made a Float32 loop 9% slower. Float64 fits are left as
-# they are (their smallest normal is 2.2e-308). The mode belongs to the thread running the
-# task, and a chunk never yields, so no other task runs on that thread before it is restored.
-# A model whose `signal!` yields (a contended lock, printing, logging) breaks that: the task can
-# resume on another thread, whose mode is not the one set, and restore the wrong thread's. The
-# test suite's probe did so through a lock, and failed on CI (2026-11-08); it now counts with
-# atomics, which never yield. The built-in models do not yield.
+# 4e-40. Flushing them makes Float32 fits at least as fast as Float64 ones, where without it the
+# SIR fits are slower; values that small cannot change a Float32 fit (they are 1e-31 of the terms
+# they are added to). Once per chunk, not per voxel: switching the mode around every `fit!` made
+# a Float32 loop measurably slower. Float64 fits are left as they are (their smallest normal is
+# 2.2e-308). The mode belongs to the thread running the task, and a chunk never yields, so no
+# other task runs on that thread before it is restored. A model whose `signal!` yields (a
+# contended lock, printing, logging) breaks that: the task can resume on another thread, whose
+# mode is not the one set, and restore the wrong thread's. The built-in models do not yield (nor
+# may a test's probe: CONTRIBUTING.md, the test pitfalls).
 function _fit_chunk!(params, sse, iterations, status, cache, Y, voxels)
     T = _precision(cache)
     T === Float32 || T === Float16 ||
@@ -161,6 +159,8 @@ function _fit_chunk!(params, sse, iterations, status, cache, Y, voxels)
     end
     return nothing
 end
+
+# The chunk's voxels, one after another; each result stored in the maps.
 function _fit_voxels!(params, sse, iterations, status, cache, spec::FitSpec{F,P}, Y,
                       voxels) where {F,P}
     for v in voxels
@@ -198,8 +198,9 @@ Voxels without a value in `res` (NaN: outside its mask, or invalid) have no star
 marked invalid; fit them with [`fit`](@ref) instead.
 """
 function refit(res::FitResult, data; changes...)
-    ch = (; (n => _combine(x, get(res.settings, n, nothing)) for (n, x) in pairs(values(changes)))...)
-    settings = merge(res.settings, ch)                       # later keywords win
+    # each change over the stored setting (`_combine`, below); later keywords win
+    combined(n, x) = n => _combine(x, get(res.settings, n, nothing))
+    settings = merge(res.settings, (; (combined(n, x) for (n, x) in pairs(values(changes)))...))
     starts = Pair{Symbol,Free}[]
     for n in keys(res.params)                                # the parameters fitted in `res`
         current = get(settings, n, Free())                   # this fit's role for n, if given

@@ -181,17 +181,10 @@ end
 # per parameter (the constructor 2.5× faster; docs/design.md, "Scenario").
 function _checked_scenario(M, truth, θt, roles::NamedTuple{K}, starts, given, w, asgiven,
                            likelihood = :gaussian, method = :none) where {K}
-    # Checked as `setup` checks a fit's roles: something to estimate, ties that name a parameter
-    # that is not a tie, bounds in order.
+    # Checked as `setup` checks a fit's roles (`_check_roles`, fit/setup.jl): something to
+    # estimate, ties that name a parameter that is not a tie, bounds in order.
+    _check_roles(roles)
     isfree = map(r -> r isa Free, roles)
-    any(values(isfree)) || throw(ArgumentError("no free parameters: everything is fixed"))
-    _check_ties(map(r -> r isa Fixed ? r.value : r, roles))
-    inverted = map(r -> r isa Free && something(r.lower, -Inf) > something(r.upper, Inf), roles)
-    if any(values(inverted))
-        n = first(_names(inverted))
-        throw(ArgumentError("`$n`: the lower bound $(roles[n].lower) exceeds the upper bound " *
-                            "$(roles[n].upper)"))
-    end
     fitvalues = map((r, v) -> r isa Fixed ? r.value : v, roles, θt)   # free ones at the truth
     names = NamedTuple{K}(K)                  # each parameter's name, by name
     attruth = starts === :truth ? _names(map((f, n) -> f && !(n in given), isfree, names)) : ()

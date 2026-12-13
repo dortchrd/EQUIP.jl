@@ -48,11 +48,10 @@ end
 # the field's type when compiling, so these checks cost nothing.
 _onevoxel(r::FitResult) = r.status isa FitStatus
 
+# Converged: true or false for one voxel, a map of them for a dataset.
 isconverged(r::FitResult) = _onevoxel(r) ? isconverged(r.status) : isconverged.(r.status)
 
-# -------------------------------------------------------------------------------------------------
-# Fitted curves
-# -------------------------------------------------------------------------------------------------
+# --- Fitted curves -------------------------------------------------------------------------------
 
 """
     fitted(res)           one-voxel result: the fitted signal, one value per observation
@@ -80,7 +79,7 @@ parameters and the fixed values used (`res.fixed`; a map's value at the voxel).
 
 ```julia
 r = fit(QMTSIR(; SIR_4POINT...), y)
-resolve(r)        # (PSR = ..., R1f = ..., Sf = ..., M0f = ..., kmf = 12.5, R1m = (R1f's value), ...)
+resolve(r)        # (PSR = ..., R1f = ..., ..., kmf = 12.5, R1m = (R1f's value), ...)
 ```
 """
 function resolve(res::FitResult)
@@ -88,6 +87,7 @@ function resolve(res::FitResult)
     return resolve(res.model, merge(res.fixed, res.params))
 end
 
+# A dataset result: voxel I's model, with its fitted and fixed values.
 function resolve(res::FitResult, I...)
     _onevoxel(res) && throw(ArgumentError("a one-voxel result: use resolve(res)"))
     v = LinearIndices(res.status)[I...]                  # the voxel's linear index
@@ -142,18 +142,18 @@ end
 """
 residuals(res::FitResult, y::AbstractVector) = y .- fitted(res)
 
+# A dataset result: voxel I's residuals.
 function residuals(res::FitResult, data::AbstractArray, I...)
     v = LinearIndices(res.status)[I...]
     y = view(reshape(data, length(res.status), :), v, :)   # that voxel's observations
     return y .- fitted(res, I...)
 end
 
+# A map's value at voxel v (a linear index); a number or a tie as it is
 _pick_value(x::AbstractArray, v) = x[v]
 _pick_value(x, v) = x
 
-# -------------------------------------------------------------------------------------------------
-# Display
-# -------------------------------------------------------------------------------------------------
+# --- Display -------------------------------------------------------------------------------------
 
 # One line, e.g. inside a vector of results or in `print`.
 function Base.show(io::IO, r::FitResult)
@@ -223,8 +223,12 @@ end
 
 # A last line: "fixed    kmf = 12.5, R1m = R1f (tied), Sm = 0.83, B1 = map", or "fixed    none".
 function _print_fixed(io, r)
-    describe((n, x)) = x isa Number ? "$n = $x" : x isa Symbol ? "$n = $x (tied)" :
-                       x isa AbstractArray ? "$n = map" : "$n = function of others"
+    function describe((n, x))
+        x isa Number && return "$n = $x"
+        x isa Symbol && return "$n = $x (tied)"
+        x isa AbstractArray && return "$n = map"
+        return "$n = function of others"
+    end
     list = isempty(r.fixed) ? "none" : join(map(describe, collect(pairs(r.fixed))), ", ")
     print(io, "\n  fixed    ", list)
 end

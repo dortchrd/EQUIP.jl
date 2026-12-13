@@ -90,18 +90,24 @@ _role(default, x::Free, name) = _override(default, x, name)
 _role(default, x::Fixed, name) = x
 _role(default, x, name) = Fixed(x)
 
+# The new value where given (not `nothing`), else the default
 _keep(new, default) = new === nothing ? default : new
+
 # Over a default Free: the new start and bounds where given, the default's elsewhere.
 _override(d::Free, x::Free, name) = Free(start = _keep(x.start, d.start),
-                                         lower = _keep(x.lower, d.lower), upper = _keep(x.upper, d.upper))
+                                         lower = _keep(x.lower, d.lower),
+                                         upper = _keep(x.upper, d.upper))
+
 # A parameter fixed by default, now estimated: it starts at its fixed value unless given a start,
 # with the bounds its `Fixed` declares for when it is freed (kmf ≥ 0) where the Free leaves them
 # out; none if it declares none.
 function _override(d::Fixed, x::Free, name)
-    x.start === nothing && !(d.value isa Real) &&
-        throw(ArgumentError("`$name` is fixed by default to $(repr(d.value)); give it a start: $name = Free(start = ...)"))
+    x.start === nothing && !(d.value isa Real) && throw(ArgumentError("`$name` is fixed by " *
+        "default to $(repr(d.value)); give it a start: $name = Free(start = ...)"))
     return _freed(d, x, x.start === nothing ? d.value : x.start)
 end
+
+# The freed parameter's role: the start given, the Free's bounds where given, else the Fixed's
 _freed(d::Fixed, x::Free, start) = Free(start = start, lower = _keep(x.lower, d.lower),
                                          upper = _keep(x.upper, d.upper))
 
@@ -111,8 +117,10 @@ _freed(d::Fixed, x::Free, start) = Free(start = start, lower = _keep(x.lower, d.
 function _check_scale(M::Symbol, own::NamedTuple, n)
     s = _scalename(own)
     s === n && return nothing
-    throw(ArgumentError(s === nothing ? "`$n = Free(start = :scale)`: $M has no scale parameter" :
-        "`$n = Free(start = :scale)`: :scale is for the parameter the signal is proportional to ($s in $M)"))
+    s === nothing &&
+        throw(ArgumentError("`$n = Free(start = :scale)`: $M has no scale parameter"))
+    throw(ArgumentError("`$n = Free(start = :scale)`: :scale is for the parameter the signal is " *
+                        "proportional to ($s in $M)"))
 end
 
 # Numbers are converted to the working precision; a tie by name becomes a `_Tie` (see
@@ -130,7 +138,8 @@ _value(x, ::Type{T}) where {T} = x
 function _apply_roles(model::MRIModel, roles::NamedTuple, changes, unknown)
     for (n, x) in pairs(changes)
         haskey(roles, n) || throw(unknown(n))
-        x isa Free && x.start === :scale && _check_scale(nameof(typeof(model)), parameters(model), n)
+        x isa Free && x.start === :scale &&
+            _check_scale(nameof(typeof(model)), parameters(model), n)
         roles = merge(roles, NamedTuple{(n,)}((_role(roles[n], x, n),)))
     end
     return map(r -> _at_acquisition(r, model), roles)
@@ -155,19 +164,42 @@ function setup(model::MRIModel, ::Type{T} = Float64; weights = nothing, params..
     roles = parameters(model)
     names = keys(roles)
     for n in names
-        n in _RESERVED && throw(ArgumentError("$(nameof(typeof(model))) has a parameter named `$n`, " *
-            "which is also an option of fit ($(join(_RESERVED, ", "))); rename the parameter"))
+        n in _RESERVED && throw(ArgumentError("$(nameof(typeof(model))) has a parameter named " *
+            "`$n`, which is also an option of fit ($(join(_RESERVED, ", "))); rename the " *
+            "parameter"))
     end
 
-    # 2. Apply the keywords, one parameter each (`_apply_roles`, above).
-    roles = _apply_roles(model, roles, params, n ->
-        n in (:noise, :averages, :averaging) ? _noise_refused("fit", n) :
-        ArgumentError(
-        n === :mask ? "`mask` is for datasets: fit(m, data; mask) with `data` holding many voxels" :
-        n in fieldnames(LM) ? "`$n` is a solver setting: solver = LM($n = ...)" :
-        "`$n` is neither a parameter of $(nameof(typeof(model))) ($(join(names, ", "))) " *
-        "nor an option ($(join(_RESERVED, ", ")))"))
+    # 2. Apply the keywords, one parameter each (`_apply_roles`, above), with the error for a
+    #    keyword that is neither a parameter nor an option.
+    function unknown(n)
+        n in (:noise, :averages, :averaging) && return _noise_refused("fit", n)
+        if n === :mask
+            why = "`mask` is for datasets: fit(m, data; mask) with `data` holding many voxels"
+        elseif n in fieldnames(LM)
+            why = "`$n` is a solver setting: solver = LM($n = ...)"
+        else
+            why = "`$n` is neither a parameter of $(nameof(typeof(model))) " *
+                  "($(join(names, ", "))) nor an option ($(join(_RESERVED, ", ")))"
+        end
+        return ArgumentError(why)
+    end
+    roles = _apply_roles(model, roles, params, unknown)
     return _spec(model, roles, T, weights)
+end
+
+# The checks a fit's roles and a scenario's share (errors/scenario.jl): something to estimate,
+# ties that name a parameter that is not itself a tie, each free parameter's bounds in order.
+function _check_roles(roles::NamedTuple)
+    any(r -> r isa Free, values(roles)) ||
+        throw(ArgumentError("no free parameters: everything is fixed"))
+    _check_ties(map(r -> r isa Fixed ? r.value : r, roles))
+    inverted = map(r -> r isa Free && !(something(r.lower, -Inf) <= something(r.upper, Inf)), roles)
+    if any(values(inverted))
+        n = keys(roles)[findfirst(values(inverted))]
+        throw(ArgumentError("`$n`: the lower bound $(roles[n].lower) exceeds the upper bound " *
+                            "$(roles[n].upper)"))
+    end
+    return nothing
 end
 
 # Steps 3–5 of `setup`, from a complete set of roles (every parameter, in the model's order, each
@@ -176,107 +208,131 @@ end
 function _spec(model::MRIModel, roles::NamedTuple, ::Type{T}, weights = nothing) where {T}
     names = keys(roles)
     w = _checked_weights(weights, nobs(model), T)
+    _check_roles(roles)
+
     # 3. Split by role, keeping the model's order.
     F = Tuple(n for n in names if roles[n] isa Free)     # e.g. (:PSR, :R1f, :Sf, :M0f)
     X = Tuple(n for n in names if roles[n] isa Fixed)    # e.g. (:kmf, :R1m, :Sm)
-    isempty(F) && throw(ArgumentError("no free parameters: everything is fixed"))
     P = length(F)
-    # A tie by name (R1m = :R1f) must name a parameter that is not itself a tie.
-    _check_ties(map(r -> r isa Fixed ? r.value : r, roles))
 
     # 4. Bounds as fixed-size vectors (none = ±Inf), and the fixed values.
     lower = SVector{P,T}(map(n -> T(something(roles[n].lower, -Inf)), F))
     upper = SVector{P,T}(map(n -> T(something(roles[n].upper, Inf)), F))
-    all(lower .<= upper) || throw(ArgumentError("a lower bound exceeds its upper bound"))
     fixedvals = NamedTuple{X}(map(n -> _value(roles[n].value, T), X))
 
     # 5. Starting values. Each Free role's start says where it comes from (see `Free`): a number
     #    or a map, `:scale`, `:data`, `:loglinear`, or `BestOf(values)`.
+    start(n) = roles[n].start
+    _check_starts(model, roles, F, fixedvals, T)
+    scale = something(findfirst(n -> start(n) === :scale, F), 0)    # 0: none
+    best = findfirst(n -> start(n) isa BestOf, F)                    # BestOf: its values in bounds
+    candindex = something(best, 0)
+    candidates = candindex == 0 ? T[] :
+        _candidates(F[candindex], start(F[candindex]), lower[candindex], upper[candindex], T)
+    fromdata = map(n -> start(n) === :data, F)
+    fromlog = map(n -> start(n) === :loglinear, F)
+
+    #    The values `_fit_voxel` starts from. `:scale` and `:data` hold the placeholder 1, replaced
+    #    voxel by voxel; `:loglinear` 0, where its Gauss–Newton steps begin (and where the
+    #    parameter stays if the data cannot determine it); a BestOf parameter its middle value,
+    #    used if no value can be scored.
+    function startvalue(n)
+        s = start(n)
+        if s === :scale || s === :data
+            return one(T)
+        elseif s === :loglinear
+            return zero(T)
+        elseif s isa BestOf
+            return sort(candidates)[cld(length(candidates), 2)]
+        end
+        return _value(s, T)
+    end
+    starts = NamedTuple{F}(map(startvalue, F))
+    starts, reciprocal = _loglinear_long(model, F, starts, fixedvals, fromlog, T)
+
+    # The names F and their number P go into the type: FitSpec{(:PSR, :R1f, :Sf, :M0f), 4, ...}.
+    return FitSpec{F,P,T,typeof(starts),typeof(fixedvals),typeof(w)}(lower, upper, starts, scale,
+                                                    fixedvals, candidates, candindex, fromdata,
+                                                    fromlog, reciprocal, w)
+end
+
+# The free parameters' starts, checked: each has one, at most one starts at `:scale` (the model's
+# own: checked in `_apply_roles`) and at most one from `BestOf`, and the model's `datastart`
+# estimates those at `:data`. It is asked once here, on placeholder data (ones), to see which
+# parameters it covers.
+function _check_starts(model, roles, F, fixedvals, ::Type{T}) where {T}
     M = nameof(typeof(model))
     start(n) = roles[n].start
     for n in F
         start(n) === nothing && throw(ArgumentError("`$n` has no starting value: give one in " *
             "the call, `$n = Free(start = ...)`, or in the model's parameters ($M)"))
     end
-    #    `:scale`: at most one, the model's own (checked in step 2).
-    count(n -> start(n) === :scale, F) <= 1 || throw(ArgumentError("only one parameter can start as :scale"))
-    scale = something(findfirst(n -> start(n) === :scale, F), 0)    # findfirst gives `nothing` if none
-    #    `BestOf`: one parameter for now; its values within the bounds.
-    best = findall(n -> start(n) isa BestOf, F)
-    length(best) <= 1 || throw(ArgumentError("only one parameter can start from BestOf for now " *
-        "(several, trying every combination, are on the roadmap): $(join(F[best], ", "))"))
-    candindex = isempty(best) ? 0 : only(best)
-    candidates = candindex == 0 ? T[] : _candidates(F[candindex], start(F[candindex]), lower[candindex], upper[candindex], T)
-    #    `:data`: the model's `datastart` must estimate it. It is asked once here, on placeholder
-    #    data (ones), to see which parameters it covers.
-    fromdata = map(n -> start(n) === :data, F)
-    if any(fromdata)
-        d = datastart(model, ones(T, nobs(model)), map(x -> _pick(x, 1, T), fixedvals))
-        for n in F
-            start(n) === :data || continue
-            d !== nothing && haskey(d, n) ||
-                throw(ArgumentError("`$n` starts at :data, but $M has no data start for it (see `datastart`)"))
-        end
+    count(n -> start(n) === :scale, F) <= 1 ||
+        throw(ArgumentError("only one parameter can start as :scale"))
+    best = filter(n -> start(n) isa BestOf, F)
+    length(best) <= 1 || throw(ArgumentError("only one parameter can start from BestOf (trying " *
+        "every combination of several: not yet): $(join(best, ", "))"))
+
+    any(n -> start(n) === :data, F) || return nothing
+    d = datastart(model, ones(T, nobs(model)), map(x -> _pick(x, 1, T), fixedvals))
+    for n in F
+        start(n) === :data || continue
+        covered = d !== nothing && haskey(d, n)
+        covered || throw(ArgumentError("`$n` starts at :data, but $M has no data start for it " *
+                                       "(see `datastart`)"))
     end
-    #    `:loglinear`: the fit's own log-linear start (loglinear.jl; `init` warns where ln S is not
-    #    linear in those parameters, so that the start is not the log-linear fit).
-    fromlog = map(n -> start(n) === :loglinear, F)
-    #    The values `_fit_voxel` starts from. `:scale` and `:data` hold the placeholder 1, replaced
-    #    voxel by voxel; `:loglinear` 0, where its Gauss–Newton steps begin (and where the
-    #    parameter stays if the data cannot determine it); a BestOf parameter its middle value,
-    #    used if no value can be scored.
-    startvalue(n) = start(n) === :scale || start(n) === :data ? one(T) :
-                    start(n) === :loglinear ? zero(T) :
-                    start(n) isa BestOf ? sort(candidates)[cld(length(candidates), 2)] : _value(start(n), T)
-    starts = NamedTuple{F}(map(startvalue, F))
-    #    `:loglinear` fits ln S, so the signal where it starts (those parameters at 0, the rest at
-    #    their starts and fixed values, the first voxel's of any map) must be positive and finite
-    #    in every observation. A time constant gives none at 0 (T2 = 0: every echo has decayed),
-    #    but its reciprocal is the rate, for which ln S is linear: such a parameter starts very
-    #    long instead (`_LONG`, no decay to speak of), and the log fit runs on 1/θ (`reciprocal`,
-    #    loglinear.jl). Found by trying each `:loglinear` parameter long in turn, keeping the change
-    #    when it makes more observations valid (a rate made long only loses signal), and only
-    #    where the signal is missing at 0, not negative: a time constant at 0 gives no signal
-    #    (0, or 0/0 = NaN where TE = 0), while a signal that changes sign (a real-valued
-    #    inversion recovery, its rate at 0) is negative somewhere, and made long would only look
-    #    valid (fully recovered): refused, as when the signal is still not positive and finite.
-    #    Before time constants were taken (2026-11-08), T2 at :loglinear was refused here: from 0
-    #    the start stayed at T2's lower bound, and the fit stopped there and reported
-    #    convergence (measured 2026-11-07).
+    return nothing
+end
+
+# Where the `:loglinear` parameters start, and which of them are time constants: the starts, and
+# `reciprocal`, true for each such time constant. `:loglinear` fits ln S, so the signal where it
+# starts (those parameters at 0, the rest at their starts and fixed values, the first voxel's of
+# any map) must be positive and finite in every observation. A time constant gives none at 0
+# (T2 = 0: every echo has decayed), but its reciprocal is the rate, for which ln S is linear:
+# such a parameter starts very long instead (`_LONG`, no decay to speak of), and the log fit runs
+# on 1/θ (`reciprocal`, loglinear.jl). Found by trying each `:loglinear` parameter long in turn,
+# keeping the change when it makes more observations valid (a rate made long only loses signal),
+# and only where the signal is missing at 0, not negative: a time constant at 0 gives no signal
+# (0, or 0/0 = NaN where TE = 0), while a signal that changes sign (a real-valued inversion
+# recovery, its rate at 0) is negative somewhere, and made long would only look valid (fully
+# recovered): refused, as when the signal is still not positive and finite.
+function _loglinear_long(model, F, starts, fixedvals, fromlog, ::Type{T}) where {T}
+    P = length(F)
     reciprocal = ntuple(_ -> false, Val(P))
-    if any(fromlog)
-        signalat(st) = (s0 = zeros(T, nobs(model));
-                        signal!(s0, model, _resolve_ties(merge(map(x -> _pick(x, 1, T), st),
-                                                               map(x -> _pick(x, 1, T), fixedvals))));
-                        s0)
-        nvalid(s) = count(x -> isfinite(x) && x > 0, s)
-        missingonly(s) = all(x -> (isfinite(x) && x > 0) || x == 0 || isnan(x), s)
-        N = nobs(model)
-        for j in 1:P
-            s = signalat(starts)
-            (nvalid(s) == N || !missingonly(s)) && break
-            fromlog[j] || continue
-            long = merge(starts, NamedTuple{(F[j],)}((_LONG(T),)))
-            if nvalid(signalat(long)) > nvalid(s)
-                starts = long
-                reciprocal = Base.setindex(reciprocal, true, j)
-            end
-        end
-        if nvalid(signalat(starts)) < N
-            lognames = join((n for n in F if start(n) === :loglinear), "`, `")
-            throw(ArgumentError("`$lognames` start at :loglinear, but $M's signal there (each at 0, " *
-                "or very long for a time constant, the other parameters at their starts) is not " *
-                "positive and finite in every observation, so its logarithm is undefined. " *
-                ":loglinear is for a signal that stays positive (magnitude data) whose logarithm is " *
-                "linear, or nearly, in those parameters: diffusivities, rates and time constants " *
-                "of decays. Give a number or :data instead."))
+    any(fromlog) || return starts, reciprocal
+
+    function signalat(st)
+        s0 = zeros(T, nobs(model))
+        p = merge(map(x -> _pick(x, 1, T), st), map(x -> _pick(x, 1, T), fixedvals))
+        signal!(s0, model, _resolve_ties(p))
+        return s0
+    end
+    nvalid(s) = count(x -> isfinite(x) && x > 0, s)
+    missingonly(s) = all(x -> (isfinite(x) && x > 0) || x == 0 || isnan(x), s)
+    N = nobs(model)
+    for j in 1:P
+        s = signalat(starts)
+        done = nvalid(s) == N || !missingonly(s)
+        done && break
+        fromlog[j] || continue
+        long = merge(starts, NamedTuple{(F[j],)}((_LONG(T),)))
+        if nvalid(signalat(long)) > nvalid(s)
+            starts = long
+            reciprocal = Base.setindex(reciprocal, true, j)
         end
     end
 
-    # The names F and their number P go into the type: FitSpec{(:PSR, :R1f, :Sf, :M0f), 4, ...}.
-    return FitSpec{F,P,T,typeof(starts),typeof(fixedvals),typeof(w)}(lower, upper, starts, scale,
-                                                    fixedvals, candidates, candindex, fromdata, fromlog,
-                                                    reciprocal, w)
+    if nvalid(signalat(starts)) < N
+        M = nameof(typeof(model))
+        lognames = join((n for (n, l) in zip(F, fromlog) if l), "`, `")
+        throw(ArgumentError("`$lognames` start at :loglinear, but $M's signal there (each at 0, " *
+            "or very long for a time constant, the other parameters at their starts) is not " *
+            "positive and finite in every observation, so its logarithm is undefined. " *
+            ":loglinear is for a signal that stays positive (magnitude data) whose logarithm is " *
+            "linear, or nearly, in those parameters: diffusivities, rates and time constants " *
+            "of decays. Give a number or :data instead."))
+    end
+    return starts, reciprocal
 end
 
 # Where a `:loglinear` time constant starts: very long, so that the signal has hardly decayed

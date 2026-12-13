@@ -9,6 +9,32 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-13
+
+**src/fit's review: one check of the roles, and the measurements moved out of the comments.**
+The owner: "make the layout and comment changes, code changes 1–6, and A and B". The ten files
+to CONTRIBUTING's standard (no dates, timings or history in comments; lines of at most 100
+characters; named conditions, no nested ternaries; one-line section headings), results bit for
+bit (every model's starts and fits in both precisions, the statistics, Rician fits, :loglinear
+starts and warnings). `_spec` split into named steps (`_check_starts`, `_loglinear_long`); the
+covariance's pieces written once for the Gaussian and Rician fits (`_held`, `_nanheld`,
+`_cholinverse`, `_smatrix`); the data-length check shared by both `fit!` methods. (A) One
+`_check_roles` (fit/setup.jl) for fits and scenarios: something free, ties to parameters, bounds
+in order; a fit's bounds error now names the parameter, as a scenario's did ("`T1`: the lower
+bound 3.0 exceeds the upper bound 2.0"), and NaN bounds are refused too (`!(lower <= upper)`).
+(B) Two errors no longer say "on the roadmap" (more than one BestOf; the log-likelihood and
+AIC/BIC of a Rician fit): "not yet" stays, the roadmap is in status.md. The measurements taken
+out of the comments, recorded here: dataset chunks (4 threads, 200,000 voxels with a clustered
+slow quarter: one chunk per thread 546 ms, 8 per thread 258 ms, 64 per thread 218 ms; 2,000
+voxels at one voxel per chunk 2.4× slower than chunked); Float32's flush to zero (fit! per
+voxel, Float64, Float32, Float32 flushing: 5-point SIR lesion with kmf free 8.27, 11.79, 7.40 µs;
+16-point lesion 18.3, 22.8, 17.3 µs; switching the mode costs about 15 ns, but done around every
+`fit!` it made a Float32 loop 9% slower, so it is set once per chunk); the `:loglinear`
+warning's `_logmove` as a function, not a closure (a closure boxed the reassigned `s0`: 25 kB
+and 11 µs for DTI's check, against 8 kB and 4.5 µs). Left for later, across folders: the
+keywords that only refuse (`_noise_refused`) and the `starts`/`fits` errors in
+errors/montecarlo.jl.
+
 ## 2026-12-12
 
 **Versioning: three packages in one repository, each with its own version.** The owner asked to

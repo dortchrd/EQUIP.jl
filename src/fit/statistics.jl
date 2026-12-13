@@ -26,8 +26,6 @@
 # observations with a positive weight (a weight 0 leaves one out).
 # =================================================================================================
 
-const _PIVOT_MIN = 1e-12        # the smallest pivot: a squared sine, an angle of 1e-6 rad (below)
-
 # Can the data tell the parameters apart? The Cholesky pivots of G = JᵀJ (or JᵀΣ⁻¹J) with unit
 # diagonal (each column of J normalized) are the squared sines of the angles between each column
 # and the span of the ones before it. A pivot below `_PIVOT_MIN` (an angle below 1e-6 rad: the
@@ -36,9 +34,11 @@ const _PIVOT_MIN = 1e-12        # the smallest pivot: a squared sine, an angle o
 # parameter with no influence at all (a zero column) is undetermined too. Why test: a singular
 # H can look positive definite after rounding, and the covariance then has finite, meaningless
 # values. `u` masks parameters on a bound (the observation count is checked by the caller).
+const _PIVOT_MIN = 1e-12        # the smallest pivot: a squared sine, an angle of 1e-6 rad
 @inline function _determined(G::SMatrix{P,P,T}, u::SVector{P,T}) where {P,T}
     g = diag(G)
     any((u .> 0) .& .!(g .> 0)) && return false
+
     s = map((gj, uj) -> uj > 0 ? inv(sqrt(gj)) : zero(T), g, u)
     L, ok = _cholesky((s * s') .* G + Diagonal(one(T) .- u))
     ok || return false
@@ -47,8 +47,8 @@ end
 
 # Whether x is at a (finite) bound: within 1e-9 of it, relative, or within a few units in the last
 # place of x's own precision, whichever is looser. A Float32 fit's bound 0.4 is 0.4f0, which is
-# 6e-9 from 0.4: before the second term (2026-11-09), a Float32 fit was never reported on such a
-# bound (0.4, QMTSIR's R1f ≥ 0.05, Sf ≥ -1.2, ...), only on exactly representable ones (0, 1, 2.5).
+# 6e-9 from 0.4: without the second term, a Float32 fit would never be reported on such a bound
+# (0.4, QMTSIR's R1f ≥ 0.05, Sf ≥ -1.2, ...), only on exactly representable ones (0, 1, 2.5).
 @inline _near(x, bound) = isfinite(bound) &&
     abs(x - bound) <= max(1e-9, 4 * eps(float(typeof(x)))) * max(1, abs(bound))
 
@@ -79,8 +79,12 @@ when the model is right and the noise Gaussian. `NaN` when N = P (as many observ
 parameters: the fit passes through every point, the residuals say nothing about the noise;
 give the noise to `stderror` instead, `σ = ...`).
 """
-residualsd(r::FitResult) = (_norician(r, "residualsd");
-    _onevoxel(r) ? _residualsd(r.sse, dof_residual(r)) : _residualsd.(r.sse, dof_residual(r)))
+function residualsd(r::FitResult)
+    _norician(r, "residualsd")
+    return _onevoxel(r) ? _residualsd(r.sse, dof_residual(r)) : _residualsd.(r.sse, dof_residual(r))
+end
+
+# σ̂ from the SSE and the residual degrees of freedom ν; NaN when there are none
 _residualsd(sse, ν) = ν > 0 ? sqrt(Float64(sse) / ν) : NaN
 
 """
@@ -103,20 +107,33 @@ r2 = fit(T2BiexpDecay(TE = te), y)
 bic(r2) < bic(r1)              # the second pool is worth its two parameters
 ```
 """
-loglikelihood(r::FitResult) = (_norician(r, "loglikelihood");
-    _voxelwise(sse -> _loglik(r, sse, nobs(r), dof_residual(r)), r))
-aic(r::FitResult) = (_norician(r, "aic");
-    _voxelwise(sse -> -2 * _loglik(r, sse, nobs(r), dof_residual(r)) + 2 * dof(r), r))
+function loglikelihood(r::FitResult)
+    _norician(r, "loglikelihood")
+    return _voxelwise(sse -> _loglik(r, sse, nobs(r), dof_residual(r)), r)
+end
+
+function aic(r::FitResult)
+    _norician(r, "aic")
+    return _voxelwise(sse -> -2 * _loglik(r, sse, nobs(r), dof_residual(r)) + 2 * dof(r), r)
+end
+
 function aicc(r::FitResult)
     _norician(r, "aicc")
     N, k = nobs(r), dof(r)
+
     # The correction 2k(k + 1)/(N − k − 1) is defined for N > k + 1 only: at N = k + 1 it is
     # infinite, below it negative (it would reward the parameters it is meant to penalize).
     N > k + 1 || return _voxelwise(sse -> NaN, r)
-    return _voxelwise(sse -> -2 * _loglik(r, sse, N, dof_residual(r)) + 2k + 2k * (k + 1) / (N - k - 1), r)
+    aiccof(sse) = -2 * _loglik(r, sse, N, dof_residual(r)) + 2k + 2k * (k + 1) / (N - k - 1)
+    return _voxelwise(aiccof, r)
 end
-bic(r::FitResult) = (_norician(r, "bic");
-    _voxelwise(sse -> -2 * _loglik(r, sse, nobs(r), dof_residual(r)) + log(nobs(r)) * dof(r), r))
+
+function bic(r::FitResult)
+    _norician(r, "bic")
+    return _voxelwise(sse -> -2 * _loglik(r, sse, nobs(r), dof_residual(r)) + log(nobs(r)) * dof(r),
+                      r)
+end
+
 # ℓ needs residuals: with N ≤ P (ν = N − P ≤ 0) the fit passes through every point, the SSE is
 # rounding and its log meaningless (it made AIC and BIC huge and negative): NaN, as `residualsd`.
 _loglik(sse, N, ν) = ν > 0 ? -N / 2 * (log(2π * Float64(sse) / N) + 1) : NaN
@@ -125,6 +142,8 @@ _loglik(sse, N, ν) = ν > 0 ? -N / 2 * (log(2π * Float64(sse) / N) + 1) : NaN
 _loglik(r::FitResult, sse, N, ν) = _withweights(_loglik(sse, N, ν), _weights(r))
 _withweights(ℓ, ::Nothing) = ℓ
 _withweights(ℓ, w) = ℓ + sum(x -> x > 0 ? log(Float64(x)) : 0.0, w) / 2
+
+# f of the SSE: a number for one voxel, a map for a dataset
 _voxelwise(f, r::FitResult) = _onevoxel(r) ? f(r.sse) : map(f, r.sse)
 
 """
@@ -138,9 +157,13 @@ function onbound(r::FitResult)
     c = _statscache(r)
     F, P = freenames(c.spec), length(r.params)
     lo, hi = c.spec.lower, c.spec.upper
-    at(v, j) = (x = _paramvalue(r, F[j], v); _near(x, lo[j]) || _near(x, hi[j]))
+    function at(v, j)                                # parameter j of voxel v on a bound
+        x = _paramvalue(r, F[j], v)
+        return _near(x, lo[j]) || _near(x, hi[j])
+    end
     _onevoxel(r) && return NamedTuple{F}(ntuple(j -> at(1, j), P))
-    return NamedTuple{F}(ntuple(j -> reshape(BitVector(at(v, j) for v in 1:length(r.sse)), size(r.sse)), P))
+    onemap(j) = reshape(BitVector(at(v, j) for v in 1:length(r.sse)), size(r.sse))
+    return NamedTuple{F}(ntuple(onemap, P))
 end
 
 """
@@ -167,25 +190,33 @@ se = stderror(res).T2               # a map of the T2 standard error
 stderror(res; σ = 12.0).T2          # with the noise known instead
 ```
 """
-vcov(r::FitResult; σ = nothing) = _onevoxel(r) ? Matrix(first(_covariances(r, σ))) : _covariances(r, σ)
+vcov(r::FitResult; σ = nothing) =
+    _onevoxel(r) ? Matrix(first(_covariances(r, σ))) : _covariances(r, σ)
+
 function stderror(r::FitResult; σ = nothing)
     C = _covariances(r, σ)
     F = keys(r.params)
-    sd(c, j) = (v = c[j, j]; isnan(v) || v >= 0 ? sqrt(v) : NaN)
+    # the SD from a variance: NaN stays NaN, a variance below 0 (rounding) gives NaN
+    function sd(c, j)
+        v = c[j, j]
+        defined = isnan(v) || v >= 0
+        return defined ? sqrt(v) : NaN
+    end
     _onevoxel(r) && return NamedTuple{F}(ntuple(j -> sd(C[1], j), length(F)))
     return NamedTuple{F}(ntuple(j -> map(c -> sd(c, j), C), length(F)))
 end
+
 function cor(r::FitResult)
     R = map(_correlation, _covariances(r, nothing; unit = true))
     return _onevoxel(r) ? Matrix(first(R)) : R
 end
+
 # Cᵢⱼ/(sᵢsⱼ), 1 on the diagonal (as Statistics' cor, also for a held parameter), NaN beside a
 # held or undetermined one.
 function _correlation(C::SMatrix{P,P,T}) where {P,T}
     s = sqrt.(diag(C))
-    return SMatrix{P,P,T}(ntuple(n -> (i = (n - 1) % P + 1; j = (n - 1) ÷ P + 1;
-                                       i == j ? one(T) : clamp(C[i, j] / (s[i] * s[j]), -one(T), one(T))),
-                                 Val(P * P)))
+    entry(i, j) = i == j ? one(T) : clamp(C[i, j] / (s[i] * s[j]), -one(T), one(T))
+    return _smatrix(entry, Val(P), T)
 end
 
 # The covariance of every voxel, as static P×P matrices (an array of the maps' size; one entry
@@ -194,17 +225,26 @@ function _covariances(r::FitResult, σ; unit::Bool = false)
     c = _statscache(r)
     return _covariances(c, c.spec, r, σ, unit)
 end
+
+# The same, behind a function barrier: the spec's free parameters known to the compiler
 function _covariances(c::FitCache, spec::FitSpec{F,P,T}, r, σ, unit) where {F,P,T}
     nv = _onevoxel(r) ? 1 : length(r.sse)
-    σ isa AbstractArray && size(σ) != size(r.sse) &&
-        throw(DimensionMismatch("`σ` is a map of size $(size(σ)); the fit's maps are $(size(r.sse))"))
+    σ isa AbstractArray && size(σ) != size(r.sse) && throw(DimensionMismatch("`σ` is a map " *
+        "of size $(size(σ)); the fit's maps are $(size(r.sse))"))
+
     ν = dof_residual(r)
     N = nobs(r)                                      # with weights: those that are positive
     fill!(c.y, zero(T))                              # JᵀJ does not depend on the data
     out = Vector{SMatrix{P,P,T,P * P}}(undef, nv)
     for v in 1:nv
         θ = SVector{P,T}(ntuple(j -> T(_paramvalue(r, F[j], v)), Val(P)))
-        s2 = unit ? one(T) : σ === nothing ? T(_residualsd(_sse(r, v), ν))^2 : T(_pick(σ, v, T))^2
+        s2 = if unit                                 # σ² of this voxel
+            one(T)
+        elseif σ === nothing
+            T(_residualsd(_sse(r, v), ν))^2
+        else
+            T(_pick(σ, v, T))^2
+        end
         # This voxel's fixed values: as the fit used them (`r.fixed`: numbers and ties, or maps
         # for a dataset), in the cache's form (`_value`: a tie by name as a `_Tie`).
         fixed = map(x -> _pick(_value(x, T), v, T), r.fixed)
@@ -217,21 +257,38 @@ end
 # NaN rows for the held ones.
 # (`w`: the weights, the fit's by default; a Rician fit's :wmean gives its own, rician.jl.)
 function _covariance(c, spec::FitSpec{F,P,T}, θ, s2, fixed, N, w = spec.weights) where {F,P,T}
-    nan = fill(T(NaN), SMatrix{P,P,T})
-    all(isfinite, θ) && isfinite(s2) || return nan                       # not fitted
+    fitted = all(isfinite, θ) && isfinite(s2)
+    fitted || return fill(T(NaN), SMatrix{P,P,T})
+
     _, A, _ = normal_equations(VoxelProblem{F}(c.model, c.y, fixed, w), θ, c.buf)  # JᵀWJ
-    pinned = map(_near, θ, spec.lower) .| map(_near, θ, spec.upper)
-    u = map(p -> ifelse(p, zero(T), one(T)), pinned)
-    keep(C) = SMatrix{P,P,T}(ntuple(n -> (i = (n - 1) % P + 1; j = (n - 1) ÷ P + 1;
-                                          pinned[i] || pinned[j] ? T(NaN) : C[i, j]), Val(P * P)))
-    Am = (u * u') .* A + Diagonal(one(T) .- u)
-    L, ok = _cholesky(Am)
-    (N >= count(!, pinned) && ok && _determined(A, u)) ||
-        return keep(fill(T(Inf), SMatrix{P,P,T}))
-    Ai = hcat(ntuple(j -> _chol_solve(L, SVector{P,T}(ntuple(k -> ifelse(k == j, one(T), zero(T)),
-                                                              Val(P)))), Val(P))...)
-    return keep(s2 .* (Ai + Ai') ./ 2)
+    pinned, u = _held(θ, spec)
+    L, ok = _cholesky((u * u') .* A + Diagonal(one(T) .- u))
+    determined = N >= count(!, pinned) && ok && _determined(A, u)
+    determined || return _nanheld(fill(T(Inf), SMatrix{P,P,T}), pinned)
+    Ai = _cholinverse(L)
+    return _nanheld(s2 .* (Ai + Ai') ./ 2, pinned)
 end
+
+# The parameters held on a bound at θ (`pinned`, as `onbound` finds them), and the mask u: 1 for
+# the others, 0 for them (their rows of JᵀJ replaced by the identity's, as crlb does).
+@inline function _held(θ::SVector{P,T}, spec) where {P,T}
+    pinned = map(_near, θ, spec.lower) .| map(_near, θ, spec.upper)
+    return pinned, map(p -> ifelse(p, zero(T), one(T)), pinned)
+end
+
+# C with NaN in the rows and columns of the held parameters
+_nanheld(C::SMatrix{P,P,T}, pinned) where {P,T} =
+    _smatrix((i, j) -> pinned[i] || pinned[j] ? T(NaN) : C[i, j], Val(P), T)
+
+# (L Lᵀ)⁻¹, column by column from the Cholesky factor L
+function _cholinverse(L::SMatrix{P,P,T}) where {P,T}
+    column(j) = _chol_solve(L, SVector{P,T}(ntuple(k -> ifelse(k == j, one(T), zero(T)), Val(P))))
+    return hcat(ntuple(column, Val(P))...)
+end
+
+# The P×P matrix with entries f(i, j)
+_smatrix(f, ::Val{P}, ::Type{T}) where {P,T} =
+    SMatrix{P,P,T}(ntuple(n -> f((n - 1) % P + 1, (n - 1) ÷ P + 1), Val(P * P)))
 
 # The fit's own setup again (its free parameters, bounds and fixed values, maps included), in
 # Float64 whatever the fit's precision: the statistics are sums and an inverse, worth the digits.
@@ -239,5 +296,7 @@ function _statscache(r::FitResult)
     kw = Base.structdiff(r.settings, NamedTuple{(:mask, :precision)})
     return init(r.model; kw..., precision = Float64)
 end
+
+# Parameter n's value and the SSE of voxel v: numbers for one voxel, a map's entry for a dataset
 _paramvalue(r::FitResult, n, v) = _onevoxel(r) ? r.params[n] : r.params[n][v]
 _sse(r::FitResult, v) = _onevoxel(r) ? r.sse : r.sse[v]

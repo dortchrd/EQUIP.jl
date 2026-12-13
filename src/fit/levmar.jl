@@ -9,13 +9,10 @@
 # the usual short name for Levenberg–Marquardt; LsqFit.jl's general solver is called
 # `levenberg_marquardt`.)
 #
-# Scaling of this static method, measured (DKI-like model, 3 observations per parameter, no
-# allocation at any size): P = 7: 2.4 µs per fit, P = 15: 25 µs, P = 22 (full DKI): 64 µs,
-# P = 28: 74 µs; 3.5–19× faster than LsqFit on the same problems. What grows is compile time
-# (≈1 s at P = 7, ≈8 s at P = 28, once per session per model and set of free parameters).
-# Beyond ~30–40 free parameters, a second method for ordinary arrays (`Vector`/`Matrix` with a
-# preallocated workspace, `mul!`, `cholesky!`) would be better; `setup` would choose the array
-# type from P once per fit (see the roadmap in docs/design.md).
+# The static method allocates nothing at any number of free parameters; what grows with P is the
+# compile time, once per session per model and set of free parameters. Beyond some 30–40 free
+# parameters, a method for ordinary arrays (`Vector`/`Matrix` with a preallocated workspace,
+# `mul!`, `cholesky!`) would be the better one (docs/design.md has the measurements).
 #
 # Problem: find the P free parameters θ that minimize  SSE(θ) = Σᵢ rᵢ(θ)²,  rᵢ = fᵢ(θ) − yᵢ,
 # where f is the model signal and y the voxel's data (m observations).
@@ -63,6 +60,7 @@ Outcome of one voxel fit: `res.status` of a [`FitResult`](@ref) (a map of them f
 `FitStatus(code)` converts a code back to its name.
 """
 @enum FitStatus::UInt8 begin
+    # `@enum` makes a type whose values are named constants; `::UInt8` stores them in one byte.
     NotFitted = 0
     ConvergedX = 1
     ConvergedF = 2
@@ -71,7 +69,6 @@ Outcome of one voxel fit: `res.status` of a [`FitResult`](@ref) (a map of them f
     Failed = 5
     InvalidData = 6
 end
-# `@enum` makes a type whose values are named constants; `::UInt8` stores them in one byte.
 
 """
     isconverged(status) -> Bool
@@ -114,6 +111,7 @@ struct SolverOptions{T<:AbstractFloat}
     damping::T
 end
 
+# The default tolerances (xtol, ftol, gtol), each a few orders above the precision's rounding.
 _default_tols(::Type{Float64}) = (1e-8, 1e-12, 1e-10)
 _default_tols(::Type{Float32}) = (1f-5, 1f-6, 1f-5)
 
@@ -132,9 +130,7 @@ struct SolverResult{P,T}
     status::FitStatus
 end
 
-# -------------------------------------------------------------------------------------------------
-# One voxel's problem, and its normal equations
-# -------------------------------------------------------------------------------------------------
+# --- One voxel's problem, and its normal equations -----------------------------------------------
 
 """
     VoxelProblem{F}(model, y, fixed[, w])
@@ -167,12 +163,12 @@ struct FitTag end
 # Turn θ = (θ₁, …, θ_P) into dual numbers seeded with the identity: dual j has value θⱼ and
 # partials eⱼ (1 in slot j, 0 elsewhere). Any function evaluated on them then returns
 # value f(θ) with partials (∂f/∂θ₁, …, ∂f/∂θ_P): one pass gives a full row of the Jacobian.
-@inline function _seed(θ::SVector{P,T}) where {P,T}
-    return SVector(ntuple(j -> Dual{FitTag}(θ[j], ntuple(k -> ifelse(k == j, one(T), zero(T)), Val(P))),
-                          Val(P)))
-end
 # `ntuple(f, Val(P))` builds the tuple (f(1), …, f(P)) with P known at compile time, so it is
 # fully unrolled with no allocation.
+@inline function _seed(θ::SVector{P,T}) where {P,T}
+    unit(j) = ntuple(k -> ifelse(k == j, one(T), zero(T)), Val(P))   # eⱼ
+    return SVector(ntuple(j -> Dual{FitTag}(θ[j], unit(j)), Val(P)))
+end
 
 # Build the complete parameter set for the model from the free values θ and the fixed values:
 #   NamedTuple{F}(Tuple(θ))   -> (PSR = θ₁, R1f = θ₂, Sf = θ₃, M0f = θ₄)
@@ -180,15 +176,15 @@ end
 #   _resolve_ties(...)        -> ties evaluated: R1m = θ₂
 # Because F is a compile-time constant (passed as Val(F)), this compiles to moving numbers into
 # a stack-allocated record; no names are looked up at run time.
-@inline _params(::Val{F}, θ, fixed) where {F} = _resolve_ties(merge(NamedTuple{F}(Tuple(θ)), fixed))
+@inline _params(::Val{F}, θ, fixed) where {F} =
+    _resolve_ties(merge(NamedTuple{F}(Tuple(θ)), fixed))
 
 # One function for weighted and unweighted fits: each term times the observation's weight,
 # `_wt(prob.w, i, T)`, which is 1 for an unweighted fit (exact: the same numbers, bit for bit, as
 # without it). Not inlined into `levmar`: inlined there (twice, at the start and at each trial
 # point), the weighted loop made the whole solver slower for the bigger models with the same
-# iterations (weights all 1: 39% for the 16-point SIR with kmf free, 18% for the biexponential),
-# though the sum alone costs the same; as a call, weighted and unweighted fits run at the same
-# speed (docs/design.md, "Weighted fits").
+# iterations, though the sum alone costs the same; as a call, weighted and unweighted fits run
+# at the same speed (docs/design.md, "Weighted fits").
 """
     normal_equations(prob, θ, buf) -> (sse, JᵀWJ, JᵀWr)
 
@@ -216,12 +212,11 @@ fit is unweighted): Σwᵢrᵢ², JᵀWJ and JᵀWr.
     return sse, A, g
 end
 
-# -------------------------------------------------------------------------------------------------
-# Small linear solves: Cholesky factorization of a P×P symmetric positive-definite matrix.
-# Written out by hand so that a non-positive-definite matrix returns `ok = false` instead of
-# throwing an exception (exceptions are slow and we want the fit to just carry on).
-# -------------------------------------------------------------------------------------------------
+# --- Small linear solves -------------------------------------------------------------------------
 
+# Cholesky factorization of a P×P symmetric positive-definite matrix, written out by hand so that
+# a matrix that is not positive definite returns `ok = false` instead of throwing an exception
+# (exceptions are slow, and the fit should just carry on).
 @inline function _cholesky(M::SMatrix{P,P,T}) where {P,T}
     L = MMatrix{P,P,T}(M)                        # mutable copy, still on the stack
     @inbounds for j in 1:P
@@ -264,10 +259,9 @@ end
     return SVector(z)
 end
 
-# -------------------------------------------------------------------------------------------------
-# Small helpers for the main loop
-# -------------------------------------------------------------------------------------------------
+# --- Small helpers for the main loop -------------------------------------------------------------
 
+# Whether every entry is finite (no NaN, no Inf)
 @inline _allfinite(v::StaticArray) = all(isfinite, v)
 
 # Does the trial point leave a movable parameter with no influence on the signal?
@@ -294,7 +288,11 @@ end
 
 # Which parameters may move this step: not those sitting on a bound with the gradient pointing
 # outward (the descent direction is −g, so g > 0 at the lower bound pushes further down).
-@inline _movable(θ, g, lo, hi) = map((t, gi, l, h) -> !((t <= l && gi > 0) || (t >= h && gi < 0)), θ, g, lo, hi)
+@inline function _movable(θ, g, lo, hi)
+    pushedbelow(t, gi, l) = t <= l && gi > 0      # at the lower bound, the gradient pushing down
+    pushedabove(t, gi, h) = t >= h && gi < 0      # at the upper bound, pushing up
+    return map((t, gi, l, h) -> !(pushedbelow(t, gi, l) || pushedabove(t, gi, h)), θ, g, lo, hi)
+end
 
 # Scale-free gradient test (MINPACK): max_j |Jⱼᵀr| / (‖Jⱼ‖ ‖r‖) ≤ gtol, over movable parameters.
 @inline function _gradient_small(A, g, movable, sse, gtol)
@@ -317,9 +315,7 @@ end
     return ds <= xtol * (dθ + xtol)
 end
 
-# -------------------------------------------------------------------------------------------------
-# The solver
-# -------------------------------------------------------------------------------------------------
+# --- The solver ----------------------------------------------------------------------------------
 
 """
     levmar(prob, θ0, lower, upper, opts, buf) -> SolverResult
@@ -337,6 +333,7 @@ function levmar(prob::VoxelProblem, θ0::SVector{P,T}, lo::SVector{P,T}, hi::SVe
     if !(isfinite(sse) && _allfinite(g) && _allfinite(diag(A)))
         return SolverResult(θ, sse, Int32(0), Failed)
     end
+
     d = max.(diag(A), floatmin(T) / eps(T))     # Marquardt scaling (kept strictly positive)
     μ = opts.damping                            # damping
     ν = T(2)                                    # growth factor of μ after rejected steps
@@ -371,8 +368,9 @@ function levmar(prob::VoxelProblem, θ0::SVector{P,T}, lo::SVector{P,T}, hi::SVe
         ssen, An, gn = normal_equations(prob, θn, buf)
         pred = -(2 * inner(g, s) + inner(s, A * s))   # decrease predicted by the linear model
         actual = sse - ssen
-        if isfinite(ssen) && _allfinite(gn) && _allfinite(diag(An)) && pred > 0 && actual > 0 &&
-           !_lost_influence(A, An, fm)                      # not into a dead zone (see above)
+        finite = isfinite(ssen) && _allfinite(gn) && _allfinite(diag(An))   # the model there
+        better = pred > 0 && actual > 0 && !_lost_influence(A, An, fm)        # (dead zone: above)
+        if finite && better
             # accept the step
             ρ = actual / pred                    # ≈ 1 when the linear model is accurate
             fsmall = actual <= opts.ftol * sse && pred <= opts.ftol * sse

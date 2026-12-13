@@ -9,8 +9,9 @@
 #
 # Three ways in:
 #   fit!(cache, y)       for your own loops: reuses the cache, allocates nothing
-#   fit(m, y)            one voxel in one call (y a vector): makes a cache with `init`, then `fit!`
-#   the dataset loop     dataset.jl calls `_fit_voxel` for every voxel and stores the results in maps
+#   fit(m, y)            one voxel in one call (y a vector): `init`, then `fit!`
+#   the dataset loop     dataset.jl calls `_fit_voxel` for every voxel, and stores the results in
+#                        maps
 #
 # `fit` and `fit!` are not our own functions: they belong to StatsAPI.jl (the interface package
 # behind StatsBase, GLM, Distributions). We add methods for our types, so `using EQUIP,
@@ -39,15 +40,18 @@ r.params.PSR
 ```
 """
 function fit!(c::FitCache, y::AbstractVector; voxel::Integer = 1)
-    length(y) == length(c.y) ||
-        throw(DimensionMismatch("data have $(length(y)) values, the model has $(length(c.y)) observations"))
+    _checklength(c, y)
     r = _fit_voxel(c, c.spec, y, voxel)
     fixed = _voxel_fixed(c.spec, voxel)
     return FitResult(r.params, fixed, r.sse, r.iterations, r.status, c.model, c.settings)
 end
+
+# One value per observation (the cache's data buffer has one); for both caches' `fit!`.
+_checklength(c, y) = length(y) == length(c.y) || throw(DimensionMismatch("data have " *
+    "$(length(y)) values, the model has $(length(c.y)) observations"))
+
 # The fixed values a voxel's fit used: numbers (a map's value at the voxel) and ties, as written.
 _voxel_fixed(spec::FitSpec{F,P,T}, v) where {F,P,T} = map(x -> _untie(_pick(x, v, T)), spec.fixed)
-# `fit!` is StatsAPI's function (imported in EQUIP.jl); this adds a method for FitCache.
 
 """
     fit(model, y::AbstractVector; precision, solver, params...) -> FitResult
@@ -78,6 +82,8 @@ fit(model::MRIModel, y::AbstractVector; kwargs...) = fit!(init(model; kwargs...)
 @inline _finite(x::Real) = isfinite(x)
 @inline _finite(x) = true
 
+# The result of a voxel that cannot be fitted (its data, a fixed value or its start not finite):
+# NaN parameters and SSE, no iterations, status InvalidData.
 function _invalid(::FitSpec{F,P,T}) where {F,P,T}
     nan = NamedTuple{F}(ntuple(_ -> T(NaN), Val(P)))
     return _VoxelFit(nan, T(NaN), Int32(0), InvalidData)
@@ -86,10 +92,10 @@ end
 # Above this many free parameters, the voxel fit's larger pieces are called as functions, not
 # inlined (decided when compiling: P is a type parameter): the log start here, and the voxel fit
 # itself in the dataset loop (dataset.jl). Inlined at P = 22 (DKI), the compiler made slow code of
-# the whole: a dataset fit 83% slower than a loop over `fit!` of the same voxels, its start 70%
-# slower (measured 2026-11-08); called as functions, the small models' fits are 4–23% slower, so
-# they keep them inlined. The same threshold as crlb's kernel (`_CRLB_INLINE_MAXP`), for the same
-# reason (docs/design.md, "crlb at many parameters").
+# the whole: a dataset fit much slower than a loop over `fit!` of the same voxels; called as
+# functions, the small models' fits are slower, so they keep them inlined. The same threshold as
+# crlb's kernel (`_CRLB_INLINE_MAXP`), for the same reason (docs/design.md, "crlb at many
+# parameters", has the measurements).
 const _FIT_INLINE_MAXP = 8
 
 # Fit voxel `v`, whose data are `y`: the steps both `fit!` and the dataset loop (dataset.jl) run.
@@ -98,19 +104,22 @@ const _FIT_INLINE_MAXP = 8
 # can be named in the method signature and used below (a "function barrier").
 function _fit_voxel(c::FitCache, spec::FitSpec{F,P,T}, y, v) where {F,P,T}
     copyto!(c.y, y)                    # 0. the data, into the cache: contiguous and in precision T
+
     # 1. This voxel's fixed values: (kmf = 12.5, R1m = Fixed(:R1f), Sm = sm_map[v]).
     fixed = map(x -> _pick(x, v, T), spec.fixed)
+
     # 2. This voxel's starting point, as an SVector in the order F.
     θ0 = SVector{P,T}(Tuple(map(x -> _pick(x, v, T), spec.start)))
+
     # 3. Bad inputs mark the voxel invalid instead of producing a meaningless fit.
     if !(all(isfinite, c.y) && all(_finite, values(fixed)) && all(isfinite, θ0))
         return _invalid(spec)
     end
     prob = VoxelProblem{F}(c.model, c.y, fixed, spec.weights)
-    # 4. Starting point from the data (starts.jl, loglinear.jl): parameters starting at `:data` from the model's
-    #    estimates (`datastart`); those starting at `:loglinear` from the weighted fit of ln y with
-    #    ln S; then a `BestOf` parameter at its best value, or else the `:scale` parameter at the
-    #    value that best matches the data's scale.
+    # 4. Starting point from the data (starts.jl, loglinear.jl): parameters starting at `:data`
+    #    from the model's estimates (`datastart`); those starting at `:loglinear` from the weighted
+    #    fit of ln y with ln S; then a `BestOf` parameter at its best value, or else the `:scale`
+    #    parameter at the value that best matches the data's scale.
     θ0 = _data_start(prob, θ0, spec)
     θ0 = P > _FIT_INLINE_MAXP ? (@noinline _loglinear_start(prob, θ0, spec, c.buf, c.logpass)) :
                                 _loglinear_start(prob, θ0, spec, c.buf, c.logpass)
@@ -119,6 +128,7 @@ function _fit_voxel(c::FitCache, spec::FitSpec{F,P,T}, y, v) where {F,P,T}
     elseif spec.scale > 0
         θ0 = _scale_start(prob, θ0, spec.scale, spec.lower, spec.upper, c.buf)
     end
+
     # 5. Run LM and attach the names: (PSR = θ₁, R1f = θ₂, ...). A model whose labels can swap
     #    picks the ones to report (see `relabel`; the default changes nothing).
     r = levmar(prob, θ0, spec.lower, spec.upper, c.opts, c.buf)

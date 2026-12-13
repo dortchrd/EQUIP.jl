@@ -298,6 +298,11 @@ and releases"), no other change; the owner will revisit the layout after the ful
 above (the owner's review): i1'' was −1.5 at 0, and lost digits just above; now the series of
 I₁(x)/x below 1e-3, results otherwise the same bit for bit (CONTRIBUTING.md, section 6).
 
+src/fit reviewed (2026-12-13; decisions.md): the ten files to the standard, results bit for bit;
+`_spec` in named steps; one `_check_roles` for fits and scenarios (a fit's bounds error names the
+parameter); "on the roadmap" out of two errors. Next by the owner's order: src/sim, errors,
+design and io, then A2's rest, A4 and A5, then validation.
+
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
 changed or only comments and layout, the 100-character lines, and the tests where code changed.
@@ -357,9 +362,10 @@ names only, unless a change is measured.
 3. The model files to mtr.jl's standard: MT (done, 2026-12-05), then diffusion, then
    relaxometry. Comment-only commits checked by diffing the code with the comments stripped.
 4. Checks and conversions at the user's boundary (sim/noise.jl, fit/setup.jl, design/design.jl,
-   errors/scenario.jl and derivatives.jl) under rule 1; `_spec` and `ProtocolDesign` split.
+   errors/scenario.jl and derivatives.jl) under rule 1; `_spec` split (2026-12-13),
+   `ProtocolDesign` to split.
    Found during A3, code changes for this step (CONTRIBUTING.md, section 5, conditions):
-   - nested ternaries: spgr.jl's and mamt.jl's done (2026-12-06); elsewhere search.jl:247 and 452, crlb.jl:473 and 499, statistics.jl:206,
+   - nested ternaries: spgr.jl's and mamt.jl's done (2026-12-06), statistics.jl's (2026-12-13); elsewhere search.jl:247 and 452, crlb.jl:473 and 499,
      maps.jl:168, dispersion.jl:273, interface.jl:662 (line numbers at 17a72b3);
    - 38 lines with three or more `&&`/`||`; crlb.jl:318's mixed chain;
    - one-line checks nested inside an `if` whose condition they add to (CONTRIBUTING.md,

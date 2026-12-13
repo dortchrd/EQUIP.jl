@@ -132,6 +132,9 @@ end
     @test s.candidates == [0.1, 0.5] && s.start.T1 == 0.1           # middle value: placeholder
     @test_throws "no BestOf value within" setup(T1IR(TI = ti); T1 = Free(lower = 20, upper = Inf))
     @test_throws "only one parameter" setup(T1IR(TI = ti); Sf = Free(start = BestOf([-1, -0.9])))
+    # bounds in the wrong order: the error names the parameter, as a scenario's does
+    @test_throws "`T1`: the lower bound 3.0 exceeds the upper bound 2.0" setup(T1IR(TI = ti);
+        T1 = Free(lower = 3.0, upper = 2.0))
     m2 = T2Decay(TE = 0.01:0.01:0.32)
     r = fit(m2, signal(m2, (S0 = 1000.0, T2 = 0.04)); T2 = Free(start = BestOf([0.01, 0.04, 1.0])),
             solver = LM(maxiter = 0))
