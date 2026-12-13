@@ -194,11 +194,13 @@ end
 _settingcells(names, st, first::Bool) =
     ntuple(j -> first ? _settingvalue(names[j], st[names[j]]) : "", length(names))
 
-# A table: the header, then the rows, each column as wide as its widest cell.
-function _print_table(io::IO, header, rows)
+# A table: the header, then the rows, each column as wide as its widest cell; `note` on a line of
+# its own before row `at` (crlb's and montecarlo's derived quantities, after the parameters).
+function _print_table(io::IO, header, rows; at = 0, note = "")
     w = [maximum(length, (header[j], (r[j] for r in rows)...)) for j in eachindex(header)]
     print(io, "\n  ", rstrip(join((rpad(header[j], w[j]) for j in eachindex(header)), "  ")))
-    for r in rows
+    for (i, r) in enumerate(rows)
+        i == at && print(io, "\n  ", note)
         print(io, "\n  ", rstrip(join((rpad(r[j], w[j]) for j in eachindex(r)), "  ")))
     end
 end
@@ -443,11 +445,7 @@ function Base.show(io::IO, ::MIME"text/plain", s::Sweep{<:Scenario})
 
     header = (string.(ks)..., "wrong in the fit")
     rows = [((value(k, st[k]) for k in ks)..., wrong(x)) for (st, x) in zip(s.settings, sc)]
-    w = [maximum(length, (header[j], (r[j] for r in rows)...)) for j in eachindex(header)]
-    print(io, "\n  ", rstrip(join((rpad(header[j], w[j]) for j in eachindex(header)), "  ")))
-    for r in rows
-        print(io, "\n  ", rstrip(join((rpad(r[j], w[j]) for j in eachindex(r)), "  ")))
-    end
+    _print_table(io, header, rows)
 end
 
 # crlb and montecarlo over a set of scenarios: one result per scenario (and noise level), the

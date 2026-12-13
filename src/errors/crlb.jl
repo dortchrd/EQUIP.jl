@@ -956,13 +956,9 @@ function Base.show(io::IO, ::MIME"text/plain", c::CRLBResult)
     rows = [(string(n), f(_truevalue(c, n)), f(c.fit[n]), f(c.bias[n]),
              (nb === nothing ? () : (f(nb[n]),))..., pct(c.relbias[n]),
              f(c.sd[n]), pct(c.relsd[n]), f(c.rmse[n]), pct(c.relrmse[n])) for n in keys(c.fit)]
-    w = [maximum(length, (header[j], (r[j] for r in rows)...)) for j in eachindex(header)]
-    print(io, "\n  ", rstrip(join((rpad(header[j], w[j]) for j in eachindex(header)), "  ")))
     P = length(_freenames(c))                # then the model's derived quantities, if any
-    for (i, r) in enumerate(rows)
-        i == P + 1 && print(io, "\n  derived from the parameters (SD by the delta method):")
-        print(io, "\n  ", rstrip(join((rpad(r[j], w[j]) for j in eachindex(r)), "  ")))
-    end
+    _print_table(io, header, rows; at = P + 1,
+                 note = "derived from the parameters (SD by the delta method):")
 end
 
 # The true value of a result's parameter or derived quantity: the noise-free fit less its bias

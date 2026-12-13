@@ -426,10 +426,6 @@ function Base.show(io::IO, ::MIME"text/plain", l::LeakageResult)
         header = ("fixed", "value", string.(F)...)
         rows = [(string(n), _showvalue(l.fixed[n]), (f(tab[n][p]) for p in F)...)
                 for n in keys(tab)]
-        w = [maximum(length, (header[j], (r[j] for r in rows)...)) for j in eachindex(header)]
-        print(io, "\n  ", rstrip(join((rpad(header[j], w[j]) for j in eachindex(header)), "  ")))
-        for r in rows
-            print(io, "\n  ", rstrip(join((rpad(r[j], w[j]) for j in eachindex(r)), "  ")))
-        end
+        _print_table(io, header, rows)
     end
 end

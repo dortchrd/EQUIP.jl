@@ -40,7 +40,12 @@ faster; T1MFA's second-order bias, −0.0708 s predicted against montecarlo's �
 noise's part +0.0236 with the residual's term, +0.026 without); an uncertain input's slope taken
 at the fit's value, not the truth's (T1MFA, a B1 map 5% high with a 3% SD, SNR 1000, 20,000
 copies: SD 0.0572 s predicted at B1 = 1.05, 0.0576 measured, 0.0657 predicted at the truth's B1
-= 1); leakage's curvature terms 21–26% of the answer away from the truth.
+= 1); leakage's curvature terms 21–26% of the answer away from the truth. Then (the owner: "yes,
+use _print_table for the four"): crlb's, montecarlo's, propagate's, leakage's and the scenario
+set's displays print their tables with sweep.jl's `_print_table`, which gained `at` and `note`
+for the line before crlb's and montecarlo's derived quantities (five displays, not the four
+proposed: crlb's had that break too); `compare`'s keeps its own (no `rstrip`, a blank line
+first). The 109 recorded results and displays identical but the cache's uninitialised buffer.
 
 **src/sim's review: `ricianbound` checks its averages; one draw of the noise.** The owner: "yes,
 make the src/sim changes including both". The four files to the standard, with the owner's three

@@ -328,13 +328,9 @@ function Base.show(io::IO, ::MIME"text/plain", mc::MonteCarloResult)
 
     rows = row.(collect(keys(mc.sd)))
 
-    w = [maximum(length, (header[j], (r[j] for r in rows)...)) for j in eachindex(header)]
-    print(io, "\n  ", rstrip(join((rpad(header[j], w[j]) for j in eachindex(header)), "  ")))
     P = length(_freenames(mc))               # then the model's derived quantities, if any
-    for (i, r) in enumerate(rows)
-        i == P + 1 && print(io, "\n  derived from each copy's fit (crlb's by the delta method):")
-        print(io, "\n  ", rstrip(join((rpad(r[j], w[j]) for j in eachindex(r)), "  ")))
-    end
+    _print_table(io, header, rows; at = P + 1,
+                 note = "derived from each copy's fit (crlb's by the delta method):")
 end
 
 # On one line: the model, the quantities and the number of copies.

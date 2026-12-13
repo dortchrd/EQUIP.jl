@@ -128,11 +128,7 @@ function Base.show(io::IO, ::MIME"text/plain", r::Propagation)
              (nb === nothing ? () : (f(nb[n]),))..., pct(as(r.relbias)[n]), f(as(r.sd)[n]),
              pct(as(r.relsd)[n]), f(as(r.rmse)[n]), pct(as(r.relrmse)[n])) for n in keys(as(r.fit))]
 
-    w = [maximum(length, (header[j], (x[j] for x in rows)...)) for j in eachindex(header)]
-    print(io, "\n  ", rstrip(join((rpad(header[j], w[j]) for j in eachindex(header)), "  ")))
-    for x in rows
-        print(io, "\n  ", rstrip(join((rpad(x[j], w[j]) for j in eachindex(x)), "  ")))
-    end
+    _print_table(io, header, rows)
 end
 
 # On one line: the model and the quantities.
