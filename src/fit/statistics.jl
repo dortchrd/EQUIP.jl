@@ -9,21 +9,13 @@
 #                                       to the same data (mono- against bi-exponential)
 #   onbound                             the parameters the fit left on a bound
 #
-# StatsAPI's names (GLM's and StatsBase's), with one convention: `dof` counts the free
-# parameters and σ (as GLM does for a linear model), `dof_residual` is N − P. For one voxel the
-# values are numbers; for a dataset, maps with the spatial size of the data (each voxel its own
-# fit), shaped like `r.params`. All assume Gaussian noise, the same for every observation: for
-# magnitude data at low SNR (Rician) the residual SD and the standard errors are biased.
-#
-# The covariance is the classical one for a least-squares fit, first order in the noise:
-# Cov(θ̂) ≈ σ²(JᵀJ)⁻¹, with σ the noise SD (estimated by σ̂, or given: `σ = ...`). It is what
-# crlb gives at the fit's answer when nothing fixed is wrong (tested). A parameter on a bound was
-# not estimated freely: its row is held (as in crlb), and its SD reported as NaN.
-#
-# A weighted fit (`weights`, minimizing Σwᵢrᵢ²) assumes the noise variances σ²/wᵢ: σ is then the
-# SD of an observation of weight 1 (one average's, with wᵢ = NEXᵢ; about 1 with wᵢ = 1/σᵢ²), σ̂² =
-# Σwr²/(N − P), Cov(θ̂) ≈ σ²(JᵀWJ)⁻¹, and the log-likelihood has the term ½Σ log wᵢ. N counts the
-# observations with a positive weight (a weight 0 leaves one out).
+# StatsAPI's names (GLM's, StatsBase's); `dof` counts the free parameters and σ, as GLM does.
+# Numbers for one voxel, maps for a dataset. All assume Gaussian noise of one SD: for magnitude
+# data at low SNR (Rician) the residual SD and standard errors are biased. The covariance is the
+# least-squares one, first order in the noise, σ²(JᵀJ)⁻¹: crlb's at the fit's answer when nothing
+# fixed is wrong (tested); a parameter on a bound is held (as in crlb), its SD NaN. Weighted
+# (minimizing Σwᵢrᵢ²): noise variances σ²/wᵢ, σ̂² = Σwr²/(N − P), Cov ≈ σ²(JᵀWJ)⁻¹, the
+# log-likelihood with ½Σ log wᵢ, and N counting the observations of positive weight.
 # =================================================================================================
 
 # Can the data tell the parameters apart? The Cholesky pivots of G = JᵀJ (or JᵀΣ⁻¹J) with unit
@@ -161,6 +153,7 @@ function onbound(r::FitResult)
         x = _paramvalue(r, F[j], v)
         return _near(x, lo[j]) || _near(x, hi[j])
     end
+
     _onevoxel(r) && return NamedTuple{F}(ntuple(j -> at(1, j), P))
     onemap(j) = reshape(BitVector(at(v, j) for v in 1:length(r.sse)), size(r.sse))
     return NamedTuple{F}(ntuple(onemap, P))
@@ -202,8 +195,9 @@ function stderror(r::FitResult; σ = nothing)
         defined = isnan(v) || v >= 0
         return defined ? sqrt(v) : NaN
     end
+
     _onevoxel(r) && return NamedTuple{F}(ntuple(j -> sd(C[1], j), length(F)))
-    return NamedTuple{F}(ntuple(j -> map(c -> sd(c, j), C), length(F)))
+    return NamedTuple{F}(ntuple(j -> sd.(C, j), length(F)))          # a map per parameter
 end
 
 function cor(r::FitResult)
@@ -236,6 +230,7 @@ function _covariances(c::FitCache, spec::FitSpec{F,P,T}, r, σ, unit) where {F,P
     N = nobs(r)                                      # with weights: those that are positive
     fill!(c.y, zero(T))                              # JᵀJ does not depend on the data
     out = Vector{SMatrix{P,P,T,P * P}}(undef, nv)
+
     for v in 1:nv
         θ = SVector{P,T}(ntuple(j -> T(_paramvalue(r, F[j], v)), Val(P)))
         s2 = if unit                                 # σ² of this voxel
@@ -252,6 +247,7 @@ function _covariances(c::FitCache, spec::FitSpec{F,P,T}, r, σ, unit) where {F,P
     end
     return _onevoxel(r) ? out : reshape(out, size(r.sse))
 end
+
 # One voxel: JᵀJ at θ (JᵀWJ when weighted: the solver's own sums, with this voxel's fixed
 # values), parameters on a bound held (masked to the identity, as crlb does), then σ²(JᵀJ)⁻¹;
 # NaN rows for the held ones.
@@ -265,6 +261,7 @@ function _covariance(c, spec::FitSpec{F,P,T}, θ, s2, fixed, N, w = spec.weights
     L, ok = _cholesky((u * u') .* A + Diagonal(one(T) .- u))
     determined = N >= count(!, pinned) && ok && _determined(A, u)
     determined || return _nanheld(fill(T(Inf), SMatrix{P,P,T}), pinned)
+
     Ai = _cholinverse(L)
     return _nanheld(s2 .* (Ai + Ai') ./ 2, pinned)
 end
@@ -282,8 +279,8 @@ _nanheld(C::SMatrix{P,P,T}, pinned) where {P,T} =
 
 # (L Lᵀ)⁻¹, column by column from the Cholesky factor L
 function _cholinverse(L::SMatrix{P,P,T}) where {P,T}
-    column(j) = _chol_solve(L, SVector{P,T}(ntuple(k -> ifelse(k == j, one(T), zero(T)), Val(P))))
-    return hcat(ntuple(column, Val(P))...)
+    unit(j) = SVector{P,T}(ntuple(k -> ifelse(k == j, one(T), zero(T)), Val(P)))   # eⱼ
+    return hcat(ntuple(j -> _chol_solve(L, unit(j)), Val(P))...)
 end
 
 # The P×P matrix with entries f(i, j)

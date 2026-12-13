@@ -4,17 +4,12 @@
 #   fit(m, data::AbstractArray)  many voxels, observations along the LAST dimension
 #                                (voxels × M, X×Y×M, X×Y×Z×M, ...): r.params.T2 is a map
 #
-# The one-voxel method, fit(m, y::AbstractVector), is in voxel.jl. Julia picks between the two
-# by the shape of the data (multiple dispatch): a Vector matches both signatures, and Julia picks
-# the more specific one (AbstractVector), so 1-D data always means "one voxel". Both return a
-# FitResult (result.jl), with the same fields.
+# The one-voxel method, fit(m, y::AbstractVector), is in voxel.jl: a vector matches both, and
+# Julia picks the more specific method, so 1-D data means one voxel. Both return a FitResult.
 #
-# The dataset is never copied. `reshape(data, nvox, M)` is a 2-D *view* of the same memory: row v
-# holds voxel v's M observations. A mask becomes a list of voxel indices.
-#
-# Threads: the list of voxels is cut into chunks; each chunk runs as a task with its own copy of
-# the cache (its own buffers). Many chunks per thread balance the load when some voxels need
-# more iterations than others. Start Julia with threads (`julia -t auto`) to use them.
+# The dataset is never copied: `reshape(data, nvox, M)` is a 2-D view, row v voxel v's
+# observations. The voxels are cut into chunks, each a task with its own copy of the cache; many
+# chunks per thread balance the load. Start Julia with threads (`julia -t auto`) to use them.
 # =================================================================================================
 
 """
@@ -54,6 +49,7 @@ function fit(model::MRIModel, data::AbstractArray; mask = nothing, kwargs...)
         throw(DimensionMismatch("the model has $(length(cache.y)) observations, the data have $m"))
     _check_maps(cache.spec.fixed, spatial, "fixed")
     _check_maps(cache.spec.start, spatial, "start")
+
     voxels = if mask === nothing
         1:nvox                                       # every voxel
     else
@@ -63,6 +59,7 @@ function fit(model::MRIModel, data::AbstractArray; mask = nothing, kwargs...)
     end
     Y = reshape(data, nvox, m)                       # a view: row v = voxel v's observations
     params, sse, iterations, status = _fit_maps(cache, Y, voxels, spatial)
+
     settings = merge(cache.settings, (; mask))       # the keywords of this call, mask included
     fixed = map(_untie, _resultspec(cache).fixed)    # numbers, maps (not copied) and ties
     return FitResult(params, fixed, sse, iterations, status, cache.model, settings)
@@ -133,23 +130,17 @@ function _fit_maps(cache, Y, voxels, spatial)
 end
 
 # One chunk of voxels, on one task. Float32 (and Float16) fits flush subnormal numbers to zero
-# while the chunk runs (the CPU's FTZ/DAZ mode, `set_zero_subnormals`; restored after): numbers
-# below the type's smallest normal value (1.2e-38 in Float32) take a slow path in the CPU, tens
-# of times slower per operation, and they arise in real models: in the 5-point SIR scheme,
-# exp(-R1⁺·TD) at TD = 4.489 s is 6.8e-33, and its products with the amplitudes' derivatives are
-# 4e-40. Flushing them makes Float32 fits at least as fast as Float64 ones, where without it the
-# SIR fits are slower; values that small cannot change a Float32 fit (they are 1e-31 of the terms
-# they are added to). Once per chunk, not per voxel: switching the mode around every `fit!` made
-# a Float32 loop measurably slower. Float64 fits are left as they are (their smallest normal is
-# 2.2e-308). The mode belongs to the thread running the task, and a chunk never yields, so no
-# other task runs on that thread before it is restored. A model whose `signal!` yields (a
-# contended lock, printing, logging) breaks that: the task can resume on another thread, whose
-# mode is not the one set, and restore the wrong thread's. The built-in models do not yield (nor
-# may a test's probe: CONTRIBUTING.md, the test pitfalls).
+# while the chunk runs (`set_zero_subnormals`, restored after): numbers below 1.2e-38 take a slow
+# path in the CPU, and they arise in real models (the 5-point SIR scheme's exp(-R1⁺·TD) times the
+# amplitudes' derivatives, 4e-40), too small to change a Float32 fit. Once per chunk, not per
+# voxel, which was slower. The mode is the thread's, and a chunk never yields, so it is restored
+# on the thread that set it; a `signal!` that yields (a lock, printing, logging) would break that
+# (CONTRIBUTING.md, the test pitfalls).
 function _fit_chunk!(params, sse, iterations, status, cache, Y, voxels)
     T = _precision(cache)
     T === Float32 || T === Float16 ||
         return _fit_voxels!(params, sse, iterations, status, cache, cache.spec, Y, voxels)
+
     old = get_zero_subnormals()
     set_zero_subnormals(true)
     try
@@ -167,6 +158,7 @@ function _fit_voxels!(params, sse, iterations, status, cache, spec::FitSpec{F,P}
         # (above `_FIT_INLINE_MAXP` free parameters, called as a function: voxel.jl)
         r = P > _FIT_INLINE_MAXP ? (@noinline _fit_voxel(cache, spec, view(Y, v, :), v)) :
                                    _fit_voxel(cache, spec, view(Y, v, :), v)
+
         # Store each free parameter in its map: `map` walks the two named tuples (maps and
         # fitted values) together, name by name.
         map((a, x) -> (@inbounds a[v] = x), params, r.params)
@@ -201,6 +193,7 @@ function refit(res::FitResult, data; changes...)
     # each change over the stored setting (`_combine`, below); later keywords win
     combined(n, x) = n => _combine(x, get(res.settings, n, nothing))
     settings = merge(res.settings, (; (combined(n, x) for (n, x) in pairs(values(changes)))...))
+
     starts = Pair{Symbol,Free}[]
     for n in keys(res.params)                                # the parameters fitted in `res`
         current = get(settings, n, Free())                   # this fit's role for n, if given
@@ -209,8 +202,10 @@ function refit(res::FitResult, data; changes...)
         push!(starts, n => Free(start = res.params[n], lower = current.lower,
                                 upper = current.upper))
     end
+
     return fit(res.model, data; merge(settings, (; starts...))...)   # the starts win
 end
+
 # A `Free(...)` change over a stored `Free(...)` keeps the stored bounds it leaves out (`_keep`,
 # setup.jl: the new value unless `nothing`); any other change replaces the stored setting.
 _combine(x::Free, s::Free) =

@@ -17,17 +17,12 @@
 # =================================================================================================
 
 # Score a candidate starting point θ. The signal is proportional to the scale parameter (number
-# `sc` among the free parameters), so with s = the signal at scale 1 (its "shape"), the scale that
-# best matches the data y is the least-squares slope through the origin, a = (s·y) / (s·s), and
-# the SSE there is Σ (a·s - y)² = y·y - 2a·(s·y) + a²·(s·s). Returns θ with that scale, and the
-# SSE. Without a scale parameter (sc = 0): θ unchanged, and its SSE. A weighted fit weights each
-# product by wᵢ (Σwsy, Σws², Σwy²: the weighted slope and SSE); unweighted, wᵢ = 1.
-#
-# If a is unusable (zero signal at θ, a NaN, or a ≤ 0, e.g. noise-only data) the scale stays at 1.
-# The model is evaluated with plain numbers; storing them in the dual buffer just sets the
-# derivative parts to zero, so no extra buffer is needed and nothing is allocated.
-# `@inline`: BestOf calls this once per value (30 times per voxel for T1IR), and Julia does not
-# inline a function this size by itself; called, T1IR's fits were measurably slower
+# `sc` among the free ones), so with s the signal at scale 1, the best scale for the data y is the
+# least-squares slope through the origin, a = (s·y)/(s·s), and the SSE there is
+# y·y − 2a·(s·y) + a²·(s·s), each product weighted by wᵢ in a weighted fit. Returns θ with that
+# scale, and the SSE; without a scale parameter (sc = 0), θ and its SSE. An unusable a (no signal,
+# NaN, a ≤ 0) leaves the scale at 1. Plain numbers in the dual buffer: nothing allocated.
+# `@inline`: BestOf calls it once per value, and called as a function it was slower
 # (docs/design.md).
 @inline function _score(prob::VoxelProblem{F}, θ::SVector{P,T}, sc, lo, hi, buf) where {F,P,T}
     sc > 0 && (θ = Base.setindex(θ, one(T), sc))           # the signal at scale 1: its shape
@@ -65,6 +60,7 @@ function _best_start(prob::VoxelProblem{F}, θ0::SVector{P,T}, spec, buf) where 
             best, bestsse = θ, sse
         end
     end
+
     isfinite(bestsse) && return best
     return sc > 0 ? _scale_start(prob, θ0, sc, spec.lower, spec.upper, buf) : θ0
 end
@@ -76,6 +72,7 @@ function _data_start(prob::VoxelProblem{F}, θ0::SVector{P,T}, spec) where {F,P,
     any(spec.fromdata) || return θ0             # no :data start in this fit
     d = datastart(prob.model, prob.y, prob.fixed)
     d === nothing && return θ0                  # no data start: decided when compiling, no cost
+
     for (name, x) in pairs(d)
         k = findfirst(==(name), F)              # position among the free parameters, or nothing
         if k !== nothing && spec.fromdata[k]

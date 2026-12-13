@@ -1,18 +1,11 @@
 # =================================================================================================
 # levmar: Levenberg–Marquardt (LM) for ONE voxel
 #
-# One function, `levmar`, whose method is chosen by the types of its arguments (multiple
-# dispatch), like `cholesky` in Julia's LinearAlgebra, which has one method for StaticArrays
-# matrices and another for ordinary ones. The method below is for STATIC arrays (`SVector`,
-# `SMatrix` from StaticArrays): the number of free parameters P is part of the types, so the
-# compiler knows every array size and unrolls the arithmetic; nothing is allocated. ("levmar" is
-# the usual short name for Levenberg–Marquardt; LsqFit.jl's general solver is called
-# `levenberg_marquardt`.)
-#
-# The static method allocates nothing at any number of free parameters; what grows with P is the
-# compile time, once per session per model and set of free parameters. Beyond some 30–40 free
-# parameters, a method for ordinary arrays (`Vector`/`Matrix` with a preallocated workspace,
-# `mul!`, `cholesky!`) would be the better one (docs/design.md has the measurements).
+# One function, `levmar`, whose method is picked by its arguments' types (multiple dispatch). The
+# method here is for static arrays (`SVector`, `SMatrix`): the number of free parameters P is in
+# the types, so the compiler knows every size, unrolls the arithmetic and allocates nothing. What
+# grows with P is the compile time; beyond some 30–40 free parameters a method for ordinary arrays
+# would be the better one (docs/design.md).
 #
 # Problem: find the P free parameters θ that minimize  SSE(θ) = Σᵢ rᵢ(θ)²,  rᵢ = fᵢ(θ) − yᵢ,
 # where f is the model signal and y the voxel's data (m observations).
@@ -195,6 +188,7 @@ fit is unweighted): Σwᵢrᵢ², JᵀWJ and JᵀWr.
 @noinline function normal_equations(prob::VoxelProblem{F}, θ::SVector{P,T}, buf) where {F,P,T}
     p = _params(Val(F), _seed(θ), prob.fixed)   # every parameter; the free ones are duals
     signal!(buf, prob.model, p)                 # the model fills buf[i] = (fᵢ, ∂fᵢ/∂θ)
+
     A = zero(SMatrix{P,P,T})                     # JᵀWJ
     g = zero(SVector{P,T})                       # JᵀWr
     sse = zero(T)                                # Σwr²
@@ -249,6 +243,7 @@ end
         end
         z[i] = t / L[i, i]
     end
+
     @inbounds for i in P:-1:1                    # Lᵀ x = z
         t = z[i]
         for k in i+1:P
@@ -264,23 +259,15 @@ end
 # Whether every entry is finite (no NaN, no Inf)
 @inline _allfinite(v::StaticArray) = all(isfinite, v)
 
-# Does the trial point leave a movable parameter with no influence on the signal?
-#
-# ‖Jⱼ‖² = A[j, j] (the diagonal of JᵀJ) measures how strongly the signal responds to parameter j.
-# If it collapses from a positive value to (almost) zero, the parameter has entered a "dead zone":
-# e.g. a time constant T pushed to ~0 by a step projected onto its lower bound, where
-# exp(-t/T) = 0 at every sample. Its derivative is then exactly zero, so the solver could never
-# move it again, yet such a step can still lower the SSE (the other parameters adapt), so the
-# usual tests accept it and the fit stops there, reporting convergence.
-#
-# Rejecting the step (as any bad step: more damping, a shorter step next) avoids this. Bounds
-# where the parameter still matters (R2 = 0, a flat curve; PSR = 0) are unaffected.
-#
-# EQUIP's own guard: we know of no standard solver with exactly this rule. Related: Transtrum &
-# Sethna's "parameter evaporation" and their acceptance test on geodesic acceleration; SciPy's
-# trust-region-reflective method, which keeps iterates strictly inside the bounds; lmfit/MINUIT,
-# which remove bounds by a change of variables. The usual acceptance threshold (actual/predicted
-# decrease > η) does not catch it: tested with η up to 0.25. Measurements: docs/design.md.
+# Does the trial point leave a movable parameter with no influence on the signal? ‖Jⱼ‖² = A[j, j]
+# measures how strongly the signal responds to parameter j. If it collapses from a positive value
+# to (almost) zero, the parameter has entered a "dead zone": e.g. a time constant pushed to ~0 by
+# a step projected onto its bound, where exp(-t/T) = 0 at every sample. It could never move again,
+# yet the step can still lower the SSE (the others adapt), so the usual tests accept it and the
+# fit stops there, "converged". Such a step is rejected like any bad one; bounds where the
+# parameter still matters (R2 = 0, PSR = 0) are unaffected. EQUIP's own guard (related: Transtrum
+# & Sethna's "parameter evaporation"); the usual acceptance threshold does not catch it
+# (docs/design.md).
 @inline function _lost_influence(A, An, fm)
     a, an = diag(A), diag(An)
     return any((fm .> 0) .& (a .> 0) .& (an .<= eps(eltype(a)) .* a))
@@ -291,7 +278,8 @@ end
 @inline function _movable(θ, g, lo, hi)
     pushedbelow(t, gi, l) = t <= l && gi > 0      # at the lower bound, the gradient pushing down
     pushedabove(t, gi, h) = t >= h && gi < 0      # at the upper bound, pushing up
-    return map((t, gi, l, h) -> !(pushedbelow(t, gi, l) || pushedabove(t, gi, h)), θ, g, lo, hi)
+    movable(t, gi, l, h) = !(pushedbelow(t, gi, l) || pushedabove(t, gi, h))
+    return map(movable, θ, g, lo, hi)
 end
 
 # Scale-free gradient test (MINPACK): max_j |Jⱼᵀr| / (‖Jⱼ‖ ‖r‖) ≤ gtol, over movable parameters.
@@ -339,6 +327,7 @@ function levmar(prob::VoxelProblem, θ0::SVector{P,T}, lo::SVector{P,T}, hi::SVe
     ν = T(2)                                    # growth factor of μ after rejected steps
     iter = Int32(0)
     status = MaxIterations
+
     _gradient_small(A, g, _movable(θ, g, lo, hi), sse, opts.gtol) &&
         return SolverResult(θ, sse, iter, ConvergedG)
 
@@ -356,6 +345,7 @@ function levmar(prob::VoxelProblem, θ0::SVector{P,T}, lo::SVector{P,T}, hi::SVe
             ν *= 2
             continue
         end
+
         h = _chol_solve(L, -(fm .* g))
         θn = clamp.(θ + h, lo, hi)               # trial point, projected onto the bounds
         s = θn - θ
@@ -378,6 +368,7 @@ function levmar(prob::VoxelProblem, θ0::SVector{P,T}, lo::SVector{P,T}, hi::SVe
             d = max.(d, diag(A))
             μ = max(μ * max(T(1 / 3), 1 - (2ρ - 1)^3), eps(T))   # Nielsen's update: shrink μ
             ν = T(2)
+
             if fsmall
                 status = ConvergedF
                 break

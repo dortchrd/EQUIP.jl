@@ -1,37 +1,26 @@
 # =================================================================================================
 # Fitting magnitude data with Rician noise: `fit(m, data; likelihood = :rician, σ, method)`
 #
-#   likelihood = :rician    the noise model the fit assumes: magnitude data, σ the noise SD of
-#                           each of the real and imaginary channels (a number, or a map with one
-#                           value per voxel, read voxel by voxel as a fixed parameter's map is)
-#   method = :ml            the full Rician model: maximum likelihood (the default)
+#   likelihood = :rician    magnitude data; σ the noise SD of each channel (a number, or a map
+#                           read voxel by voxel, as a fixed parameter's map is)
+#   method = :ml            maximum likelihood, the full Rician model (the default)
 #            :mean          least squares on the Rician mean, E|y| = ricianmean(A, σ)
 #            :wmean         the same, each observation weighted by 1/Var|y| (`ricianvar`)
 #
-# `likelihood` names the noise model, `method` how the fit uses it (docs/design.md, "Tier 2, bias
-# from noise at low SNR: the plan").
-#
 # Each voxel is fitted twice, in one `fit!`:
+#   1. as without the keyword, from the model's own starts, which work on the data as they are;
+#   2. from that result, with the noise model: `:mean` through the Rician mean
+#      (`_RicianMeanSignal`); `:wmean` the same, reweighted `_WMEAN_PASSES` times from the
+#      previous values (quasi-likelihood: Wedderburn, Biometrika 1974;61:439); `:ml` the model's
+#      magnitude (`_RicianLikelihood`) with the Rician negative log-likelihood in place of the sum
+#      of squares, minimized by Fisher scoring in the same solver (its own `normal_equations`;
+#      Sijbers et al., IEEE Trans Med Imaging 1998;17:357; Karlsen et al., MRM 1999;41:614).
 #
-#   1. as without the keyword: least squares on the model itself, from the model's own starts
-#      (`:loglinear`, `datastart`, `:scale`, `BestOf`), which assume the signal itself and work
-#      on the data as they are (started this way, the Rician fits converged: docs/design.md);
-#   2. from that result, with the Rician noise model:
-#      - `:mean`: the model's signal through the Rician mean (`_RicianMeanSignal`), least squares;
-#      - `:wmean`: the same, weighted by 1/ricianvar(A, σ), the weights from the previous pass's
-#        values (iteratively reweighted least squares, quasi-likelihood: Wedderburn, Biometrika
-#        1974;61:439), `_WMEAN_PASSES` passes, the first from the Gaussian fit's values;
-#      - `:ml`: the model's magnitude (`_RicianLikelihood`), and in place of the sum of squares the
-#        Rician negative log-likelihood, minimized by Fisher scoring inside the same
-#        Levenberg–Marquardt solver (its own `normal_equations`, below; Sijbers et al., IEEE Trans
-#        Med Imaging 1998;17:357; Karlsen et al., Magn Reson Med 1999;41:614).
-#
-# The result is a FitResult of the model itself: the same maps, derived quantities, `refit`. Its
-# `sse` is Σ(y − E|y|)², the data against their expected value under the fit, for every method;
-# its `iterations` both fits'. The standard errors use the known σ: the inverse Rician
-# information for `:ml`, the sandwich with the Rician variance for `:mean`, (JᵀV⁻¹J)⁻¹ for
-# `:wmean` (statistics.jl's `_covariances`, below). Not supported: weights given by the user,
-# averages, σ fitted, the Rician log-likelihood and AIC/BIC of a fit (they need the data).
+# The result is a FitResult of the model itself. Its `sse` is Σ(y − E|y|)² for every method; its
+# `iterations` both fits'. The standard errors use the known σ: the inverse Rician information
+# (`:ml`), the sandwich with the Rician variance (`:mean`), (JᵀV⁻¹J)⁻¹ (`:wmean`). Not supported:
+# the user's weights, averages, σ fitted, the Rician log-likelihood and AIC/BIC (they need the
+# data).
 # =================================================================================================
 
 const _LIKELIHOODS = (:gaussian, :rician)
@@ -106,6 +95,7 @@ end
     p = _params(Val(F), _seed(θ), prob.fixed)
     signal!(buf, prob.model, p)                  # |signal|, with its derivatives
     σ2 = T(prob.fixed.σ)^2
+
     A = zero(SMatrix{P,P,T})
     g = zero(SVector{P,T})
     q = zero(T)
@@ -173,6 +163,7 @@ function _rician_init(model::MRIModel, method, precision, solver, weights, param
         "parameter named `σ`, which likelihood = :rician uses for the noise; rename the parameter"))
     weights === nothing || throw(ArgumentError("`weights` with likelihood = :rician: not yet " *
         "(method = :wmean weights by the Rician variance)"))
+
     σ = params[:σ]
     if σ isa Real
         usable = isfinite(σ) && σ > 0
@@ -184,6 +175,7 @@ function _rician_init(model::MRIModel, method, precision, solver, weights, param
     T = precision
     rest = Base.structdiff((; params...), NamedTuple{(:σ,)})
     gauss = init(model; precision, solver, rest...)
+
     gs = gauss.spec
     fixed = merge(gs.fixed, (σ = _value(σ, T),))
     P = length(freenames(gs))
@@ -287,11 +279,13 @@ _resultσ(r::FitResult, v, ::Type{T}) where {T} = _pick(_value(r.settings.σ, T)
 function _covariances(c::RicianFitCache, spec::FitSpec{F,P,T}, r, σ, unit) where {F,P,T}
     σ === nothing || throw(ArgumentError("`σ`: a fit with likelihood = :rician has its own " *
         "(`res.settings.σ`), which its standard errors use"))
+
     nv = _onevoxel(r) ? 1 : length(r.sse)
     N = nobs(r)
     rc = c.rician
     fill!(rc.y, zero(T))                         # the information does not depend on the data
     out = Vector{SMatrix{P,P,T,P * P}}(undef, nv)
+
     for v in 1:nv
         θ = SVector{P,T}(ntuple(j -> T(_paramvalue(r, F[j], v)), Val(P)))
         voxelfixed = map(x -> _pick(_value(x, T), v, T), r.fixed)
@@ -326,6 +320,7 @@ function _rician_covariance(c::RicianFitCache, spec::FitSpec{F,P,T}, θ, fixed, 
     L, ok = _cholesky((u * u') .* A + Diagonal(one(T) .- u))
     determined = N >= count(!, pinned) && ok && _determined(A, u)
     determined || return _nanheld(fill(T(Inf), SMatrix{P,P,T}), pinned)
+
     Ai = _cholinverse(L)
     Bm = (u * u') .* B
     C = Ai * Bm * Ai

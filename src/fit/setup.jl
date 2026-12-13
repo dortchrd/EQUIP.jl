@@ -193,9 +193,10 @@ function _check_roles(roles::NamedTuple)
     any(r -> r isa Free, values(roles)) ||
         throw(ArgumentError("no free parameters: everything is fixed"))
     _check_ties(map(r -> r isa Fixed ? r.value : r, roles))
-    inverted = map(r -> r isa Free && !(something(r.lower, -Inf) <= something(r.upper, Inf)), roles)
-    if any(values(inverted))
-        n = keys(roles)[findfirst(values(inverted))]
+    inverted(r) = r isa Free && !(something(r.lower, -Inf) <= something(r.upper, Inf))
+    bad = map(inverted, values(roles))
+    if any(bad)
+        n = keys(roles)[findfirst(bad)]
         throw(ArgumentError("`$n`: the lower bound $(roles[n].lower) exceeds the upper bound " *
                             "$(roles[n].upper)"))
     end
@@ -267,6 +268,7 @@ function _check_starts(model, roles, F, fixedvals, ::Type{T}) where {T}
         start(n) === nothing && throw(ArgumentError("`$n` has no starting value: give one in " *
             "the call, `$n = Free(start = ...)`, or in the model's parameters ($M)"))
     end
+
     count(n -> start(n) === :scale, F) <= 1 ||
         throw(ArgumentError("only one parameter can start as :scale"))
     best = filter(n -> start(n) isa BestOf, F)
@@ -274,7 +276,7 @@ function _check_starts(model, roles, F, fixedvals, ::Type{T}) where {T}
         "every combination of several: not yet): $(join(best, ", "))"))
 
     any(n -> start(n) === :data, F) || return nothing
-    d = datastart(model, ones(T, nobs(model)), map(x -> _pick(x, 1, T), fixedvals))
+    d = datastart(model, ones(T, nobs(model)), _firstvoxel(fixedvals, T))
     for n in F
         start(n) === :data || continue
         covered = d !== nothing && haskey(d, n)
@@ -284,18 +286,13 @@ function _check_starts(model, roles, F, fixedvals, ::Type{T}) where {T}
     return nothing
 end
 
-# Where the `:loglinear` parameters start, and which of them are time constants: the starts, and
-# `reciprocal`, true for each such time constant. `:loglinear` fits ln S, so the signal where it
-# starts (those parameters at 0, the rest at their starts and fixed values, the first voxel's of
-# any map) must be positive and finite in every observation. A time constant gives none at 0
-# (T2 = 0: every echo has decayed), but its reciprocal is the rate, for which ln S is linear:
-# such a parameter starts very long instead (`_LONG`, no decay to speak of), and the log fit runs
-# on 1/θ (`reciprocal`, loglinear.jl). Found by trying each `:loglinear` parameter long in turn,
-# keeping the change when it makes more observations valid (a rate made long only loses signal),
-# and only where the signal is missing at 0, not negative: a time constant at 0 gives no signal
-# (0, or 0/0 = NaN where TE = 0), while a signal that changes sign (a real-valued inversion
-# recovery, its rate at 0) is negative somewhere, and made long would only look valid (fully
-# recovered): refused, as when the signal is still not positive and finite.
+# Where the `:loglinear` parameters start, and which are time constants (`reciprocal`). ln S needs
+# the signal at the start (those parameters at 0, the rest at their starts, a map's first voxel)
+# positive and finite everywhere. A time constant gives none at 0 (T2 = 0: every echo decayed),
+# so it starts very long instead (`_LONG`) and the log fit runs on 1/θ, the rate. Found by trying
+# each `:loglinear` parameter long in turn, kept when more observations become valid, and only
+# where the signal is missing at 0 (0, or NaN at TE = 0), not negative: a signal that changes sign
+# (a real-valued inversion recovery) would only look valid made long, and is refused.
 function _loglinear_long(model, F, starts, fixedvals, fromlog, ::Type{T}) where {T}
     P = length(F)
     reciprocal = ntuple(_ -> false, Val(P))
@@ -303,12 +300,14 @@ function _loglinear_long(model, F, starts, fixedvals, fromlog, ::Type{T}) where 
 
     function signalat(st)
         s0 = zeros(T, nobs(model))
-        p = merge(map(x -> _pick(x, 1, T), st), map(x -> _pick(x, 1, T), fixedvals))
+        p = merge(_firstvoxel(st, T), _firstvoxel(fixedvals, T))
         signal!(s0, model, _resolve_ties(p))
         return s0
     end
-    nvalid(s) = count(x -> isfinite(x) && x > 0, s)
-    missingonly(s) = all(x -> (isfinite(x) && x > 0) || x == 0 || isnan(x), s)
+    valid(x) = isfinite(x) && x > 0
+    nvalid(s) = count(valid, s)
+    missingonly(s) = all(x -> valid(x) || x == 0 || isnan(x), s)
+
     N = nobs(model)
     for j in 1:P
         s = signalat(starts)

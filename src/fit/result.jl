@@ -125,6 +125,7 @@ function derived(res::FitResult)
     i0 = something(findfirst(fitted_ok, 1:n), 1)
     probe = derived(res.model, resolve(res, i0))
     probe === nothing && return nothing
+
     out = map(_ -> fill(T(NaN), size(res.status)), probe)   # the same names, a map each
     Threads.@threads for i in 1:n
         fitted_ok(i) || continue
@@ -181,17 +182,20 @@ function Base.show(io::IO, ::MIME"text/plain", r::FitResult)
         for (n, x) in pairs(r.params)
             print(io, "\n  ", rpad(n, w), " = ", round(x; sigdigits = 6))
         end
+
         _print_noise(io, r)
         _print_fixed(io, r)
     else
         nvox = length(r.status)
         nfit = count(!=(NotFitted), r.status)
         conv = isconverged.(r.status)
+
         println(io, "FitResult: ", name, ", ", join(size(r.status), "×"), " voxels")
         println(io, "  fitted   ", nfit, " of ", nvox, " voxels", nfit < nvox ? " (mask)" : "",
                 ", converged ", nfit == 0 ? 0.0 : round(100 * count(conv) / nfit; digits = 1), "%")
         counts = [(s, count(==(s), r.status)) for s in instances(FitStatus) if s != NotFitted]
         println(io, "  status   ", join(("$s $c" for (s, c) in counts if c > 0), ", "))
+
         print(io, "  medians over converged voxels (interquartile range):")
         for (n, x) in pairs(r.params)
             xs = x[conv]
@@ -203,6 +207,7 @@ function Base.show(io::IO, ::MIME"text/plain", r::FitResult)
                       round(q1; sigdigits = 4), " to ", round(q3; sigdigits = 4), ")")
             end
         end
+
         _print_noise(io, r)
         _print_fixed(io, r)
     end

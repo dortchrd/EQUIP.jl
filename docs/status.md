@@ -300,8 +300,12 @@ I₁(x)/x below 1e-3, results otherwise the same bit for bit (CONTRIBUTING.md, s
 
 src/fit reviewed (2026-12-13; decisions.md): the ten files to the standard, results bit for bit;
 `_spec` in named steps; one `_check_roles` for fits and scenarios (a fit's bounds error names the
-parameter); "on the roadmap" out of two errors. Next by the owner's order: src/sim, errors,
-design and io, then A2's rest, A4 and A5, then validation.
+parameter); "on the roadmap" out of two errors. Then a second pass for the owner's checks
+(comment length, blank lines between steps, no needless nested maps or anonymous functions): long
+comments cut to their reasons, blank lines added, `_firstvoxel` for the three
+`map(x -> _pick(x, 1, T), ...)`, named locals in `_movable` and `_check_roles`; results bit for
+bit. Next by the owner's order: src/sim, errors, design and io, then A2's rest, A4 and A5, then
+validation; each gets the same three checks.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

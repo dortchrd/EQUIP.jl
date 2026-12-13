@@ -78,6 +78,9 @@ fit(model::MRIModel, y::AbstractVector; kwargs...) = fit!(init(model; kwargs...)
 @inline _pick(x::AbstractArray, v, ::Type{T}) where {T} = @inbounds T(x[v])
 @inline _pick(x, v, ::Type{T}) where {T} = x
 
+# A named tuple's values at the first voxel: where `setup` looks at the signal, before any voxel.
+_firstvoxel(nt::NamedTuple, ::Type{T}) where {T} = map(x -> _pick(x, 1, T), nt)
+
 # NaN/Inf checks that skip ties (functions).
 @inline _finite(x::Real) = isfinite(x)
 @inline _finite(x) = true
@@ -115,11 +118,12 @@ function _fit_voxel(c::FitCache, spec::FitSpec{F,P,T}, y, v) where {F,P,T}
     if !(all(isfinite, c.y) && all(_finite, values(fixed)) && all(isfinite, θ0))
         return _invalid(spec)
     end
-    prob = VoxelProblem{F}(c.model, c.y, fixed, spec.weights)
+
     # 4. Starting point from the data (starts.jl, loglinear.jl): parameters starting at `:data`
     #    from the model's estimates (`datastart`); those starting at `:loglinear` from the weighted
     #    fit of ln y with ln S; then a `BestOf` parameter at its best value, or else the `:scale`
     #    parameter at the value that best matches the data's scale.
+    prob = VoxelProblem{F}(c.model, c.y, fixed, spec.weights)
     θ0 = _data_start(prob, θ0, spec)
     θ0 = P > _FIT_INLINE_MAXP ? (@noinline _loglinear_start(prob, θ0, spec, c.buf, c.logpass)) :
                                 _loglinear_start(prob, θ0, spec, c.buf, c.logpass)
