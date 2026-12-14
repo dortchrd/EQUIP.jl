@@ -20,6 +20,14 @@ fit, where the noisy fits center), `truth` (g at the true values), `bias` (with 
 `relbias`, `relsd`, `relrmse` (divided by |truth|), and `cov`, the covariance between the
 quantities. Each a number when `g` returns a number, a named tuple by name when it returns a
 named tuple (`r.sd.R1`); `crlb` is the result it was propagated from.
+
+```julia
+m = T1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015)
+c = crlb(m, (M0 = 1000.0, T1 = 1.0, B1 = 1.0); snr = 100)
+R1(p) = 1 / p.T1
+r = propagate(c, R1)
+r.truth, r.sd, r.relsd         # R1 (1/s), its SD, its relative SD
+```
 """
 struct Propagation{N,B,C<:CRLBResult}
     fit::N

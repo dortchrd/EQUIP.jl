@@ -433,6 +433,21 @@ return the same names, in the same order. Called once per voxel after the fit; t
 so the SSE, must not change. Example: the two components of [`T2BiexpDecay`](@ref) can swap,
 `(fshort, T2short, T2long)` ↔ `(1 - fshort, T2long, T2short)`, so it puts the shorter T2 first.
 The default returns `θ` unchanged.
+
+```julia
+import EQUIP: relabel
+
+# A model of your own whose two pools can swap labels
+@mrimodel MyBiexp(TE; S0 = Free(start = :scale), f = Free(start = 0.5),
+                      T2a = Free(start = 0.02), T2b = Free(start = 0.1)) =
+    S0 * (f * exp(-TE / T2a) + (1 - f) * exp(-TE / T2b))
+
+# Report the shorter T2 as T2a
+function relabel(::MyBiexp, θ)
+    θ.T2a <= θ.T2b && return θ
+    return merge(θ, (f = 1 - θ.f, T2a = θ.T2b, T2b = θ.T2a))
+end
+```
 """
 relabel(::MRIModel, θ) = θ
 
@@ -481,6 +496,14 @@ parameters it sets; the others come from the call or the model as usual. The def
 tissue preset can give derived quantities ([`nominal`](@ref)`(DTI, :DKI_CC_splenium; direction)`
 takes the preset's MD and FA, and leaves its T1 alone), and a sweep can vary one
 (`crlb(m, θ; vary = (FA = 0.2:0.1:0.9,))`, with θ given by its derived quantities).
+
+```julia
+using EQUIP: fromderived   # public, not exported
+
+fromderived(DTI)               # (:MD, :FA, :AD, :RD, :direction): what DTI takes
+m = DTI(b = fill(1000.0, 30), g = uniformdirections(30))
+nominal(m; S0 = 1000.0, MD = 0.8e-3, FA = 0.7, direction = (1, 0, 0))   # the tensor from them
+```
 """
 fromderived(::Type{<:MRIModel}, q::NamedTuple) = nothing
 fromderived(::Type{<:MRIModel}) = ()

@@ -181,6 +181,14 @@ increasing TE, then b), each shell's b (the mean of its volumes' b-values), its 
 volumes (`directions`: the `averages` for crlb and montecarlo, since a shell's mean has noise
 σ/√N, and the fit's `weights`), and each shell's TE (`nothing` without `TE`). The first three
 can be taken by position, `means, b, directions = sphericalmean(data, b)`.
+
+```julia
+using EQUIP: sphericalmean   # public, not exported
+
+data, info = readdata("dwi.nii.gz"; bval = "dwi.bval", bvec = "dwi.bvec")
+means, b, directions = sphericalmean(data, info.found[:b])   # one value per shell
+res = fit(SMT(b = b), means; mask)
+```
 """
 function sphericalmean(data::AbstractArray{<:Real}, b::AbstractVector{<:Real};
                        TE::Union{Nothing,AbstractVector{<:Real}} = nothing, tol::Real = 100)

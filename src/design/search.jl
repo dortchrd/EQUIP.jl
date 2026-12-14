@@ -45,6 +45,17 @@ What [`design`](@ref) returns:
   true`, or `start` for an objective of your own); then start 1 is not an independent random
   start, and the printout says so
 - `evaluations` (all starts together) and `time` (s)
+
+```julia
+using Random                   # MersenneTwister
+m = QMTSIR(; SIR_4POINT...)
+ss = scenarios(QMTSIR, (:SIR_WM_I, :SIR_GM); kmf = 12.5)
+d = ProtocolDesign(m, ss; snr = 200, acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)),
+                   scantime = m -> sum(m.TI .+ m.TD .+ 0.3))
+r = design(d; rng = MersenneTwister(1))
+r.rounded, r.rounded_value     # the best protocol, rounded to the ms, and its objective
+r.starts                       # each start's best value: close together, a reliable search
+```
 """
 struct DesignResult{M,D}
     protocol::M

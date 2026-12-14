@@ -11,6 +11,18 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-14
 
+**An example for each public name that had none.** The owner: "Add the 37 examples". The result
+types (`FitResult`, `CRLBResult`, `Sweep`, ...), `FitStatus` and `LM`, the fit statistics, the
+Rician functions, the tissue presets and the diffusion and error helpers each end with a short
+example under CONTRIBUTING's rule (given the user's data, every other name defined); `sandwich`'s
+and `biasedcrlb`'s reproduce crlb's SDs from their pieces, `relabel`'s defines a model of one's own.
+`?aic`, `?aicc`, `?bic`, `?loglikelihood`, `?nobs`, `?dof`, `?dof_residual` and `?rss` now show
+EQUIP's docstring: two constants, `_COUNTS_DOC` and `_CRITERIA_DOC`, attached to each method, as
+`_COVARIANCE_DOC` is (before, only `loglikelihood` and `nobs` had it, the others StatsAPI's generic
+text). MRImages' `readvalues` and `readbvec` follow MRImages' style, where they are exported: no
+`using` line. Checked by running every public docstring's code blocks, those that use `data` with
+stand-in data, and `sphericalmean`'s on files written for it.
+
 **A2's rest: the refusals removed, `mamtsegments` tested against the continuous solution, the
 docstring examples runnable given the user's data.** The owner: "remove the refusals, add the
 mamtsegments test, docstrings runnable with own data". (1) `ProtocolDesign` no longer takes `noise`,

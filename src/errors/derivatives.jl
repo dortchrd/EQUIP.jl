@@ -412,6 +412,17 @@ fit by δ = −H⁻¹Jᵀε (expand the fit's zero-gradient condition), so Cov(�
 the noise pushes) between two slices of "bread" H⁻¹ (how stiff the cost is). Huber–White
 (White, Econometrica 1982;50:1); the misspecified CRB (Fortunati et al., IEEE Signal Process
 Mag 2017;34(6):142). With H = JᵀJ (the fit exact) and Σ = σ²I: the classical σ²(JᵀJ)⁻¹.
+
+```julia
+using EQUIP: hessian, jacobian, noisecovariance, noisefree, sandwich   # public, not exported
+using LinearAlgebra: diag
+
+m = QMTSIR(; SIR_4POINT...)
+s = Scenario(m, nominal(m, :SIR_WM_I); kmf = 12.5)   # the fit assumes kmf = 12.5
+r = noisefree(m, s)                                   # the noise-free fit
+C = sandwich(hessian(r, signal(m, s.truth)), jacobian(r), noisecovariance(m, s; snr = 200))
+sqrt.(diag(C))                                        # crlb(m, s; snr = 200).sd
+```
 """
 @inline function sandwich(H::SMatrix{P,P,T}, M::SMatrix{P,P,T}) where {P,T}
     Hi = _cholinverse(first(_cholesky(H)))
@@ -445,6 +456,17 @@ The covariance bound of Dortch et al., MRM 2018, Eq. 3, for any estimator with t
 gradient ∇b ([`biasgradient`](@ref)): (I + ∇b)F⁻¹(I + ∇b)ᵀ, with F the Fisher information at
 the truth ([`informationmatrix`](@ref)). With ∇b = 0, the classical F⁻¹. Computed as XᵀX,
 X = L⁻¹(I + ∇b)ᵀ with F = LLᵀ: a sum of squares, so never a negative variance.
+
+```julia
+using EQUIP: biasedcrlb, biasgradient, informationmatrix   # public, not exported
+using LinearAlgebra: diag
+
+m = QMTSIR(; SIR_4POINT...)
+θ = nominal(m, :SIR_WM_I)
+F = informationmatrix(m, θ; snr = 200)
+∇b = biasgradient(m, θ; kmf = 12.5)
+sqrt.(diag(biasedcrlb(∇b, F)))   # crlb(m, θ; snr = 200, kmf = 12.5, cov = :biased).sd
+```
 """
 @inline function biasedcrlb(∇b::SMatrix{P,P,T}, F::SMatrix{P,P,T}) where {P,T}
     L = first(_cholesky(F))
@@ -525,6 +547,14 @@ fit's bounds and a tight tolerance. Its values θ̂ (`r.params`) are where noisy
 tissue with kmf = 5), or the data come from another model (`simulate_with = m2 => θ2`, as for
 [`crlb`](@ref)). A [`FitResult`](@ref): [`bias`](@ref), [`jacobian`](@ref) and
 [`hessian`](@ref) take it.
+
+```julia
+using EQUIP: noisefree   # public, not exported
+
+m = QMTSIR(; SIR_4POINT...)
+r = noisefree(m, nominal(m, :SIR_WM_I); kmf = 12.5)   # the fit assumes kmf = 12.5
+r.params.PSR                   # where the noisy fits' PSR centers
+```
 """
 noisefree(m::MRIModel, θ::NamedTuple; simulate_with = nothing, changes...) =
     noisefree(m, Scenario(m, θ; _fitsettings("noisefree", m, changes, (:simulate_with,))...);
@@ -554,6 +584,14 @@ The bias b = θ̂ − θ of each free parameter of the fit: the noise-free fit's
 ([`noisefree`](@ref)) minus the truth θ. Zero unless the fit fixes a parameter at a wrong value
 (`s.wrong`) or the data come from another model (`simulate_with`). The last form takes the
 noise-free fit itself.
+
+```julia
+using EQUIP: bias   # public, not exported
+
+m = QMTSIR(; SIR_4POINT...)
+θ = nominal(m, :SIR_WM_I)      # kmf = 5 in this tissue
+bias(m, θ; kmf = 12.5)         # each free parameter's bias when the fit assumes 12.5
+```
 """
 bias(m::MRIModel, θ::NamedTuple; simulate_with = nothing, changes...) =
     bias(noisefree(m, θ; simulate_with, changes...), θ)

@@ -51,6 +51,14 @@ Outcome of one voxel fit: `res.status` of a [`FitResult`](@ref) (a map of them f
 | 6    | `InvalidData`   | data, a fixed-map value or a start value is NaN/Inf   |
 
 `FitStatus(code)` converts a code back to its name.
+
+```julia
+using EQUIP: FitStatus   # public, not exported
+
+res = fit(T2Decay(TE = 0.01:0.01:0.32), data; mask)
+count(==(FitStatus(4)), res.status)   # the voxels that reached `maxiter` (MaxIterations)
+codes = UInt8.(res.status)            # the codes, a map to write
+```
 """
 @enum FitStatus::UInt8 begin
     # `@enum` makes a type whose values are named constants; `::UInt8` stores them in one byte.
@@ -91,6 +99,12 @@ Settings of the Levenberg–Marquardt solver, for the `solver` keyword of [`fit`
 
 Tolerances left out depend on the precision: `xtol = 1e-8, ftol = 1e-12, gtol = 1e-10` for
 Float64, `1e-5, 1e-6, 1e-5` for Float32.
+
+```julia
+using EQUIP: LM   # public, not exported
+
+res = fit(T2Decay(TE = 0.01:0.01:0.32), data; mask, solver = LM(maxiter = 50))
+```
 """
 Base.@kwdef struct LM
     maxiter::Int = 100

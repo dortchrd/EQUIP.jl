@@ -59,6 +59,13 @@ end
 The variance of the magnitude of a complex signal of amplitude `A` with Gaussian noise of SD `σ`
 in each channel: A² + 2σ² − (E|y|)² ([`ricianmean`](@ref)). (2 − π/2)·σ² at A = 0, σ² at high
 SNR (above A/σ = 1000, its expansion σ²·(1 − σ²/2A²): the difference loses precision there).
+
+```julia
+using EQUIP: ricianvar   # public, not exported
+
+ricianvar(0.0, 1.0)            # 0.429: (2 − π/2)σ², the noise floor's
+ricianvar(3.0, 1.0)            # 0.935: near σ² by A/σ = 3
+```
 """
 function ricianvar(A, σ)
     s = abs(A) / σ
@@ -76,6 +83,13 @@ Med 1999). R is 0 at A = 0 (no information), about 0.52 at s = 1, 0.94 at s = 3,
 1 − 1/(2s²) − 1/(4s⁴) at high SNR (Gaussian: 1/σ²). From a table of R made once by quadrature
 over u (`_ricianR`: s from 0 to 40 in steps of 0.02, with its first two derivatives, quintic
 Hermite interpolation, within 5e-12 of the quadrature), the expansion above s = 40.
+
+```julia
+using EQUIP: ricianinformation   # public, not exported
+
+ricianinformation(1.0, 1.0)    # 0.52: about half the Gaussian 1/σ² (here 1)
+ricianinformation(3.0, 1.0)    # 0.94
+```
 """
 ricianinformation(A::Real, σ::Real) = _ricianRtable(abs(A) / σ) / σ^2
 
@@ -240,6 +254,14 @@ As the data a fit is judged against, it gives the bias of a least-squares fit of
 (the noise floor's): what `crlb(m, θ; snr, noise = :rician)` uses. Fitted itself, it is least
 squares on the expected magnitude, a correction of the floor for any model (with σ known):
 `fit(m, data; likelihood = :rician, σ, method = :mean)` does that.
+
+```julia
+using EQUIP: RicianMean   # public, not exported
+
+m = T2Decay(TE = 0.01:0.01:0.32)
+θ = (S0 = 1.0, T2 = 0.07)
+lift = signal(RicianMean(m; σ = 0.02), θ) .- signal(m, θ)   # the noise floor: late echoes most
+```
 """
 struct RicianMean{M<:MRIModel,S<:AbstractVector} <: MRIModel
     model::M

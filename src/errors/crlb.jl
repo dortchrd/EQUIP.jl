@@ -49,6 +49,13 @@ StatsAPI's names.
 Diagnostics, computed when called (as `fitted(res)` is for a fit): [`cond`](@ref)`(c)`, how hard
 the data make the parameters to tell apart, and [`cor`](@ref)`(c)`, the predicted correlations
 of the estimates. For a sweep, `cond.(s.results)`.
+
+```julia
+m = QMTSIR(; SIR_4POINT...)
+c = crlb(m, nominal(m, :SIR_WM_I); snr = 200, kmf = 12.5)   # the fit assumes kmf = 12.5
+c.fit.PSR, c.bias.PSR, c.sd.PSR   # where the noisy fits center, their bias and SD
+c.relrmse                         # every parameter's relative RMSE, by name
+```
 """
 struct CRLBResult{M<:MRIModel,N<:NamedTuple,Tr<:NamedTuple,X<:NamedTuple,D,S,G}
     fit::N

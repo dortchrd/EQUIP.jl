@@ -22,6 +22,13 @@ own true value.
 
 Statistics use every fitted voxel, converged or not. `rows` is a table: e.g.
 `DataFrame(c.rows)` with DataFrames.jl.
+
+```julia
+m = T2Decay(TE = 0.01:0.01:0.08)
+truth = (S0 = fill(1000.0, 8, 8, 2), T2 = fill(0.07, 8, 8, 2))
+c = compare(fit(m, simulate(m, truth; snr = 100, noise = :rician)), truth)
+c.rows[2]                      # T2's row: its bias, SD and RMSE over the 128 voxels
+```
 """
 struct Comparison
     rows::Vector{NamedTuple}

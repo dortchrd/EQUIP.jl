@@ -82,6 +82,14 @@ For a pulse that reaches the macromolecular pool on resonance (an excitation; MT
 against 1 beyond), which a derivative in B0 sees; and the thresholds are fixed in Hz whatever T2
 (qMRLab's numbers, for T2 near 12 µs). A 1-kHz MT image falls inside: its saturation then uses
 the lineshape at 1.3 kHz.
+
+```julia
+using EQUIP: superlorentzian, superlorentzianextrapolated   # public, not exported
+
+superlorentzianextrapolated(12e-6, 0.0)     # 1.4e-5 s: finite on resonance
+superlorentzian(12e-6, 0.0)                 # Inf
+superlorentzianextrapolated(12e-6, 2000.0) == superlorentzian(12e-6, 2000.0)   # beyond 1.5 kHz
+```
 """
 @inline function superlorentzianextrapolated(T2, Δ)
     a = abs(Δ)

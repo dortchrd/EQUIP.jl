@@ -33,6 +33,15 @@ SNR). The fit's other settings as keywords, as for [`crlb`](@ref).
 Computed as crlb's Gaussian bound with each observation's effective σ, σⱼ/√(NEXⱼ·Rⱼ) (magnitude
 averaging) or σⱼ/√(NEXⱼ·Rⱼ') (complex, R at the averaged SNR), and the matching weights, which
 make the fit's covariance the inverse of the Fisher information.
+
+```julia
+using EQUIP: ricianbound   # public, not exported
+
+m = T2Decay(TE = 0.01:0.01:0.32)
+θ = (S0 = 1.0, T2 = 0.07)
+ricianbound(m, θ; snr = 10).sd.T2   # 0.0095: the best SD from magnitude data
+crlb(m, θ; snr = 10).sd.T2          # 0.0081: with Gaussian noise, smaller
+```
 """
 function ricianbound(m::MRIModel, θ::NamedTuple; snr = nothing, σ = nothing, averages = nothing,
                      averaging::Symbol = :complex, changes...)

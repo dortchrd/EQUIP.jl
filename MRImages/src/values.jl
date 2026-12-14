@@ -10,6 +10,11 @@
 Numbers from a text file: one per line, or several on a line separated by spaces, tabs or
 commas (an FSL `.bval` file as it is); empty lines, and lines starting with `#`, are skipped. Or
 a MATLAB file's variable (`protocol.mat:TI`, after `using MAT`), as a vector.
+
+```julia
+b = readvalues("dwi.bval")              # one b-value per volume
+ti = readvalues("protocol.mat:TI")      # a MATLAB file's variable, after `using MAT`
+```
 """
 function readvalues(path::AbstractString)
     if _ismat(path)
@@ -39,6 +44,10 @@ end
 
 Gradient directions from an FSL `.bvec` file: a 3×N matrix, one column per volume (the file's
 three lines, x, y and z). A file with one direction per line (N lines of three) is read too.
+
+```julia
+g = readbvec("dwi.bvec")       # 3×N: one direction per column
+```
 """
 function readbvec(path::AbstractString)
     isfile(path) || throw(ArgumentError("$path: no such file"))

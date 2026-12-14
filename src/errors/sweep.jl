@@ -29,6 +29,14 @@ What [`crlb`](@ref) and [`montecarlo`](@ref) return for several settings (`snr =
   ...; montecarlo: measured, then `crlb_...` predicted), e.g. `DataFrame(s.rows)` with
   DataFrames.jl. With scenarios side by side, the setting's `fit` column holds the scenario's
   name.
+
+```julia
+m = QMTSIR(; SIR_4POINT...)
+s = crlb(m, nominal(m, :SIR_WM_II); snr = 200, kmf = 12.5, vary = (kmf = 5:2.5:20,))
+s.settings                     # (kmf = 5.0,), (kmf = 7.5,), ...: the true kmf
+s[1].bias.PSR                  # the first setting's CRLBResult
+s.rows                         # the table: one row per setting and parameter
+```
 """
 struct Sweep{R}
     settings::Vector{NamedTuple}

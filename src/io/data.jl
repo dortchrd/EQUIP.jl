@@ -32,6 +32,12 @@ What [`readdata`](@ref) returns beside the data:
 
 One concrete type whatever was found, so the functions that take it are compiled once (a named
 tuple of the values found would be a new type for each set of names, and compile them again).
+
+```julia
+data, info = readdata("sub-01_T2map.nii.gz")   # TE from sub-01_T2map.json
+info.found[:TE]                # the echo times found beside the file
+info.spatial                   # the size of one image
+```
 """
 struct DataInfo
     files::Vector{String}

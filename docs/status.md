@@ -14,16 +14,16 @@ each tier built: [history.md](history.md) (this page's own earlier sections, mov
 validation. Once code is set"): A, below, first; B once A is done. The SIR comparison's design
 (route (b), below) is agreed in outline and waits for A.
 
-**A3: the MT files done (2026-12-05).** sir.jl first, the worked example, which the owner
+**A3 done: the MT files (2026-12-05), then diffusion, relaxometry and the rest of src/ (the
+file-by-file reviews, 2026-12-10 to 12-14).** sir.jl first, the worked example, which the owner
 reviewed; then the other MT files the same way (mpf, now derived; mtr, mtsat, cw, lineshapes,
-rfpulses, blochmcconnell, spgr, mamt and the ODE extension): no dates, quotes, timings, bench pointers or
-history in the code; lines of at most 100 characters; trap warnings kept, one or two lines each;
-authors named, not "his". Comments, docstrings and line breaks only. Every such commit is
-checked to change no code: each file parsed before and after, comments, line numbers and
+rfpulses, blochmcconnell, spgr, mamt and the ODE extension): no dates, quotes, timings, bench
+pointers or history in the code; lines of at most 100 characters; trap warnings kept, one or two
+lines each; authors named, not "his". Comments, docstrings and line breaks only. Every such commit
+is checked to change no code: each file parsed before and after, comments, line numbers and
 docstrings dropped, a rewrapped message's string pieces joined, the two compared (a script run by
-hand, kept in the session's scratchpad; it caught a one-character change in a trial, and a
-variable introduced by mistake in the ODE extension). Next: the diffusion files, then
-relaxometry. Code found on the way, left for A4 (step 4, below).
+hand, kept in the session's scratchpad; it caught a one-character change in a trial, and a variable
+introduced by mistake in the ODE extension). Code found on the way, left for A4 (step 4, below).
 
 **The owner's review of the MT files, file by file** (started 2026-12-05): derived.jl first
 (was mpf.jl; SIR's `derived` moved in, MPF's helper beside them: decisions.md, 2026-12-05);
@@ -321,7 +321,8 @@ decisions.md): the four files to the standard, with the same three checks; `_map
 value that is neither a number nor a list named in its error; crlb's `@_piece` renamed
 `@_inlineifsmall`. That finishes src/. A2's rest done (2026-12-14; decisions.md): the
 refusals removed, `mamtsegments` tested against `rf = :continuous`, the docstring examples
-runnable given the user's data. Next by the owner's order: A4 and A5, then validation; each gets
+runnable given the user's data, and an example for each of the 37 public names that had none.
+Next by the owner's order: A4 and A5, then validation; each gets
 the same three checks.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
@@ -378,11 +379,12 @@ names only, unless a change is measured.
    2026-12-12: 78 exported, 81 public, decisions.md); the keywords that only
    refuse removed; `mamtsegments` checked against `rf = :continuous` (the owner's decisions,
    above); the exported names' docstrings (signature, units, an example that runs). Done
-   2026-12-14 (decisions.md); 37 public names still have no example. `γH` (the
+   2026-12-14 (decisions.md), the public names' examples too. `γH` (the
    proton's γ, rf.jl) `public` with a docstring (the owner, 2026-12-05; done 2026-12-12), as are
    `saturationrate` and the lineshapes.
-3. The model files to mtr.jl's standard: MT (done, 2026-12-05), then diffusion, then
-   relaxometry. Comment-only commits checked by diffing the code with the comments stripped.
+3. The model files to mtr.jl's standard: done. MT 2026-12-05; diffusion and relaxometry in the
+   src/models review (2026-12-10 to 12-12); then fit, sim, errors, design and io (12-13, 12-14).
+   Comment-only commits checked by diffing the code with the comments stripped.
 4. Checks and conversions at the user's boundary (sim/noise.jl, fit/setup.jl, design/design.jl,
    errors/scenario.jl and derivatives.jl) under rule 1; `_spec` split (2026-12-13),
    `ProtocolDesign` to split.
@@ -476,7 +478,8 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
 - Comments say why, once: a file's header and its docstrings not repeating each other.
 
 **Candidates for the audit, found and not yet done:**
-1. Comments and docstrings: the MT files done (A3, 2026-12-05); the rest of src/ not yet.
+1. Comments and docstrings: done for all of src/ (A3: MT 2026-12-05; the rest 2026-12-10 to
+   12-14).
 2. Documents: design.md is long (its index at the top gives each item's status); the guide's MT
    sections grew with each change; README.md's front page against the guide.
 3. The same simplicity elsewhere: input validation and type conversions outside mtr.jl and

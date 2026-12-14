@@ -63,6 +63,13 @@ struct Powder end
 
 The view of a diffusion compartment averaged over all gradient directions: the spherical mean
 (NMR's powder average), what SMT fits. `stick(b, D, powder)`; `stick(b, D, ξ)` is one direction.
+
+```julia
+using EQUIP: powder, stick, zeppelin   # public, not exported
+
+stick(1000.0, 2e-3, powder)               # 0.598: the sticks' mean over all directions
+zeppelin(1000.0, 2e-3, 0.5e-3, powder)    # a zeppelin's
+```
 """
 const powder = Powder()
 

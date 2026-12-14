@@ -44,7 +44,9 @@ end
 @inline _near(x, bound) = isfinite(bound) &&
     abs(x - bound) <= max(1e-9, 4 * eps(float(typeof(x)))) * max(1, abs(bound))
 
-"""
+# One docstring for the four functions (`?nobs`, `?dof`, `?dof_residual` and `?rss` show it):
+# they are StatsAPI's functions, each with its own generic docstring
+const _COUNTS_DOC = """
     nobs(r::FitResult) -> Int
     dof(r::FitResult) -> Int
     dof_residual(r::FitResult) -> Int
@@ -53,8 +55,17 @@ end
 The number of observations N (per voxel, for a dataset), the degrees of freedom the fit uses
 (its P free parameters and the noise σ: P + 1, as GLM counts), the residual degrees of freedom
 N − P, and the residual sum of squares (`r.sse`). StatsAPI's names.
+
+```julia
+using EQUIP: dof, dof_residual, rss   # public, not exported
+
+r = fit(T2Decay(TE = 0.01:0.01:0.32), data)   # data: one voxel's 32 echoes
+nobs(r), dof(r), dof_residual(r)      # (32, 3, 30): S0, T2 and σ; 32 − 2
+rss(r)                                # the residual sum of squares, r.sse
+```
 """
-nobs(r::FitResult) = _nobs(_weights(r), r.model)
+
+@doc _COUNTS_DOC nobs(r::FitResult) = _nobs(_weights(r), r.model)
 # The observations that count: every one, or those with a positive weight.
 _nobs(::Nothing, m) = nobs(m)
 _nobs(w::AbstractVector, m) = count(>(0), w)
@@ -62,6 +73,9 @@ _weights(r::FitResult) = get(r.settings, :weights, nothing)
 dof(r::FitResult) = length(r.params) + 1
 dof_residual(r::FitResult) = nobs(r) - length(r.params)
 rss(r::FitResult) = r.sse
+@doc _COUNTS_DOC dof(::FitResult)
+@doc _COUNTS_DOC dof_residual(::FitResult)
+@doc _COUNTS_DOC rss(::FitResult)
 
 """
     residualsd(r::FitResult) -> number or map
@@ -70,6 +84,13 @@ The noise SD estimated from the residuals, σ̂ = √(rss/(N − P)), voxel by v
 when the model is right and the noise Gaussian. `NaN` when N = P (as many observations as free
 parameters: the fit passes through every point, the residuals say nothing about the noise;
 give the noise to `stderror` instead, `σ = ...`).
+
+```julia
+using EQUIP: residualsd   # public, not exported
+
+res = fit(T2Decay(TE = 0.01:0.01:0.32), data; mask)
+σ = residualsd(res)            # a map: the noise SD estimated in each voxel
+```
 """
 function residualsd(r::FitResult)
     _norician(r, "residualsd")
@@ -79,7 +100,9 @@ end
 # σ̂ from the SSE and the residual degrees of freedom ν; NaN when there are none
 _residualsd(sse, ν) = ν > 0 ? sqrt(Float64(sse) / ν) : NaN
 
-"""
+# One docstring for the four functions (`?loglikelihood`, `?aic`, `?aicc` and `?bic` show it):
+# they are StatsAPI's functions, each with its own generic docstring
+const _CRITERIA_DOC = """
     loglikelihood(r::FitResult) -> number or map
     aic(r::FitResult), aicc(r::FitResult), bic(r::FitResult) -> number or map
 
@@ -94,15 +117,17 @@ N ≤ P (the fit passes through every point, as the 4-point SIR scheme's does), 
 N ≤ k + 1 (its correction undefined).
 
 ```julia
-using EQUIP: bic   # public, not exported
+using EQUIP: aicc, bic   # public, not exported
 
 te = 0.01:0.01:0.32
 r1 = fit(T2Decay(TE = te), data)              # data: one voxel's 32 echoes
 r2 = fit(T2BiexpDecay(TE = te), data)
 bic(r2) < bic(r1)              # the second pool is worth its two parameters
+aicc(r2) < aicc(r1)            # the same question, by AICc
 ```
 """
-function loglikelihood(r::FitResult)
+
+@doc _CRITERIA_DOC function loglikelihood(r::FitResult)
     _norician(r, "loglikelihood")
     return _voxelwise(sse -> _loglik(r, sse, nobs(r), dof_residual(r)), r)
 end
@@ -129,6 +154,10 @@ function bic(r::FitResult)
                       r)
 end
 
+@doc _CRITERIA_DOC aic(::FitResult)
+@doc _CRITERIA_DOC aicc(::FitResult)
+@doc _CRITERIA_DOC bic(::FitResult)
+
 # ℓ needs residuals: with N ≤ P (ν = N − P ≤ 0) the fit passes through every point, the SSE is
 # rounding and its log meaningless (it made AIC and BIC huge and negative): NaN, as `residualsd`.
 _loglik(sse, N, ν) = ν > 0 ? -N / 2 * (log(2π * Float64(sse) / N) + 1) : NaN
@@ -147,6 +176,13 @@ _voxelwise(f, r::FitResult) = _onevoxel(r) ? f(r.sse) : map(f, r.sse)
 Which free parameters the fit left on a bound (within 1e-9, relative for large bounds), voxel
 by voxel for a dataset: a value there was held by the bound, not determined by the data alone
 (a sign the bounds, the model or the starts need a look). Their standard errors are `NaN`.
+
+```julia
+using EQUIP: onbound   # public, not exported
+
+res = fit(T2Decay(TE = 0.01:0.01:0.32), data; mask)
+count(onbound(res).T2)         # the voxels whose T2 ended on a bound
+```
 """
 function onbound(r::FitResult)
     c = _statscache(r)

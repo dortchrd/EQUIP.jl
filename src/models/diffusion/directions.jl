@@ -51,6 +51,13 @@ otherwise. Called by every directional model's constructor (see [`DiffusionDirec
 and by [`diffusionencoding`](@ref), so a model made by hand, or rebuilt in the fit's precision
 or by the protocol designer, is checked as one made from files is. The b-values are not
 changed. One pass over the images, nothing allocated.
+
+```julia
+using EQUIP: checkencoding   # public, not exported
+
+b = fill(1000.0, 30)
+g = checkencoding(b, uniformdirections(30))   # one unit direction per b-value: returned as is
+```
 """
 function checkencoding(b, g)
     length(b) == length(g) || _badencodinglength(b, g)

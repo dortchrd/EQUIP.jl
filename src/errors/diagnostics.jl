@@ -203,6 +203,15 @@ and `fit` (the noise-free fit θ̂), `truth`, `fixed` (the fit's fixed values: w
 are taken), `onbound` (free parameters on a bound in the noise-free fit: held there, slope 0),
 `status` (the noise-free fit's) and `model`. `NaN` when the data cannot determine the free
 parameters (as crlb's SD `Inf`).
+
+```julia
+using EQUIP: leakage   # public, not exported
+
+m = QMTSIR(; SIR_5POINT...)
+l = leakage(m, nominal(m, :SIR_WM_I))   # kmf fixed at the truth's 5 s⁻¹
+l.absolute.kmf.PSR             # PSR's change per s⁻¹ of kmf
+l.elasticity.kmf               # every free parameter's % change per % of kmf
+```
 """
 struct LeakageResult{M<:MRIModel,A<:NamedTuple,N<:NamedTuple,Tr<:NamedTuple,X<:NamedTuple}
     absolute::A

@@ -55,6 +55,14 @@ indices come from one study. `DKI_CSF` is free water as a truth: isotropic and G
 mm²/s at body temperature (the free-water diffusivity of free-water DTI, Pasternak et al., Magn
 Reson Med 2009), FA and every kurtosis 0. Measured CSF is not this (Maiter et al.: MK 0.74–0.86,
 MD 1.42–2.07e-3, from partial volume, the noise floor and flow).
+
+```julia
+using EQUIP: TISSUES   # public, not exported
+
+keys(TISSUES)                  # the presets' names
+TISSUES.SIR_WM_I               # (PSR = 0.2, kmf = 5.0, R1f = 1.5, Sf = -1.0, Sm = 0.83)
+nominal(QMTSIR(; SIR_4POINT...), :SIR_WM_I)   # a model's parameters from a preset
+```
 """
 const TISSUES = (
     # Stanisz et al. 2005, Table 1, 3 T: T1 and T2 (s)
@@ -115,6 +123,13 @@ const TISSUES = (
 
 One tissue's published values from [`TISSUES`](@ref), e.g. `tissue(:WM)` gives
 `(T1 = 1.084, T2 = 0.069)`.
+
+```julia
+using EQUIP: tissue   # public, not exported
+
+wm = tissue(:WM)               # (T1 = 1.084, T2 = 0.069)
+nominal(T1SR(TD = [0.1, 0.5, 1.0, 2.0, 4.0]), merge(wm, (T1 = 1.2,)))   # (M0 = 1.0, T1 = 1.2)
+```
 """
 function tissue(name::Symbol)
     haskey(TISSUES, name) ||

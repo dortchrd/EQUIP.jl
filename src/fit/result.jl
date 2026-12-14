@@ -33,6 +33,13 @@ status `NotFitted` (outside the mask) or `InvalidData`. [`isconverged`](@ref)`(r
 (every parameter's value, fitted and fixed) work on both, as do the fit's statistics:
 [`stderror`](@ref), [`vcov`](@ref), `cor`, [`residualsd`](@ref), [`onbound`](@ref), `rss`,
 `dof`, `dof_residual`, `nobs`, [`loglikelihood`](@ref), `aic`, `aicc`, `bic` (fit/statistics.jl).
+
+```julia
+res = fit(T2Decay(TE = 0.01:0.01:0.32), data; mask)   # data: 4-D, the echoes last
+res.params.T2                  # the T2 map
+res.sse, res.iterations        # each voxel's SSE and iterations
+count(isconverged(res))        # the voxels that converged
+```
 """
 struct FitResult{P,X,S,I,St,M,K}
     params::P           # named tuple: numbers (one voxel) or maps (a dataset)

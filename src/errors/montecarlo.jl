@@ -35,6 +35,14 @@ and `data` (`nothing`, or the `model => truth` the data came from, with `simulat
 [`vcov`](@ref)`(mc)` is the covariance matrix of the estimates, [`stderror`](@ref)`(mc)` their
 SDs (StatsAPI's names; `informationmatrix(mc.crlb)` for the predicted information), and
 [`cor`](@ref)`(mc)` their correlations (`cor(mc.crlb)` predicted).
+
+```julia
+m = QMTSIR(; SIR_4POINT...)
+mc = montecarlo(m, nominal(m, :SIR_WM_I); noise = :rician, snr = 200, n = 1000)
+mc.bias.PSR, mc.sd.PSR         # measured over the 1000 fits
+mc.crlb.sd.PSR                 # predicted
+mc.result.params.PSR           # every fit's PSR, for a histogram
+```
 """
 struct MonteCarloResult{M<:MRIModel,N<:NamedTuple,Tr<:NamedTuple,X<:NamedTuple,R<:FitResult,
                         C<:CRLBResult,D}
