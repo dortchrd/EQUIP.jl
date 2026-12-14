@@ -300,25 +300,24 @@ I₁(x)/x below 1e-3, results otherwise the same bit for bit (CONTRIBUTING.md, s
 
 src/fit reviewed (2026-12-13; decisions.md): the ten files to the standard, results bit for bit;
 `_spec` in named steps; one `_check_roles` for fits and scenarios (a fit's bounds error names the
-parameter); "on the roadmap" out of two errors. Then a second pass for the owner's checks
-(comment length, blank lines between steps, no needless nested maps or anonymous functions): long
-comments cut to their reasons, blank lines added, `_firstvoxel` for the three
-`map(x -> _pick(x, 1, T), ...)`, named locals in `_movable` and `_check_roles`; results bit for
-bit. src/sim reviewed (2026-12-13; decisions.md): the four files to the standard, with the same
-three checks; `_noisy` for the noise draw; `ricianbound` checks its averages. src/errors reviewed
-(2026-12-13; decisions.md): the nine files to the standard, with the same three checks; one
-Cholesky inverse (the fit's `_cholinverse`); `_quantityerrors` for the derived quantities'
-errors; the `vary` error message no longer suggests the pairs form; five displays share
-`_print_table`. src/design reviewed (2026-12-13; decisions.md): the three files to the standard,
-with the same three checks; `_drawnot`; each objective's methods beside its type (search.jl's
-header lists them); `ProtocolDesign`'s constructor in named steps; `_perpoint` (an `acquisition`
-field of Bools refused). crlb's review (2026-12-13; decisions.md; the owner's four questions):
-`:ml` with something fixed wrong now at the likelihood's pseudo-truth (`_mlpseudotruth`, about
-20 ms for 32 images), checked against montecarlo near the floor; `:wmean` with something fixed
-wrong NaN, montecarlo its reference (the owner approved refusing it: put to them); a protocol
-with a parameter on its bound scored `Inf` in a design, a truth on a bound refused; the docs on
-Rician noise, averaging and Box against Cox–Snell. Next by the owner's order: io, then A2's
-rest, A4 and A5, then validation; each gets the same three checks.
+parameter); "on the roadmap" out of two errors. Then a second pass for the owner's checks (comment
+length, blank lines between steps, no needless nested maps or anonymous functions): long comments
+cut to their reasons, blank lines added, `_firstvoxel` for the three `map(x -> _pick(x, 1, T),
+...)`, named locals in `_movable` and `_check_roles`; results bit for bit. src/sim reviewed
+(2026-12-13; decisions.md): the four files to the standard, with the same three checks; `_noisy` for
+the noise draw; `ricianbound` checks its averages. src/errors reviewed (2026-12-13; decisions.md):
+the nine files to the standard, with the same three checks; one Cholesky inverse (the fit's
+`_cholinverse`); `_quantityerrors` for the derived quantities' errors; the `vary` error message no
+longer suggests the pairs form; five displays share `_print_table`. src/design reviewed (2026-12-13;
+decisions.md): the three files to the standard, with the same three checks; `_drawnot`; each
+objective's methods beside its type (search.jl's header lists them); `ProtocolDesign`'s constructor
+in named steps; `_perpoint` (an `acquisition` field of Bools refused). crlb's review (2026-12-13;
+decisions.md; the owner's four questions): `:ml` with something fixed wrong now at the likelihood's
+pseudo-truth (`_mlpseudotruth`, about 20 ms for 32 images), checked against montecarlo near the
+floor; `:wmean` with something fixed wrong NaN, montecarlo its reference (the owner: "keep NaN for
+:wmean"); a protocol with a parameter on its bound scored `Inf` in a design, a truth on a bound
+refused; the docs on Rician noise, averaging and Box against Cox–Snell. Next by the owner's order:
+io, then A2's rest, A4 and A5, then validation; each gets the same three checks.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code

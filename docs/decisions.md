@@ -36,18 +36,18 @@ truth, so the weights move its answer (T2 +54.0% after its two passes at SNR 20,
 with the weights held; montecarlo 14.06%). Predicting that means differentiating the passes;
 refusing the call, as proposed, would stop montecarlo, which computes crlb alongside and is the
 reference here, and end a sweep at its first misspecified setting. So crlb returns NaN for it (with
-the truth shown and a line saying why) and montecarlo runs: a change from what the owner approved,
-put to them. (3) In a protocol design, a free parameter on its bound in a noise-free fit is held
-there with SD 0, which the noisy fits are not: in Table 2's design with Sf bounded at −1.05 (truth
-−1.0), 84 of the 100 best of 20,000 random protocols put WM_I's Sf there, scoring on median 0.44 of
-the same protocols with the bound at −1.5 (bench/crlb_review/design_onbound.jl; the search's optimum
-was not among them, and is unchanged). Such a protocol now scores `Inf`, and a scenario whose truth
-is on its fit's bound is refused (every protocol would be `Inf`). (4) crlb's docstring and the
-guide: `noise`, `averaging` and `likelihood = :rician` described (crlb "takes no `averaging`" was
-wrong since it took them); Box's bias as the special case of the general expansion (exact fit), Cox
-and Snell's as that of Rilstone et al.'s (nothing wrong), and the two the same for least squares
-with Gaussian noise and σ known; the derived quantities' second-order bias (said to be missing,
-though `secondorder` adds it); a parameter on a bound. Tests: the expected score zero at crlb's fit,
+the truth shown and a line saying why) and montecarlo runs; the owner, told why: "keep NaN for
+:wmean". (3) In a protocol design, a free parameter on its bound in a noise-free fit is held there
+with SD 0, which the noisy fits are not: in Table 2's design with Sf bounded at −1.05 (truth −1.0),
+84 of the 100 best of 20,000 random protocols put WM_I's Sf there, scoring on median 0.44 of the
+same protocols with the bound at −1.5 (bench/crlb_review/design_onbound.jl; the search's optimum was
+not among them, and is unchanged). Such a protocol now scores `Inf`, and a scenario whose truth is
+on its fit's bound is refused (every protocol would be `Inf`). (4) crlb's docstring and the guide:
+`noise`, `averaging` and `likelihood = :rician` described (crlb "takes no `averaging`" was wrong
+since it took them); Box's bias as the special case of the general expansion (exact fit), Cox and
+Snell's as that of Rilstone et al.'s (nothing wrong), and the two the same for least squares with
+Gaussian noise and σ known; the derived quantities' second-order bias (said to be missing, though
+`secondorder` adds it); a parameter on a bound. Tests: the expected score zero at crlb's fit,
 montecarlo against it (rician.jl), :wmean's NaN, the pinned protocol's `Inf` and the refusal
 (design.jl). Every other result the same bit for bit (82 crlb results recorded before and after, and
 155 of the design) but the design's seeded searches cut short on purpose (40–50 generations), which
