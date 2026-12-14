@@ -594,6 +594,10 @@ protocols (examples/mtr_design.jl, examples/mtsat_design.jl).
    `signal!` and the train's both use; a `_trainacquisition` beside `_interleavedacquisition`,
    the MT pulse's two forms (B1e and tm, or a shape and its flip angle) shared by the two.
 
+Measured, not adopted: 4th-order Magnus for the MT pulses (decisions.md, 2026-12-14;
+bench/magnetizationtransfer/magnus/); to revisit if frequency-modulated pulses are played inside
+QMTMAMT.
+
 **Open, the owner's to decide:**
 - Which lineshape holds on resonance: with the super-Lorentzian, generalized Bloch gives SIR's
   1-ms block Sm ≈ 0.46 against the Gaussian rate's 0.83, and SIR cannot separate Sm from a fast

@@ -11,6 +11,28 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-14
 
+**Magnus integrators for the MT pulses: measured, not adopted.** Asked whether 4th-order Magnus
+(KomaMRI.jl's RF solvers; the owner pointed to Castillo-Passi et al.) would play shaped pulses with
+fewer exponentials than QMTMAMT's segments (the owner: "I would prefer to keep the current
+implementation intact ... unless we can demonstrate a meaningful improvement in the accuracy–runtime
+trade-off"), the two were measured on the same equations (bench/magnetizationtransfer/magnus/). A
+segment is exact for the pulse as its samples; for a smooth shape sampled at midpoints it is
+2nd-order Magnus. Off resonance, where QMTMAMT spends its time, 4th-order Magnus needed as many
+exponentials as the segments or more (a 25-ms Gaussian at 1-16 kHz, to 1e-4 and 1e-6 of M0f): its
+commutator grows with the offset times the step, so its steps must stay under about 1/(2Δ), while a
+segment takes the offset exactly and is limited only by the pulse's spectral copies near water; nor
+can its mirror steps share an exponential. On resonance it needed 4-10× fewer (a 90° Gaussian, an HS
+inversion), but there EQUIP plays only the excitation (about 6% of a signal's exponentials) and
+computes Sf outside the fit. Its step costs what a segment's does (the commutator unmeasurable
+beside the exponential); where it converges, its Jacobians' errors are 1-5× its values'. The
+integrators' error at mamtsegments' tolerance is far below the rate model's own against generalized
+Bloch (1e-3 in Mzm). mamtsegments' merge, which keeps each segment's area and so loses power, chose
+the same counts at 1e-4 as a merge that samples each segment's middle, and fewer than one that keeps
+the energy (59 against 105 with a 500-Hz offset, where the area matters): the spectral copies set
+the count. The owner: "Record and resume A4". To revisit if frequency-modulated pulses are played
+inside QMTMAMT; KomaMRI's docs page (read from its GitHub source) does not cite the paper, which was
+not read.
+
 **An example for each public name that had none.** The owner: "Add the 37 examples". The result
 types (`FitResult`, `CRLBResult`, `Sweep`, ...), `FitStatus` and `LM`, the fit statistics, the
 Rician functions, the tissue presets and the diffusion and error helpers each end with a short
