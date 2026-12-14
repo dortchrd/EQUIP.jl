@@ -49,7 +49,12 @@ and Snell's as that of Rilstone et al.'s (nothing wrong), and the two the same f
 with Gaussian noise and σ known; the derived quantities' second-order bias (said to be missing,
 though `secondorder` adds it); a parameter on a bound. Tests: the expected score zero at crlb's fit,
 montecarlo against it (rician.jl), :wmean's NaN, the pinned protocol's `Inf` and the refusal
-(design.jl).
+(design.jl). Every other result the same bit for bit (82 crlb results recorded before and after, and
+155 of the design) but the design's seeded searches cut short on purpose (40–50 generations), which
+the `Inf` holes now trap (0.53–0.80 on 9 of 10 seeds, where they stopped at 0.29 before); searches
+of the default length find Table 2's optimum, 0.24326, from all 10 seeds before and after, in the
+same time (1.9 s with 2 starts, 8 s with 8). The tests pass: rician 83, design 77, crlb 238,
+montecarlo_sweeps 125, scenarios_leakage 161, simulation 170, the unit group 2051.
 
 **src/design's review: each objective's methods beside its type; `ProtocolDesign`'s constructor
 in named steps.** The owner: "yes, make the src/design changes including all four". The three
