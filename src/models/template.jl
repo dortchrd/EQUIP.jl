@@ -45,7 +45,7 @@ file is kept unless `force = true`.
 using EQUIP: newmodel   # public, not exported
 
 newmodel(:StretchedDecay; acquisition = [:TE], parameters = [:S0, :T2, :beta])
-newmodel(MySIR; file = "src/models/magnetizationtransfer/my_sir.jl")
+newmodel(T1IRTD; file = "my_t1irtd.jl")   # a built-in model's code, to edit into your own
 ```
 """
 function newmodel(name::Union{Symbol,AbstractString}; acquisition, parameters,

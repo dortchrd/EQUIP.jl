@@ -30,6 +30,12 @@ No exponentials: a 2×2 solve an image.
 For a train of MT pulses before the readout (an MT preparation), the same model, its `TR` the
 pulses' period (a pulse and its gap) and `ts = 0`: the train's steady state, for a train long
 enough to reach it (`FA` unused).
+
+```julia
+offsets = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
+m = QMTRamani(offset = [offsets; 0], B1e = [fill(4.0, 6); 0], tm = 0.012, ts = 0.002,
+              TR = 0.030, FA = 10)
+```
 """
 struct QMTRamani{O<:AbstractVector,B<:AbstractVector,M<:AbstractVector,S<:AbstractVector,
                  R<:AbstractVector,F<:AbstractVector,L} <: MRIModel

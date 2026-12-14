@@ -15,6 +15,11 @@ An image from a file, the format by its extension:
 
 The values are in `precision` (`Float32` for half the memory: each value is computed in Float64,
 then rounded, so the values are those of `Float32.(readimage(path).data)`).
+
+```julia
+img = readimage("t2.nii.gz")                     # img.data, img.header, img.meta
+img = readimage("t2.nii.gz"; precision = Float32)
+```
 """
 function readimage(path::AbstractString; precision::Type{<:AbstractFloat} = Float64)
     f = _format(path)
@@ -34,6 +39,12 @@ origin). The image's `meta`, when it has entries, is written beside it as a JSON
 
 The second form writes values in the geometry of `like` (an image): `MRImage(data, like; meta,
 descrip)`, written. For a MATLAB file, see [`writemat`](@ref).
+
+```julia
+img = readimage("t2.nii.gz")
+mask = img.data[:, :, :, 1] .> 100                # computed from the image, in its place
+writeimage("mask.nii.gz", mask; like = img, descrip = "brain mask")
+```
 """
 function writeimage(path::AbstractString, img::MRImage)
     _isnifti(path) || throw(ArgumentError("$path: writeimage writes NIfTI files (.nii, " *

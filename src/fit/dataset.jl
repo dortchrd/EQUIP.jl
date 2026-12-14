@@ -181,7 +181,10 @@ in `res`, else the model's default. A keyword that changes only bounds (`T2 = Fr
 outside new bounds is moved onto them.
 
 ```julia
-res = fit(m, data; mask = mask)
+using EQUIP: refit   # public, not exported
+
+m = QMTSIR(; SIR_4POINT...)
+res = fit(m, data; mask)
 res2 = refit(res, data; kmf = 15.0)                # kmf fixed at 15, from res's maps
 res3 = refit(res, data; PSR = Free(upper = 0.3))   # a new bound; still starts from res's maps
 ```

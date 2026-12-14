@@ -34,8 +34,10 @@ Fit one voxel's data `y` (one value per observation). `voxel` is the voxel's lin
 any per-voxel maps given as parameter keywords (fixed values or starts). Does not allocate.
 
 ```julia
-cache = init(QMTSIR(TI = TI, TD = TD); kmf = 15.0)
-r = fit!(cache, y)
+using EQUIP: init, fit!   # public, not exported
+
+cache = init(QMTSIR(; SIR_4POINT...); kmf = 15.0)
+r = fit!(cache, data)                      # data: one voxel's four signals
 r.params.PSR
 ```
 """
@@ -68,7 +70,7 @@ For many single-voxel fits in a loop, make the cache once with `init` and call `
 
 ```julia
 m = QMTSIR(TI = [0.010, 0.050, 0.277, 0.843], TD = 2.5)
-r = fit(m, y; kmf = 15.0)
+r = fit(m, data; kmf = 15.0)               # data: one voxel's four signals
 r.params.PSR
 ```
 """

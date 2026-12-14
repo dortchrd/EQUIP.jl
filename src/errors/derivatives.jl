@@ -46,6 +46,9 @@ another truth, `crlb!` judges that same fit against it (its fixed values do not 
 truth, as in a sweep over true values). Not thread-safe: one cache per task.
 
 ```julia
+using EQUIP: CRLBCache, crlb!   # public, not exported
+
+m = QMTSIR(; SIR_4POINT...)
 c = CRLBCache(m, nominal(m, :SIR_WM_I); kmf = 12.5)
 [crlb!(c, nominal(m, :SIR_WM_I; kmf = k); snr = 200) for k in 5.0:2.5:20.0]   # the true kmf
 ```
@@ -594,6 +597,8 @@ The second form: at a one-voxel fit's answer, with its free parameters, fixed va
 (e.g. `jacobian(noisefree(m, θ))`, the J₀ of [`crlb`](@ref)).
 
 ```julia
+using EQUIP: jacobian   # public, not exported
+
 m = QMTSIR(; SIR_4POINT...)
 θ = nominal(m, :SIR_WM_I)
 J = jacobian(m, θ)                           # 4×4: PSR, R1f, Sf, M0f
@@ -608,6 +613,8 @@ parameters. The candidate observations are any protocol's; a grid of acquisition
 protocol with every combination as its observations (the paper's script's values and grid):
 
 ```julia
+using EQUIP: jacobian   # public, not exported
+
 θ = nominal(QMTSIR; PSR = 0.12, R1f = 1.0, Sf = -1.0, kmf = 12.5)
 ti = exp10.(range(log10(0.01), log10(5), 1000)); td = exp10.(range(log10(0.01), log10(5), 100))
 points = vec(collect(Iterators.product(ti, td)))                   # every (TI, TD), TI fastest
@@ -691,6 +698,11 @@ noise-free signal at θ when left out, and then the two are equal. StatsAPI's fu
 EQUIP's methods.
 
 ```julia
+using EQUIP: informationmatrix   # public, not exported
+using LinearAlgebra: diag
+
+m = QMTSIR(; SIR_4POINT...)
+θ = nominal(m, :SIR_WM_I)
 F = informationmatrix(m, θ; snr = 200)       # at the truth
 sqrt.(diag(inv(F)))                          # the classical CRLB of each SD
 ```
@@ -812,19 +824,11 @@ function _fitsettings(fname, m::MRIModel, settings, own)
             "which is also an option of $fname; rename the parameter"))
     end
 
-    # Each setting: a parameter's, the scenario's noise model or weights, or refused
+    # Each setting: a parameter's, or the scenario's noise model or weights
     for k in keys(settings)
-        k === :fit && throw(ArgumentError("give the fit's settings as keywords, as for `fit`: " *
-            "`$fname(m, θ; kmf = 12.5)`, not `fit = (kmf = 12.5,)`"))
-        k === :fits && throw(ArgumentError("`fits`: give the fits side by side as scenarios, by " *
-            "name: `$fname(m, (fixed = Scenario(m, θ), free = Scenario(m, θ; " *
-            "kmf = Free())); ...)`"))
-        k === :starts && throw(ArgumentError("`starts`: $fname's noise-free fit starts at the " *
-            "truth; `starts` is for montecarlo's fits"))
         k in (:likelihood, :method) && continue  # the fit's noise model: part of the scenario
         k in _OPTIONS && throw(ArgumentError("`$k`: the noise-free fit sets its own options; " *
             "give only the parameters' settings"))
-        k in (:noise, :averaging) && !(k in names) && throw(_noise_refused(fname, k))
         k === :weights && continue               # the fit's weights: part of the scenario
         k in names || throw(ArgumentError("`$k` is neither a parameter of " *
             "$(nameof(typeof(m))) ($(join(names, ", "))) nor an option of $fname" *

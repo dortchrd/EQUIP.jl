@@ -38,6 +38,7 @@ dimensions must be the size of `like`'s images.
 
 ```julia
 img = readimage("t2.nii.gz")
+# T2: a map computed from the image (the size of its first three dimensions)
 t2map = MRImage(T2, img; meta = Dict("Units" => "s"), descrip = "T2 (s)")
 writeimage("T2map.nii.gz", t2map)          # and T2map.json, from `meta`
 ```

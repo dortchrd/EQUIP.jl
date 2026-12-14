@@ -11,6 +11,28 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-14
 
+**A2's rest: the refusals removed, `mamtsegments` tested against the continuous solution, the
+docstring examples runnable given the user's data.** The owner: "remove the refusals, add the
+mamtsegments test, docstrings runnable with own data". (1) `ProtocolDesign` no longer takes `noise`,
+`averaging`, `vary` and `uncertain` only to refuse them (Julia's own error names the keyword), and
+`_noise_refused` is gone: `fit`, `Scenario` and crlb's helpers (`_fitsettings`) now give their
+general error for a name that is neither a parameter nor an option (`noise`, `averages`,
+`averaging`, `fit`, `fits`, `starts` among them), without the teaching text. (2) `mamtsegments`
+keeps the pulse as given (played segment by segment) as its reference; a unit test now checks that
+the segments it chooses are within `tol` (1e-4 of M0f) of `rf = :continuous` too, on five random
+tissues of the lab's protocol: 3.2–5.4e-5 measured, the reference itself 1.3–5.5e-7 from
+continuous. (3) "Runs" in CONTRIBUTING's docstring rule now reads: given the user's own data, named
+plainly (`data`, `mask`, `b1map`, `res = fit(...)`, a file), every other name defined. Five broken
+examples fixed (crlb's `te`, nominal's `ti`, montecarlo's `MersenneTwister`, composite7tpulse's
+`TI`/`TD`, `parameters` extending the built-in T1SR without importing it: now a model of one's
+own, `MySR`); `?stderror` and `?cor` show the docstring `vcov` shares with them (one constant,
+`_COVARIANCE_DOC`: copying `@doc vcov(::FitResult)` picked up StatsAPI's generic text, since
+FitResult is a StatisticalModel); examples for the 18 exported names without one; the fragments'
+undefined names defined; and, checked the same way, the public names' examples (the missing
+`using EQUIP:` lines, an undefined `m`). Checked by running every exported and public docstring's
+code blocks in a fresh module: what fails is the user's data and files, the equations and the
+signature listings.
+
 **src/io reviewed; `@_piece` renamed `@_inlineifsmall`.** The owner asked whether `@_piece` was a
 good name ("is @_piece a good name?"), then approved the review's changes and the rename: "yes". The
 macro marks a piece of crlb's kernel, inlined for up to `_CRLB_INLINE_MAXP` (8) free parameters and

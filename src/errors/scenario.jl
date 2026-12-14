@@ -174,10 +174,9 @@ function _scenario(M, own::NamedTuple, θ::NamedTuple, starts::Symbol, changes, 
     return _checked_scenario(M, truth, θt, roles, starts, given, w, asgiven, likelihood, method)
 end
 
-# The error for a change that names no parameter: a noise setting (crlb's and montecarlo's), an
-# option of the fit (montecarlo's), or a name the model does not have.
+# The error for a change that names no parameter: an option of the fit (montecarlo's), or a name
+# the model does not have.
 function _notaparameter(n, name, own)
-    n in (:noise, :averages, :averaging) && return _noise_refused("Scenario", n)
     n in _OPTIONS && return ArgumentError("`$n` is an option of the fit, not a parameter's " *
                                           "role: give it to montecarlo")
     return ArgumentError("`$n` is not a parameter of $name; the parameters are " *

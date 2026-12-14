@@ -104,7 +104,7 @@
     @test occursin("lower bound 2.0 exceeds", msg(() -> Scenario(QMTSIR, θ; PSR = Free(lower = 2.0))))
     @test occursin("which is itself a tie", msg(() -> Scenario(QMTSIR, θ; R1f = :R1m)))
     @test occursin("the scenario is for QMTSIR", msg(() -> crlb(T2Decay(TE = TD5), s; σ = 1.0)))
-    @test occursin("starts at the truth", msg(() -> crlb(m4, θ; snr = 200, starts = :model)))
+    @test occursin("`starts` is neither a parameter", msg(() -> crlb(m4, θ; snr = 200, starts = :model)))
     @test occursin("sets its own options", msg(() -> jacobian(m4, θ; precision = Float32)))
 end
 
@@ -257,7 +257,7 @@ end
     @test occursin("noise = :rician: not yet", msg(() -> crlb(m, θ; snr = 1000, noise = :rician, uncertain = (B1 = 0.03,))))
     @test occursin("`simulate_with`: not yet", msg(() -> crlb(m, θ; snr = 1000, simulate_with = m => θ, uncertain = (B1 = 0.03,))))
     @test occursin("give it to `crlb(m, θ", msg(() -> crlb!(CRLBCache(m, θ), θ; snr = 1000, uncertain = (B1 = 0.03,))))
-    @test occursin("protocol design: not yet", msg(() -> ProtocolDesign(m, [Scenario(m, θ)]; snr = 1000, uncertain = (B1 = 0.03,))))
+    @test_throws MethodError ProtocolDesign(m, [Scenario(m, θ)]; snr = 1000, uncertain = (B1 = 0.03,))
 end
 
 @testset "scenarios: tissues, boxes of true values, and both (calcVmax's modes)" begin
@@ -338,6 +338,6 @@ end
     @test occursin("vary them in `scenarios`", msg(() -> crlb(mm, two; snr = 200, vary = (kmf = [5.0, 10.0],))))
     cr = crlb(mm, two; snr = 200, noise = :rician)      # magnitude data: each as the single call
     @test cr[4].sd == crlb(mm, two[4]; snr = 200, noise = :rician).sd && cr[4].sd != c[4].sd
-    @test occursin("Scenario takes no noise", msg(() -> scenarios(QMTSIR, [:SIR_WM_I]; noise = :rician)))
+    @test occursin("`noise` is not a parameter", msg(() -> scenarios(QMTSIR, [:SIR_WM_I]; noise = :rician)))
     @test occursin("not a set", msg(() -> montecarlo(mm, two; noise = :rician, snr = 200, n = 10, simulate_with = mm => nominal(mm))))
 end

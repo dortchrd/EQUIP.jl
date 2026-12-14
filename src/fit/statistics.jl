@@ -94,8 +94,11 @@ N ≤ P (the fit passes through every point, as the 4-point SIR scheme's does), 
 N ≤ k + 1 (its correction undefined).
 
 ```julia
-r1 = fit(T2Decay(TE = te), y)
-r2 = fit(T2BiexpDecay(TE = te), y)
+using EQUIP: bic   # public, not exported
+
+te = 0.01:0.01:0.32
+r1 = fit(T2Decay(TE = te), data)              # data: one voxel's 32 echoes
+r2 = fit(T2BiexpDecay(TE = te), data)
 bic(r2) < bic(r1)              # the second pool is worth its two parameters
 ```
 """
@@ -159,7 +162,9 @@ function onbound(r::FitResult)
     return NamedTuple{F}(ntuple(onemap, P))
 end
 
-"""
+# One docstring for the three functions (`?vcov`, `?stderror` and `?cor` show it): stderror and
+# cor are StatsAPI's and Statistics' functions, each with its own generic docstring
+const _COVARIANCE_DOC = """
     vcov(r::FitResult; σ) -> Matrix (one voxel) or array of matrices (a dataset)
     stderror(r::FitResult; σ) -> named tuple of numbers (or of maps)
     cor(r::FitResult) -> Matrix (or array of matrices)
@@ -178,12 +183,12 @@ fitted: `NaN`. When nothing fixed is wrong this is `crlb`'s SD at the fit's valu
 can be compared: what the data say against what the protocol predicts.
 
 ```julia
-res = fit(T2Decay(TE = te), data; mask)
+res = fit(T2Decay(TE = 0.01:0.01:0.32), data; mask)
 se = stderror(res).T2               # a map of the T2 standard error
 stderror(res; σ = 12.0).T2          # with the noise known instead
 ```
 """
-vcov(r::FitResult; σ = nothing) =
+@doc _COVARIANCE_DOC vcov(r::FitResult; σ = nothing) =
     _onevoxel(r) ? Matrix(first(_covariances(r, σ))) : _covariances(r, σ)
 
 function stderror(r::FitResult; σ = nothing)
@@ -204,6 +209,9 @@ function cor(r::FitResult)
     R = map(_correlation, _covariances(r, nothing; unit = true))
     return _onevoxel(r) ? Matrix(first(R)) : R
 end
+
+@doc _COVARIANCE_DOC stderror(::FitResult)
+@doc _COVARIANCE_DOC cor(::FitResult)
 
 # Cᵢⱼ/(sᵢsⱼ), 1 on the diagonal (as Statistics' cor, also for a held parameter), NaN beside a
 # held or undetermined one.

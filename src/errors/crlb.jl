@@ -228,6 +228,7 @@ crlb(T1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015), (M0 = 1000.0, T1 = 1.0, B1 
 crlb(T1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015), (M0 = 1000.0, T1 = 1.0, B1 = 1.0);
      snr = 100, secondorder = true)          # T1's noise bias, +0.026 s (montecarlo: +0.026)
 crlb(m, (assumed = s, exact = Scenario(m, θ)); snr = 200)   # side by side
+te = 0.01:0.01:0.32
 θb = (S0 = 1.0, fshort = 0.2, T2short = 0.02, T2long = 0.08)       # bi-exponential data,
 crlb(T2Decay(TE = te), (S0 = 1.0, T2 = 0.08); snr = 100,           # fitted mono-exponentially
      simulate_with = T2BiexpDecay(TE = te) => θb)
@@ -323,6 +324,9 @@ levels or truths with the same fit, the setup is made once. The fit stays the ca
 truth other than its scenario's, that same fit is judged against it.
 
 ```julia
+using EQUIP: CRLBCache, crlb!   # public, not exported
+
+m = QMTSIR(; SIR_4POINT...)
 c = CRLBCache(m, nominal(m, :SIR_WM_I); kmf = 12.5)
 cs = [crlb!(c, nominal(m, :SIR_WM_I); snr) for snr in (50, 100, 200)]
 ```

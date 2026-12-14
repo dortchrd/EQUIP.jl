@@ -334,6 +334,12 @@ classes of Dortch et al. 2018, Table 1, at 3 T (the presets `SIR_WM_I`, `SIR_WM_
 `SIR_lesion`), SNR 200, TR ≥ 0.8 s (TI + TD ≥ 0.5 s with a 0.3 s readout) and Eq. 5. Other
 tissues, another field strength, noise level or constraint: design a protocol for them
 ([`design`](@ref)).
+
+```julia
+SIR_4POINT                         # (TI = [...], TD = [...]), in s
+m = QMTSIR(; SIR_5POINT...)
+fit(m, data; kmf = Free())         # the 5-point scheme: kmf estimated
+```
 """
 const SIR_5POINT = (TI = [0.010, 0.050, 0.056, 0.277, 0.843],
                     TD = [3.270, 4.489, 1.652, 2.922, 0.010])

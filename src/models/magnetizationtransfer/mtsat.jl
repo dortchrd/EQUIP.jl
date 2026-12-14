@@ -37,10 +37,15 @@ positive or R1, A or MTsat is not finite. With a B1 map: MTsat by [`b1correctedm
 and A as `R1 .* B1.^2` and `A ./ B1`.
 
 ```julia
+# mt, pd, t1: your MT-, PD- and T1-weighted images
 r = mtsat(mt, pd, t1; FA = (MT = 6, PD = 6, T1 = 21), TR = (MT = 0.025, PD = 0.025, T1 = 0.011),
-          mask = brain)
-y = signal(m, θ)                                   # a qMT model's images: the MTsat a tissue shows
-mtsat(y[3], y[1], y[2]; FA, TR).MTsat
+          mask)
+# a qMT model's images (PD, T1, MT): the MTsat a tissue shows
+m = QMTYarnykh(; offset = [0.0, 0.0, 2e3], mtpulse = gaussianpulse(1, 4e-3), mtflip = [0, 0, 220],
+               ts = 0.5e-3, TR = [0.0237, 0.0187, 0.0237], FA = [6, 20, 6])
+y = signal(m, merge(nominal(m), (R1obs = 1.1,)))   # white matter
+mtsat(y[3], y[1], y[2]; FA = (MT = 6, PD = 6, T1 = 20),
+      TR = (MT = 0.0237, PD = 0.0237, T1 = 0.0187)).MTsat
 ```
 """
 function mtsat(Smt::Real, Spd::Real, St1::Real; FA, TR)
@@ -101,6 +106,9 @@ MPM protocol's (220°, 4 ms Gaussian, 2 kHz at 3T; Weiskopf et al. 2013); for an
 finite, or B1 lies past the correction's singularity at 1/C (C = 1: everywhere).
 
 ```julia
+# mt, pd, t1: your MT-, PD- and T1-weighted images; b1map: your B1 map (relative)
+r = mtsat(mt, pd, t1; FA = (MT = 6, PD = 6, T1 = 21), TR = (MT = 0.025, PD = 0.025, T1 = 0.011),
+          mask)
 M = b1correctedmtsat(r.MTsat, b1map, 0.4)              # the MPM protocol's MT pulse
 ```
 """

@@ -43,6 +43,10 @@
 - option: `magnitude` (true: fit |S| for magnitude images; false: signed S)
 - parameters: `M0`, `Sf` (from -1.2 to 0), `R1` (1/s, at least 0.2 by default, T1 at most 5 s
   as T1IR's; widen it with `R1 = Free(lower = 0)`)
+
+```julia
+m = R1IR(TI = [0.05, 0.1, 0.3, 0.6, 1.2, 2.4])
+```
 """
 @mrimodel function R1IR(TI, magnitude = true;
                         M0 = Free(start = :scale, lower = 0),
@@ -71,6 +75,11 @@ familiar `M0·(1 - 2·exp(-TI/T1))`), as in [`T1IRTD`](@ref), which this is for 
   `fit(m, data; T1 = Free(upper = 10))`)
 
 Rate version: [`R1IR`](@ref).
+
+```julia
+m = T1IR(TI = [0.05, 0.1, 0.3, 0.6, 1.2, 2.4])
+m = T1IR(TI = [0.05, 0.1, 0.3, 0.6, 1.2, 2.4], magnitude = false)   # signed images
+```
 """
 @mrimodel T1IR(TI, magnitude = true;
                M0 = Free(start = :scale, lower = 0),
@@ -92,6 +101,10 @@ Rate version: [`R1IR`](@ref).
 - free by default: `M0`, `Sf`, `R1` (1/s, at least 0.2 by default; widen it with
   `R1 = Free(lower = 0)`)
 - fixed by default: `Mz_td0 = 0`
+
+```julia
+m = R1IRTD(TI = [0.03, 0.1, 0.3, 0.6, 1.2, 2.4], TD = 1.0)
+```
 """
 @mrimodel function R1IRTD(TI, TD, magnitude = true;
                           M0 = Free(start = :scale, lower = 0),

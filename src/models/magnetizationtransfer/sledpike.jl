@@ -75,6 +75,12 @@ For a shaped MT pulse, Sf is tabulated per image when the model is made (seconds
 threads), so a fit never plays the pulse; `tables = false` builds none (made at once, every signal
 computing Sf from the pulse's samples: for a script that makes many models, or a protocol search,
 whose candidates differ from the tables' images anyway).
+
+```julia
+offsets = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3]
+m = QMTSledPike(offset = [offsets; 0], mtpulse = gaussianpulse(1, 12e-3),
+                mtflip = [fill(600, 6); 0], ts = 0.002, TR = 0.030, FA = 10)
+```
 """
 struct QMTSledPike{O<:AbstractVector,B<:AbstractVector,M<:AbstractVector,S<:AbstractVector,
                    R<:AbstractVector,F<:AbstractVector,L,E,G} <: MRIModel

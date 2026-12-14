@@ -172,7 +172,6 @@ function setup(model::MRIModel, ::Type{T} = Float64; weights = nothing, params..
     # 2. Apply the keywords, one parameter each (`_apply_roles`, above), with the error for a
     #    keyword that is neither a parameter nor an option.
     function unknown(n)
-        n in (:noise, :averages, :averaging) && return _noise_refused("fit", n)
         if n === :mask
             why = "`mask` is for datasets: fit(m, data; mask) with `data` holding many voxels"
         elseif n in fieldnames(LM)

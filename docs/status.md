@@ -319,8 +319,10 @@ floor; `:wmean` with something fixed wrong NaN, montecarlo its reference (the ow
 refused; the docs on Rician noise, averaging and Box against Cox–Snell. src/io reviewed (2026-12-14;
 decisions.md): the four files to the standard, with the same three checks; `_maplist`; a sidecar
 value that is neither a number nor a list named in its error; crlb's `@_piece` renamed
-`@_inlineifsmall`. That finishes src/. Next by the owner's order: A2's rest, A4 and A5, then
-validation; each gets the same three checks.
+`@_inlineifsmall`. That finishes src/. A2's rest done (2026-12-14; decisions.md): the
+refusals removed, `mamtsegments` tested against `rf = :continuous`, the docstring examples
+runnable given the user's data. Next by the owner's order: A4 and A5, then validation; each gets
+the same three checks.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
@@ -375,7 +377,8 @@ names only, unless a change is measured.
 2. The interface, before any polish: exports for ordinary work, the rest `public` (done
    2026-12-12: 78 exported, 81 public, decisions.md); the keywords that only
    refuse removed; `mamtsegments` checked against `rf = :continuous` (the owner's decisions,
-   above); the exported names' docstrings (signature, units, an example that runs). `γH` (the
+   above); the exported names' docstrings (signature, units, an example that runs). Done
+   2026-12-14 (decisions.md); 37 public names still have no example. `γH` (the
    proton's γ, rf.jl) `public` with a docstring (the owner, 2026-12-05; done 2026-12-12), as are
    `saturationrate` and the lineshapes.
 3. The model files to mtr.jl's standard: MT (done, 2026-12-05), then diffusion, then

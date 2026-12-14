@@ -29,6 +29,8 @@ in its SD (`relsd`), not here. It depends on the protocol and the truth, not on 
 change the signal, or the columns are dependent. For a sweep, `cond.(s.results)`.
 
 ```julia
+using EQUIP: cond   # public, not exported
+
 m = QMTSIR(; SIR_4POINT...)
 θ = nominal(m, :SIR_WM_I)
 cond(crlb(m, θ; snr = 200))                  # 5.5
@@ -64,7 +66,10 @@ diagonal for a parameter held on a bound (SD 0) or not determined by the data (S
 [`cor`](@ref)`(mc)` measures the same from a Monte Carlo's estimates.
 
 ```julia
-c = crlb(m, θ; snr = 200, kmf = 12.5)
+using EQUIP: cor   # public, not exported
+
+m = QMTSIR(; SIR_4POINT...)
+c = crlb(m, nominal(m, :SIR_WM_I); snr = 200, kmf = 12.5)
 keys(c.fit)                      # (:PSR, :R1f, :Sf, :M0f), the order of the rows and columns
 cor(c)[1, 2]                     # PSR with R1f: -0.71
 ```
@@ -233,6 +238,8 @@ noise: leakage is a property of the protocol, the truth and the fit. Ties (`R1m 
 the parameter they name, and are not among the fixed parameters reported.
 
 ```julia
+using EQUIP: leakage   # public, not exported
+
 m = QMTSIR(; SIR_5POINT...)
 l = leakage(m, nominal(m, :SIR_WM_I))       # kmf fixed at the truth's 5 s⁻¹
 l.relative.kmf.PSR                          # −0.119: PSR 11.9% low per s⁻¹ kmf is assumed high

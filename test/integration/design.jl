@@ -154,8 +154,9 @@
     @test sprint(show, d4) == "ProtocolDesign(QMTSIR, 4 points: TI ∈ [0.01, 10.0], TD ∈ [0.01, 10.0]; 4 scenarios)"
     # mistakes
     @test occursin("give `scantime", msg(() -> ProtocolDesign(m4, s4; snr = 200, acquisition = space)))
-    @test occursin("the acquisition to optimize is `acquisition", msg(() -> ProtocolDesign(m4, s4; snr = 200, vary = space, scantime = st)))
-    @test occursin("ProtocolDesign takes no noise", msg(() -> ProtocolDesign(m4, s4; snr = 200, noise = :rician, acquisition = space, scantime = st)))
+    # keywords it does not take: Julia's own error
+    @test_throws MethodError ProtocolDesign(m4, s4; snr = 200, vary = space, scantime = st)
+    @test_throws MethodError ProtocolDesign(m4, s4; snr = 200, noise = :rician, acquisition = space, scantime = st)
     @test occursin("give `acquisition`", msg(() -> ProtocolDesign(m4, s4; snr = 200, scantime = st)))
     @test occursin("has no field `TR`", msg(() -> ProtocolDesign(m4, s4; snr = 200, acquisition = (TR = (0.1, 1.0),), scantime = st)))
     @test occursin("not a per-observation field", msg(() -> ProtocolDesign(m4, s4; snr = 200, acquisition = (magnitude = (0, 1),), scantime = st)))

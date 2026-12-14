@@ -634,6 +634,16 @@ end
         norm(signal(m, θ) .- signal(fine, θ))
     end
     @test e <= 1e-4
+    # and within tol of the continuous solution (the Bloch–McConnell equations integrated through
+    # the pulse as given, not played segment by segment), the reference's own error a thousandth
+    # of tol
+    mc = QMTMAMT(; acq..., mtpulse = fine.mtpulse, rf = :continuous)
+    ec = maximum(1:5) do _
+        θ = merge(nominal(fine), (PSR = u(0.05, 0.25), kmf = u(10, 40), T2f = u(0.02, 0.08), T2m = 1e-6 * u(8, 16), M0f = 1.0,
+                                  R1obs = u(0.6, 1.4), B1 = u(0.8, 1.2), B0 = u(-200, 200)))
+        norm(signal(m, θ) .- signal(mc, θ))
+    end
+    @test ec <= 1e-4
     # the averaging keeps the pulse's area (each image's flip angle) and its symmetry; the given
     # count returns the pulse itself
     p = fine.mtpulse

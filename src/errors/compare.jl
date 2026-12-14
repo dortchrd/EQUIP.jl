@@ -34,6 +34,13 @@ Bias, SD, RMSE (absolute and relative) and % converged of a dataset fit, for eve
 parameter that `truth` gives (numbers, maps or ties, as for [`simulate`](@ref)). Over all fitted
 voxels, and per label when `labels` (an integer map: tissue labels, a segmentation) is given;
 `mask` restricts the voxels further. Speed is not measured here (see the benchmarks in `bench/`).
+
+```julia
+m = T2Decay(TE = 0.01:0.01:0.08)
+truth = (S0 = fill(1000.0, 8, 8, 2), T2 = fill(0.07, 8, 8, 2))
+res = fit(m, simulate(m, truth; snr = 100, noise = :rician))   # magnitude images
+compare(res, truth)                # T2's bias, SD and RMSE over the 128 voxels
+```
 """
 function compare(res::FitResult, truth::NamedTuple; labels = nothing, mask = nothing)
     res.status isa FitStatus && throw(ArgumentError("compare needs a dataset result (maps)"))

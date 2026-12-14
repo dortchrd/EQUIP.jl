@@ -112,11 +112,13 @@ model's default:
 ```julia
 using EQUIP: BestOf   # public, not exported
 
+m = QMTSIR(; SIR_4POINT...)
 fit(m, data; kmf = Free())                 # estimate kmf, fixed by default (starts at its value)
 fit(m, data; R1f = Free(start = 0.8))      # another start: a number, or a map (one per voxel)
-fit(m, data; T1 = Free(start = BestOf([0.3, 0.8, 1.5])))   # try three values, start from the best
 fit(m, data; Sf = Free(lower = -1.5))      # another lower bound
 fit(m, data; PSR = Free(lower = -Inf))     # no lower bound (the model's is 0)
+fit(T1SR(TD = [0.1, 0.5, 1.0, 2.0, 4.0]), data;
+    T1 = Free(start = BestOf([0.3, 0.8, 1.5])))   # try three values, start from the best
 ```
 """
 struct Free
@@ -187,7 +189,7 @@ One parameter per fit can start from `BestOf`.
 ```julia
 using EQUIP: BestOf   # public, not exported
 
-parameters(::Type{<:T1IR}) = (..., T1 = Free(start = m -> BestOf(_t1grid(m.TI)), lower = _TMIN))
+m = T1IR(TI = [0.05, 0.1, 0.3, 0.6, 1.2, 2.4])   # its T1 starts from BestOf values of its own
 fit(m, data; T1 = Free(start = BestOf(logrange(0.05, 5, 50))))                  # other values
 ```
 
@@ -231,6 +233,13 @@ A tie may use free or fixed parameters (including per-voxel maps), but not anoth
 [`parameters`](@ref), for a parameter with a physical range: QMTSIR's `kmf = Fixed(12.5;
 lower = 0)`, an exchange rate, so that `fit(m, data; kmf = Free())` cannot end at a negative
 one. In the fit, `Free(lower = ...)` sets another bound and `Free(lower = -Inf)` removes it.
+
+```julia
+m = QMTSIR(; SIR_4POINT...)
+fit(m, data; kmf = Fixed(15.0))               # another value (`kmf = 15.0` says the same)
+fit(m, data; R1m = Fixed(1.0))                # R1m fixed at 1 s⁻¹, no longer tied to R1f
+fit(m, data; R1m = Fixed(p -> 0.8 * p.R1f))   # a tie by a function
+```
 """
 struct Fixed{T}
     value::T
@@ -275,31 +284,38 @@ roles made by a call, to keep and pass on, as `nominal(m; kmf = 10.0)` makes a c
 values. `fit` and `init` take it after the data:
 
 ```julia
+m = QMTSIR(; SIR_4POINT...)
 roles = parameters(m; kmf = 10.0, Sm = 0.9)     # every parameter's role, two of them changed
-fit(m, y, roles)                                 # the same as fit(m, y; kmf = 10.0, Sm = 0.9)
+fit(m, data, roles)                              # the same as fit(m, data; kmf = 10.0, Sm = 0.9)
 ```
 
 For `crlb` and `montecarlo`, a fit is judged against a truth: a [`Scenario`](@ref) builds its
 roles from the truth (`Scenario(m, θ; kmf = 10.0)`: the fixed parameters at their true values,
-then the changes), and `s.roles` fits data the same way: `fit(m, y, s.roles)`.
+then the changes), and `s.roles` fits data the same way: `fit(m, data, s.roles)`.
 
 The roles are a property of the model's type, the same for every acquisition, so a model
 declares them for its type, and asking a model (an instance) asks its type:
 
 ```julia
-parameters(::Type{<:T1SR}) = (M0 = Free(start = :scale, lower = 0),
+import EQUIP: parameters      # a method of EQUIP's function, not a new function of your own
+using EQUIP: MRIModel
+
+struct MySR{V} <: MRIModel    # a saturation-recovery model of your own: its acquisition
+    TD::V
+end
+parameters(::Type{<:MySR}) = (M0 = Free(start = :scale, lower = 0),
                               T1 = Free(start = 1.0, lower = 1e-6))
-parameters(T1SR)                     # no acquisition needed
-parameters(T1SR(TD = [0.1, 1.0]))    # the same
+parameters(MySR)                     # no acquisition needed
+parameters(MySR([0.1, 1.0]))         # the same
 ```
 
-`Type{<:T1SR}` ("T1SR or any of its subtypes") rather than `Type{T1SR}`: the models are
-parametric types, and a model's type is e.g. `T1SR{Vector{Float64}}`, which `Type{T1SR}` does
-not match. A start that depends on the acquisition is a function of the model, called once per
-fit (see `Free`): asked of a model, `parameters` gives the start computed for its acquisition
-(T1IR's `BestOf` values for its TIs); asked of the type, the function. A model whose roles
-cannot be written that way can define `parameters(m::MyModel)` instead; it then needs a model
-wherever roles are asked for.
+`Type{<:MySR}` ("MySR or any of its subtypes") rather than `Type{MySR}`: models are parametric
+types, and a model's type is e.g. `MySR{Vector{Float64}}`, which `Type{MySR}` does not match. A
+start that depends on the acquisition is a function of the model, called once per fit (see
+`Free`): asked of a model, `parameters` gives the start computed for its acquisition (T1IR's
+`BestOf` values for its TIs); asked of the type, the function. A model whose roles cannot be
+written that way can define `parameters(m::MyModel)` instead; it then needs a model wherever
+roles are asked for.
 
 Values rather than roles: [`defaults`](@ref)`(m)` (the fixed parameters' values),
 [`nominal`](@ref)`(m)` or `nominal(m, tissue)` (every value, from the model or from a tissue),
@@ -374,6 +390,7 @@ values once with [`resolve`](@ref), then reuse them:
 ```julia
 using EQUIP: resolve, signal!   # public, not exported
 
+m = QMTSIR(; SIR_4POINT...)
 p = resolve(m, nominal(m, :SIR_WM_II))     # every value a number, R1m = R1f
 out = zeros(nobs(m))
 signal!(out, m, p)
@@ -396,6 +413,8 @@ set by least squares, and [`BestOf`](@ref) values are scored, from these starts.
 allocate: it runs once per voxel. The default, `nothing`, means no data start.
 
 ```julia
+using Statistics: mean
+
 # T2 from the first two echoes, S2/S1 = exp(−(TE2 − TE1)/T2), for a model of your own
 function EQUIP.datastart(m::MyT2Model, y, p)
     T2 = (m.TE[2] - m.TE[1]) / log(y[1] / y[2])   # not finite or ≤ 0 if they do not decay
@@ -703,6 +722,7 @@ the free parameters (later values win):
 ```julia
 using EQUIP: defaults   # public, not exported
 
+m = QMTSIR(; SIR_4POINT...)
 p = merge(defaults(m), (PSR = 0.12, R1f = 1.0, Sf = -0.95, M0f = 1.0))
 simulate(m, p; noise = :rician, snr = 200)
 ```

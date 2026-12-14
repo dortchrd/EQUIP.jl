@@ -71,8 +71,11 @@ calls.
 
 ```julia
 # MTR's CNR between two tissues per √s: x = (offset, B1e, TR, FA), one MT image and its
-# MT-off reference at one TR and flip angle; `wm` and `lesion` are each tissue's parameters, a
-# named tuple (as in examples/mtr_design.jl)
+# MT-off reference at one TR and flip angle; `wm` and `lesion`, each tissue's parameters (as in
+# examples/mtr_design.jl)
+wm = (PSR = 0.15, kmf = 20.0, T2f = 0.040, T2m = 12e-6, M0f = 1.0, R1f = 1.2, R1m = 1.0,
+      R1obs = 1.1, B1 = 1.0, B0 = 0.0)
+lesion = merge(wm, (PSR = 0.08, T2f = 0.070, R1f = 0.9, R1obs = 0.85))
 protocol(x) = QMTYarnykh(offset = [x[1], 0.0], B1e = [x[2], 0.0], tm = 0.012, ts = 0.002,
                          TR = x[3], FA = x[4])
 function cnrefficiency(x)

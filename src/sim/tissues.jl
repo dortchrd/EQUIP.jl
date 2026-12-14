@@ -167,7 +167,7 @@ nominal(m)                          # (PSR = 0.1, R1f = 1.0, Sf = -0.95, M0f = 1
 nominal(m; PSR = 0.15, kmf = 10.0)  # a couple changed
 nominal(m, :SIR_lesion)             # PSR, R1f, Sf, kmf = 20, Sm = 0.83 (the tissue), M0f = 1,
                                   # R1m = :R1f, Mzf_td0 = 0, Mzm_td0 = 0 (the model)
-nominal(R1IR(TI = ti), :GM; Sf = -0.95)            # (M0 = 1.0, Sf = -0.95, R1 = 0.549...)
+nominal(R1IR(TI = [0.1, 0.5, 1.0, 2.0]), :GM; Sf = -0.95)   # (M0 = 1.0, Sf = -0.95, R1 = 0.549...)
 nominal(T2Decay(TE = 0.01:0.01:0.32); T2 = 0.08)   # T2 starts from the data, so give it
 ```
 """

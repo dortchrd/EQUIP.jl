@@ -112,7 +112,7 @@ end
     @test occursin("Got a pair", msg(() -> crlb(m4, θ; snr = 200, vary = :kmf => 5:2.5:20)))   # pairs: not since 2026-11-13
     # the fit's settings are keywords, as for `fit`; the old form and unknown names explained
     @test occursin("as keywords, as for `fit`", msg(() -> crlb(m4, θ; snr = 200, fit = (kmf = 5.0,))))
-    @test occursin("side by side as scenarios", msg(() -> crlb(m4, θ; snr = 200, fits = (a = (;),))))
+    @test occursin("`fits` is neither a parameter", msg(() -> crlb(m4, θ; snr = 200, fits = (a = (;),))))
     @test occursin("neither a parameter of QMTSIR", msg(() -> crlb(m4, θ; snr = 200, kfm = 5.0)))
     @test occursin("nor an option of montecarlo", msg(() -> montecarlo(m4, θ; noise = :rician, snr = 200, kfm = 5.0)))
     @test occursin("nor an option of jacobian", msg(() -> jacobian(m4, θ; snr = 200)))

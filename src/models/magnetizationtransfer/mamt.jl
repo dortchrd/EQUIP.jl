@@ -313,7 +313,9 @@ given, in units of M0f (the change's norm over the images), for B0 within ±`B0`
 segment, one 5×5 exponential each, so their number sets a fit's speed; how few will do depends on
 the pulse, the offsets, B0, T2f and the sequence, so it is measured, not guessed. Give the pulse
 as precisely as you have it, your scanner's samples or a stock pulse on a fine raster: that is
-the reference. Takes seconds; says what it chose. The excitation is left as it is.
+the reference, played segment by segment (on the lab's protocol within 2e-7 of M0f of the
+pulse integrated through, `rf = :continuous`, so the segments chosen are within `tol` of that
+too). Takes seconds; says what it chose. The excitation is left as it is.
 
 ```julia
 using EQUIP: mamtsegments   # public, not exported

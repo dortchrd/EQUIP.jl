@@ -230,6 +230,12 @@ One image with the data's size and geometry (`info` from [`readdata`](@ref)): a 
 for a fixed parameter (B1, Sm, ...). A NIfTI file (a 4-D file with one volume is taken as 3-D;
 its geometry is checked against the data's), or a MATLAB array (`file.mat:NAME`) of the data's
 shape. Returned in the shape the data are fitted in (3-D).
+
+```julia
+data, info = readdata("sub-01_T2map.nii.gz")
+mask = readmap("brain_mask.nii.gz", info) .> 0
+b1map = readmap("sub-01_TB1map.nii.gz", info)
+```
 """
 function readmap(path::AbstractString, info::DataInfo)
     img = readimage(path)

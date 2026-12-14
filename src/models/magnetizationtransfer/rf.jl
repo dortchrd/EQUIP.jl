@@ -106,7 +106,8 @@ shapes: [`blockpulse`](@ref), [`gaussianpulse`](@ref), [`sincpulse`](@ref).
 using EQUIP: RFPulse   # public, not exported
 
 RFPulse([90, 180, 90], [0, 90, 0], [0.5e-3, 1e-3, 0.5e-3])       # the composite 90x-180y-90x
-RFPulse(flips, phases, 4e-3)                                     # a shaped pulse's samples, 4 ms
+flips = 4 .* sin.(range(0, π; length = 160))                     # a half-sine's samples (°)
+RFPulse(flips, zeros(160), 4e-3)                                 # in 4 ms
 ```
 
 What it does to each pool: [`inversionefficiency`](@ref) (the free pool's Sf) and
@@ -294,7 +295,7 @@ inversionefficiency(p; B1 = 0.5)             # Sf = −0.999, where a 1-ms block
 saturationefficiency(p, 10e-6; B1 = 0.5)     # Sm = 0.760 (the paper's T2m, 10 µs; Gaussian)
 
 # SIR with Sm made from the pulse in every voxel, from the maps (T2m: the default is 15 µs)
-m = QMTSIR(; TI, TD, pulse = composite7tpulse())
+m = QMTSIR(; SIR_4POINT..., pulse = composite7tpulse())
 r = fit(m, data; T2m = 10e-6, B1 = b1map, B0 = b0map)
 derived(r).Sm                                # the Sm map, beside MPF
 ```

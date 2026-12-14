@@ -83,11 +83,11 @@ the same for every image, and the compiler does not move them out of the loop.
 ```julia
 using EQUIP: fiberdirection, inner, stick, zeppelin   # public, not exported
 
-n = fiberdirection(θ, φ)                                  # once per voxel
-for j in eachindex(out, b, g)
-    ξ = inner(g[j], n)                                    # the cosine, image j's gradient to fiber
-    out[j] = S0 * (vax * stick(b[j], Dax, ξ) + (1 - vax) * zeppelin(b[j], Dax, Dperp, ξ))
-end
+# in a model's signal, the direction once per voxel and the cosine per observation
+n = fiberdirection(π / 2, 0.0)                     # a fiber along x: θ from z, φ from x (rad)
+g = uniformdirections(30)                           # one shell's 30 gradient directions
+ξ = inner.(g, Ref(n))                               # each direction's cosine to the fiber
+S = @. 0.6 * stick(1000.0, 1.7e-3, ξ) + 0.4 * zeppelin(1000.0, 1.7e-3, 0.5e-3, ξ)
 ```
 """
 @inline fiberdirection(θ, φ) = SVector(sin(θ) * cos(φ), sin(θ) * sin(φ), cos(θ))

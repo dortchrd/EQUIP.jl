@@ -78,7 +78,9 @@ parameters and the fixed values used (`res.fixed`; a map's value at the voxel).
 `fitted(res)` is `signal(res.model, resolve(res))`.
 
 ```julia
-r = fit(QMTSIR(; SIR_4POINT...), y)
+using EQUIP: resolve   # public, not exported
+
+r = fit(QMTSIR(; SIR_4POINT...), data)    # data: one voxel's four signals
 resolve(r)        # (PSR = ..., R1f = ..., ..., kmf = 12.5, R1m = (R1f's value), ...)
 ```
 """
@@ -105,7 +107,8 @@ Computed when asked, on threads, from every voxel's parameters ([`resolve`](@ref
 itself pays nothing.
 
 ```julia
-r = fit(DTI(; acq...), dwi; mask)
+acq = diffusionencoding("dwi.bval", "dwi.bvec")   # your b-values and directions
+r = fit(DTI(; acq...), data; mask)
 d = derived(r)           # (MD = map, FA = map, AD = map, RD = map, V1x = map, V1y = map, V1z = map)
 ```
 """

@@ -131,6 +131,7 @@ of the folded vectors, not crlb's.
 `vcov(mc)`, `stderror(mc)` and `cor(mc)` are the free parameters' (StatsAPI's coefficients).
 
 ```julia
+using Random                                                # MersenneTwister
 m = QMTSIR(; SIR_4POINT...)
 θ = nominal(m, :SIR_WM_I)                                   # kmf = 5 in this tissue
 mc = montecarlo(m, θ; noise = :rician, snr = 200, kmf = 12.5)   # the fit assumes kmf = 12.5

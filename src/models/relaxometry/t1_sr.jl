@@ -21,6 +21,10 @@
 
 - acquisition: `TD` (s), the delay after saturation, one per observation
 - parameters: `M0`, `R1` (1/s, at least 0.2 by default; widen with `R1 = Free(lower = 0)`)
+
+```julia
+m = R1SR(TD = [0.1, 0.25, 0.5, 1.0, 2.0, 4.0])
+```
 """
 @mrimodel R1SR(TD; M0 = Free(start = :scale, lower = 0),
                    R1 = Free(start = 1.0, lower = _R1MIN)) =
@@ -36,6 +40,10 @@ Saturation recovery: `S = M0·(1 - exp(-TD/T1))`.
   `fit(m, data; T1 = Free(upper = 10))`)
 
 Rate version: [`R1SR`](@ref).
+
+```julia
+m = T1SR(TD = [0.1, 0.25, 0.5, 1.0, 2.0, 4.0])
+```
 """
 @mrimodel T1SR(TD; M0 = Free(start = :scale, lower = 0),
                    T1 = Free(start = 1.0, lower = _TMIN, upper = _T1MAX)) =

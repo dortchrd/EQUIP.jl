@@ -150,8 +150,8 @@ is undefined (`QMTSIR` at kmf = 0), its docstring says so and the signal is NaN 
 # kept: without it, a tie to itself would loop
 v === n && throw(ArgumentError("`$n` cannot be tied to itself"))
 
-# to remove: ProtocolDesign takes `noise` only to refuse it; without the keyword, Julia already
-# says "unsupported keyword argument `noise`"
+# not done: taking `noise` only to refuse it (ProtocolDesign once did); without the keyword,
+# Julia already says "unsupported keyword argument `noise`"
 noise === nothing || throw(_noise_refused("ProtocolDesign"))
 ```
 
@@ -177,6 +177,11 @@ end
   is the example to follow).
 - **A docstring** is for a user: what the function does, the arguments with their units, what
   it returns, and one short example that runs. It does not repeat the header.
+- **"Runs" means given the user's own data**, named plainly (`data`, `mask`, `b1map`, a fit's
+  `res = fit(...)`, a file such as `"dwi.bval"`): every other name is defined in the example,
+  and a name standing for the user's data says what it is when the name alone does not
+  (`# mtrmap: your MTR map`). The example shows the real workflow; it does not simulate data
+  only so that it runs.
 - **Every function has a short comment above it** (a line or two: what it does), or a docstring
   if users call it. Methods of one function share it, unless a method does something the others
   don't. A line whose purpose isn't obvious gets a short comment.

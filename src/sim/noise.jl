@@ -31,6 +31,10 @@ The covariance Σ of Gaussian noise between the observations of `m` (N×N), from
   the averaged data.
 
 ```julia
+using EQUIP: noisecovariance   # public, not exported
+
+m = QMTSIR(; SIR_4POINT...)
+s = Scenario(m, nominal(m, :SIR_WM_I); kmf = 12.5)
 noisecovariance(m, nominal(m, :SIR_WM_I); snr = 200)       # 4×4 Diagonal, (M0f/200)²
 noisecovariance(m, s; snr = 200)                           # the same at a scenario's truth
 noisecovariance(m, s; snr = 200, averages = [1, 2, 4, 8])   # (M0f/200)²/NEX
@@ -157,41 +161,4 @@ function _checked_averaging(averaging, noise, averages)
     end
 
     return averaging
-end
-
-# The error for `noise`, `averages` or `averaging` given where they do not belong (keywords copied
-# from a montecarlo call, say): the fit, a scenario, and the tools first order in the noise, which
-# assume Gaussian noise whatever the data's. Each message says where the keyword matters instead.
-function _noise_refused(fname, key = :noise)
-    if key in (:averages, :averaging)
-        if fname == "Scenario"
-            why = "A scenario is the truth and the fit judged against it; the noise belongs to " *
-                "the data: give `averages` and `averaging` to `montecarlo` or `simulate` (and " *
-                "`averages` to `crlb`)."
-        elseif fname == "fit"
-            why = "To weight the fit by them, give `weights = nex` (σ/√NEX: wᵢ = NEXᵢ is 1/σᵢ² " *
-                "up to a scale); how averages were combined matters where data are made " *
-                "(`simulate`, `montecarlo`)."
-        else
-            why = "It is first order in Gaussian noise, where NEX averages give σ/√NEX however " *
-                "they were combined (give `averages`); for magnitude data, crlb takes " *
-                "`noise = :rician` and `averaging` (the floor that magnitude averaging keeps), " *
-                "and montecarlo measures it."
-        end
-        return ArgumentError("`$key`: $fname takes no $key. " * why)
-    end
-
-    if fname == "fit"
-        why = "The fit's noise model is `likelihood`: least squares (Gaussian, the default), or " *
-            "`likelihood = :rician` with `σ` for magnitude data at low SNR, where the floor " *
-            "biases least squares."
-    elseif fname == "Scenario"
-        why = "A scenario is the truth and the fit judged against it; the noise belongs to the " *
-            "data: give it to `montecarlo(m, s; noise = :rician, ...)` or `simulate`."
-    else
-        why = "It is first order in the noise and assumes Gaussian noise; for magnitude images, " *
-            "`crlb(m, θ; snr, noise = :rician)` predicts the floor's effect on a least-squares " *
-            "fit, and `montecarlo(m, θ; noise = :rician, ...)` measures it."
-    end
-    return ArgumentError("`noise`: $fname takes no noise distribution. " * why)
 end

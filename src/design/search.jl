@@ -102,6 +102,10 @@ not optimized, and its optimized values are not used (unless `includeprotocol`).
 
 ```julia
 using Random                   # MersenneTwister
+ss = scenarios(QMTSIR, (:SIR_WM_I, :SIR_WM_II, :SIR_GM, :SIR_lesion); kmf = 12.5)
+m = QMTSIR(; SIR_4POINT..., magnitude = false)
+d = ProtocolDesign(m, ss; snr = 200, acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)),
+                   scantime = m -> sum(m.TI .+ m.TD .+ 0.3), constraints = m -> m.TI .+ m.TD .- 0.5)
 r = design(d; starts = 24, rng = MersenneTwister(1))
 r.protocol, r.value            # the best protocol and its Eq. 5
 r.rounded, r.rounded_value     # rounded to the ms

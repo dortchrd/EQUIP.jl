@@ -31,8 +31,11 @@ one term at a time (docs/design.md, item 30); `⋅` gives the same value to the 
 go to LinearAlgebra's `dot`.
 
 ```julia
+using EQUIP: fiberdirection, inner   # public, not exported
+
 n = fiberdirection(0.7, 0.3)
-ξ = inner(g[j], n)                 # image j's gradient direction against the fiber
+g = uniformdirections(30)
+ξ = inner.(g, Ref(n))              # each gradient direction against the fiber
 ```
 """
 @inline function inner(a::StaticVector{N}, b::StaticVector{N}) where {N}

@@ -46,7 +46,7 @@ floating-point MTR; Float32 data, Float32.
 
 ```julia
 mtr(700.0, 1000.0)                        # 0.3
-M = mtr(mtstack, ref; mask = brain)       # one map per MT image
+M = mtr(mtstack, ref; mask)               # your MT images and MT-off image: one map per MT image
 ```
 """
 function mtr(S::Real, Sref::Real)
@@ -71,8 +71,10 @@ voxel's images as a vector, or maps), `reference` the index of the reference ima
 whose mean is the reference (references at ±100 kHz, say). The result has `y`'s shape.
 
 ```julia
-mtr(signal(m, θ); reference = 5)              # a protocol's MTRs, its MT-off reference fifth
-M = mtr(data; reference = 13, mask = brain)   # M[:, :, :, j] is image j's MTR
+m = QMTYarnykh(offset = [2e3, 0.0], B1e = [3.92, 0.0], tm = 0.012, ts = 0.002, TR = 0.043,
+               FA = 10)
+mtr(signal(m, nominal(m)); reference = 2)     # a protocol's MTRs, its MT-off reference second
+M = mtr(data; reference = 13, mask)           # M[:, :, :, j] is image j's MTR
 ```
 """
 function mtr(y::AbstractArray{<:Real}; reference, mask = nothing)
@@ -99,8 +101,9 @@ ignored). `NaN` where B1 is not positive, the result is not finite, or the corre
 singular.
 
 ```julia
-Mc = b1correctedmtr(M, b1map; offset = 2e3, B1e = 3.92, tm = 0.019, TR = 0.043, FA = 10)
-Mc = b1correctedmtr(M, b1map; method = :ropele, mask = whitematter)
+# mtrmap and b1map: your MTR map and B1 map (relative); wmmask: a white-matter mask
+Mc = b1correctedmtr(mtrmap, b1map; offset = 2e3, B1e = 3.92, tm = 0.019, TR = 0.043, FA = 10)
+Mc = b1correctedmtr(mtrmap, b1map; method = :ropele, mask = wmmask)
 ```
 """
 function b1correctedmtr(MTR, B1; method = :yarnykh, kw...)

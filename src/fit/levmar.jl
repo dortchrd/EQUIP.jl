@@ -68,6 +68,11 @@ end
 
 True for the three "converged" codes (1–3). Accepts a `FitStatus`, a code, or a
 [`FitResult`](@ref) (for a dataset: a map of true/false).
+
+```julia
+res = fit(T2Decay(TE = 0.01:0.01:0.32), data; mask)
+converged = isconverged(res)       # a map: true where the fit converged
+```
 """
 isconverged(s::FitStatus) = s == ConvergedX || s == ConvergedF || s == ConvergedG
 isconverged(s::Integer) = isconverged(FitStatus(s))

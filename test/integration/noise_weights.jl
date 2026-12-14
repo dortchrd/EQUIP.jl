@@ -175,10 +175,10 @@ end
     # Gaussian noise refused, as simulate refuses it; for a set of scenarios too
     @test occursin("`averaging` is for Rician noise", msg(() -> crlb(md, θ; σ = σ1, averages = nex, averaging = :magnitude)))
     @test occursin("`averaging` is for Rician noise", msg(() -> crlb(m4, set; snr = 200, averages = 4, averaging = :complex)))
-    @test occursin("ProtocolDesign takes no averaging", msg(() -> ProtocolDesign(m4, [sU]; snr = 200, averaging = :magnitude, acquisition = space, scantime = st)))
-    @test occursin("fit takes no averages", msg(() -> fit(md, signal(md, θ); averages = nex)))
+    @test_throws MethodError ProtocolDesign(m4, [sU]; snr = 200, averaging = :magnitude, acquisition = space, scantime = st)
+    @test occursin("`averages` is neither a parameter", msg(() -> fit(md, signal(md, θ); averages = nex)))
     @test occursin("give `weights = nex`", msg(() -> fit(md, signal(md, θ); averages = nex)))
-    @test occursin("Scenario takes no averages", msg(() -> Scenario(md, θ; averages = nex)))
+    @test occursin("`averages` is not a parameter", msg(() -> Scenario(md, θ; averages = nex)))
 end
 
 @testset "weighted fits: fit, statistics, crlb, leakage, montecarlo, design" begin

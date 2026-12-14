@@ -114,12 +114,9 @@ end
 function ProtocolDesign(m::MRIModel, scenarios; snr = nothing, σ = nothing,
                         averages = nothing, acquisition = nothing, scantime = nothing,
                         constraints = nothing, shared = (), weights = (;),
-                        budget = nothing, aggregate = maximum, cov::Symbol = :sandwich,
-                        vary = nothing, noise = nothing, averaging = nothing,
-                        uncertain = nothing)
+                        budget = nothing, aggregate = maximum, cov::Symbol = :sandwich)
     acquisition, weights, ss = _checkeddesign(m, scenarios; snr, σ, acquisition, scantime,
-                                              weights, budget, cov, vary, noise, averaging,
-                                              uncertain)
+                                              weights, budget, cov)
 
     N = nobs(m)
     V, sh, offsets, lower, upper = _protocolspace(m, acquisition, shared)
@@ -137,20 +134,7 @@ end
 
 # The keywords checked, in the order a user meets them: `acquisition` and `weights` by name, the
 # scenarios as a vector, each for the protocol's model.
-function _checkeddesign(m, scenarios; snr, σ, acquisition, scantime, weights, budget, cov,
-                        vary, noise, averaging, uncertain)
-    # `noise` and `averaging` are taken only to say why they are refused (the objective is
-    # crlb's: Gaussian noise, first order), `vary` only to say where its meaning went:
-    # elsewhere it changes true values; `uncertain` to say it is not yet.
-    noise === nothing || throw(_noise_refused("ProtocolDesign"))
-    uncertain === nothing || throw(ArgumentError("`uncertain` in a protocol design: not yet " *
-        "(the objective's allocation-free kernel would need leakage's slopes at every protocol " *
-        "tried); crlb and montecarlo take it"))
-    averaging === nothing || throw(_noise_refused("ProtocolDesign", :averaging))
-    vary === nothing || throw(ArgumentError("`vary` changes true parameter values (crlb, " *
-        "montecarlo, scenarios); the acquisition to optimize is `acquisition = (TI = (0.01, " *
-        "10.0), TD = (0.01, 10.0))`, each field with its bounds"))
-
+function _checkeddesign(m, scenarios; snr, σ, acquisition, scantime, weights, budget, cov)
     noacq = ArgumentError("give `acquisition`, the fields to optimize with their bounds (s), " *
                           "e.g. `acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0))`")
     acquisition === nothing && throw(noacq)

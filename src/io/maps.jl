@@ -58,6 +58,12 @@ given (`"Fit"`: the keywords, the precision, the weights), every parameter as th
 0, "Upper": 1}`, `"kmf": {"Role": "fixed", "Value": 12.5}`, `"R1m": {"Role": "tied", "To":
 "R1f"}`; null for no bound), EQUIP's version; `sidecar`'s entries are added (and win: the
 command line adds the command and the data files).
+
+```julia
+data, info = readdata("sub-01_T2map.nii.gz")      # TE from sub-01_T2map.json
+res = fit(T2Decay(TE = info.found[:TE]), data; mask)
+writemaps("results/sub-01_", res, info; stderror = true)   # T2map, S0map, their _SE, ...
+```
 """
 writemaps(prefix::AbstractString, res::FitResult, info::DataInfo; stderror::Bool = false,
           sidecar::AbstractDict = Dict{String,Any}(), like::Union{Nothing,MRImage} = nothing,

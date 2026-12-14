@@ -169,9 +169,9 @@
     # model is `likelihood`) and a scenario refuse it, saying why
     @test crlb(m4, Scenario(m4, θ); noise = :gaussian, snr = 200).sd == crlb(m4, θ; snr = 200).sd
     @test occursin(":poisson", msg(() -> crlb(m4, θ; noise = :poisson, snr = 200)))
-    @test occursin("jacobian takes no noise", msg(() -> jacobian(m4, θ; noise = :rician)))
-    @test occursin("Scenario takes no noise", msg(() -> Scenario(m4, θ; noise = :rician)))
-    @test occursin("fit takes no noise", msg(() -> fit(m4, signal(m4, θ); noise = :rician)))
+    @test occursin("`noise` is neither a parameter", msg(() -> jacobian(m4, θ; noise = :rician)))
+    @test occursin("`noise` is not a parameter", msg(() -> Scenario(m4, θ; noise = :rician)))
+    @test occursin("`noise` is neither a parameter", msg(() -> fit(m4, signal(m4, θ); noise = :rician)))
     @test occursin("`snr`, `σ` or `Σ`", msg(() -> crlb(m4, θ; snr = 200, σ = 0.01)))
     @test occursin("`σ` has 3 values", msg(() -> crlb(m4, θ; σ = [1, 2, 3])))
     @test occursin("`cov` must be", msg(() -> crlb(m4, θ; snr = 200, cov = :eq3)))
