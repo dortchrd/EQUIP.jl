@@ -9,6 +9,27 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-14
+
+**src/io reviewed; `@_piece` renamed `@_inlineifsmall`.** The owner asked whether `@_piece` was a
+good name ("is @_piece a good name?"), then approved the review's changes and the rename: "yes". The
+macro marks a piece of crlb's kernel, inlined for up to `_CRLB_INLINE_MAXP` (8) free parameters and
+called out of line above; `@_piece` said what it marks, not what it does. src/io's four files to the
+standard, with the owner's three checks (comment length, blank lines between steps, no needless
+nested maps or anonymous functions): `_writemaps`'s list of maps in `_maplist`; the nested ternaries
+as `if` blocks (a sidecar's value in `_found`, 3×N against N×3 in `diffusionencoding`, the fit's
+settings in `_provenance`, a fixed value in `_roledict`) or methods (`_jsonstart`, a free
+parameter's start); the mixed conditions named (`beside`'s single NIfTI file, `readmap`'s MATLAB
+shape, the direction frame); `cars` and `car` renamed `sidecars` and `record`; the roadmap pointer
+out of maps.jl's comments, the history out of encoding.jl's. One behaviour change: a sidecar value
+that is neither a number nor a list (`"EchoTime": "abc"`) was counted by its characters ("has 3
+values for 8 images") and now says what it is ("is \"abc\": give a number, or one per image (8)").
+Checked: 39 results recorded before and after (`readdata`'s arrays and `DataInfo`,
+`diffusionencoding`, `readmap`, the maps `writemaps` writes, as bytes and sidecars, NIfTI and
+MATLAB, `writetable`, 21 error messages), the same in value and type but for that message. Measured
+earlier and now out of the comment: compiling `_writemaps` for each `FitResult` type cost 0.55 s a
+command, the reason it is `@nospecialize`.
+
 ## 2026-12-13
 
 **crlb's review, four fixes: the maximum-likelihood fit's pseudo-truth by Newton's steps; `:wmean`

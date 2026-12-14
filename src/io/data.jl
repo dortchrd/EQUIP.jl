@@ -13,6 +13,9 @@
 # is converted.
 # =================================================================================================
 
+# What `DataInfo.found` holds: one number per observation, or one direction per image (g).
+const _Found = Dict{Symbol,Union{Vector{Float64},Vector{SVector{3,Float64}}}}
+
 """
     DataInfo
 
@@ -35,13 +38,12 @@ struct DataInfo
     header::Union{Nothing,MRImages.NIfTIHeader}
     spatial::NTuple{3,Int}
     shape::Vector{Int}
-    found::Dict{Symbol,Union{Vector{Float64},Vector{SVector{3,Float64}}}}
+    found::_Found
 end
-# what `found` holds: one number per observation, or one direction (g)
-const _Found = Dict{Symbol,Union{Vector{Float64},Vector{SVector{3,Float64}}}}
 
 """
-    readdata(paths; precision = Float64, bval = nothing, bvec = nothing, scaleb = false) -> (data, info)
+    readdata(paths; precision = Float64, bval = nothing, bvec = nothing, scaleb = false)
+        -> (data, info)
 
 The data of one dataset, as a 4-D array with the observations along the 4th dimension, and
 `info` (a [`DataInfo`](@ref)): the geometry to write maps with, and the acquisition values
@@ -85,6 +87,8 @@ function readdata(paths::AbstractVector{<:AbstractString};
                   bval::Union{Nothing,AbstractString} = nothing,
                   bvec::Union{Nothing,AbstractString} = nothing, scaleb::Bool = false)
     isempty(paths) && throw(ArgumentError("no data files given"))
+
+    # A MATLAB file: the whole dataset in one array
     if any(MRImages._ismat, paths)
         length(paths) == 1 || throw(ArgumentError("a MATLAB file holds the whole dataset " *
             "(observations last): give one, not $(length(paths)) files"))
@@ -92,6 +96,8 @@ function readdata(paths::AbstractVector{<:AbstractString};
         _encoding!(info.found, paths, size(data, 4), bval, bvec, scaleb)
         return data, info
     end
+
+    # NIfTI files: images of the same size and geometry
     foreach(_check_nifti, paths)
     imgs = [readimage(p; precision) for p in paths]
     for img in imgs
@@ -106,14 +112,23 @@ function readdata(paths::AbstractVector{<:AbstractString};
         samegeometry(img, imgs[1]) || throw(ArgumentError("$(img.path) and $(paths[1]) have " *
             "different geometry (voxel size or position): they must be the same images"))
     end
-    data = length(imgs) == 1 && ndims(imgs[1]) == 4 ? imgs[1].data :
-           cat((reshape(img.data, spatial..., :) for img in imgs)...; dims = 4)
+
+    # The observations along the 4th dimension: one 4-D file as it is, or the files stacked
+    if length(imgs) == 1 && ndims(imgs[1]) == 4
+        data = imgs[1].data
+    else
+        data = cat((reshape(img.data, spatial..., :) for img in imgs)...; dims = 4)
+    end
     size(data, 4) >= 2 || throw(ArgumentError("one image is one observation: give a 4-D file, " *
                                               "or one 3-D file per observation"))
-    found = _found(paths, [img.meta for img in imgs], [size(img, 4) for img in imgs]; bval, bvec, scaleb)
+
+    # The acquisition values beside the files
+    found = _found(paths, [img.meta for img in imgs], [size(img, 4) for img in imgs];
+                   bval, bvec, scaleb)
     return data, DataInfo(collect(paths), imgs[1].header, spatial, collect(spatial), found)
 end
 
+# A data file other than MATLAB's: a NIfTI file, and there.
 function _check_nifti(p)
     MRImages._isnifti(p) || throw(ArgumentError("$p: give NIfTI files (.nii, .nii.gz), or a " *
                                                 "MATLAB file (data.mat:NAME)"))
@@ -139,19 +154,31 @@ end
 const _BIDS = (EchoTime = :TE, InversionTime = :TI, RepetitionTime = :TR, FlipAngle = :FA)
 
 # The acquisition values beside the files: one per observation, by field name.
-function _found(paths, cars, counts; bval = nothing, bvec = nothing, scaleb = false)
+# A key is kept only when every file's sidecar has it; a number holds for each of a file's
+# images, a list gives one value per image.
+function _found(paths, sidecars, counts; bval = nothing, bvec = nothing, scaleb = false)
     found = _Found()
     for (key, field) in pairs(_BIDS)
-        all(c -> haskey(c, String(key)), cars) || continue
+        all(s -> haskey(s, String(key)), sidecars) || continue
+
         vals = Float64[]
-        for (p, c, n) in zip(paths, cars, counts)
-            v = c[String(key)]
-            v isa Real ? append!(vals, fill(Float64(v), n)) :
-            v isa AbstractVector && length(v) == n ? append!(vals, Float64.(v)) :
-            throw(ArgumentError("$(sidecarpath(p)): $key has $(length(v)) values for $n images"))
+        for (p, s, n) in zip(paths, sidecars, counts)
+            v = s[String(key)]
+            if v isa Real
+                append!(vals, fill(Float64(v), n))
+            elseif v isa AbstractVector && length(v) == n
+                append!(vals, Float64.(v))
+            elseif v isa AbstractVector
+                throw(ArgumentError("$(sidecarpath(p)): $key has $(length(v)) values for $n " *
+                                    "images"))
+            else
+                throw(ArgumentError("$(sidecarpath(p)): $key is $(repr(v)): give a number, or " *
+                                    "one per image ($n)"))
+            end
         end
         found[field] = vals
     end
+
     _encoding!(found, paths, sum(counts), bval, bvec, scaleb)
     return found
 end
@@ -161,18 +188,29 @@ end
 # directions checked with the b-values by `diffusionencoding` (one per image, unit vectors where
 # b > 50), an error naming the files.
 function _encoding!(found, paths, n, bval, bvec, scaleb = false)
-    beside(ext) = length(paths) == 1 && !MRImages._ismat(paths[1]) &&
-                  isfile(filestem(paths[1]) * ext) ? filestem(paths[1]) * ext : nothing
+    # the file with this extension beside a single NIfTI data file, if there is one
+    function beside(ext)
+        onenifti = length(paths) == 1 && !MRImages._ismat(paths[1])
+        onenifti || return nothing
+        f = filestem(paths[1]) * ext
+        return isfile(f) ? f : nothing
+    end
+
+    # The files: those named, or else those beside the data
     bvalfile = something(bval, beside(".bval"), Some(nothing))
     bvecfile = something(bvec, beside(".bvec"), Some(nothing))
     bvalfile === nothing && bvec !== nothing && throw(ArgumentError("bvec = \"$bvec\": give the " *
         "b-values too, bval = \"...\" (there is no .bval beside the data)"))
     bvalfile === nothing && return found
+
+    # The b-values
     isfile(bvalfile) || throw(ArgumentError("$bvalfile: no such file"))
     b = readvalues(bvalfile)
     length(b) == n || throw(ArgumentError("$bvalfile has $(length(b)) b-values; the data " *
                                           "($(join(paths, ", "))) have $n images"))
     found[:b] = b
+
+    # The directions, checked with the b-values (and b scaled by the vectors, with `scaleb`)
     bvecfile === nothing && return found
     isfile(bvecfile) || throw(ArgumentError("$bvecfile: no such file"))
     acq = try
@@ -181,7 +219,7 @@ function _encoding!(found, paths, n, bval, bvec, scaleb = false)
         e isa Union{ArgumentError,DimensionMismatch} || rethrow()
         throw(ArgumentError("$bvecfile (with $bvalfile): $(e.msg)"))
     end
-    found[:b], found[:g] = acq.b, acq.g                    # (b scaled by the vectors, with `scaleb`)
+    found[:b], found[:g] = acq.b, acq.g
     return found
 end
 
@@ -196,13 +234,19 @@ shape. Returned in the shape the data are fitted in (3-D).
 function readmap(path::AbstractString, info::DataInfo)
     img = readimage(path)
     a = img.data
+
+    # A MATLAB array: the data's own shape, or the shape they are fitted in
     if MRImages._ismat(path)
-        (collect(size(a)) == info.shape || size(a) == info.spatial) ||
-            throw(DimensionMismatch("$path is $(join(size(a), "×")); the data's images are " *
-                                    "$(join(info.shape, "×"))"))
+        sameshape = collect(size(a)) == info.shape || size(a) == info.spatial
+        sameshape || throw(DimensionMismatch("$path is $(join(size(a), "×")); the data's " *
+                                             "images are $(join(info.shape, "×"))"))
         return reshape(a, info.spatial)
     end
-    ndims(a) == 4 && size(a, 4) == 1 && (a = dropdims(a; dims = 4))
+
+    # A NIfTI image: 3-D (a 4-D file of one volume taken as one), the data's size and geometry
+    if ndims(a) == 4 && size(a, 4) == 1
+        a = dropdims(a; dims = 4)
+    end
     ndims(a) == 3 || throw(ArgumentError("$path: one 3-D image is expected, got " *
                                          "$(join(size(a), "×"))"))
     size(a) == info.spatial || throw(DimensionMismatch("$path is $(join(size(a), "×")); the " *

@@ -15,6 +15,8 @@ function writetable(path::AbstractString, rows)
     isempty(rows) && throw(ArgumentError("no rows to write"))
     dir = dirname(path)
     isempty(dir) || mkpath(dir)
+
+    # a number in full precision, anything else as text
     cell(x) = x isa AbstractFloat ? repr(Float64(x)) : string(x)
     open(path, "w") do io
         println(io, join(string.(keys(rows[1])), '\t'))

@@ -16,9 +16,8 @@
 # for every b-value, and unit vectors wherever the direction matters (b above a threshold; at
 # b = 0 it does not, and FSL writes 0 0 0 there). The b-values are kept as given: a b of 5 s/mm²
 # is a real b-value, and the model is more accurate with it than with 0 (DIPY's `b0_threshold`
-# likewise marks the b = 0 images without changing the values). Names decided with the owner
-# (docs/design.md, "Directions per image"); `g` one field since 2026-11-25 (until then three,
-# gx, gy, gz: "Directions per image, revised").
+# likewise marks the b = 0 images without changing the values). The names, and `g` as one field:
+# docs/design.md, "Directions per image".
 # =================================================================================================
 
 """
@@ -50,30 +49,43 @@ Nothing else is changed (a small b is not set to 0), and the values are copied, 
 the matrix later (rotating directions for motion, flipping an axis) does not change a model
 made from it: make a new one.
 """
-function diffusionencoding(bval::AbstractVector{<:Real}, bvec::AbstractMatrix{<:Real}; scaleb::Bool = false)
-    G = size(bvec, 1) == 3 ? bvec :                                    # 3 × N, as a .bvec
-        size(bvec, 2) == 3 ? permutedims(bvec) :                       # N × 3: transposed
+function diffusionencoding(bval::AbstractVector{<:Real}, bvec::AbstractMatrix{<:Real};
+                           scaleb::Bool = false)
+    # The directions as a .bvec holds them, 3×N (a 3×3 matrix is read so)
+    if size(bvec, 1) == 3
+        G = bvec
+    elseif size(bvec, 2) == 3
+        G = permutedims(bvec)
+    else
         throw(DimensionMismatch("the directions must be 3×N or N×3 (x, y, z for each image), " *
                                 "got $(join(size(bvec), "×"))"))
+    end
+
     b = Vector{Float64}(bval)
     g = [SVector{3,Float64}(G[1, j], G[2, j], G[3, j]) for j in axes(G, 2)]
     length(b) == length(g) && scaleb && _scaleb!(b, g)
     return (b = b, g = checkencoding(b, g))      # one per b-value, unit vectors (directions.jl)
 end
-# directions as a vector of 3-vectors (`uniformdirections`'s, or g itself), one per image
-diffusionencoding(bval::AbstractVector{<:Real}, g::AbstractVector{<:AbstractVector{<:Real}}; kwargs...) =
+
+# The directions as a vector of 3-vectors (`uniformdirections`'s, or `g` itself), one per image.
+diffusionencoding(bval::AbstractVector{<:Real}, g::AbstractVector{<:AbstractVector{<:Real}};
+                  kwargs...) =
     diffusionencoding(bval, reduce(hcat, [collect(x) for x in g]); kwargs...)
+
+# The files' names: read, then as above.
+diffusionencoding(bvalfile::AbstractString, bvecfile::AbstractString; kwargs...) =
+    diffusionencoding(readvalues(bvalfile), readbvec(bvecfile); kwargs...)
+
 # b scaled by the vector's squared length, and the vector made a unit one, where it is not one
 # (`scaleb`): b·|g|², g/|g|; a zero vector's image gets b = 0. Where b ≤ 50 the direction does
 # not matter (checkencoding's rule; FSL's 0 0 0 at b = 0), and the image is kept as given.
 function _scaleb!(b, g)
     for j in eachindex(b, g)
         n = norm(g[j])
-        (abs(n - 1) <= 1e-2 || b[j] <= _B0THRESHOLD) && continue   # kept as given
+        kept = abs(n - 1) <= 1e-2 || b[j] <= _B0THRESHOLD     # a unit vector, or b ≤ 50
+        kept && continue
         b[j] *= n^2
         n > 0 && (g[j] = g[j] / n)
     end
     return b, g
 end
-diffusionencoding(bvalfile::AbstractString, bvecfile::AbstractString; kwargs...) =
-    diffusionencoding(readvalues(bvalfile), readbvec(bvecfile); kwargs...)

@@ -316,8 +316,11 @@ decisions.md; the owner's four questions): `:ml` with something fixed wrong now 
 pseudo-truth (`_mlpseudotruth`, about 20 ms for 32 images), checked against montecarlo near the
 floor; `:wmean` with something fixed wrong NaN, montecarlo its reference (the owner: "keep NaN for
 :wmean"); a protocol with a parameter on its bound scored `Inf` in a design, a truth on a bound
-refused; the docs on Rician noise, averaging and Box against Cox–Snell. Next by the owner's order:
-io, then A2's rest, A4 and A5, then validation; each gets the same three checks.
+refused; the docs on Rician noise, averaging and Box against Cox–Snell. src/io reviewed (2026-12-14;
+decisions.md): the four files to the standard, with the same three checks; `_maplist`; a sidecar
+value that is neither a number nor a list named in its error; crlb's `@_piece` renamed
+`@_inlineifsmall`. That finishes src/. Next by the owner's order: A2's rest, A4 and A5, then
+validation; each gets the same three checks.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
 pulls them (CONTRIBUTING.md, "Working on a change") and checks them: whether the parsed code
