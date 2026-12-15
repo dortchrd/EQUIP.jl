@@ -128,11 +128,12 @@ SD from the derivatives at that fit's answer, first order in the noise.
   default, `:mean` or `:wmean`): its bias and SD on such data, Rician noise implied. `:ml`: its
   noise-free answer is the likelihood's pseudo-truth, where the expected score is zero (found by
   Newton's steps when something fixed is wrong: about 20 ms for 32 images, against microseconds
-  otherwise); its SD the inverse Rician information ([`ricianbound`](@ref)) when nothing is
-  wrong, the misspecified sandwich when something is. `:mean`: least squares on the Rician mean,
-  as with `noise = :rician`. `:wmean`: the same, weighted by the Rician variance; with something
-  fixed wrong not predicted (NaN: its weights, from its own previous values, then move its
-  answer and add to its SD), [`montecarlo`](@ref) measures it. The sandwich only.
+  otherwise; a bound holds a parameter only where that optimum is past it); its SD the inverse
+  Rician information ([`ricianbound`](@ref)) when nothing is wrong, the misspecified sandwich
+  when something is. `:mean`: least squares on the Rician mean, as with `noise = :rician`.
+  `:wmean`: the same, weighted by the Rician variance; with something fixed wrong not predicted
+  (NaN: its weights, from its own previous values, then move its answer and add to its SD),
+  [`montecarlo`](@ref) measures it. The sandwich only.
 - `uncertain`: fixed parameters whose values were measured, with the SD of that measurement,
   in the parameter's units: `uncertain = (B1 = 0.03,)` for a B1 map with a 3% SD on B1 ≈ 1.
   Each adds D·s²·Dᵀ to the covariance, D = dθ̂/dc the fit's sensitivity to that value
@@ -656,8 +657,8 @@ function _rician!(c::CRLBCache, dbase, dt, Σn)
     return v, dbase === c.mT.model ? c.mT : RicianMean(dbase, copy(σ))
 end
 
-# The pseudo-truth's Newton steps: at most so many, and done when a step is below 1e-8 SD (its
-# squared length in the information's metric, the Newton decrement, below 1e-16).
+# The pseudo-truth's Newton steps: at most so many, and settled when the next step would be below
+# 1e-8 SD (its squared length in the information's metric, the Newton decrement, below 1e-16).
 const _ML_STEPS = 20
 const _ML_DONE = 1e-16
 
@@ -670,13 +671,16 @@ const _ML_DONE = 1e-16
 #
 #   θ ← θ − H⁻¹ Σᵢ E[uᵢ]Jᵢ,   H = Σᵢ (E[vᵢ]JᵢJᵢᵀ + E[uᵢ]∇²Aᵢ), the expected log-likelihood's Hessian
 #
-# and at θ* the SD is the misspecified sandwich H⁻¹KH⁻¹, K = Σᵢ Var(uᵢ)JᵢJᵢᵀ. A parameter that a
-# step takes onto a bound is held there, as the kernel holds one. Returns the kernel's result with
-# fit, bias, cov, pinned, H (−H above) and G (Σᵢ R(A*ᵢ/σᵢ)/σᵢ² JᵢJᵢᵀ, the kernel's) at θ*, and the
-# information matrices (the Fisher one G, the observed one −H); for any other fit, an exact one
-# (nothing wrong: θ0 is θ*) or one the data cannot determine, the kernel's and `nothing`. When the
-# steps fail (H not negative definite, or no convergence), the kernel's with status Failed, which
-# the display flags. Allocating: the moments by quadrature.
+# and at θ* the SD is the misspecified sandwich H⁻¹KH⁻¹, K = Σᵢ Var(uᵢ)JᵢJᵢᵀ. A bound holds a
+# parameter only while the likelihood's slope there points out of the range (`_heldbybound`),
+# rechecked at every step: θ0, a least-squares fit, can reach a bound the likelihood's optimum
+# does not. The steps stop where the next one would be below the tolerance, so the sandwich uses
+# the derivatives at the point accepted. Returns the kernel's result with fit, bias, cov, pinned,
+# H (−H above) and G (Σᵢ R(A*ᵢ/σᵢ)/σᵢ² JᵢJᵢᵀ, the kernel's) at θ*, and the information matrices
+# (the Fisher one G, the observed one −H); for any other fit, an exact one (nothing wrong: θ0 is
+# θ*) or one the data cannot determine, the kernel's and `nothing`. When the steps fail (H not
+# negative definite, or no convergence), the kernel's with status Failed, which the display
+# flags. Allocating: the moments by quadrature.
 function _mlpseudotruth(c::CRLBCache{F,P,T}, k, Σn) where {F,P,T}
     misspecifiedml = c.rician === :ml && !k.exact && all(isfinite, k.cov)
     misspecifiedml || return k, nothing
@@ -684,48 +688,59 @@ function _mlpseudotruth(c::CRLBCache{F,P,T}, k, Σn) where {F,P,T}
     gsig, hess = _signalfunctions(c)
     N = length(c.y)
 
-    # The expected score, its Hessian and K at θ, over every free parameter; J for G
+    # At θ, over every free parameter: the expected score (the expected log-likelihood's
+    # gradient), its Hessian (negative definite at a maximum), the score's covariance K, and J
     function expected(θ)
         A = gsig(θ)
         J = ForwardDiff.jacobian(gsig, θ)
         H2 = hess(θ)
         mo = [_ricianmoments(A[i] / σ[i], c.y[i] / σ[i]) for i in 1:N]
-        s = sum(mo[i].u / σ[i] * J[i, :] for i in 1:N)
-        H = sum(mo[i].v / σ[i]^2 * J[i, :] * J[i, :]' + mo[i].u / σ[i] * H2[i, :, :]
-                for i in 1:N)
+        score = sum(mo[i].u / σ[i] * J[i, :] for i in 1:N)
+        hessian = sum(mo[i].v / σ[i]^2 * J[i, :] * J[i, :]' + mo[i].u / σ[i] * H2[i, :, :]
+                      for i in 1:N)
         K = sum(mo[i].uu / σ[i]^2 * J[i, :] * J[i, :]' for i in 1:N)
-        return s, H, K, J
+        return score, hessian, K, J
     end
 
-    # Newton's steps over the parameters not on a bound
+    # Newton's steps over the parameters no bound holds, each step's derivatives at its own θ:
+    # settled where the next step would be below the tolerance (the Newton decrement), θ kept
     θ = Vector{Float64}(k.fit)
-    pinned = Vector{Bool}(k.pinned)
-    s, H, K, J = expected(θ)
-    done = false
+    score, hessian, K, J = expected(θ)
+    held = _heldbybound(θ, score, c.lower, c.upper)
+    settled = false
     for _ in 1:_ML_STEPS
-        U = findall(!, pinned)
-        HU = Symmetric(H[U, U])
+        U = findall(!, held)
+        HU = Symmetric(hessian[U, U])
         isposdef(-HU) || break
-        δ = -(HU \ s[U])
+        δ = -(HU \ score[U])
+        settled = -dot(δ, HU * δ) <= _ML_DONE
+        settled && break
         θ[U] = clamp.(θ[U] .+ δ, c.lower[U], c.upper[U])
-        pinned .|= _near.(θ, c.lower) .| _near.(θ, c.upper)
-        done = -dot(δ, HU * δ) <= _ML_DONE
-        done && break
-        s, H, K, J = expected(θ)
+        score, hessian, K, J = expected(θ)
+        held = _heldbybound(θ, score, c.lower, c.upper)
     end
-    done || return merge(k, (status = Failed,)), nothing
+    settled || return merge(k, (status = Failed,)), nothing
 
-    # The sandwich over the parameters not on a bound (0 for those held, as the kernel's)
-    U = findall(!, pinned)
+    # The sandwich over the parameters no bound holds (0 for those held, as the kernel's)
+    U = findall(!, held)
     C = zeros(P, P)
-    HUi = inv(H[U, U])
+    HUi = inv(hessian[U, U])
     C[U, U] = _sym(HUi * K[U, U] * HUi)
     G = _sym(sum(c.w[i] * J[i, :] * J[i, :]' for i in 1:N))
-    observed = _sym(-H)
+    observed = _sym(-hessian)
     k = merge(k, (fit = SVector{P,T}(θ), bias = SVector{P,T}(θ) - k.truth,
-                  cov = SMatrix{P,P,T}(C), pinned = SVector{P,Bool}(pinned),
+                  cov = SMatrix{P,P,T}(C), pinned = SVector{P,Bool}(held),
                   H = SMatrix{P,P,T}(observed), G = SMatrix{P,P,T}(G)))
     return k, (Matrix(G), Matrix(observed))
+end
+
+# The parameters a bound holds at θ, for `_mlpseudotruth`: on a bound, with the expected score
+# (the likelihood's slope) pointing out of the range or flat. A slope pointing back in releases
+# the parameter, whichever bound θ reached first.
+function _heldbybound(θ, score, lower, upper)
+    atlower = _near.(θ, lower) .& (score .<= 0)
+    atupper = _near.(θ, upper) .& (score .>= 0)
+    return atlower .| atupper
 end
 
 # The information matrices at θ̂, over every free parameter: the Fisher (expected) J₀ᵀΣ⁻¹J₀, and

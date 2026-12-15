@@ -226,6 +226,20 @@ end
     mco = montecarlo(mf, θo; snr = 20, noise = :rician, likelihood = :rician, secondorder = true,
                      C = 0.0, n = 4000, rng = MersenneTwister(7))
     @test all(<(3), z(mco, :T2))
+    #    a bound the least-squares start reaches and the likelihood's optimum does not: released
+    #    (T2's upper bound 0.075 at σ 0.1, 0.080 at σ 0.05; the old steps held T2 there, SD 0);
+    #    a bound the optimum is past: held, the likelihood's slope pointing out of the range
+    for (σb, ub) in ((0.1, 0.075), (0.05, 0.080))
+        cb = crlb(mf, θo; σ = σb, likelihood = :rician, C = 0.0, T2 = Free(upper = ub))
+        cf = crlb(mf, θo; σ = σb, likelihood = :rician, C = 0.0)
+        @test isempty(cb.onbound) && cb.fit.T2 < ub
+        @test isapprox(cb.fit.T2, cf.fit.T2; rtol = 1e-7) && isapprox(cb.sd.T2, cf.sd.T2; rtol = 1e-6)
+    end
+    ch = crlb(mf, θo; σ = 0.05, likelihood = :rician, C = 0.0, T2 = Free(upper = 0.075))
+    @test ch.onbound == [:T2] && ch.fit.T2 == 0.075 && ch.sd.T2 == 0
+    xh = [ch.fit.S0, ch.fit.T2]
+    uh = [EQUIP._ricianmoments(a / 0.05, as / 0.05).u / 0.05 for (a, as) in zip(Ao(xh), signal(mf, θo))]
+    @test (EQUIP.ForwardDiff.jacobian(Ao, xh)' * uh)[2] > 0
     #    :wmean with something fixed wrong: not predicted (its weights, from its own previous
     #    values, move its answer and add to its SD), NaN with the truth shown; montecarlo
     #    measures it, its crlb NaN alongside

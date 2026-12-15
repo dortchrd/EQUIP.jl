@@ -1422,7 +1422,9 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   :rician)` predicts that fit (`method = :ml` by default; `:mean`, `:wmean`), its σ the noise
   given: for `:ml` the inverse Rician information (`ricianbound`'s) when nothing fixed is wrong;
   with a wrong fixed value, the likelihood's pseudo-truth (where its expected score is zero,
-  found by Newton's steps: about 20 ms for 32 images) and the misspecified sandwich there. The
+  found by Newton's steps: about 20 ms for 32 images; a bound holds a parameter only where that
+  optimum is past it, the likelihood pulling the parameter out of the range) and the misspecified
+  sandwich there. The
   fit of the magnitudes weighted by the Rician information, which the first order gives, is that
   pseudo-truth only to first order in the misfit, and near the floor it is up to half an SD off
   (the offset above at SNR 10: T2 +53% against the pseudo-truth's +43%). For `:mean` the

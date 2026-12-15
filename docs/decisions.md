@@ -11,6 +11,22 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-15
 
+**crlb's Rician ML steps recheck the bounds (the outside review, step 2).** With something fixed
+wrong, `_mlpseudotruth` moves from the least-squares start θ0 to the likelihood's pseudo-truth.
+It took over θ0's parameters on a bound and only ever added to them, so a bound that θ0 reached
+and the likelihood's optimum does not held its parameter there with SD 0: T2DecayOffset with C
+fixed at 0 (true 0.1), T2's upper bound 0.075 at σ 0.1 gave T2 0.075, SD 0, where the optimum is
+0.0715, SD 0.0128 (the likelihood's slope at 0.075, −26.9, pulling it back in). Now a bound
+holds a parameter only while that slope points out of the range or is flat, rechecked at every
+step, and the steps stop where the next one would be below 1e-8 SD, so the sandwich uses the
+derivatives at the point accepted (the last step's own were those of the point before). Over
+168 placements of T2's upper and S0's lower bound around the optimum (σ 0.02–0.2), the old steps
+held a parameter wrongly in 34 and the new ones in none: each answer settles, a held parameter's
+slope points out, a free one's is zero to 1e-6, and with both bounds inactive the answer is the
+unbounded one. Without a bound in play the results move by at most 3e-11 (the last step, below
+1e-8 SD, no longer taken). Named in the function, as the owner decided for this fix alone: the
+expected score, its Hessian and `_heldbybound`. The reviewer's cases are tests (rician.jl).
+
 **An outside review of the branch; its small fixes.** A second session reviewed `audit-cleanup`
 for accuracy, speed, overengineering, readability, edge cases and readiness to release (26
 findings); each was reproduced here, and the owner approved a plan of six steps ("Go ahead with

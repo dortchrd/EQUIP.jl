@@ -14,11 +14,8 @@ A second session reviewed `audit-cleanup` (accuracy, speed, overengineering, rea
 cases, readiness to release: 26 findings, each reproduced here). The owner approved the plan ("Go
 ahead with plan"); the decisions in it: decisions.md, 2026-12-15.
 1. The small fixes, each with a test (done: decisions.md, 2026-12-15).
-2. crlb's Newton step to the Rician ML optimum with a value fixed wrong: it holds a parameter on
-   the bound it first reached, with SD 0, even where the likelihood pulls it back inside (T2 with
-   upper bound 0.075 at σ 0.1: held at 0.075, SD 0, where the bound 1 gives 0.0715). Recheck the
-   bounds at each step, release one the likelihood pulls inward, recompute the derivatives at the
-   final point, report a failure if it does not settle.
+2. crlb's Newton steps to the Rician ML optimum recheck the bounds (done: decisions.md,
+   2026-12-15).
 3. The Rician numerics: `ricianvar` in Float32 loses digits by cancellation near A/σ = 1000
    (1.125 at 999, against 1.0); RicianMean fits 11–15% slower than on `main`: measure first.
 4. Docs: the review's findings 8, 12, 14, 15 and 17, and how the branch's results differ from
