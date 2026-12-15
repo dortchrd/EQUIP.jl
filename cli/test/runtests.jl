@@ -444,11 +444,17 @@ end
                 "--readout", "0.3", "--starts", "1", "--generations", "20", "--seed", "3", "--out", cnf)
         @test r.code == 0 && occursin("DesignResult for QMTSIR", r.out)
         @test occursin(r"value is \d+\.\d+% (below|above) the given protocol's", r.out)
-        # a search too short to converge, worse than the given protocol: said so, as a positive
-        # percentage; a given protocol that breaks a constraint (Inf): nothing to compare with
+        # the comparison line on fixed values (a seeded search's end differs between Julia
+        # versions): better, worse (a positive percentage), much worse (no exponent), equal, and
+        # either value not finite; a given protocol that breaks a constraint (Inf) end to end
+        @test EQUIPCLI._comparison(0.5, 1.0) == "the rounded protocol's value is 50.0% below the given protocol's"
+        @test EQUIPCLI._comparison(1.5, 1.0) == "the rounded protocol's value is 50.0% above the given protocol's"
+        @test EQUIPCLI._comparison(3.7e4, 1.0) == "the rounded protocol's value is 3699900% above the given protocol's"
+        @test EQUIPCLI._comparison(1.0, 1.0) == "the rounded protocol's value equals the given protocol's"
+        @test EQUIPCLI._comparison(1.0, Inf) == "the given protocol has no finite value to compare with"
+        @test EQUIPCLI._comparison(NaN, 1.0) == "the rounded protocol has no finite value to compare with"
         short = ("design", sir..., "--tissue", "SIR_WM_I", "--acquisition", "TI=0.01..10,TD=0.01..10",
                  "--readout", "0.3", "--starts", "1", "--generations", "2", "--seed", "1")
-        @test occursin(r"value is \d+\.\d+% above the given protocol's", run(short...).out)
         @test occursin("no finite value to compare with",
                        run(short..., "--constraint", "TD .- 3").out)
         d = ProtocolDesign(m4, scenarios(QMTSIR, [:SIR_WM_I, :SIR_lesion]; kmf = 12.5); snr = 200,
@@ -498,6 +504,20 @@ end
         @test occursin("`--starts`: a whole number, got `1.5`",
                        bad("design", sir..., "--tissue", "SIR_WM_I", "--acquisition",
                            "TI=0.01..10", "--readout", "0.3", "--starts", "1.5"))
+        # integer text only: a seed past 2^53 read exactly; `20.0` refused like `20.5`
+        @test EQUIPCLI._whole("9007199254740993", "seed") == 9007199254740993
+        @test occursin("`--n`: a whole number, got `20.0`",
+                       bad("montecarlo", sir..., "--tissue", "SIR_WM_I", "--noise", "rician",
+                           "--n", "20.0"))
+        # every weight 0 and a negative number of generations: refused by EQUIP, said in one line
+        @test occursin("every free parameter's weight is 0",
+                       bad("design", sir..., "--tissue", "SIR_WM_I", "--acquisition",
+                           "TI=0.01..10,TD=0.01..10", "--readout", "0.3",
+                           "--weights", "PSR=0,R1f=0,Sf=0,M0f=0"))
+        @test occursin("`generations` must be ≥ 0",
+                       bad("design", sir..., "--tissue", "SIR_WM_I", "--acquisition",
+                           "TI=0.01..10,TD=0.01..10", "--readout", "0.3", "--generations", "-1"))
+        @test occursin("`equip models` takes nothing after it", bad("models", "--bad"))
     end
 
     # The launcher itself, in a process of its own, on the Julia running these tests (its folder

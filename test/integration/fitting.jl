@@ -162,6 +162,10 @@ end
     @test r7.fixed.B1 == B1[7]
     @test fitted(r7) ≈ data[7, 1, :] rtol = 1e-6
     @test resolve(r7) == (M0 = r7.params.M0, T1 = r7.params.T1, B1 = B1[7])
+    # a voxel outside the maps: refused (the maps are read without bounds checks)
+    for v in (0, length(B1) + 1)
+        @test_throws ArgumentError fit!(init(m; B1 = B1), data[7, 1, :]; voxel = v)
+    end
 end
 
 @testset "fit: one voxel (vector) or a dataset with any number of spatial dimensions" begin

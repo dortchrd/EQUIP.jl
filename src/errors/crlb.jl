@@ -636,6 +636,8 @@ function _rician!(c::CRLBCache, dbase, dt, Σn)
     isdiag(Σn) || throw(ArgumentError("crlb of a fit with likelihood = :rician: independent " *
         "noise only (`snr` or `σ`, not a full `Σ`)"))
     σ = sqrt.(diag(Σn))
+    all(>(0), σ) || throw(ArgumentError("crlb of a fit with likelihood = :rician: the noise SD " *
+        "must be > 0 at every observation (the magnitude's floor is set by it)"))
     a = similar(σ)
     signal!(a, dbase, _resolve_ties(dt))
     a .= abs.(a)

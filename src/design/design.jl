@@ -218,6 +218,9 @@ function _scenariogroups(m, ss, snr, σ, averages, weights, cov)
                                          "scenarios' fits ($(join(free, ", ")))"))
         weights[n] >= 0 || throw(ArgumentError("`weights`: `$n` must be ≥ 0"))
     end
+    allzero = all(n -> get(weights, n, 1.0) == 0, free)
+    allzero && throw(ArgumentError("`weights`: every free parameter's weight is 0, so every " *
+                                   "protocol scores 0; nothing to optimize"))
     return Tuple(_group(m, ss, idx, snr, σ, averages, weights, cov) for idx in members)
 end
 
@@ -299,7 +302,12 @@ The objective at the acquisition values `x` (the varied fields one after the oth
 noise-free fit leaves a free parameter on a bound. `x` is not checked against the bounds (the
 search keeps it within them).
 """
-(d::ProtocolDesign)(x::AbstractVector{<:Real}) = _objective(d, _protocol(d, x))
+function (d::ProtocolDesign)(x::AbstractVector{<:Real})
+    # `_protocol` reads x without bounds checks (the search's x always has this length)
+    length(x) == length(d.lower) || throw(DimensionMismatch("x has $(length(x)) values; the " *
+        "design varies $(length(d.lower)) (the fields of `acquisition`, one after the other)"))
+    return _objective(d, _protocol(d, x))
+end
 (d::ProtocolDesign)(m::MRIModel) = _objective(d, _checked(d, m))
 
 # A protocol given as a model: the design's kind, with as many points, in Float64.
@@ -323,6 +331,10 @@ function _rank(d::ProtocolDesign, p::MRIModel)
     T = Float64(d.scantime(p))
     τ = d.budget === nothing ? 1.0 : T / d.budget        # the variance's share of the budget
     _scenariovalues!(d.values, d.groups, p, τ)
+
+    # one scenario that cannot be scored disqualifies the protocol, whatever the aggregate (a
+    # median would pass over it)
+    any(isinf, d.values) && return (0.0, Inf)
     a = Float64(d.aggregate(d.values))
     return (0.0, d.budget === nothing ? a * T : a)
 end
@@ -346,9 +358,11 @@ _acquisitionviolation(::MRIModel) = 0.0
 @inline _scenariovalues!(v, ::Tuple{}, p, τ) = nothing
 @inline function _scenariovalues!(v, groups::Tuple, p, τ)
     g = first(groups)
+    # a parameter of weight 0 adds nothing, even where its truth is 0 (0/0 otherwise)
+    term(w, b, s, θ) = iszero(w) ? 0.0 : w * (b^2 + τ * s) / θ^2
     @inbounds for i in eachindex(g.truths)
         k = _crlb!(g.cache, p, g.truths[i], g.σ2[i])
-        e = sum(g.weights .* (k.bias .^ 2 .+ τ .* diag(k.cov)) ./ k.truth .^ 2)
+        e = sum(map(term, g.weights, k.bias, diag(k.cov), k.truth))
 
         # Inf where the data cannot determine the parameters, and where the noise-free fit leaves
         # one on a bound: held there with SD 0, it would score better than the noisy fits do

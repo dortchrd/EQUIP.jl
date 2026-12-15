@@ -128,6 +128,8 @@ function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 8,
                 polish::Bool = true, round = _defaultround(d), includeprotocol::Bool = false,
                 tuning = (;))
     starts >= 1 || throw(ArgumentError("`starts` must be at least 1"))
+    generations >= 0 || throw(ArgumentError("`generations` must be ≥ 0 (0: the first " *
+                                            "population only, then the polish)"))
     popsize >= 4 || throw(ArgumentError("`popsize` must be at least 4 (a trial uses three others)"))
     tn = _tuning(tuning)
     t0 = time()

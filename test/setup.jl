@@ -182,6 +182,11 @@ end
 @mrimodel CallsSZ(b, g; S0, vax, Dax, theta, phi, C) =
     StickZeppelin(b, g; S0, vax, Dax, theta, phi) + C
 
+# Two called models whose names differ only in case: `newmodel` would write both as `_atom`
+@mrimodel Atom(TE; S = Free(start = 1.0)) = S * TE
+@mrimodel ATOM(TE; S = Free(start = 1.0)) = S * TE^2
+@mrimodel AtomMix(TE; S = Free(start = 1.0)) = Atom(TE; S) + ATOM(TE; S)
+
 # A tie by a formula of another parameter, and a free parameter with no start (given in the call).
 # T2Decay's equation written as a user writes it, relaxation as its equation, T2 fitted
 @mrimodel BlockT2(TE; S0 = Free(start = :scale, lower = 0), T2 = Free(start = 0.05, lower = 1e-6)) =

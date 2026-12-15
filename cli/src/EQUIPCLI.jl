@@ -103,6 +103,8 @@ function _main(args::Vector{String}, io::IOBuffer, err::IOBuffer)
 
     cmd, rest = args[1], args[2:end]
     if cmd == "models"
+        isempty(rest) || throw(ArgumentError("`equip models` takes nothing after it; got " *
+                                             "`$(join(rest, " "))`"))
         println(io, join(keys(MODELS), "\n"))
         return 0
     end

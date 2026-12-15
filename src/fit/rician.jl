@@ -273,6 +273,7 @@ end
 # One voxel, as `fit!` of a FitCache (voxel.jl)
 function fit!(c::RicianFitCache, y::AbstractVector; voxel::Integer = 1)
     _checklength(c, y)
+    _checkvoxel(c.spec, voxel)
     r = _fit_voxel(c, c.spec, y, voxel)
     fixed = _voxel_fixed(c.gauss.spec, voxel)
     # the voxel's σ (a map's value there), so that the result stands alone, as its fixed values do

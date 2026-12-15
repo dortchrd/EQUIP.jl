@@ -109,11 +109,18 @@ end
 function _calledmodels(body, M)
     queue = Any[]
     body = _localcalls(_mmcallmodels(body, parentmodule(M), nameof(M)), parentmodule(M), queue)
-    texts, bodies, done = String[], Any[], Symbol[]
+    texts, bodies = String[], Any[]
+    done = Dict{String,Any}()                    # each written function's name, and its model
     while !isempty(queue)
         C = popfirst!(queue)
-        nameof(C) in done && continue
-        push!(done, nameof(C))
+        f = _obsfunction(nameof(C))
+        if haskey(done, f)
+            done[f] === C && continue
+            throw(ArgumentError("newmodel: $(done[f]) and $C would both be written as `$f` " *
+                                "(their names differ only in case, or in their module); " *
+                                "rename one"))
+        end
+        done[f] = C
 
         _, acq, opts, pars, cbody = _mmparse(Base.remove_linenums!(deepcopy(_mrimodel_source(C))))
         fields, pnames = [acq; first.(opts)], first.(pars)

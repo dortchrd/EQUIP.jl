@@ -191,12 +191,14 @@ function _number(s, what)
     return x
 end
 
-# A whole number from a flag (a count, a seed); an error for any other number.
+# A whole number from a flag (a count, a seed), written as one (`20`, not `20.0` or `2e1`: a
+# number read as a float first could be rounded, as a seed past 2^53 would be); an error naming
+# the flag for anything else.
 function _whole(s, what)
-    x = _number(s, what)
-    (isinteger(x) && abs(x) <= 2^53) ||
-        throw(ArgumentError("`--$what`: a whole number, got `$(strip(s))`"))
-    return Int(x)
+    x = tryparse(Int, strip(s))
+    x === nothing || return x
+    _number(s, what)                                   # not a number at all: says so
+    throw(ArgumentError("`--$what`: a whole number, got `$(strip(s))`"))
 end
 
 # One number as a number, several as a vector: a flag's value as a model's field or a keyword

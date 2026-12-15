@@ -60,6 +60,20 @@
     @test db(m4) ≈ d4(m4) / st(m4) rtol = 1e-12             # B = T: Eq. 5 without × T
     dm = ProtocolDesign(m4, s4; snr = 200, acquisition = space, scantime = st, aggregate = v -> sum(v) / length(v))
     @test dm(m4) ≈ sum(sum(abs2, values(params_only(c, c.relrmse))) for c in cs) / 4 * st(m4) rtol = 1e-12
+    # a scenario's Inf (here a parameter on its bound) is the protocol's, whatever the aggregate:
+    # the median of the four would hide it
+    @test ProtocolDesign(m4, s4; snr = 200, acquisition = space, scantime = st, aggregate = median)(xp) == Inf
+    # x of the wrong length; every weight 0; a negative number of generations: refused
+    @test_throws DimensionMismatch d4(x4[1:7])
+    @test occursin("every free parameter's weight is 0", msg(() -> ProtocolDesign(m4, s4; snr = 200,
+        acquisition = space, scantime = st, weights = (PSR = 0, R1f = 0, Sf = 0, M0f = 0))))
+    @test occursin("`generations` must be ≥ 0", msg(() -> design(d4; generations = -1)))
+    # a parameter of weight 0 adds nothing, even where its truth is 0 (its relative error 0/0)
+    mo = T2DecayOffset(TE = collect(range(0.001, 0.5; length = 32)))
+    so = Scenario(mo, (S0 = 1.0, T2 = 0.05, C = 0.0))
+    do0 = ProtocolDesign(mo, [so]; snr = 50, acquisition = (TE = (0.001, 0.5),),
+                         scantime = m -> sum(m.TE), weights = (C = 0.0,))
+    @test isfinite(do0(collect(mo.TE)))
     m4s = QMTSIR(TI = m4.TI, TD = 2.5, magnitude = false)
     dsh = ProtocolDesign(m4s, s4; snr = 200, acquisition = space, shared = (:TD,), scantime = st)
     @test length(dsh.lower) == 5 && dsh([m4.TI; 2.5]) == dsh(m4s)

@@ -298,13 +298,6 @@ const _JC = ntuple(n -> 2 * (n - 1) * (n - 1.5) * (2n - 0.5) / _jacobiD(n), _WAT
     return c[1] + (_JA[1] * z + _JB[1]) * b1 - _JC[2] * b2
 end
 
-# the series at one (β, t, κ), as the signal sums it (for the tests)
-function _watsonseries(β, t, κ)
-    w0 = _tablesum(_WATSON_TAB, _WATSON_U, u -> exp(κ * (u^2 - 1)))
-    w = w0 / w0[1]
-    return _jacobisum(_shellcoeffs(β, w), 2t^2 - 1)
-end
-
 # --- Watson's stick by quadrature, β = b·D above 12.75 (and the tests' reference) ----------------
 #
 # The integral is ∫ exp(nᵀMn) dn with M = κμμᵀ − βggᵀ, of rank two. In M's eigenvectors (the third

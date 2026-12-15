@@ -99,21 +99,27 @@ function _aggregate(s)
     throw(ArgumentError("`--aggregate`: max or mean, got `$s`"))
 end
 
-# The search's result, then the given protocol's value and how the rounded one compares: below
-# (better) or above (worse, as after a search too short to converge). A given protocol that scores
-# Inf (a constraint broken, a parameter the data cannot determine) has nothing to compare with.
+# The search's result, then the given protocol's value and how the rounded one compares.
 function _printdesign(io, res, m, acquisition, start)
     show(io, MIME"text/plain"(), res)
     given = join(("$k = $(getfield(m, k))" for k in keys(acquisition)), ", ")
     println(io, "\n  given:    ", given, ": value ", round(start; sigdigits = 6))
-    if !isfinite(start)
-        println(io, "  the given protocol has no finite value to compare with")
-        return
-    end
+    println(io, "  ", _comparison(res.rounded_value, start))
+end
 
-    change = round(100 * abs(1 - res.rounded_value / start); digits = 2)
-    word = res.rounded_value <= start ? "below" : "above"
-    println(io, "  the rounded protocol's value is ", change, "% ", word, " the given protocol's")
+# The rounded protocol's value against the given protocol's, in words: below (better) or above
+# (worse, as after a search too short to converge), by a percentage; a whole one from 100% up,
+# which a short search can reach many times over. A value that is not finite (a constraint
+# broken, a parameter the data cannot determine) has nothing to compare with.
+function _comparison(rounded, start)
+    isfinite(start) || return "the given protocol has no finite value to compare with"
+    isfinite(rounded) || return "the rounded protocol has no finite value to compare with"
+    rounded == start && return "the rounded protocol's value equals the given protocol's"
+
+    change = 100 * abs(1 - rounded / start)
+    percent = change >= 100 ? string(round(Int, change)) : string(round(change; digits = 2))
+    word = rounded < start ? "below" : "above"
+    return "the rounded protocol's value is $percent% $word the given protocol's"
 end
 
 # `--out FILE`: the rounded protocol as a config file, to fit data acquired with it.

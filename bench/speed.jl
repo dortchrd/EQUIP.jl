@@ -124,7 +124,7 @@ d = try
 catch
     ProtocolDesign(md, ss; snr = 200, vary = space, scantime = st)
 end
-x = EQUIP._x(d, md)
+x = EQUIP._start(d)
 function evaluate(d, x, n)          # inside a function, so that nothing global is timed
     v = 0.0
     for _ in 1:n

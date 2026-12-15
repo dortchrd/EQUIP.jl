@@ -190,6 +190,12 @@ end
     # σ and the averages checked: σ ≤ 0 or no averages would give a wrong mean without a word
     rmsg(f) = try f(); "" catch e; sprint(showerror, e) end
     @test occursin("σ, the noise SD, must be > 0", rmsg(() -> RicianMean(m; σ = -1.0)))
+    # a negative σ or a nonpositive snr would square into a valid-looking variance: refused; a
+    # Rician likelihood needs σ > 0 at every observation (σ = 0 is noise-free data)
+    @test occursin("`σ` is the noise SD", rmsg(() -> crlb(m, θ; σ = -0.1)))
+    @test occursin("`snr` is > 0", rmsg(() -> crlb(m, θ; snr = 0)))
+    @test occursin("`snr` is > 0", rmsg(() -> crlb(m, θ; snr = -1)))
+    @test occursin("must be > 0 at every", rmsg(() -> crlb(m, θ; σ = 0.0, likelihood = :rician)))
     @test occursin("σ, the noise SD, must be > 0", rmsg(() -> RicianMean(m; σ = [σ, 0.0, σ])))
     @test occursin("`averages` must be > 0", rmsg(() -> RicianMean(m; σ, averages = 0)))
 

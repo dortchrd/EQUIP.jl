@@ -43,10 +43,11 @@ The path without its image extension (`.nii.gz`, `.nii`, `.mat`, and a `.mat` fi
 `filestem("sub-01_dwi.nii.gz") * ".bval"` is `"sub-01_dwi.bval"`.
 """
 function filestem(path::AbstractString)
+    # `chop` counts characters, not bytes: a name may end in a non-ASCII one ("scan μ.nii.gz")
     mp = _matpath(path)
-    mp !== nothing && return first(mp)[1:end-4]
+    mp !== nothing && return String(chop(first(mp); tail = 4))
     for e in _NIFTI_EXTENSIONS
-        endswith(lowercase(path), e) && return String(path[1:end-length(e)])
+        endswith(lowercase(path), e) && return String(chop(path; tail = length(e)))
     end
     return String(path)
 end

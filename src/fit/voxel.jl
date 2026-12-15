@@ -43,6 +43,7 @@ r.params.PSR
 """
 function fit!(c::FitCache, y::AbstractVector; voxel::Integer = 1)
     _checklength(c, y)
+    _checkvoxel(c.spec, voxel)
     r = _fit_voxel(c, c.spec, y, voxel)
     fixed = _voxel_fixed(c.spec, voxel)
     return FitResult(r.params, fixed, r.sse, r.iterations, r.status, c.model, c.settings)
@@ -51,6 +52,23 @@ end
 # One value per observation (the cache's data buffer has one); for both caches' `fit!`.
 _checklength(c, y) = length(y) == length(c.y) || throw(DimensionMismatch("data have " *
     "$(length(y)) values, the model has $(length(c.y)) observations"))
+
+# The voxel's index, checked against the per-voxel maps (fixed values, starts; a Rician fit's σ
+# is a fixed value): `_pick` reads them without bounds checks. For both caches' `fit!`.
+function _checkvoxel(spec::FitSpec, voxel)
+    outside(x::AbstractArray) = !checkbounds(Bool, x, voxel)
+    outside(x) = false
+    bad = any(map(outside, values(spec.fixed))) || any(map(outside, values(spec.start)))
+    bad && throw(ArgumentError("`voxel = $voxel` is not a voxel of the maps given (" *
+                               "$(_mapvoxels(spec)) voxels)"))
+    return nothing
+end
+
+# The number of voxels in the spec's maps, for `_checkvoxel`'s message.
+function _mapvoxels(spec::FitSpec)
+    maps = [x for x in (values(spec.fixed)..., values(spec.start)...) if x isa AbstractArray]
+    return length(first(maps))
+end
 
 # The fixed values a voxel's fit used: numbers (a map's value at the voxel) and ties, as written.
 _voxel_fixed(spec::FitSpec{F,P,T}, v) where {F,P,T} = map(x -> _untie(_pick(x, v, T)), spec.fixed)

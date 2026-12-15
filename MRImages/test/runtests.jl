@@ -25,6 +25,7 @@ end
     @test filestem("x.nii") == "x"
     @test filestem("d/data.mat:S") == "d/data"
     @test filestem("other.txt") == "other.txt"
+    @test filestem("scan μ.nii.gz") == "scan μ" && filestem("scan μ.mat:S") == "scan μ"   # characters, not bytes
     @test sidecarpath("t2.nii.gz") == "t2.json"
     @test MRImages._matpath("data.mat:S") == ("data.mat", "S")
     @test MRImages._matpath("data.mat") == ("data.mat", nothing)

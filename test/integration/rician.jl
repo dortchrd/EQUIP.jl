@@ -27,6 +27,8 @@
     @test occursin("stderror(res; σ)", msg(() -> fit(m, y; σ = 10.0)))
     @test occursin(":gaussian", msg(() -> fit(m, y; likelihood = :poisson)))
     @test occursin("-1.0", msg(() -> fit(m, y; likelihood = :rician, σ = -1.0)))
+    # a voxel outside a σ map: refused, as for least squares
+    @test occursin("not a voxel", msg(() -> fit!(init(m; likelihood = :rician, σ = fill(10.0, 3)), y; voxel = 4)))
     @test occursin("`weights`", msg(() -> fit(m, y; likelihood = :rician, σ = 10.0, weights = ones(32))))
     @test occursin("res.settings.σ", msg(() -> loglikelihood(r)))
     @test occursin("res.settings.σ", msg(() -> stderror(r; σ = 5.0)))

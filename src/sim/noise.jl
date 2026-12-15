@@ -83,6 +83,14 @@ function _checked_noise(m::MRIModel, N, snr, σ, Σ, averages = nothing)
             throw(DimensionMismatch("`σ` has $(length(σ)) values; the model has $N observations"))
     end
 
+    # a negative or NaN noise level would be squared into a valid-looking variance
+    if snr isa Real && !(snr > 0)
+        throw(ArgumentError("`snr` is > 0; got $snr"))
+    end
+    if σ !== nothing && !all(s -> s >= 0 && isfinite(s), σ)
+        throw(ArgumentError("`σ` is the noise SD: ≥ 0 and finite; got $σ"))
+    end
+
     averages === nothing || _check_averages(averages, N, Σ)
     return scale, Σ === nothing ? nothing : _noisefactor(Σ, N)
 end

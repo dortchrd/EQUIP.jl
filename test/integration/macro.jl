@@ -256,6 +256,10 @@ end
     θz = merge(tsz, (C = 5.0,))
     @test Base.invokelatest(signal, Base.invokelatest(Msz; DWI_ACQ...), θz) ==
           signal(CallsSZ(; DWI_ACQ...), θz)
+    # two called models written under one function name: refused (the file would call one twice)
+    @test occursin("would both be written as `_atom`",
+                   msg(() -> newmodel(AtomMix; file = joinpath(dir, "mix.jl"))))
+    @test !isfile(joinpath(dir, "mix.jl"))
 
     # A blank model: it loads, its roles are there, its signal is a TODO (zeros)
     f = newmodel(:BlankIR; acquisition = [:TI, :TD], parameters = [:M0, :T1],

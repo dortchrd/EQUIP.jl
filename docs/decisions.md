@@ -11,6 +11,31 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-15
 
+**An outside review of the branch; its small fixes.** A second session reviewed `audit-cleanup`
+for accuracy, speed, overengineering, readability, edge cases and readiness to release (26
+findings); each was reproduced here, and the owner approved a plan of six steps ("Go ahead with
+plan"), with these decisions in it: voxels the data cannot inform documented, not changed; in
+`_crlbresult`, only what the Newton step's fix touches renamed; the design's tuning options left
+until release. Step 1, each fix with a test: `fit!(…; voxel)` checks the voxel against the
+per-voxel maps, which `_pick` reads without bounds checks (`voxel = 0` read outside the map
+without a word). The design objective: a scenario that scores Inf makes the protocol Inf
+whatever the aggregate (a median passed over a parameter on its bound: 1.29 where `max` gave
+Inf); a parameter of weight 0 adds nothing even where its truth is 0 (T2DecayOffset with C = 0
+and C's weight 0 scored every protocol Inf, 0/0); every weight 0, an `x` of the wrong length and
+negative `generations` refused (they gave "NaN% below" and "3.7422196e6% above" on the command
+line). `snr` ≤ 0 and a negative or non-finite `σ` refused (σ = −0.1 gave the SD of 0.1), and
+crlb of a Rician fit needs σ > 0 at every observation. `newmodel` refuses two called models whose
+written functions share a name (`Atom` and `ATOM`, both `_atom`: the file called one twice, and
+gave [0.02, 0.08, 0.18] where the model gives [0.11, 0.24, 0.39]). MRImages' `filestem` counts
+characters, not bytes ("scan μ.nii.gz" raised a StringIndexError). The command line reads counts
+and seeds from integer text only (a seed past 2^53 was rounded, and "1.00000000000000001" read
+as 1), `equip models` refuses words after it, and the design comparison's wording is tested on
+fixed values: the seeded test's short search ended better than the given protocol on Julia 1.11,
+so CI failed there. Also: dispersion.jl's unused `_watsonseries` removed, and bench/speed.jl
+calls `_start` (it called `_x`, removed in the design review). Nine of the findings came from
+this branch's own changes (the Newton step's bounds, the median, the 1.11 test, `_x`, the name
+collision, part of the design's refusals, two weak tests, the Rician mean's speed, the seeds).
+
 **MRImages and the command line reviewed to src/'s standard.** The owner: "Review MRImages and
 CLI", then "Make all changes". MRImages (one commit): comments above every function and
 constant, chained ternaries in the units (`_spacescale`, `_timestep`) and the displays written
