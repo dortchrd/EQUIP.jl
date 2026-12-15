@@ -389,10 +389,10 @@ names only, unless a change is measured.
    model's `signal!` and every reader of stored data inferred and allocation-free (Float64,
    Float32, duals of each; `_rfenergy` now a loop); the 72 checks of the five boundary files
    under rule 1 (one repeat removed, `Scenario` and `init` share `_noisemodel`); conditions
-   named; `acquisition`'s and `scantime`'s messages kept. Found, not in src/'s reviews and the
-   owner's to decide: MRImages and the command line have not had the same review (chained
-   ternaries at MRImages info.jl's `_spacescale` and `_timestep`, the command line's info.jl
-   `_cell` and the value above it, and errors.jl's parameter values; four lines over 100 characters in MRImages' info.jl).
+   named; `acquisition`'s and `scantime`'s messages kept. MRImages and the command line then
+   had the same review (2026-12-15; decisions.md): layout and comments, helpers for what was
+   written twice, `equip crlb` and `equip montecarlo` refusing design's weights by parameter,
+   and counts and seeds refusing anything but whole numbers.
 5. Ready to install: from a clean depot on Julia 1.11 and 1.12 (the README's `] dev url`, with
    MRImages a `[sources]` path, not yet tried that way); the precompile workload with the lab's
    pulsed-MT protocol; `using EQUIP`'s load time and each dependency's share (Optim: only the
@@ -421,7 +421,12 @@ own data (stage 3), issues on GitHub. Gate 2, invited testers (the flagships pas
 past stage 3): the README gives each model's stage and its known limits. Gate 3, public:
 MRImages registered first, then EQUIP (the General registry needs every dependency registered; a
 path source will not do); a Zenodo DOI; a JOSS paper and/or an MRM paper (B3). No new models or
-options until gate 2.
+options until gate 2. Before registering, decide (the owner's, recorded 2026-12-15): the command
+line uses eight internal names, `EQUIP._found`, `_BIDS` and `_rows`, and MRImages' `_isnifti`,
+`_ismat`, `_readheader`, `_matpath` and `_matloaded`. Under the versioning rules an EQUIP 0.4.1
+that changed one would break EQUIPCLI 0.2.0, which accepts any EQUIP 0.4; harmless while all
+three install from one commit. Either make those names public, or pin the command line's compat
+to exact versions.
 
 **Done on `audit-cleanup`, from another agent's handoff** (observed at a4e1ddb on Julia 1.11.9):
 - cli/bin/equip ran `julia -m EQUIPCLI`, which Julia 1.11 does not have (1.12 added it), so on

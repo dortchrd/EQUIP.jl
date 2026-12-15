@@ -7,7 +7,8 @@
 # (`--Sf -0.95`) is a value, never mistaken for a flag. `--name=value` works too.
 # =================================================================================================
 
-const _BOOLEAN = ("help", "stderror")         # flags without a value
+# The flags without a value: given means true.
+const _BOOLEAN = ("help", "stderror")
 
 """
     Args
@@ -21,18 +22,56 @@ struct Args
     flags::Vector{Pair{String,String}}
 end
 
+# Whether a flag was given; its last value; its last value, or `default` when it was not given.
 has(a::Args, name) = any(f -> first(f) == name, a.flags)
 value(a::Args, name) = last(a.flags[findlast(f -> first(f) == name, a.flags)])
 value(a::Args, name, default) = has(a, name) ? value(a, name) : default
+
 # Each flag once, in the order first given, with its last value (what --save writes).
 function lastflags(a::Args)
     names = unique(first.(a.flags))
     return [n => value(a, n) for n in names]
 end
 
+# The command's words as Args: each flag with its value (the next word, or after `=`), the
+# positional words, and the config files' words first; MAT loaded if a word names a MATLAB file.
 function parseargs(words::AbstractVector{<:AbstractString})
-    words = String.(words)
-    # 1. The config files' words first, wherever --config appears.
+    words = _withconfigs(String.(words))
+    _loadmat(words)
+
+    positional, flags = String[], Pair{String,String}[]
+    i = 1
+    while i <= length(words)
+        w = words[i]
+        if startswith(w, "--") && length(w) > 2
+            name, eq, val = _split_eq(w[3:end])
+            name == "config" && throw(ArgumentError("a config file cannot read another " *
+                                                    "(`--config` in one)"))
+            if eq
+                push!(flags, name => val)
+                i += 1
+            elseif name in _BOOLEAN
+                push!(flags, name => "true")
+                i += 1
+            else
+                i < length(words) || throw(ArgumentError("`--$name` needs a value"))
+                push!(flags, name => words[i+1])
+                i += 2
+            end
+        elseif w == "-h"
+            push!(flags, "help" => "true")
+            i += 1
+        else
+            push!(positional, w)
+            i += 1
+        end
+    end
+    return Args(positional, flags)
+end
+
+# The words with each `--config FILE` replaced by the file's words, which come first, so that
+# flags typed on the command line override them.
+function _withconfigs(words)
     front, rest = String[], String[]
     i = 1
     while i <= length(words)
@@ -49,41 +88,14 @@ function parseargs(words::AbstractVector{<:AbstractString})
             i += 1
         end
     end
-    # 2. Flags and positional words (and MAT loaded, if a word names a MATLAB file).
-    all = [front; rest]
-    _loadmat(all)
-    positional, flags = String[], Pair{String,String}[]
-    i = 1
-    while i <= length(all)
-        w = all[i]
-        if startswith(w, "--") && length(w) > 2
-            name, eq, val = _split_eq(w[3:end])
-            name == "config" && throw(ArgumentError("a config file cannot read another (`--config` in one)"))
-            if eq
-                push!(flags, name => val)
-                i += 1
-            elseif name in _BOOLEAN
-                push!(flags, name => "true")
-                i += 1
-            else
-                i < length(all) || throw(ArgumentError("`--$name` needs a value"))
-                push!(flags, name => all[i+1])
-                i += 2
-            end
-        elseif w == "-h"
-            push!(flags, "help" => "true")
-            i += 1
-        else
-            push!(positional, w)
-            i += 1
-        end
-    end
-    return Args(positional, flags)
+    return [front; rest]
 end
 
+# `name=value` split at its first `=`: (name, true, value); (s, false, "") without one.
 function _split_eq(s)
     k = findfirst('=', s)
-    k === nothing ? (s, false, "") : (s[1:k-1], true, s[k+1:end])
+    k === nothing && return (s, false, "")
+    return (s[1:k-1], true, s[k+1:end])
 end
 
 """
@@ -117,12 +129,31 @@ function saveconfig(path::AbstractString, flags, header::AbstractString)
             println(io, "# ", line)
         end
         for (name, val) in flags
-            v = occursin(r"\s", val) || isempty(val) ? "\"" * val * "\"" : val
-            println(io, "--", name, " ", v)
+            quoted = occursin(r"\s", val) || isempty(val)
+            println(io, "--", name, " ", quoted ? "\"" * val * "\"" : val)
         end
     end
     return path
 end
+
+# The command as a config file (`--save`): `lead` (the model, the data), the acquisition as the
+# model holds it, then the other flags as given; a header saying when, with which EQUIP, and how
+# to run it again.
+function _savecommand(a::Args, cmd, M, m, lead)
+    acq = [String(k) => _valuestring(getfield(m, k)) for k in _flagfields(M)]
+    skipped = ("model", "data", "save", "help", "protocol", String.(_flagfields(M))...)
+    rest = [f for f in lastflags(a) if !(first(f) in skipped)]
+    path = value(a, "save")
+    saveconfig(path, [lead; acq; rest], "equip $cmd, saved $(Dates.today()) with EQUIP " *
+               "$(pkgversion(EQUIP))\nrun again: equip $cmd --config $path")
+    return path
+end
+
+# A field's value as a flag holds it: numbers as a comma list (shortest exact form), a Bool, an
+# option's function by its name.
+_valuestring(v::AbstractVector) = join(repr.(Float64.(v)), ',')
+_valuestring(v::Real) = repr(v isa Bool ? v : Float64(v))
+_valuestring(f::Function) = String(nameof(f))
 
 """
     numbers(s, what) -> Vector{Float64}
@@ -148,14 +179,29 @@ function numbers(s::AbstractString, what)
             push!(vals, _number(piece, what))
         end
     end
+
     isempty(vals) && throw(ArgumentError("`--$what`: no numbers in `$s`"))
     return vals
 end
+
+# One number from a flag; an error naming the flag for anything else.
 function _number(s, what)
     x = tryparse(Float64, strip(s))
     x === nothing && throw(ArgumentError("`--$what`: `$(strip(s))` is not a number"))
     return x
 end
+
+# A whole number from a flag (a count, a seed); an error for any other number.
+function _whole(s, what)
+    x = _number(s, what)
+    (isinteger(x) && abs(x) <= 2^53) ||
+        throw(ArgumentError("`--$what`: a whole number, got `$(strip(s))`"))
+    return Int(x)
+end
+
+# One number as a number, several as a vector: a flag's value as a model's field or a keyword
+# takes it.
+_scalar(x) = length(x) == 1 ? x[1] : x
 
 """
     role(name, s, params, info) -> a parameter's setting for `fit`
@@ -172,16 +218,19 @@ function role(name, s::AbstractString, params, info)
         kw = Pair{Symbol,Float64}[]
         for item in split(t, ',')[2:end]
             k, eq, v = _split_eq(strip(item))
-            (eq && k in ("start", "lower", "upper")) || throw(ArgumentError("`--$name $s`: " *
-                "after `free`, give start=, lower= or upper=, e.g. `free,start=0.8,lower=0`"))
+            valid = eq && k in ("start", "lower", "upper")
+            valid || throw(ArgumentError("`--$name $s`: after `free`, give start=, lower= or " *
+                                         "upper=, e.g. `free,start=0.8,lower=0`"))
             push!(kw, Symbol(k) => _number(v, name))
         end
         return Free(; kw...)
     end
+
     x = tryparse(Float64, t)
     x === nothing || return x
     Symbol(t) in params && return Symbol(t)
-    if MRImages._isnifti(t) || MRImages._ismat(t)
+
+    if _ismapfile(t)
         info === nothing && throw(ArgumentError("`--$name $s`: a map needs data (maps are for " *
                                                 "`equip fit`); give a number"))
         return readmap(t, info)
@@ -190,3 +239,15 @@ function role(name, s::AbstractString, params, info)
         "`free,start=0.8,lower=0`), another parameter's name (a tie: `--R1m R1f`), or a map " *
         "(.nii, .nii.gz, or file.mat:NAME)"))
 end
+
+# The parameters' flags as `fit`'s keywords (`kmf = 12.5`, `R1f = Free(...)`), in the order
+# given; maps checked against the data's `info` (`nothing`: no data, so no maps).
+function _roleflags(a::Args, M, info)
+    params = paramnames(M)
+    given = [Symbol(n) => role(n, v, params, info)
+             for (n, v) in lastflags(a) if Symbol(n) in params]
+    return (; given...)
+end
+
+# Whether a word names a map: a NIfTI file, or a MATLAB file's array.
+_ismapfile(s) = MRImages._isnifti(s) || MRImages._ismat(s)

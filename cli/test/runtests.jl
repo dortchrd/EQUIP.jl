@@ -475,6 +475,21 @@ end
         @test occursin("takes no files", bad("crlb", sir..., "data.nii.gz"))
         @test occursin("T1IR: no value for `T1`", bad("crlb", "T1IR", "--TI", "0.1,0.5,1.0", "--snr", "100"))
         @test occursin("--truth NAME=value", bad("crlb", "T1IR", "--TI", "0.1,0.5,1.0", "--snr", "100"))
+        # design's weights by parameter, and counts and seeds that are not whole numbers
+        @test occursin("weights by parameter are for `equip design`",
+                       bad("crlb", sir..., "--tissue", "SIR_WM_I", "--weights", "PSR=1,R1f=0"))
+        @test occursin("weights by parameter are for `equip design`",
+                       bad("montecarlo", sir..., "--tissue", "SIR_WM_I", "--noise", "rician",
+                           "--weights", "PSR=1"))
+        @test occursin("`--n`: a whole number, got `20.5`",
+                       bad("montecarlo", sir..., "--tissue", "SIR_WM_I", "--noise", "rician",
+                           "--n", "20.5"))
+        @test occursin("`--seed`: a whole number, got `1.5`",
+                       bad("montecarlo", sir..., "--tissue", "SIR_WM_I", "--noise", "rician",
+                           "--seed", "1.5"))
+        @test occursin("`--starts`: a whole number, got `1.5`",
+                       bad("design", sir..., "--tissue", "SIR_WM_I", "--acquisition",
+                           "TI=0.01..10", "--readout", "0.3", "--starts", "1.5"))
     end
 
     # The launcher itself, in a process of its own, on the Julia running these tests (its folder

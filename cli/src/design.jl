@@ -15,86 +15,107 @@
 # fit's weights per observation, as elsewhere.
 # =================================================================================================
 
+# The flags `equip design` takes besides the model's fields and parameters.
 const _DESIGN_OPTIONS = ["model", "protocol", "tissue", "truth", "vary", "weights", "snr", "sigma",
                          "averages", "acquisition", "shared", "readout", "scantime", "constraint",
                          "budget", "aggregate", "cov", "starts", "generations", "seed", "out",
                          "save", "help"]
 
+# `equip design`: the protocol optimized for the scenarios, printed and written.
 function cmd_design(words; io::IO = stdout, err::IO = stderr)
     a = parseargs(words)
     pos = copy(a.positional)
-    model = modelarg(a, pos, "design", "MODEL [flags]: a protocol optimized for a set of scenarios", io)
+    model = modelarg(a, pos, "design",
+                     "MODEL [flags]: a protocol optimized for a set of scenarios", io)
     model === nothing && return 0                # `equip design --help`: printed
     isempty(pos) || throw(ArgumentError("`equip design` takes no files (`$(pos[1])`)"))
     M = modeltype(model)
-    if has(a, "help")
-        modelhelp(io, M, "design")
-        println(io, """
-
-        The protocol to compare with: the acquisition flags or --protocol (it sets the number of points;
-        the search starts from random values, not from it).
-        The scenarios: --tissue NAME,NAME,..., --truth NAME=value,..., --vary NAME=values, the fit's flags.
-        The noise: --snr or --sigma, --averages. To optimize: --acquisition NAME=lower..upper,...,
-        --shared NAME. The scan time: --readout SECONDS (Σ(TI + TD + readout)) or --scantime EXPR
-        (the model's fields by name: "sum(TI .+ TD .+ 0.3)"); --constraint EXPR (values ≥ 0).
-        Eq. 5: --weights PSR=1,R1f=0 (per parameter), --budget SECONDS, --aggregate max or mean,
-        --cov sandwich or biased. The search: --starts N, --generations N, --seed N.
-        --out FILE: the optimized protocol as a config file (equip fit --config FILE data.nii.gz).""")
-        return 0
-    end
+    has(a, "help") && return _designhelp(io, M)
     _check_flags(a, M, _DESIGN_OPTIONS, "design")
+
+    # The scenarios and the noise, as for `equip crlb`
     m = buildmodel(M, a, Dict{Symbol,Vector{Float64}}(); warn = err)
     params = paramnames(M)
     roles, fitweights = _fitflags(a, M)
-    pweights = has(a, "weights") && occursin('=', value(a, "weights")) ?
-               _assignments(value(a, "weights"), "weights", params) : (;)
+    pweights = _parameterweights(a) ? _assignments(value(a, "weights"), "weights", params) : (;)
     truths, several, truthaxes = _truths(m, a)
     vary = several ? merge(truthaxes, _vary(a, params)) : _vary(a, params)
     set = scenarios(M, several ? truths : [truths]; vary, weights = fitweights, roles...)
     lvl = _noiselevel(a)
-    haskey(lvl, :snr) && lvl.snr isa AbstractVector &&
+    if haskey(lvl, :snr) && lvl.snr isa AbstractVector
         throw(ArgumentError("`equip design` takes one noise level (--snr 200)"))
+    end
+
+    # What to optimize, within what, and how the scenarios' values combine
     has(a, "acquisition") || throw(ArgumentError("give what to optimize, with its bounds: " *
-        "--acquisition $(join(("$k=lower..upper" for k in _flagfields(M)
-                               if fieldtype(M, k) !== Bool && !haskey(_FUNCTIONS, k)), ","))"))
+        "--acquisition $(join(("$k=lower..upper" for k in _optimizable(M)), ","))"))
     acquisition = _bounds(value(a, "acquisition"), M)
     shared = has(a, "shared") ? Tuple(Symbol.(split(value(a, "shared"), ','))) : ()
     scantime = _scantime(a, M)
-    constraints = has(a, "constraint") ? _expression(M, value(a, "constraint"), "constraint") : nothing
+    constraint = value(a, "constraint", nothing)
+    constraints = constraint === nothing ? nothing : _expression(M, constraint, "constraint")
     budget = has(a, "budget") ? _number(value(a, "budget"), "budget") : nothing
-    agg = value(a, "aggregate", "max")
-    aggregate = agg in ("max", "maximum") ? maximum : agg == "mean" ? (v -> sum(v) / length(v)) :
-        throw(ArgumentError("`--aggregate`: max or mean, got `$agg`"))
+    aggregate = _aggregate(value(a, "aggregate", "max"))
     cov = Symbol(value(a, "cov", "sandwich"))
-    if has(a, "save")
-        acq = [String(k) => _valuestring(getfield(m, k)) for k in _flagfields(M)]
-        flags = [["model" => model]; acq;
-                 [f for f in lastflags(a) if !(first(f) in ("model", "save", "help", "protocol",
-                                                          String.(_flagfields(M))...))]]
-        saveconfig(value(a, "save"), flags, "equip design, saved $(Dates.today()) with EQUIP " *
-                   "$(pkgversion(EQUIP))\nrun again: equip design --config $(value(a, "save"))")
-    end
+    has(a, "save") && _savecommand(a, "design", M, m, ["model" => model])
 
     d = ProtocolDesign(m, set; lvl..., acquisition, scantime, constraints, shared,
                        weights = pweights, budget, aggregate, cov)
     start = d(m)
-    starts = round(Int, _number(value(a, "starts", "8"), "starts"))
-    generations = round(Int, _number(value(a, "generations", "1000"), "generations"))
-    rng = has(a, "seed") ? Xoshiro(round(Int, _number(value(a, "seed"), "seed"))) : Xoshiro()
+    starts = _whole(value(a, "starts", "8"), "starts")
+    generations = _whole(value(a, "generations", "1000"), "generations")
+    rng = has(a, "seed") ? Xoshiro(_whole(value(a, "seed"), "seed")) : Xoshiro()
     res = design(d; starts, generations, rng)
-    show(io, MIME"text/plain"(), res)
-    println(io, "\n  given:    ", join(("$k = $(getfield(m, k))" for k in keys(acquisition)), ", "),
-            ": value ", round(start; sigdigits = 6))
-    println(io, "  the rounded protocol's value is ", round(100 * (1 - res.rounded_value / start); digits = 2),
-            "% below the given protocol's")
-    if has(a, "out")
-        flags = [["model" => model]; [String(k) => _valuestring(getfield(res.rounded, k)) for k in _flagfields(M)]]
-        saveconfig(value(a, "out"), flags, "equip design: $model optimized, Eq. 5 value " *
-                   "$(round(res.rounded_value; sigdigits = 6)) (start $(round(start; sigdigits = 6)))\n" *
-                   "fit data acquired with it: equip fit --config $(value(a, "out")) DATA.nii.gz")
-        println(io, "\nwrote ", value(a, "out"))
-    end
+    _printdesign(io, res, m, acquisition, start)
+    has(a, "out") && _writeprotocol(io, value(a, "out"), model, M, res, start)
     return 0
+end
+
+# `equip design MODEL --help`: the model's flags, then the design's options.
+function _designhelp(io, M)
+    modelhelp(io, M, "design")
+    println(io, """
+
+    The protocol to compare with: the acquisition flags or --protocol (it sets the number of
+    points; the search starts from random values, not from it).
+    The scenarios: --tissue NAME,NAME,..., --truth NAME=value,..., --vary NAME=values, and the
+    fit's flags. The noise: --snr or --sigma, --averages.
+    To optimize: --acquisition NAME=lower..upper,..., --shared NAME.
+    The scan time: --readout SECONDS (Σ(TI + TD + readout)) or --scantime EXPR (the model's
+    fields by name: "sum(TI .+ TD .+ 0.3)"); --constraint EXPR (values ≥ 0).
+    Eq. 5: --weights PSR=1,R1f=0 (per parameter), --budget SECONDS, --aggregate max or mean,
+    --cov sandwich or biased. The search: --starts N, --generations N, --seed N.
+    --out FILE: the optimized protocol as a config file (equip fit --config FILE data.nii.gz).""")
+    return 0
+end
+
+# The fields one can optimize: the numbers (not a Bool, nor an option's function).
+_optimizable(M) = [k for k in _flagfields(M) if fieldtype(M, k) !== Bool && !haskey(_FUNCTIONS, k)]
+
+# `--aggregate`: how the scenarios' values combine, the worst (max, the default) or the mean.
+function _aggregate(s)
+    s in ("max", "maximum") && return maximum
+    s == "mean" && return v -> sum(v) / length(v)
+    throw(ArgumentError("`--aggregate`: max or mean, got `$s`"))
+end
+
+# The search's result, then the given protocol's value and how much better the rounded one is.
+function _printdesign(io, res, m, acquisition, start)
+    show(io, MIME"text/plain"(), res)
+    given = join(("$k = $(getfield(m, k))" for k in keys(acquisition)), ", ")
+    println(io, "\n  given:    ", given, ": value ", round(start; sigdigits = 6))
+    change = round(100 * (1 - res.rounded_value / start); digits = 2)
+    println(io, "  the rounded protocol's value is ", change, "% below the given protocol's")
+end
+
+# `--out FILE`: the rounded protocol as a config file, to fit data acquired with it.
+function _writeprotocol(io, path, model, M, res, start)
+    acq = [String(k) => _valuestring(getfield(res.rounded, k)) for k in _flagfields(M)]
+    header = "equip design: $model optimized, Eq. 5 value " *
+             "$(round(res.rounded_value; sigdigits = 6)) (start $(round(start; sigdigits = 6)))\n" *
+             "fit data acquired with it: equip fit --config $path DATA.nii.gz"
+    saveconfig(path, [["model" => model]; acq], header)
+    println(io, "\nwrote ", path)
 end
 
 # `NAME=lower..upper,...`: the acquisition fields to optimize, with their bounds.
@@ -105,8 +126,8 @@ function _bounds(s, M)
         r = split(v, "..")
         (eq && length(r) == 2) || throw(ArgumentError("`--acquisition`: give NAME=lower..upper, " *
                                                      "e.g. TI=0.01..10; got `$item`"))
-        Symbol(k) in _flagfields(M) || throw(ArgumentError("`--acquisition`: `$k` is not a field " *
-            "of $(nameof(M)) ($(join(_flagfields(M), ", ")))"))
+        Symbol(k) in _flagfields(M) || throw(ArgumentError("`--acquisition`: `$k` is not a " *
+            "field of $(nameof(M)) ($(join(_flagfields(M), ", ")))"))
         push!(out, Symbol(k) => (_number(r[1], "acquisition"), _number(r[2], "acquisition")))
     end
     return (; out...)
@@ -117,7 +138,8 @@ function _scantime(a, M)
     has(a, "scantime") && return _expression(M, value(a, "scantime"), "scantime")
     if has(a, "readout")
         (:TI in _flagfields(M) && :TD in _flagfields(M)) || throw(ArgumentError("`--readout` is " *
-            "for a protocol of TI and TD (Σ(TI + TD + readout)); give --scantime EXPR for $(nameof(M))"))
+            "for a protocol of TI and TD (Σ(TI + TD + readout)); give --scantime EXPR for " *
+            "$(nameof(M))"))
         r = _number(value(a, "readout"), "readout")
         return m -> sum(m.TI .+ m.TD .+ r)
     end
@@ -130,8 +152,9 @@ end
 # user's own command). Made at run time, so called through `invokelatest`.
 function _expression(M, s, what)
     ex = Meta.parse(s; raise = false)
-    ex isa Expr && ex.head in (:error, :incomplete) &&
+    if ex isa Expr && ex.head in (:error, :incomplete)
         throw(ArgumentError("`--$what`: `$s` is not a Julia expression"))
+    end
     lets = [:($k = getfield(m, $(QuoteNode(k)))) for k in _flagfields(M)]
     f = Core.eval(@__MODULE__, :(m -> let $(lets...); $ex; end))
     return m -> Base.invokelatest(f, m)

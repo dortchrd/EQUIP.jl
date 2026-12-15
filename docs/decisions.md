@@ -22,6 +22,18 @@ The load times moved out of its comments: MAT.jl, with the HDF5 it brings, takes
 load, the reason it is an extension; without the extension's precompile workload, MAT.jl
 compiled its reading code on its first use in each session (6.9 s, the first `matread` of a
 v7.3 file), so a `.mat` command took 11 s against 1.2 s for NIfTI.
+The command line (a second commit): its long commands split into named steps (`buildmodel`,
+`cmd_fit`, `cmd_design`, `equip info`'s NIfTI and MATLAB listings), what was written twice made
+helpers (`_savecommand`, `_roleflags`, `_paramname`, `_scalar`, `_ismapfile`), and every line
+within 100 characters, so the design help's text is wrapped one topic per line. Two behaviour
+changes, the owner's decisions: `equip crlb` and `equip montecarlo` refuse `--weights PSR=1`,
+design's weights by parameter, which they used to ignore without a word; and `--n`, `--seed`,
+`--starts` and `--generations` refuse anything but whole numbers, where `--n 20.5` ran 20 fits
+and `--seed 1.5` became 2 (`--starts` and `--generations`, not in the proposal, by the same
+rule). Every other output is the same (145 calls recorded before and after: maps, tables,
+sidecars, displays, error messages). The precompile workload's reason, moved from its comment:
+without it, a command spent 17 s compiling against 0.8 s to load. The eight internal names the
+command line uses are left for registration (status.md, gate 3).
 
 ## 2026-12-14
 

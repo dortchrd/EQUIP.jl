@@ -35,6 +35,7 @@ include("errors.jl")
 include("design.jl")
 include("info.jl")
 
+# What `equip --help` prints: the commands.
 const USAGE = """
 equip: EQUIP from the command line
 
@@ -61,6 +62,7 @@ command (an unknown flag, a missing value, data that do not match the model) pri
 """
 equip(args::AbstractVector{<:AbstractString}; io::IO = stdout, err::IO = stderr) =
     _run(String.(args), io, err)
+
 # The commands write into buffers, copied to `io` and `err` at the end: then they are compiled
 # once, for IOBuffer, in the precompile workload, whatever `stdout` is (a terminal, a file, a
 # pipe: each a type of its own, and each would compile the command again); `@nospecialize` keeps
@@ -70,23 +72,41 @@ function _run(args::Vector{String}, @nospecialize(io::IO), @nospecialize(err::IO
     code = try
         _main(args, out, msg)
     catch e
-        e isa ArgumentError || e isa DimensionMismatch || (_flush(out, io, msg, err); rethrow())
+        mistake = e isa ArgumentError || e isa DimensionMismatch   # the command's: one line
+        if !mistake
+            _flush(out, io, msg, err)
+            rethrow()
+        end
         println(msg, "equip: ", e.msg)
         1
     end
+
     _flush(out, io, msg, err)
     return code
 end
+
+# What the command printed, copied to the streams it was given.
 function _flush(out::IOBuffer, @nospecialize(io::IO), msg::IOBuffer, @nospecialize(err::IO))
-    write(io, take!(out)); write(err, take!(msg)); flush(io); flush(err)
+    write(io, take!(out))
+    write(err, take!(msg))
+    flush(io)
+    flush(err)
     return nothing
 end
 
+# The command the first word names, run on the rest.
 function _main(args::Vector{String}, io::IOBuffer, err::IOBuffer)
-    isempty(args) && (print(io, USAGE); return 0)
+    if isempty(args) || args[1] in ("-h", "--help", "help")
+        print(io, USAGE)
+        return 0
+    end
+
     cmd, rest = args[1], args[2:end]
-    cmd in ("-h", "--help", "help") && (print(io, USAGE); return 0)
-    cmd == "models" && (println(io, join(keys(MODELS), "\n")); return 0)
+    if cmd == "models"
+        println(io, join(keys(MODELS), "\n"))
+        return 0
+    end
+
     cmd == "fit" && return cmd_fit(rest; io, err)
     cmd == "crlb" && return cmd_crlb(rest; io, err)
     cmd == "montecarlo" && return cmd_montecarlo(rest; io, err)
@@ -96,8 +116,9 @@ function _main(args::Vector{String}, io::IOBuffer, err::IOBuffer)
 end
 
 # The entry point, `main(ARGS)`, called by cli/bin/equip (and by `julia -m EQUIPCLI ...` on
-# Julia 1.12 and later): its return value is the process's exit code. Straight to `_run`, compiled once for any stream, so nothing is
-# compiled again for the types the real stdout and stderr have (a terminal, a file, a pipe).
+# Julia 1.12 and later): its return value is the process's exit code. Straight to `_run`,
+# compiled once for any stream, so nothing is compiled again for the types the real stdout and
+# stderr have (a terminal, a file, a pipe).
 (@main)(args) = _run(String.(args), stdout, stderr)
 
 include("precompile.jl")            # last: it runs `main`

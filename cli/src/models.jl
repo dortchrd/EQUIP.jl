@@ -15,21 +15,25 @@ const MODELS = (; T1IR, R1IR, T1IRTD, R1IRTD, T1SR, R1SR, T1MFA, R1MFA, T2Decay,
 # --bval and --bvec name (eddy's rotated .bvec, say); --b gives the b-values as numbers too.
 _directional(M) = (:b, :g) ⊆ fieldnames(M)
 # The fields the command line gives as flags: every field but a pulse (an RFPulse, which numbers
-# on a command line do not describe: QMTSIR's `pulse`, Julia only for now)
+# on a command line do not describe: QMTSIR's `pulse`, which is set from Julia)
 _flagfields(M) = Tuple(k for k in fieldnames(M) if k !== :pulse)
 # The options that take a function, and the functions the command line offers for each, by name
 # (`--extraneurite zeppelin`)
 const _FUNCTIONS = (; extraneurite = (; tensoraverage, zeppelin))
-const _ENCODING = ("bval", "bvec", "scaleb")    # the directional models' file flags
+# The directional models' file flags.
+const _ENCODING = ("bval", "bvec", "scaleb")
 # Named protocols (acquisitions), by name, and the models each is for.
 const _SIR = (QMTSIR, QMTSIREqualR1)
 const PROTOCOLS = (; SIR_5POINT = (_SIR, SIR_5POINT), SIR_4POINT = (_SIR, SIR_4POINT),
                      SIR_16POINT = (_SIR, SIR_16POINT))
 
+# The model type a name gives; an error listing the models for any other.
 function modeltype(name::AbstractString)
     haskey(MODELS, Symbol(name)) && return MODELS[Symbol(name)]
     throw(ArgumentError("unknown model `$name`; the models: $(join(keys(MODELS), ", "))"))
 end
+
+# A model's parameters' names.
 paramnames(M) = keys(parameters(M))
 
 """
@@ -49,7 +53,8 @@ function modelarg(a::Args, pos, cmd, synopsis, io::IO)
                     "acquisition and parameters) and the options: equip $cmd MODEL --help")
         return nothing
     end
-    throw(ArgumentError("give the model: `equip $cmd $(split(synopsis, ':')[1])` (the models: $models)"))
+    throw(ArgumentError("give the model: `equip $cmd $(split(synopsis, ':')[1])` " *
+                        "(the models: $models)"))
 end
 
 """
@@ -63,18 +68,12 @@ A field the flags give that the files also give differently is reported to `warn
 """
 function buildmodel(M, a::Args, found; warn::IO = stderr)
     fields = _flagfields(M)
-    vals = Dict{Symbol,Any}()
-    for (k, v) in pairs(found)                                # 3. the files
-        k in fields && (vals[k] = v)
-    end
+    vals = Dict{Symbol,Any}(k => v for (k, v) in pairs(found) if k in fields)   # 3. the files
+
     if has(a, "protocol")                                     # 2. a named protocol
-        p = Symbol(value(a, "protocol"))
-        haskey(PROTOCOLS, p) || throw(ArgumentError("unknown protocol `$p`; the protocols: " *
-                                                    "$(join(keys(PROTOCOLS), ", "))"))
-        PM, acq = PROTOCOLS[p]
-        M in PM || throw(ArgumentError("protocol `$p` is for $(join(nameof.(PM), " or ")), not $(nameof(M))"))
-        merge!(vals, Dict(pairs(acq)))
+        merge!(vals, _protocol(M, value(a, "protocol")))
     end
+
     for k in fields                                           # 1. the flags
         has(a, String(k)) || continue
         k === :g && _directional(M) && throw(ArgumentError("`--g`: give the gradient directions " *
@@ -83,27 +82,53 @@ function buildmodel(M, a::Args, found; warn::IO = stderr)
         _warndiffers(warn, found, k, v, "--$k")
         vals[k] = v
     end
-    if _directional(M)                                        # 1. --bval and --bvec, files
-        has(a, "bval") && has(a, "b") && throw(ArgumentError("give the b-values once: --b or --bval"))
-        if has(a, "bval")
-            vals[:b] = readvalues(value(a, "bval"))
-            _warndiffers(warn, found, :b, vals[:b], "--bval")
-        end
-        if has(a, "bvec")
-            G = readbvec(value(a, "bvec"))
-            haskey(vals, :b) || throw(ArgumentError("--bvec $(value(a, "bvec")): give the " *
-                "b-values too, --bval FILE or --b (no .bval beside the data)"))
-            acq = _checkedencoding(vals[:b], G, value(a, "bvec"); scaleb = _scaleb(a))
-            vals[:b], vals[:g] = acq.b, acq.g
-            _warndiffers(warn, found, :g, vals[:g], "--bvec")
-        elseif has(a, "bval") && haskey(vals, :g)               # the directions beside the data
-            _checkedencoding(vals[:b], vals[:g], value(a, "bval"))
-        end
+    _directional(M) && _encodingflags!(vals, a, found, warn)  # 1. --bval and --bvec, files
+
+    return _construct(M, vals)
+end
+
+# A named protocol's acquisition, checked to be for model M.
+function _protocol(M, name)
+    p = Symbol(name)
+    haskey(PROTOCOLS, p) || throw(ArgumentError("unknown protocol `$p`; the protocols: " *
+                                                "$(join(keys(PROTOCOLS), ", "))"))
+    PM, acq = PROTOCOLS[p]
+    M in PM || throw(ArgumentError("protocol `$p` is for $(join(nameof.(PM), " or ")), " *
+                                   "not $(nameof(M))"))
+    return Dict(pairs(acq))
+end
+
+# A directional model's --bval and --bvec: the files' b-values and directions, checked together
+# (and the directions beside the data checked against --bval's b-values).
+function _encodingflags!(vals, a::Args, found, warn)
+    if has(a, "bval") && has(a, "b")
+        throw(ArgumentError("give the b-values once: --b or --bval"))
     end
+    if has(a, "bval")
+        vals[:b] = readvalues(value(a, "bval"))
+        _warndiffers(warn, found, :b, vals[:b], "--bval")
+    end
+
+    if has(a, "bvec")
+        G = readbvec(value(a, "bvec"))
+        haskey(vals, :b) || throw(ArgumentError("--bvec $(value(a, "bvec")): give the " *
+            "b-values too, --bval FILE or --b (no .bval beside the data)"))
+        acq = _checkedencoding(vals[:b], G, value(a, "bvec"); scaleb = _scaleb(a))
+        vals[:b], vals[:g] = acq.b, acq.g
+        _warndiffers(warn, found, :g, vals[:g], "--bvec")
+    elseif has(a, "bval") && haskey(vals, :g)               # the directions beside the data
+        _checkedencoding(vals[:b], vals[:g], value(a, "bval"))
+    end
+    return vals
+end
+
+# The model from its fields' values; a missing field named, with where to give it.
+function _construct(M, vals)
     try
         return M(; vals...)
     catch e
         e isa UndefKeywordError || rethrow()
+
         k = e.var
         _directional(M) && throw(ArgumentError("$(nameof(M)) needs `$k`: put the FSL .bval and " *
             ".bvec files beside the data, with the data's name (dwi.nii.gz: dwi.bval, dwi.bvec; " *
@@ -123,7 +148,10 @@ function _warndiffers(warn, found, k, v, flag)
     same || println(warn, "equip: warning: $flag differs from the value in the data's sidecar " *
                           "files ($(_short(f))); using $flag")
 end
+
+# The files' value as the warning shows it: the values, or how many there are.
 _short(f) = length(f) <= 6 ? string(f) : string(length(f), " values")
+
 # b and the directions checked together (one direction per b-value, unit vectors), naming the file
 function _checkedencoding(b, G, file; scaleb = false)
     try
@@ -139,10 +167,10 @@ end
 function _flagvalue(M, k, s)
     haskey(_FUNCTIONS, k) && return _function(s, k)
     fieldtype(M, k) === Bool && return _bool(s, k)
-    x = numbers(s, k)
-    return length(x) == 1 ? x[1] : x
+    return _scalar(numbers(s, k))
 end
-# the function the flag names, from those offered
+
+# The function the flag names, from those offered.
 function _function(s, k)
     offered = _FUNCTIONS[k]
     haskey(offered, Symbol(s)) && return offered[Symbol(s)]
@@ -152,6 +180,7 @@ end
 # --scaleb yes: b-values set by the vectors' lengths (`diffusionencoding`'s `scaleb`)
 _scaleb(a) = has(a, "scaleb") && _bool(value(a, "scaleb"), :scaleb)
 
+# A flag's true or false (yes and no, 1 and 0 too).
 function _bool(s, k)
     lowercase(s) in ("true", "yes", "1") && return true
     lowercase(s) in ("false", "no", "0") && return false
@@ -160,16 +189,20 @@ end
 
 # The flags a subcommand accepts for model M: its fields, its parameters, the options.
 function _check_flags(a::Args, M, options, cmd)
-    known = Set([String.(_flagfields(M))...; String.(paramnames(M))...; options...;
-                 (_directional(M) ? collect(_ENCODING) : String[])...])
+    fields = String[String(k) for k in _flagfields(M)]
+    params = String[String(k) for k in paramnames(M)]
+    known = Set([fields; params; options])
+    _directional(M) && union!(known, _ENCODING)
     for (name, _) in a.flags
         name in known && continue
         throw(ArgumentError("`--$name` is not a flag of `equip $cmd $(nameof(M))`. Its " *
-            "acquisition: $(join("--" .* String.(_flagfields(M)), ", ")); its parameters: " *
-            "$(join("--" .* String.(paramnames(M)), ", ")); options: " *
-            "$(join("--" .* options, ", ")). `equip $cmd $(nameof(M)) --help` explains them"))
+            "acquisition: $(_flaglist(fields)); its parameters: $(_flaglist(params)); " *
+            "options: $(_flaglist(options)). `equip $cmd $(nameof(M)) --help` explains them"))
     end
 end
+
+# Names as flags, for a message: --TI, --TD, ...
+_flaglist(names) = join("--" .* names, ", ")
 
 """
     modelhelp(io, M, cmd)
@@ -181,8 +214,10 @@ function modelhelp(io::IO, M, cmd)
     println(io, "equip $cmd $(nameof(M)): flags named after the model's fields and parameters")
     println(io, "\nAcquisition (times in seconds, angles in degrees, b in s/mm²; a comma list, " *
                 "start:step:stop, or @file):")
-    _directional(M) && println(io, "  (read from the .bval and .bvec beside the data, FSL's, " *
-                               "when they are there; the flags override them)")
+    if _directional(M)
+        println(io, "  (read from the .bval and .bvec beside the data, FSL's, when they are " *
+                    "there; the flags override them)")
+    end
     for k in _flagfields(M)
         if k === :g && _directional(M)                       # the directions: a file
             println(io, "  --", rpad("bval", 14), "FILE, the b-values (FSL's .bval; or --b, " *
@@ -195,33 +230,50 @@ function modelhelp(io::IO, M, cmd)
         end
         println(io, "  --", rpad(k, 14), _flagkind(M, k))
     end
+
     ps = [p for (p, (PM, _)) in pairs(PROTOCOLS) if M in PM]
-    isempty(ps) || println(io, "  --", rpad("protocol", 14), join(ps, " | "),
-                           " (named acquisitions)")
+    if !isempty(ps)
+        println(io, "  --", rpad("protocol", 14), join(ps, " | "), " (named acquisitions)")
+    end
+
     println(io, "\nParameters (the model's defaults; change any):")
     for (n, r) in pairs(parameters(M))
         println(io, "  --", rpad(n, 14), _describe(r))
     end
+
     names = String.(paramnames(M))
     p, q = names[end], names[1]
     println(io, "\nTo change one, e.g.:")
     println(io, "  --", rpad("$p 1.0", 22), "fix at a number")
-    println(io, "  --", rpad("$p free", 22), "estimate it (free,start=1.0,lower=0,upper=2: with a start or bounds)")
+    println(io, "  --", rpad("$p free", 22), "estimate it (free,start=1.0,lower=0,upper=2: with a ",
+            "start or bounds)")
     length(names) > 1 && println(io, "  --", rpad("$p $q", 22), "tie it to another parameter")
     println(io, "  --", rpad("$p $(lowercase(p))map.nii.gz", 22), "fix it to a map (equip fit)")
 end
-# What a field's flag takes, for the help
+
+# What a field's flag takes, for the help.
 function _flagkind(M, k)
     haskey(_FUNCTIONS, k) && return join(keys(_FUNCTIONS[k]), " or ") * " (the first by default)"
     return fieldtype(M, k) === Bool ? "true or false" : "numbers"
 end
-function _describe(r::Free)
-    start = r.start isa Function ? "from the acquisition" :
-            r.start === :scale ? "scaled to the data" : r.start === :data ? "from the data" :
-            r.start === :loglinear ? "the log-linear fit to the data" :
-            r.start isa BestOf ? "the best of $(length(r.start.values)) values" : string(r.start)
-    return "free, start $start, bounds [$(something(r.lower, -Inf)), $(something(r.upper, Inf))]"
+
+# A parameter's role as the help shows it: free with its start and bounds, fixed, or tied.
+_describe(r::Free) = "free, start $(_startdescription(r.start)), bounds $(_boundstext(r))"
+function _describe(r::Fixed)
+    what = r.value isa Symbol ? "fixed: tied to $(r.value)" : "fixed at $(r.value)"
+    r.lower === nothing && r.upper === nothing && return what
+    return what * "; bounds $(_boundstext(r)) when freed"
 end
-_describe(r::Fixed) = (r.value isa Symbol ? "fixed: tied to $(r.value)" : "fixed at $(r.value)") *
-    (r.lower === nothing && r.upper === nothing ? "" :
-     "; bounds [$(something(r.lower, -Inf)), $(something(r.upper, Inf))] when freed")
+
+# A free parameter's start, as the help says it.
+_startdescription(s::Function) = "from the acquisition"
+_startdescription(s::BestOf) = "the best of $(length(s.values)) values"
+function _startdescription(s)
+    s === :scale && return "scaled to the data"
+    s === :data && return "from the data"
+    s === :loglinear && return "the log-linear fit to the data"
+    return string(s)
+end
+
+# A role's bounds, -Inf and Inf where it has none.
+_boundstext(r) = "[$(something(r.lower, -Inf)), $(something(r.upper, Inf))]"
