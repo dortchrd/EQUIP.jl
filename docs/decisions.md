@@ -33,7 +33,13 @@ and `--seed 1.5` became 2 (`--starts` and `--generations`, not in the proposal, 
 rule). Every other output is the same (145 calls recorded before and after: maps, tables,
 sidecars, displays, error messages). The precompile workload's reason, moved from its comment:
 without it, a command spent 17 s compiling against 0.8 s to load. The eight internal names the
-command line uses are left for registration (status.md, gate 3).
+command line uses are left for registration (status.md, gate 3). Then, the owner: "Fix the
+wording": `equip design` said "the rounded protocol's value is -1655.26% below the given
+protocol's" when the search ended worse than the given protocol (a short search; also a
+20-generation one against SIR_4POINT, 37.5% worse, which a test had passed on by its word
+"below"). It now says "above" with a positive percentage, and for a given protocol that scores
+Inf (a broken constraint, a parameter the data cannot determine), that there is no finite value
+to compare with.
 
 ## 2026-12-14
 
