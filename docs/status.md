@@ -16,8 +16,14 @@ ahead with plan"); the decisions in it: decisions.md, 2026-12-15.
 1. The small fixes, each with a test (done: decisions.md, 2026-12-15).
 2. crlb's Newton steps to the Rician ML optimum recheck the bounds (done: decisions.md,
    2026-12-15).
-3. The Rician numerics: `ricianvar` in Float32 loses digits by cancellation near A/σ = 1000
-   (1.125 at 999, against 1.0); RicianMean fits 11–15% slower than on `main`: measure first.
+3. The Rician numerics. The RicianMean fits' speed: done (decisions.md, 2026-12-15). Open, for
+   the owner: `ricianvar` in Float32 loses digits by cancellation (relative error 1.6e-5 at
+   A/σ = 10, 9e-4 at 100, 19% at 977): the difference in Float64 at least would bring it to 5e-10
+   at no cost, but returns Float64 for Float32 inputs. And, found while timing (on `main` too):
+   `fit(RicianMean(T2Decay(...); σ), y)` with its default starts does not fit (T2's log-linear
+   start cannot move from a scale of 1 in the noise floor; T2 ends at its lower bound, S0 wrong,
+   status ConvergedG, at every SNR); `likelihood = :rician`'s fits start from a Gaussian fit and
+   are right. bench/speed.jl's row "RicianMean: T2Decay" times that fit (0 iterations).
 4. Docs: the review's findings 8, 12, 14, 15 and 17, and how the branch's results differ from
    `main`'s (MT signals in the last bits, Bingham NODDI in Float32 taking 8 iterations against 5,
    SMTT2 in Float32 at 5e-7).

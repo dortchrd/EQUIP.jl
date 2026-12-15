@@ -76,14 +76,20 @@ end
 
 # On a dual number (ForwardDiff): the values at its value, and the exact derivatives above times
 # its partials. Its value may itself be a dual number (nested, for second derivatives): the same
-# method then runs on it. r = e^(−x)·I₁(x)/x below x = 1e-3 from its series, e^(−x)·(1/2 + x²/16 +
-# x⁴/384): right at x = 0 (1/2), and its derivative right there and just above, where the
-# derivative of i1/x would take the difference of two numbers near 1/2 over x (dispersion.jl's
-# Bingham moments write the same ratio the same way).
+# method then runs on it. r = e^(−x)·I₁(x)/x below x = 1e-3 from its series (`_i1overxseries`):
+# right at x = 0 (1/2), and its derivative right there and just above, where the derivative of
+# i1/x would take the difference of two numbers near 1/2 over x (dispersion.jl's Bingham moments
+# write the same ratio the same way).
 function _i01e(x::Dual{Tag}) where {Tag}
     v = value(x)
     i0, i1 = _i01e(v)
-    r = _plain(v) < 1e-3 ? exp(-v) * (one(v) / 2 + v^2 / 16 + v^4 / 384) : i1 / v
+    r = _plain(v) < 1e-3 ? _i1overxseries(v) : i1 / v
     p = partials(x)
     return Dual{Tag}(i0, (i1 - i0) * p), Dual{Tag}(i1, (i0 - i1 - r) * p)
 end
+
+# e^(−x)·I₁(x)/x near 0 from its series, e^(−x)·(1/2 + x²/16 + x⁴/384). Its own function, never
+# inlined: written into `_i01e` above, the rarely taken branch kept that method from being
+# inlined into a fit's loop, and fits of the Rician mean took twice as long (docs/decisions.md,
+# 2026-12-15).
+@noinline _i1overxseries(v) = exp(-v) * (one(v) / 2 + v^2 / 16 + v^4 / 384)

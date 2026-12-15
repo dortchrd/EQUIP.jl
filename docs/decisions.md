@@ -11,6 +11,19 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-15
 
+**The Rician mean's fits back to their speed (the outside review, step 3).** The review measured
+fits of `RicianMean` 11–15% slower than on `main`; here, twice as slow (ADCDecay's, 19
+iterations: 7.0–7.6 µs on `main`, 13.8–13.9 on the branch; T2Decay's, T2 started at 0.05: 29–30
+against 66). Profiled, the time was in the Bessel functions' Chebyshev sums, whose code is the
+same; the cause was the series for e^(−x)·I₁(x)/x near 0 that the Bessel fix (2026-12-13) wrote
+into `_i01e`'s method for dual numbers. A branch taken only below x = 1e-3, but its code kept the
+method from being inlined into the fit's loop: with `main`'s line put back the fits took `main`'s
+time. The series is now its own function, never inlined (`_i1overxseries`), which keeps the fix
+(the second derivative at 0) and `main`'s speed (7.1–7.3 and 29–31 µs); `@inline` on the method
+did as well, but would copy the rare branch into every caller, crlb's nested derivatives
+included. Values, first and second derivatives, fits and crlb results through it: bit for bit
+the same (71 recorded).
+
 **crlb's Rician ML steps recheck the bounds (the outside review, step 2).** With something fixed
 wrong, `_mlpseudotruth` moves from the least-squares start θ0 to the likelihood's pseudo-truth.
 It took over θ0's parameters on a bound and only ever added to them, so a bound that θ0 reached
