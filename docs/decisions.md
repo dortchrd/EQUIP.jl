@@ -11,6 +11,23 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-14
 
+**A4, the checks at the user's boundary: ten small changes, two rules.** The sweep found every
+model's `signal!` and every reader of stored data inferred and allocation-free in Float64,
+Float32 and dual numbers of each, except `saturationefficiency`, whose `_rfenergy` summed a
+generator (64 bytes a call on its own; 0 inside QMTSIR's signal): now a loop, the same sum. Of
+the 72 checks in the five boundary files, all but two hold under rule 1: crlb's refusal of
+`fit`'s options repeated the next line's (removed), and `Scenario` copied `init`'s check of
+the likelihood, method and weights word for word (one `_noisemodel`, beside `_LIKELIHOODS`;
+its likelihood message now ends ":rician (magnitude data)" for both). The rest is naming:
+mixed and long conditions, MRImages' "no scaling" test and its skip rule for blank and comment
+lines each once, a ternary in a string. Kept, the owner deciding: `ProtocolDesign`'s messages
+for a missing `acquisition` or `scantime` ("Keep the messages": they show the form, which
+Julia's "keyword argument not assigned" does not), and two conditions in parentheses before a
+guard, unnamed ("for B keep them"); both now in CONTRIBUTING. Measurements moved out of
+comments: the misspecified ML's Newton step costs about 3 ms for 32 images (the moments by
+quadrature); without EQUIPMATExt's workload the first .mat file of a session compiled for
+2.3 s (7 ms without StaticArrays loaded).
+
 **Magnus integrators for the MT pulses: measured, not adopted.** Asked whether 4th-order Magnus
 (KomaMRI.jl's RF solvers; the owner pointed to Castillo-Passi et al.) would play shaped pulses with
 fewer exponentials than QMTMAMT's segments (the owner: "I would prefer to keep the current

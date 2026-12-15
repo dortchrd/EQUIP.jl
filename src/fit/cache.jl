@@ -62,13 +62,9 @@ Set up a reusable cache for fitting single voxels with [`fit!`](@ref).
 function CommonSolve.init(model::MRIModel; precision::Type{<:AbstractFloat} = Float64,
                           solver::LM = LM(), weights = nothing, likelihood = :gaussian,
                           method = nothing, params...)
-    likelihood in _LIKELIHOODS || throw(ArgumentError("`likelihood` is the noise model the fit " *
-        "assumes: :gaussian (least squares, the default) or :rician (magnitude data, with `σ`), " *
-        "got $(repr(likelihood))"))
-    likelihood === :rician && return _rician_init(model, method, precision, solver, weights, params)
+    likelihood, method = _noisemodel(likelihood, method, weights)
+    likelihood === :rician && return _rician_init(model, method, precision, solver, params)
 
-    method === nothing || throw(ArgumentError("`method` is for likelihood = :rician (:ml, " *
-        ":mean or :wmean); least squares, the default, has none"))
     haskey(params, :σ) && !(:σ in keys(parameters(model))) && throw(ArgumentError("`σ`, the " *
         "noise SD, is for likelihood = :rician; to give it to the standard errors of a least-" *
         "squares fit, `stderror(res; σ)`"))

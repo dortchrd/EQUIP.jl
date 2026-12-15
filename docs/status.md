@@ -322,7 +322,7 @@ value that is neither a number nor a list named in its error; crlb's `@_piece` r
 `@_inlineifsmall`. That finishes src/. A2's rest done (2026-12-14; decisions.md): the
 refusals removed, `mamtsegments` tested against `rf = :continuous`, the docstring examples
 runnable given the user's data, and an example for each of the 37 public names that had none.
-Next by the owner's order: A4 and A5, then validation; each gets
+A4 done (2026-12-14). Next by the owner's order: A5, then validation; each gets
 the same three checks.
 
 From here the owner makes small, cosmetic edits in github.dev, on `audit-cleanup`; the session
@@ -385,22 +385,14 @@ names only, unless a change is measured.
 3. The model files to mtr.jl's standard: done. MT 2026-12-05; diffusion and relaxometry in the
    src/models review (2026-12-10 to 12-12); then fit, sim, errors, design and io (12-13, 12-14).
    Comment-only commits checked by diffing the code with the comments stripped.
-4. Checks and conversions at the user's boundary (sim/noise.jl, fit/setup.jl, design/design.jl,
-   errors/scenario.jl and derivatives.jl) under rule 1; `_spec` split (2026-12-13),
-   `ProtocolDesign` to split.
-   Found during A3, code changes for this step (CONTRIBUTING.md, section 5, conditions):
-   - nested ternaries: spgr.jl's and mamt.jl's done (2026-12-06), statistics.jl's (2026-12-13); elsewhere search.jl:247 and 452, crlb.jl:473 and 499,
-     maps.jl:168, dispersion.jl:273, interface.jl:662 (line numbers at 17a72b3);
-   - 38 lines with three or more `&&`/`||`; crlb.jl:318's mixed chain;
-   - one-line checks nested inside an `if` whose condition they add to (CONTRIBUTING.md,
-     Conditions, added 2026-12-05 after mtr.jl's Ropele check): find and rewrite them;
-   - type stability with stored Float64 data (CONTRIBUTING.md, "Precision"): rf.jl done
-     (`inversionefficiency` and `_spectrumandslope` started their state in the inputs'
-     precision, then the pulse's Float64 changed its type; every function now inferred, no
-     allocations, in Float64, Float32 and dual numbers of each). The same check for the other
-     files' functions that read stored data, at their reviews (spgr.jl's `_sledpikesf` done):
-     `@inferred` on each input type, and `code_warntype` for a variable that changes type
-     inside (a result can be inferred while its sums are not).
+4. Checks and conversions at the user's boundary: done (2026-12-14; decisions.md). Every
+   model's `signal!` and every reader of stored data inferred and allocation-free (Float64,
+   Float32, duals of each; `_rfenergy` now a loop); the 72 checks of the five boundary files
+   under rule 1 (one repeat removed, `Scenario` and `init` share `_noisemodel`); conditions
+   named; `acquisition`'s and `scantime`'s messages kept. Found, not in src/'s reviews and the
+   owner's to decide: MRImages and the command line have not had the same review (chained
+   ternaries at MRImages info.jl's `_spacescale` and `_timestep`, the command line's info.jl
+   `_cell` and the value above it, and errors.jl's parameter values; four lines over 100 characters in MRImages' info.jl).
 5. Ready to install: from a clean depot on Julia 1.11 and 1.12 (the README's `] dev url`, with
    MRImages a `[sources]` path, not yet tried that way); the precompile workload with the lab's
    pulsed-MT protocol; `using EQUIP`'s load time and each dependency's share (Optim: only the

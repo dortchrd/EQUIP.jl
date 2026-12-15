@@ -175,7 +175,8 @@
     @test occursin("`snr`, `σ` or `Σ`", msg(() -> crlb(m4, θ; snr = 200, σ = 0.01)))
     @test occursin("`σ` has 3 values", msg(() -> crlb(m4, θ; σ = [1, 2, 3])))
     @test occursin("`cov` must be", msg(() -> crlb(m4, θ; snr = 200, cov = :eq3)))
-    @test occursin("sets its own options", msg(() -> crlb(m4, θ; snr = 200, solver = LM())))
+    @test occursin("`solver` is neither a parameter",
+                   msg(() -> crlb(m4, θ; snr = 200, solver = LM())))
     @test occursin("one voxel", msg(() -> crlb(m4, (; θ..., PSR = fill(0.1, 2)); snr = 200)))
     @test occursin("missing: Sf", msg(() -> crlb(m4, Base.structdiff(θ, NamedTuple{(:Sf,)}); snr = 200)))
 end

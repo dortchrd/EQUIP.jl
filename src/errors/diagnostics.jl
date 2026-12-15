@@ -46,7 +46,8 @@ cond(c::CRLBResult) = _condition(c.gram, map(in(c.onbound), _freenames(c)), leng
 # signal), or the scaled J₀ᵀJ₀ is singular.
 function _condition(G::SMatrix{P,P}, pinned, N) where {P}
     U = any(pinned) ? [j for j in 1:P if !pinned[j]] : (1:P)    # usually none on a bound
-    (isempty(U) || N < length(U)) && return Inf
+    toofew = isempty(U) || N < length(U)                       # none free, or N below their count
+    toofew && return Inf
 
     A = Matrix(G)[U, U]
     d = sqrt.(diag(A))                           # the columns' lengths
@@ -180,7 +181,8 @@ function _leakage!(lc::LeakageCache{C,K}, m::MRIModel, t::NamedTuple) where {C,K
     N = _ncounted(c)
     nan = fill(T(NaN), SMatrix{P,K,T})
     out(D) = (fit = θ̂, truth = θt, D, status = r.status, pinned, exact)
-    (N >= count(!, pinned) && _determined(Gθθ, u) && ok) || return out(nan)
+    determinable = N >= count(!, pinned) && _determined(Gθθ, u) && ok
+    determinable || return out(nan)
 
     # ④ dθ̂/dc = −H_θθ⁻¹H_θc, one column per fixed parameter; a held parameter's row is 0.
     return out(-hcat(ntuple(k -> _chol_solve(L, u .* Hθc[:, k]), Val(K))...))
@@ -368,8 +370,9 @@ function _uncertain(m::MRIModel, s::Scenario, u; noise = :gaussian, simulate_wit
         end
 
         sd = _inputsd(x)
-        (sd isa Real && isfinite(sd) && sd >= 0) || throw(ArgumentError("`uncertain`: the SD of " *
-            "`$n` must be a number ≥ 0 (in $n's units), got $(repr(sd))"))
+        usable = sd isa Real && isfinite(sd) && sd >= 0
+        usable || throw(ArgumentError("`uncertain`: the SD of `$n` must be a number ≥ 0 (in $n's " *
+            "units), got $(repr(sd))"))
     end
 
     # The fixed values' input covariance V = L·diag(sd²)·Lᵀ, in the leakage cache's order

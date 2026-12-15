@@ -155,7 +155,13 @@ Base.show(io::IO, p::RFPulse) =
           round(sum(p.duration) * 1e3; sigdigits = 4), " ms)")
 
 # ∫ω1² dt at B1 = 1 (rad²/s): Σ α_k²/τ_k
-_rfenergy(p::RFPulse) = sum(deg2rad(α)^2 / τ for (α, τ) in zip(p.flip, p.duration))
+function _rfenergy(p::RFPulse)
+    e = 0.0
+    for (α, τ) in zip(p.flip, p.duration)
+        e += deg2rad(α)^2 / τ
+    end
+    return e
+end
 
 # --- 2a. Stock shapes ----------------------------------------------------------------------------
 # The block: one segment of constant amplitude. The Gaussian and the sinc as qMRLab defines them

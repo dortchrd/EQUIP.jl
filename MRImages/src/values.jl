@@ -28,7 +28,7 @@ function readvalues(path::AbstractString)
     vals = Float64[]
     for (k, line) in enumerate(eachline(path))
         s = strip(line)
-        (isempty(s) || startswith(s, "#")) && continue
+        _skipped(s) && continue
         for t in split(s, r"[\s,]+"; keepempty = false)
             x = tryparse(Float64, t)
             x === nothing && throw(ArgumentError("$path, line $k: `$t` is not a number"))
@@ -54,7 +54,7 @@ function readbvec(path::AbstractString)
     rows = Vector{Float64}[]
     for (k, line) in enumerate(eachline(path))
         s = strip(line)
-        (isempty(s) || startswith(s, "#")) && continue
+        _skipped(s) && continue
         r = Float64[]
         for t in split(s, r"[\s,]+"; keepempty = false)
             x = tryparse(Float64, t)
@@ -72,3 +72,6 @@ function readbvec(path::AbstractString)
     throw(ArgumentError("$path: a .bvec file has three lines (x, y, z), or three values a " *
                         "line; this one has $(length(rows)) lines of $n"))
 end
+
+# A blank line or a comment (`#`): skipped
+_skipped(s) = isempty(s) || startswith(s, "#")

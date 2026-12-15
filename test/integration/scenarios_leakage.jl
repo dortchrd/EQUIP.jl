@@ -105,7 +105,8 @@
     @test occursin("which is itself a tie", msg(() -> Scenario(QMTSIR, θ; R1f = :R1m)))
     @test occursin("the scenario is for QMTSIR", msg(() -> crlb(T2Decay(TE = TD5), s; σ = 1.0)))
     @test occursin("`starts` is neither a parameter", msg(() -> crlb(m4, θ; snr = 200, starts = :model)))
-    @test occursin("sets its own options", msg(() -> jacobian(m4, θ; precision = Float32)))
+    @test occursin("`precision` is neither a parameter",
+                   msg(() -> jacobian(m4, θ; precision = Float32)))
 end
 
 @testset "leakage: how an error in a fixed parameter moves the fitted ones" begin

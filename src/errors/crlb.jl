@@ -674,9 +674,10 @@ const _ML_DONE = 1e-16
 # information matrices (the Fisher one G, the observed one −H); for any other fit, an exact one
 # (nothing wrong: θ0 is θ*) or one the data cannot determine, the kernel's and `nothing`. When the
 # steps fail (H not negative definite, or no convergence), the kernel's with status Failed, which
-# the display flags. Allocating: the moments by quadrature, about 3 ms a step for 32 images.
+# the display flags. Allocating: the moments by quadrature.
 function _mlpseudotruth(c::CRLBCache{F,P,T}, k, Σn) where {F,P,T}
-    (c.rician === :ml && !k.exact && all(isfinite, k.cov)) || return k, nothing
+    misspecifiedml = c.rician === :ml && !k.exact && all(isfinite, k.cov)
+    misspecifiedml || return k, nothing
     σ = sqrt.(diag(Σn))
     gsig, hess = _signalfunctions(c)
     N = length(c.y)

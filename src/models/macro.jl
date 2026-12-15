@@ -420,9 +420,10 @@ function _mmcallmodels(ex::Expr, mod, name)
     ex = Expr(ex.head, (_mmcallmodels(a, mod, name) for a in ex.args)...)
     ex.head === :call || return ex
     M = _mmresolve(ex.args[1], mod)
-    isself = ex.args[1] === name || M isa Type && nameof(M) === name   # defined yet or not
+    isself = ex.args[1] === name || (M isa Type && nameof(M) === name)   # defined yet or not
     isself && _mmerror("`$ex`: a model cannot call itself")
-    M isa Type && M <: MRIModel || return ex
+    ismodel = M isa Type && M <: MRIModel
+    ismodel || return ex
     return _mmmodelcall(ex, M)
 end
 
@@ -438,7 +439,8 @@ function _mmresolve(f::Expr, mod::Module)
     isqualified = f.head === :. && length(f.args) == 2 && f.args[2] isa QuoteNode
     isqualified || return nothing
     m = _mmresolve(f.args[1], mod)
-    m isa Module && isdefined(m, f.args[2].value) || return nothing
+    inmodule = m isa Module && isdefined(m, f.args[2].value)
+    inmodule || return nothing
     return getfield(m, f.args[2].value)
 end
 

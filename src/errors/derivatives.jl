@@ -853,8 +853,8 @@ _hasmap(x) = false
 # `kmf = Free()`), as for `fit`, collected into a named tuple for `Scenario`. Julia takes the
 # function's own keywords (`own`: `snr`, `cov`, ...) first, so a parameter with one of those names
 # could not be set: an error, as `setup` gives for `fit`'s options. A name that is neither a
-# parameter nor an option is a mistake, and so are `fit`'s options here: the noise-free fit sets
-# its own (montecarlo takes `solver` and `precision` as its own keywords).
+# parameter nor an option is a mistake, `fit`'s options among them: the noise-free fit sets its
+# own (montecarlo takes `solver` and `precision` as its own keywords).
 function _fitsettings(fname, m::MRIModel, settings, own)
     names = keys(parameters(m))
     for n in names
@@ -865,8 +865,6 @@ function _fitsettings(fname, m::MRIModel, settings, own)
     # Each setting: a parameter's, or the scenario's noise model or weights
     for k in keys(settings)
         k in (:likelihood, :method) && continue  # the fit's noise model: part of the scenario
-        k in _OPTIONS && throw(ArgumentError("`$k`: the noise-free fit sets its own options; " *
-            "give only the parameters' settings"))
         k === :weights && continue               # the fit's weights: part of the scenario
         k in names || throw(ArgumentError("`$k` is neither a parameter of " *
             "$(nameof(typeof(m))) ($(join(names, ", "))) nor an option of $fname" *

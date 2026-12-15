@@ -94,24 +94,6 @@ Scenario(m::MRIModel, θ::NamedTuple; starts::Symbol = :truth, weights = nothing
     _scenario(Base.typename(typeof(m)).wrapper, _ownroles(m), θ, starts, changes, weights,
               _noisemodel(likelihood, method, weights)...)
 
-# The fit's noise model, checked as `init` checks it (src/fit/rician.jl): (likelihood, method).
-function _noisemodel(likelihood, method, weights)
-    likelihood in _LIKELIHOODS || throw(ArgumentError("`likelihood` is the noise model the fit " *
-        "assumes: :gaussian (least squares, the default) or :rician, got $(repr(likelihood))"))
-    if likelihood === :gaussian
-        method === nothing || throw(ArgumentError("`method` is for likelihood = :rician (:ml, " *
-            ":mean or :wmean); least squares, the default, has none"))
-        return (:gaussian, :none)
-    end
-
-    method === nothing && (method = :ml)
-    method in _METHODS || throw(ArgumentError("`method` is one of $(join(repr.(_METHODS), ", ")) " *
-        "(:ml, the full Rician model, by default), got $(repr(method))"))
-    weights === nothing || throw(ArgumentError("`weights` with likelihood = :rician: not yet " *
-        "(method = :wmean weights by the Rician variance)"))
-    return (:rician, method)
-end
-
 # A model's own roles: its type's, where the model declares them for its type (a start that
 # depends on the acquisition stays a function, computed for each protocol the scenario meets);
 # otherwise the model's own method's (`parameters(m::MyModel)`).

@@ -105,7 +105,7 @@ end
 # 3–5). Written by hand rather than with NIfTI.jl's `voxel_size` and `time_step`: those take an
 # unknown spatial unit (code 0) for microns, showing a 1-mm voxel as 0.001 mm, and fail on an
 # unknown temporal one (an index 0 into their table), as in files that MATLAB's niftiwrite or
-# other tools leave without units (an owner's SIR data, 2026-11-22). Unknown spatial units are
+# other tools leave without units. Unknown spatial units are
 # taken as mm, as nibabel and FSL read them.
 _spaceunit(h) = Int(h.xyzt_units & 0x07)
 _timeunit(h) = Int(h.xyzt_units & 0x38)
@@ -117,7 +117,7 @@ end
 # The time step in seconds (codes 8 s, 16 ms, 24 µs); NaN for a unit that is not a time (Hz, ...)
 _timestep(h) = (u = _timeunit(h); Float64(h.pixdim[5]) * (u == 8 ? 1.0 : u == 16 ? 1e-3 : u == 24 ? 1e-6 : NaN))
 
-_scaling(h) = (h.scl_slope == 0 || (h.scl_slope == 1 && h.scl_inter == 0)) ? "no scaling" :
+_scaling(h) = _unscaled(h) ? "no scaling" :
     "value = $(_short(h.scl_slope)) × stored + $(_short(h.scl_inter))"
 _text(t) = strip(String(UInt8[c for c in t if c != 0x00]))
 

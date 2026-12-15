@@ -6,8 +6,8 @@
 # Why a workload of its own: MRImages' MAT extension compiles MAT.jl's reading and writing when
 # it is built, but StaticArrays (which EQUIP loads, directly and through ForwardDiff) invalidates
 # that code when it is loaded first, as it is in every EQUIP session: the first .mat file of a
-# session then compiled for 2.3 s (measured; 7 ms without StaticArrays loaded). Compiled here,
-# with EQUIP and StaticArrays already loaded, the code stays valid.
+# session was then compiled again. Compiled here, with EQUIP and StaticArrays already loaded, the
+# code stays valid.
 #
 # Its triggers are MAT and MRImages (Project.toml): while an extension is built, Julia loads only
 # the extensions whose triggers are a strict subset of its own, and the workload reads through

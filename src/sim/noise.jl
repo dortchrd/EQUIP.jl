@@ -99,8 +99,9 @@ function _check_averages(a, N, Σ)
         throw(DimensionMismatch("`averages` has $(length(a)) values; the model has $N " *
                                 "observations"))
     end
-    all(x -> x isa Real && isinteger(x) && x >= 1, a) ||
-        throw(ArgumentError("`averages` must be whole numbers, at least 1, got $(repr(a))"))
+    whole(x) = x isa Real && isinteger(x) && x >= 1
+    all(whole, a) || throw(ArgumentError("`averages` must be whole numbers, at least 1, got " *
+                                         "$(repr(a))"))
     return nothing
 end
 

@@ -27,6 +27,26 @@ const _LIKELIHOODS = (:gaussian, :rician)
 const _METHODS = (:ml, :mean, :wmean)
 const _WMEAN_PASSES = 2      # weights from the Gaussian fit's values, then from the first pass's
 
+# The fit's noise model, checked for `init` and `Scenario`: (likelihood, method), the method
+# :none for least squares and :ml by default for the Rician likelihood
+function _noisemodel(likelihood, method, weights)
+    likelihood in _LIKELIHOODS || throw(ArgumentError("`likelihood` is the noise model the fit " *
+        "assumes: :gaussian (least squares, the default) or :rician (magnitude data), got " *
+        "$(repr(likelihood))"))
+    if likelihood === :gaussian
+        method === nothing || throw(ArgumentError("`method` is for likelihood = :rician (:ml, " *
+            ":mean or :wmean); least squares, the default, has none"))
+        return (:gaussian, :none)
+    end
+
+    method === nothing && (method = :ml)
+    method in _METHODS || throw(ArgumentError("`method` is one of $(join(repr.(_METHODS), ", ")) " *
+        "(:ml, the full Rician model, by default), got $(repr(method))"))
+    weights === nothing || throw(ArgumentError("`weights` with likelihood = :rician: not yet " *
+        "(method = :wmean weights by the Rician variance)"))
+    return (:rician, method)
+end
+
 # --- The models the second fit sees --------------------------------------------------------------
 
 # The model's signal through the Rician mean, or its magnitude. σ is one of their parameters (in
@@ -152,17 +172,13 @@ end
 
 # `init(m; likelihood = :rician, σ, method, ...)`: the two caches. The first is `init` without
 # the Rician keywords; the second shares its spec (free parameters, bounds), with σ added to the
-# fixed values and none of the starts (it starts from the first fit's values).
-function _rician_init(model::MRIModel, method, precision, solver, weights, params)
-    method === nothing && (method = :ml)
-    method in _METHODS || throw(ArgumentError("`method` is one of $(join(repr.(_METHODS), ", ")) " *
-        "(:ml, the full Rician model, by default), got $(repr(method))"))
+# fixed values and none of the starts (it starts from the first fit's values). The method is
+# checked already (`_noisemodel`).
+function _rician_init(model::MRIModel, method, precision, solver, params)
     haskey(params, :σ) || throw(ArgumentError("likelihood = :rician needs the noise SD, `σ`: a " *
         "number, or a map with one value per voxel (σ of each channel, as `simulate`'s)"))
     :σ in keys(parameters(model)) && throw(ArgumentError("$(nameof(typeof(model))) has a " *
         "parameter named `σ`, which likelihood = :rician uses for the noise; rename the parameter"))
-    weights === nothing || throw(ArgumentError("`weights` with likelihood = :rician: not yet " *
-        "(method = :wmean weights by the Rician variance)"))
 
     σ = params[:σ]
     if σ isa Real
@@ -198,7 +214,7 @@ function _fit_voxel(c::RicianFitCache, spec::FitSpec{F,P,T}, y, v) where {F,P,T}
     # (above `_FIT_INLINE_MAXP` free parameters called as a function, as dataset.jl does: voxel.jl)
     r1 = P > _FIT_INLINE_MAXP ? (@noinline _fit_voxel(c.gauss, c.gauss.spec, y, v)) :
                                 _fit_voxel(c.gauss, c.gauss.spec, y, v)
-    (r1.status == InvalidData || r1.status == Failed) && return r1
+    r1.status in (InvalidData, Failed) && return r1
 
     rc = c.rician
     copyto!(rc.y, y)

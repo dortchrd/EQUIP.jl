@@ -19,9 +19,12 @@ end
 function _scaled(v::NIVolume, ::Type{T}) where {T}
     s, b = Float64(v.header.scl_slope), Float64(v.header.scl_inter)
     out = similar(v.raw, T)
-    s == 0 || (s == 1 && b == 0) ? (out .= v.raw) : (out .= v.raw .* s .+ b)
+    _unscaled(v.header) ? (out .= v.raw) : (out .= v.raw .* s .+ b)
     return out
 end
+
+# No intensity scaling: a slope of 0 (the standard's "none"), or slope 1 and intercept 0
+_unscaled(h) = h.scl_slope == 0 || (h.scl_slope == 1 && h.scl_inter == 0)
 
 # The image as a NIfTI file: its header when it has one (deep-copied, so the image is not
 # changed), else NIfTI.jl's default (1 mm voxels at the origin); no intensity scaling (the values

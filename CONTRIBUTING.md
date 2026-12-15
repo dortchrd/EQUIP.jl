@@ -139,6 +139,9 @@ Check an input **once, where the user passes it in**, and only when, without the
 Do not check what Julia already reports at the call: an unknown keyword, a wrong type (a
 `MethodError`), mismatched sizes (`DimensionMismatch`), a matrix that is not positive definite.
 Do not accept an option only to refuse it, and do not check the same input again further down.
+One exception: a required keyword whose form is not obvious (`ProtocolDesign`'s `scantime`, a
+function of the protocol) may default to `nothing` and, when missing, say what to give, with an
+example; Julia's own error names the keyword but not its form.
 
 **Where the checks go:** in the functions a user calls (a model's constructor, `fit`, `init`,
 `simulate`, `crlb`, `design`, `readdata`). The functions they call trust their inputs. In
@@ -215,6 +218,9 @@ end
   same_model = simulate_with === nothing && noise === :gaussian
   same_model || !c.biased || throw(ArgumentError("..."))
   ```
+
+  Two conditions in parentheses before a guard read as one and need no name:
+  `(isfinite(f) && f > 0) || return nothing`.
 
   A check used in several places, or one whose meaning its parts do not show, becomes a small
   function named for what it checks (`_isstep(s)`, in place of

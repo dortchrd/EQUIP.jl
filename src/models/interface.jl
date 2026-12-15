@@ -837,7 +837,8 @@ function Base.show(io::IO, ::MIME"text/plain", m::MRIModel)
     catch                                  # vector fields of different lengths: no count
         nothing
     end
-    print(io, nameof(typeof(m)), n === nothing ? "" : " with $n observation$(n == 1 ? "" : "s")")
+    plural = n == 1 ? "" : "s"
+    print(io, nameof(typeof(m)), n === nothing ? "" : " with $n observation$plural")
     for f in fieldnames(typeof(m))
         getfield(m, f) === nothing && continue      # an option not given (QMTSIR's pulse)
         print(io, "\n  ", f, " = ", _acqvalue(getfield(m, f)))

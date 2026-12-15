@@ -104,10 +104,8 @@ function _writemaps(prefix::String, @nospecialize(res::FitResult), info::DataInf
     # NIfTI files, in the data's geometry or `like`'s; gzipped as the data's file (MATLAB data's:
     # `like`'s), unless `compress` says
     geometry = like !== nothing ? like.header : info.header
-    if like !== nothing
-        size(like)[1:3] == info.spatial || throw(DimensionMismatch("`like` is " *
-            "$(join(size(like), "×")); the maps are $(join(info.spatial, "×"))"))
-    end
+    like === nothing || size(like)[1:3] == info.spatial || throw(DimensionMismatch("`like` is " *
+        "$(join(size(like), "×")); the maps are $(join(info.spatial, "×"))"))
     if compress === nothing
         src = info.header === nothing && like !== nothing ? like.path : first(info.files)
         compress = endswith(lowercase(src), ".gz")
