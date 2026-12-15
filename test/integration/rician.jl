@@ -58,6 +58,13 @@ end
     @test rm.sse ≈ byhand.sse rtol = 1e-12
     # ... and a voxel alone gives what the dataset gives (fit! with the cache)
     @test fit!(init(m; likelihood = :rician, σ, method = :mean), Y[7, :]).params.T2 == rm.params.T2[7]
+    # ... and RicianMean with its default starts: T2's log-linear start from the wrapped model's
+    #     signal (the Rician mean at the start lies on the noise floor: T2 ran to its lower bound,
+    #     reported converged)
+    y = simulate(m, θ; noise = :rician, σ = 20.0, rng = MersenneTwister(1))
+    r = fit(RicianMean(m; σ = 20.0), y)
+    @test isconverged(r) && isapprox(r.params.T2, 0.069; rtol = 0.1)
+    @test r.params.T2 ≈ fit(m, y; likelihood = :rician, σ = 20.0, method = :mean).params.T2 rtol = 1e-6
 
     # 3. :ml maximizes the Rician likelihood, written here independently (besselix): its gradient
     #    is 0 at the fit (central differences), and no other method's values do better

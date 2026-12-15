@@ -59,6 +59,8 @@ end
 The variance of the magnitude of a complex signal of amplitude `A` with Gaussian noise of SD `σ`
 in each channel: A² + 2σ² − (E|y|)² ([`ricianmean`](@ref)). (2 − π/2)·σ² at A = 0, σ² at high
 SNR (above A/σ = 1000, its expansion σ²·(1 − σ²/2A²): the difference loses precision there).
+Computed in Float64 at least, so Float32 inputs give a Float64: the difference of two numbers near
+A² would lose most of a Float32's digits (19% of the variance at A/σ = 977).
 
 ```julia
 using EQUIP: ricianvar   # public, not exported
@@ -68,6 +70,7 @@ ricianvar(3.0, 1.0)            # 0.935: near σ² by A/σ = 3
 ```
 """
 function ricianvar(A, σ)
+    A, σ, _ = promote(A, σ, 1.0)          # Float64 at least: the difference below cancels
     s = abs(A) / σ
     s > _SNR_EXPANSION && return σ^2 * (1 - 1 / (2s^2))
     return A^2 + 2σ^2 - ricianmean(A, σ)^2

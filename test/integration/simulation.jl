@@ -97,6 +97,8 @@ end
     @test ricianmean(999.9, 1.0) ≈ 999.9 + 1 / (2 * 999.9) + 1 / (8 * 999.9^3) rtol = 1e-12  # (its switch)
     @test ricianmean(1.0, 1e-6) ≈ 1.0                                        # (Bessel's range)
     @test ricianvar(999.0, 1.0) ≈ ricianvar(1001.0, 1.0) rtol = 1e-6          # across its switch
+    # in Float64 at least: in Float32 the difference A² + 2σ² − (E|y|)² lost 19% at A/σ = 977
+    @test ricianvar(977f0, 1f0) isa Float64 && ricianvar(977f0, 1f0) == ricianvar(977.0, 1.0)
     @test ForwardDiff.derivative(a -> ricianmean(a, 1.0), 1.3) ≈
           (ricianmean(1.3 + 1e-6, 1.0) - ricianmean(1.3 - 1e-6, 1.0)) / 2e-6 rtol = 1e-6
     # The fast pieces (tier 2 step 1, src/models/rician.jl) against independent references.

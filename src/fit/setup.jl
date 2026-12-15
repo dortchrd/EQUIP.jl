@@ -300,7 +300,7 @@ function _loglinear_long(model, F, starts, fixedvals, fromlog, ::Type{T}) where 
     function signalat(st)
         s0 = zeros(T, nobs(model))
         p = merge(_firstvoxel(st, T), _firstvoxel(fixedvals, T))
-        signal!(s0, model, _resolve_ties(p))
+        signal!(s0, _logmodel(model), _resolve_ties(p))   # a RicianMean's wrapped model
         return s0
     end
     valid(x) = isfinite(x) && x > 0

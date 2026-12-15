@@ -11,6 +11,24 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-15
 
+**`ricianvar` in Float64 at least, and RicianMean's log-linear start on the wrapped model (the
+outside review, step 3).** The owner: "Make both fixes". (1) `ricianvar` lost digits by
+cancellation in Float32 (A² + 2σ² − (E|y|)², two numbers near A²: relative error 1.6e-5 at
+A/σ = 10, 9e-4 at 100, 0.8% at 300, 19% at 977). It now computes in Float64 at least (`promote`
+with 1.0), so Float32 inputs give a Float64, as CONTRIBUTING's precision rule has it; a Float32
+`:wmean` fit stores its weights in Float32 as before. Float64 inputs: unchanged bit for bit.
+(2) `fit(RicianMean(T2Decay(...); σ), y)` with its default starts did not fit, on `main` too: at
+the log start's placeholder (S0 = 1) the Rician mean lies on the noise floor, nearly flat, so the
+passes could not move T2 from its long start, and LM ran it to its lower bound (T2 = 1e-6, S0 8.2,
+status ConvergedG, at every SNR). The log passes, the first pass made once per fit, the check for
+time constants and `init`'s linearity warning now use the wrapped model's signal (`_logmodel`,
+loglinear.jl), as the Gaussian fit that starts `likelihood = :rician` does. The fits now converge
+and agree with `likelihood = :rician, method = :mean` to 7 digits (SNR 20–1000, Float32 too, 200
+voxels of a dataset all converged). Every other model's starts and fits, both precisions, and the
+three Rician methods: bit for bit (48 recorded). Found on the way, put to the owner: the scale start
+and BestOf's scoring have the same floor problem (RicianMean(T2Decay) takes 17–31 iterations where
+3–9 would do, and one RicianMean(T1IR) fit at SNR 10 ends at T1 = 0.0018 "converged").
+
 **The Rician mean's fits back to their speed (the outside review, step 3).** The review measured
 fits of `RicianMean` 11–15% slower than on `main`; here, twice as slow (ADCDecay's, 19
 iterations: 7.0–7.6 µs on `main`, 13.8–13.9 on the branch; T2Decay's, T2 started at 0.05: 29–30
