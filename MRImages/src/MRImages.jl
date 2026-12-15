@@ -23,7 +23,7 @@ module MRImages
 # --- Dependencies -------------------------------------------------------------------------------
 # NIfTI.jl reads and writes the NIfTI files; JSON.jl the BIDS sidecars. MATLAB files come from
 # MAT.jl, a package extension (ext/MRImagesMATExt.jl): it is loaded only when the user loads MAT
-# (`using MAT`), so that reading NIfTI does not pay MAT's 0.4 s of loading (it brings HDF5).
+# (`using MAT`), so that reading NIfTI does not load MAT and the HDF5 library it brings.
 import NIfTI
 using NIfTI: niread, niwrite, NIVolume
 import JSON

@@ -11,6 +11,8 @@
 # split off only after `.mat`, so a Windows drive letter (`C:\data\x.mat`) is not mistaken for one.
 # =================================================================================================
 
+# NIfTI's extensions, the longer first: `filestem` removes the first that matches, so that
+# "t2.nii.gz" loses all of ".nii.gz".
 const _NIFTI_EXTENSIONS = (".nii.gz", ".nii")
 
 # The file and the variable of a `.mat` path (nothing when none is named), or nothing when the
@@ -21,9 +23,11 @@ function _matpath(path::AbstractString)
     return String(m.captures[1]), m.captures[2] === nothing ? nothing : String(m.captures[2])
 end
 
+# Whether a path names a NIfTI file, or a MATLAB file (with or without a variable).
 _isnifti(path::AbstractString) = any(e -> endswith(lowercase(path), e), _NIFTI_EXTENSIONS)
 _ismat(path::AbstractString) = _matpath(path) !== nothing
 
+# The format a path names, :nifti or :mat; an error for any other.
 function _format(path::AbstractString)
     _isnifti(path) && return :nifti
     _ismat(path) && return :mat

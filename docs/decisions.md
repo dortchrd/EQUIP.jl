@@ -9,6 +9,20 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-15
+
+**MRImages and the command line reviewed to src/'s standard.** The owner: "Review MRImages and
+CLI", then "Make all changes". MRImages (one commit): comments above every function and
+constant, chained ternaries in the units (`_spacescale`, `_timestep`) and the displays written
+as early returns and `if` blocks, `_samegeometry`'s seven conditions named (`sizes`, `codes`,
+`sform`, the qform), the .mat checks written once (`_varnames`, `_onlyvariable`), and
+`readvalues` and `readbvec` sharing one line parser (`_numberlines`). Its results, displays and
+error messages are the same (161 recorded, before and after; the command line's 145 calls too).
+The load times moved out of its comments: MAT.jl, with the HDF5 it brings, takes about 0.4 s to
+load, the reason it is an extension; without the extension's precompile workload, MAT.jl
+compiled its reading code on its first use in each session (6.9 s, the first `matread` of a
+v7.3 file), so a `.mat` command took 11 s against 1.2 s for NIfTI.
+
 ## 2026-12-14
 
 **A4, the checks at the user's boundary: ten small changes, two rules.** The sweep found every

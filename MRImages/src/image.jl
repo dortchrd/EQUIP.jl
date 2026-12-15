@@ -50,6 +50,7 @@ struct MRImage{T<:Number,N}
     path::String
 end
 
+# Without a geometry; in another image's; in a header's (checked against the values' size).
 MRImage(data::AbstractArray; meta::AbstractDict = Dict{String,Any}()) =
     MRImage(_array(data), nothing, Dict{String,Any}(meta), "")
 MRImage(data::AbstractArray, like::MRImage; kwargs...) = MRImage(data, like.header; kwargs...)
@@ -66,6 +67,8 @@ _array(a::AbstractArray) = collect(a)
 
 # The size of one image in a header (its first three dimensions; 1 for those it does not have).
 _spatial(h::NIfTIHeader) = ntuple(i -> h.dim[1] >= i ? Int(h.dim[i+1]) : 1, 3)
+
+# Refuse values whose images (their first three dimensions) are not the header's size.
 function _checkspatial(sz::Dims, h::NIfTIHeader)
     s = ntuple(i -> i <= length(sz) ? sz[i] : 1, 3)
     s == _spatial(h) || throw(DimensionMismatch("the values are $(join(sz, "×")); the " *
@@ -86,8 +89,14 @@ function _valueheader(h::NIfTIHeader, descrip::AbstractString)
     m.descrip = _text80(descrip)
     return m
 end
-_text80(s) = (d = codeunits(first(s, 79)); ntuple(i -> i <= length(d) ? d[i] : 0x00, 80))
 
+# `descrip` as the header stores it: 80 bytes, the text's first 79 characters padded with zeros.
+function _text80(s)
+    bytes = codeunits(first(s, 79))
+    return ntuple(i -> i <= length(bytes) ? bytes[i] : 0x00, 80)
+end
+
+# An image's size, dimensions and element type are its values'.
 Base.size(img::MRImage) = size(img.data)
 Base.size(img::MRImage, d) = size(img.data, d)
 Base.ndims(img::MRImage) = ndims(img.data)
@@ -101,11 +110,14 @@ does not.
 """
 hasgeometry(img::MRImage) = img.header !== nothing
 
+# The header, for a function that needs the geometry (`what`, as its error names it).
 function _geometry(img::MRImage, what)
     hasgeometry(img) && return img.header
     throw(ArgumentError("$(_name(img)) has no geometry (it is from a MATLAB file, or was made " *
                         "without one), so it has no $what"))
 end
+
+# The image as an error names it: its file, or "this image".
 _name(img::MRImage) = isempty(img.path) ? "this image" : img.path
 
 """
@@ -136,16 +148,22 @@ orientation and position (both of the NIfTI files' affines, the sform and the qf
 `atol` mm), so that their voxels can be compared one to one. Images without geometry (from
 MATLAB files) are the same if they have the same size.
 """
-samegeometry(a::MRImage, b::MRImage; atol::Real = 1e-4) =
-    !hasgeometry(a) && !hasgeometry(b) ? size(a)[1:min(3, end)] == size(b)[1:min(3, end)] :
-    hasgeometry(a) && hasgeometry(b) && _samegeometry(a.header, b.header; atol)
+function samegeometry(a::MRImage, b::MRImage; atol::Real = 1e-4)
+    if !hasgeometry(a) && !hasgeometry(b)
+        return size(a)[1:min(3, end)] == size(b)[1:min(3, end)]
+    end
+    return hasgeometry(a) && hasgeometry(b) && _samegeometry(a.header, b.header; atol)
+end
+
+# Whether two headers place their voxels alike: the image and voxel sizes, the transforms'
+# codes, and both transforms (the sform's rows; the qform's quaternion and offset).
 function _samegeometry(a::NIfTIHeader, b::NIfTIHeader; atol::Real = 1e-4)
     near(x, y) = all(isapprox.(Float64.(x), Float64.(y); atol))
-    return _spatial(a) == _spatial(b) && near(a.pixdim[2:4], b.pixdim[2:4]) &&
-           a.qform_code == b.qform_code && a.sform_code == b.sform_code &&
-           near(a.srow_x, b.srow_x) && near(a.srow_y, b.srow_y) && near(a.srow_z, b.srow_z) &&
-           near((a.quatern_b, a.quatern_c, a.quatern_d, a.qoffset_x, a.qoffset_y, a.qoffset_z),
-                (b.quatern_b, b.quatern_c, b.quatern_d, b.qoffset_x, b.qoffset_y, b.qoffset_z))
+    qform(h) = (h.quatern_b, h.quatern_c, h.quatern_d, h.qoffset_x, h.qoffset_y, h.qoffset_z)
+    sizes = _spatial(a) == _spatial(b) && near(a.pixdim[2:4], b.pixdim[2:4])
+    codes = a.qform_code == b.qform_code && a.sform_code == b.sform_code
+    sform = near(a.srow_x, b.srow_x) && near(a.srow_y, b.srow_y) && near(a.srow_z, b.srow_z)
+    return sizes && codes && sform && near(qform(a), qform(b))
 end
 
 # Shown as a summary: the size, type, voxel size, file, and the metadata's keys.
@@ -154,14 +172,23 @@ function Base.show(io::IO, img::MRImage{T}) where {T}
     isempty(img.path) || print(io, ", ", repr(img.path))
     print(io, ")")
 end
+
+# At the REPL: the size and type, the voxel size, the file, and up to 8 of the metadata's keys.
 function Base.show(io::IO, ::MIME"text/plain", img::MRImage{T}) where {T}
     print(io, "MRImage ", join(size(img), "×"), " ", T)
-    hasgeometry(img) ? print(io, ", ", join(_short.(voxelsize(img)), "×"), " mm voxels") :
-                       print(io, ", no geometry")
+    if hasgeometry(img)
+        print(io, ", ", join(_short.(voxelsize(img)), "×"), " mm voxels")
+    else
+        print(io, ", no geometry")
+    end
     isempty(img.path) || print(io, "\n  from ", img.path)
+
     if !isempty(img.meta)
         ks = sort!(collect(keys(img.meta)))
-        print(io, "\n  meta: ", join(first(ks, 8), ", "), length(ks) > 8 ? ", ... ($(length(ks)) keys)" : "")
+        more = length(ks) > 8 ? ", ... ($(length(ks)) keys)" : ""
+        print(io, "\n  meta: ", join(first(ks, 8), ", "), more)
     end
 end
+
+# A voxel size as shown: a whole number without decimals, else 4 significant digits.
 _short(x) = isinteger(x) ? string(Int(x)) : string(round(x; sigdigits = 4))

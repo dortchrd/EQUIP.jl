@@ -7,6 +7,7 @@
 # image's header (its geometry and other fields), the size and data type set from the values.
 # =================================================================================================
 
+# A NIfTI file as an MRImage: its values scaled, in precision T, with its header and sidecar.
 function _readnifti(path::AbstractString, ::Type{T}) where {T<:AbstractFloat}
     isfile(path) || throw(ArgumentError("$path: no such file"))
     v = niread(path)
@@ -19,7 +20,11 @@ end
 function _scaled(v::NIVolume, ::Type{T}) where {T}
     s, b = Float64(v.header.scl_slope), Float64(v.header.scl_inter)
     out = similar(v.raw, T)
-    _unscaled(v.header) ? (out .= v.raw) : (out .= v.raw .* s .+ b)
+    if _unscaled(v.header)
+        out .= v.raw
+    else
+        out .= v.raw .* s .+ b
+    end
     return out
 end
 

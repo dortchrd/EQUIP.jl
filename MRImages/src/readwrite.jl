@@ -47,14 +47,18 @@ writeimage("mask.nii.gz", mask; like = img, descrip = "brain mask")
 ```
 """
 function writeimage(path::AbstractString, img::MRImage)
-    _isnifti(path) || throw(ArgumentError("$path: writeimage writes NIfTI files (.nii, " *
-        ".nii.gz)" * (_ismat(path) ? "; for a MATLAB file, writemat(path, Dict(name => array))" : "")))
+    if !_isnifti(path)
+        hint = _ismat(path) ? "; for a MATLAB file, writemat(path, Dict(name => array))" : ""
+        throw(ArgumentError("$path: writeimage writes NIfTI files (.nii, .nii.gz)" * hint))
+    end
+
     dir = dirname(path)
     isempty(dir) || mkpath(dir)
     _writenifti(path, img)
     isempty(img.meta) || writesidecar(path, img.meta)
     return String(path)
 end
+
 writeimage(path::AbstractString, data::AbstractArray; like::Union{Nothing,MRImage} = nothing,
            meta::AbstractDict = Dict{String,Any}(), descrip::AbstractString = "") =
     writeimage(path, like === nothing ? MRImage(data; meta) : MRImage(data, like; meta, descrip))
