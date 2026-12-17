@@ -293,7 +293,11 @@ regression value, not a check (CLAUDE.md, Tests).
 **Known model approximations** (physics, not numerics): Yarnykh's pulsed MT is above MAMT near
 resonance (white matter, 12-ms block: +20% and +79% at 1 kHz for 4 and 8 µT, +9% and +5% at
 2 kHz, under 0.1% from 50 kHz); Ramani's CWPE biases PSR −29% at 10°; the excitation's saturation
-of the bound pool is neglected in all pulsed models; ideal spoiling.
+of the bound pool, by model: neglected in `QMTYarnykh` (the excitation on the free pool alone) and
+`QMTRamani` (the excitations neglected); included in `QMTMAMT` (played, at Graham's spectral rate;
+instant with `instant = true`) and `QMTSledPike` (instant, by its integrated rate), unless
+`excitation = nothing` (the free pool alone, as Yarnykh's): compare with a paper under the same
+excitation; ideal spoiling.
 
 ## Performance
 

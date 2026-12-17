@@ -677,10 +677,11 @@ const _ML_DONE = 1e-16
 # does not. The steps stop where the next one would be below the tolerance, so the sandwich uses
 # the derivatives at the point accepted. Returns the kernel's result with fit, bias, cov, pinned,
 # H (−H above) and G (Σᵢ R(A*ᵢ/σᵢ)/σᵢ² JᵢJᵢᵀ, the kernel's) at θ*, and the information matrices
-# (the Fisher one G, the observed one −H); for any other fit, an exact one (nothing wrong: θ0 is
-# θ*) or one the data cannot determine, the kernel's and `nothing`. When the steps fail (H not
-# negative definite, or no convergence), the kernel's with status Failed, which the display
-# flags. Allocating: the moments by quadrature.
+# (the expected one G: the Rician information at the true magnitudes, with J at θ*, which is
+# neither K nor the fitted distribution's information; the observed one −H); for any other
+# fit, an exact one (nothing wrong: θ0 is θ*) or one the data cannot determine, the kernel's and
+# `nothing`. When the steps fail (H not negative definite, or no convergence), the kernel's with
+# status Failed, which the display flags. Allocating: the moments by quadrature.
 function _mlpseudotruth(c::CRLBCache{F,P,T}, k, Σn) where {F,P,T}
     misspecifiedml = c.rician === :ml && !k.exact && all(isfinite, k.cov)
     misspecifiedml || return k, nothing
@@ -1035,8 +1036,18 @@ Hessian of the negative log-likelihood of the noise-free data at θ̂, which add
 curvature when an assumption is wrong (with one σ: H/σ²). When nothing fixed is wrong, the
 inverse of either is the classical CRLB. At other values, `informationmatrix(m, θ; ...)`.
 
-The sandwich is built from them: `vcov(c) ≈ inv(I_obs) * I * inv(I_obs)` with one σ
-(`I = informationmatrix(c)`, `I_obs = informationmatrix(c; expected = false)`).
+The sandwich is built from them, `vcov(c) ≈ inv(I_obs) * I * inv(I_obs)` (`I =
+informationmatrix(c)`, `I_obs = informationmatrix(c; expected = false)`), when the fit weights
+each observation by the inverse of its noise variance: least squares with Gaussian noise and one
+σ (or `weights = 1 ./ σ.^2`), and `likelihood = :rician` with `:wmean`, or with `:ml` when nothing
+fixed is wrong. Not otherwise:
+- an unweighted fit of noise whose variance varies by observation, Rician noise's included
+  (`noise = :rician`, `:mean`): the sandwich is H⁻¹J₀ᵀΣJ₀H⁻¹ (24% from the identity for 32
+  echoes with σ from 0.03 to 0.08; 0.01–5% with Rician noise);
+- `:ml` with something fixed wrong: the covariance is H⁻¹KH⁻¹ at the pseudo-truth θ*, K the
+  variance of the likelihood's score there, while `I` is the Rician information at the true
+  magnitudes A*, ΣR(A*/σ)/σ²·JJᵀ with J at θ*, and `I_obs` the expected likelihood's curvature
+  −H at θ* (1–5% from the identity, more as σ grows).
 """
 informationmatrix(c::CRLBResult; expected::Bool = true) = expected ? c.information : c.observed
 

@@ -150,6 +150,7 @@ the earlier fit's setting, and the start is the earlier estimate unless a new on
 
 ```julia
 using EQUIP: BestOf
+# m the SIR protocol above, data its images; vfadata and t2data the other protocols' images
 fit(m, data; kmf = 15.0)                         # change a fixed value
 fit(m, data; Sm = sm_map)                        # a per-voxel map
 fit(m, data; PSR = 0.1)                          # fix a parameter that is free by default
@@ -165,10 +166,10 @@ roles = parameters(m; kmf = 15.0, Sm = 0.9)      # every role, two changed: a se
 fit(m, data, roles)                              # the same as fit(m, data; kmf = 15.0, Sm = 0.9)
 
 mfa = T1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015)
-fit(mfa, data; B1 = b1map)                       # B1-corrected T1 mapping
+fit(mfa, vfadata; B1 = b1map)                    # B1-corrected T1 mapping
 
 t2 = R2DecayOffset(TE = 0.01:0.01:0.32)
-fit(t2, data; C = 40.0)                          # a known offset instead of estimating it
+fit(t2, t2data; C = 40.0)                        # a known offset instead of estimating it
 ```
 
 Four keywords are options rather than parameters, so no model has a parameter with these
@@ -249,7 +250,11 @@ voxel the fields are numbers; for a dataset, maps with the spatial size of the d
 - `status`: a `FitStatus`: `NotFitted` (outside the mask), `ConvergedX` / `ConvergedF` /
   `ConvergedG` (step / cost / gradient), `MaxIterations`, `Failed`, `InvalidData`. A dataset's
   status map takes 1 byte per voxel; `UInt8.(res.status)` gives the codes 0–6, e.g. for
-  writing a file. `isconverged(res)` is true/false, or a map of them.
+  writing a file. `isconverged(res)` is true/false, or a map of them. Converged says the solver
+  stopped by its rule, not that the data determine the parameters: with T2Decay, a voxel of
+  eight zeros converges at T2 = 1.97 s (its SE 32 s), and one echo at 2.5 s, its upper bound (SE
+  NaN). Read the status map with the standard errors (`stderror(res)`, below), and mask voxels
+  the data cannot inform.
 - `model` and `settings`: the model as fitted and the keywords of the call, so
   `fit(res.model, data; res.settings...)` refits with the same choices.
 
@@ -1194,7 +1199,7 @@ c.bias.PSR, c.sd.PSR, c.relrmse.PSR           # by quantity, then parameter
 crlb(m, θ; snr = 200, kmf = 12.5)            # the same, the scenario made inside
 crlb(m, θ; snr = 200)                         # kmf held at its true value: unbiased
 mc = montecarlo(m, s; noise = :rician, snr = 200)              # 10 000 noisy copies, Rician noise
-mc.sd.PSR / mc.crlb.sd.PSR, mc.se_sd.PSR      # measured against predicted, ± standard error
+mc.sd.PSR / mc.crlb.sd.PSR, mc.se_sd.PSR / mc.crlb.sd.PSR   # measured over predicted, ± its SE
 ```
 ```
 julia> s
@@ -1463,6 +1468,7 @@ crlb's kernel) times the scan time. Each scenario is a tissue and what the fit a
 wrong assumption counts as the bias it causes.
 
 ```julia
+using Random                                       # MersenneTwister: a repeatable search
 tissues = [:SIR_WM_I, :SIR_WM_II, :SIR_GM, :SIR_lesion]
 ss = scenarios(QMTSIR, tissues; kmf = 12.5)        # the four tissues, the fit assuming kmf = 12.5
 d = ProtocolDesign(QMTSIR(; SIR_4POINT..., magnitude = false), ss; snr = 200,
@@ -1472,7 +1478,7 @@ d = ProtocolDesign(QMTSIR(; SIR_4POINT..., magnitude = false), ss; snr = 200,
 d(QMTSIR(; SIR_4POINT..., magnitude = false))   # Eq. 5 of a protocol: 0.243395 (Table 2)
 r = design(d; starts = 8, rng = MersenneTwister(1))
 r.protocol, r.value             # 0.243255 (the paper's optimum before rounding: 0.2433)
-r.rounded, r.rounded_value      # to the ms: 0.243309
+r.rounded, r.rounded_value      # to the ms: 0.243304
 ```
 
 - `d(x)`, x the varied values (the TIs, then the TDs), takes 8 µs here and allocates nothing:
@@ -1482,7 +1488,10 @@ r.rounded, r.rounded_value      # to the ms: 0.243309
   protocol would otherwise look better than it is: with Sf bounded at −1.05 against a true −1.0
   in Table 2's design, 84 of the 100 best of 20,000 random protocols put Sf on the bound,
   scoring on median 0.44 of the same protocols' values without it. A scenario whose truth is
-  on a bound of its fit is refused (every protocol would score `Inf`).
+  on a bound of its fit is refused, a cautious rule: with nothing fixed wrong every protocol
+  would score `Inf`; with something fixed wrong the noise-free fit can move inside under some
+  protocols (T2DecayOffset with C fixed at 0 against a true 0.1: T2 from its bound at 0.05 to
+  0.083), and the search would then choose among protocols by that bias.
 - A model's own rules between acquisition fields are kept as constraints without being given:
   for pulsed MT (`QMTYarnykh`, `QMTRamani`) TR ≥ tm + ts, so a search over TR does not
   return a TR the MT pulse cannot fit in. Rules on one field (tm > 0) are the bounds' to keep.

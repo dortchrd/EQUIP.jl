@@ -19,8 +19,7 @@ ahead with plan"); the decisions in it: decisions.md, 2026-12-15.
 3. The Rician numerics: the RicianMean fits' speed, `ricianvar` in Float64 at least, and
    RicianMean's whole start on the wrapped model (done: decisions.md, 2026-12-15 and 12-17).
 4. Docs: the review's findings 8, 12, 14, 15 and 17, and how the branch's results differ from
-   `main`'s (MT signals in the last bits, Bingham NODDI in Float32 taking 8 iterations against 5,
-   SMTT2 in Float32 at 5e-7).
+   `main`'s (done: decisions.md, 2026-12-17).
 5. Tests: five diffusion models missing from the all-model loops; weak tests (rician.jl's text
    check of "0.05", diffusion.jl's `rtol = 0.2`).
 6. Then A5 (below), with the lab's pulsed-MT protocol in the precompile workload and the first
@@ -416,9 +415,10 @@ names only, unless a change is measured.
    MRImages a `[sources]` path, not yet tried that way); the precompile workload with the lab's
    pulsed-MT protocol; `using EQUIP`'s load time and each dependency's share (Optim: only the
    design's Nelder–Mead polish); bench/'s dated records to `experiments`; a CHANGELOG.md per
-   package; the versions by CONTRIBUTING's rules ("Versions and releases"): EQUIP 0.4.0 (this
-   branch breaks users' code: the NODDIs renamed, names public, not exported), EQUIPCLI's
-   `EQUIP = "0.4"` and its own 0.2.0, MRImages unchanged at 0.1.0; tags `v0.4.0` and
+   package (the results that differ from `main`'s: decisions.md, 2026-12-17); the versions by
+   CONTRIBUTING's rules ("Versions and releases"): EQUIP 0.4.0 (this branch breaks users' code:
+   the NODDIs renamed, names public, not exported), EQUIPCLI's `EQUIP = "0.4"` and its own
+   0.2.0, MRImages unchanged at 0.1.0; tags `v0.4.0` and
    `EQUIPCLI-v0.2.0`.
 
 Deferred until validation is under way: the internals of crlb, derivatives and search; one

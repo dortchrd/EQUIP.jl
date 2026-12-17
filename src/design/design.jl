@@ -67,7 +67,9 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
 - `constraints`: a function of the protocol whose values must all be ≥ 0, or `nothing`: e.g.
   `m -> m.TI .+ m.TD .- 0.5` (TR ≥ 0.8 s with t_FSE = 0.3 s, for SAR). `d(x)` is `Inf` where a
   constraint is broken (and where a scenario's noise-free fit leaves a free parameter on a
-  bound: there crlb holds it, SD 0, which the noisy fits do not; a truth on a bound is refused).
+  bound: there crlb holds it, SD 0, which the noisy fits do not). A scenario whose truth is on
+  a bound of its fit is refused, a cautious rule: with nothing fixed wrong every protocol would
+  score `Inf`; with something wrong the search would choose by whether the bias moves it inside.
 - `weights`: per free parameter, by name (default 1 each, as Eq. 5); `weights = (PSR = 1,
   R1f = 1, Sf = 0, M0f = 0)`.
 - `budget`: `nothing` (default, × T: precision per unit time, Eq. 5), or a scan time B (s):
@@ -224,15 +226,19 @@ function _scenariogroups(m, ss, snr, σ, averages, weights, cov)
     return Tuple(_group(m, ss, idx, snr, σ, averages, weights, cov) for idx in members)
 end
 
-# A scenario whose true value of a free parameter lies on one of the fit's bounds: its noise-free
-# fit would hold it there whatever the protocol, which scores Inf (`_scenariovalues!`): refused.
+# A scenario whose true value of a free parameter lies on one of the fit's bounds: refused, a
+# cautious rule. With nothing fixed wrong its noise-free fit is the truth, held on the bound in
+# every protocol (each scored Inf, `_scenariovalues!`); with something fixed wrong the fit can
+# move inside under some protocols, and the search would then choose among protocols by that
+# bias.
 function _check_inside(c::CRLBCache{F}, t, s) where {F}
     θt = _freevalues(c, t)
     for (j, n) in enumerate(F)
         onbound = _near(θt[j], c.lower[j]) || _near(θt[j], c.upper[j])
         onbound && throw(ArgumentError("ProtocolDesign: scenario $s's true $n ($(θt[j])) is on " *
-            "a bound of its fit: the noise-free fit would be held there whatever the protocol " *
-            "(scored Inf); give the fit a bound past the truth"))
+            "a bound of its fit, where its noise-free fit is held (scored Inf) unless something " *
+            "fixed wrong moves it inside; refused, so that the search does not choose by that " *
+            "bias. Give the fit a bound past the truth"))
     end
     return nothing
 end

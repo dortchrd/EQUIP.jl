@@ -11,6 +11,28 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-17
 
+**The docs the outside review found wrong or missing, and the results that differ from `main`'s (the
+outside review, step 4).** The owner: "Start step 4". `informationmatrix`'s docstring gave `vcov ≈
+inv(I_obs) * I * inv(I_obs)` without its condition: it holds when the fit weights each observation
+by the inverse of its noise variance (one σ, or `weights = 1 ./ σ.^2`; `:wmean`; `:ml` with nothing
+fixed wrong), to 1e-15; otherwise the docstring now gives the sandwich and the gaps measured (an
+unweighted fit with σ by image, 24%; Rician least squares and `:mean`, 0.01–5%; `:ml` with something
+fixed wrong, 1–5%). ProtocolDesign's refusal of a truth on a bound is explained as a cautious rule:
+with nothing wrong the noise-free fit is held there in every protocol, but something fixed wrong can
+move it inside (T2DecayOffset with C fixed at 0 against a true 0.1: T2 from its bound at 0.05 to
+0.083), and the search would choose by that bias. The guide's examples now run as written (the Monte
+Carlo ratio's SE, `using Random`, the roles block's data, the rounded value 0.243304); it says that
+converged is not determined (eight zeros converge at T2 = 1.97 s, SE 32 s); architecture.md lists
+which MT models include the excitation's bound-pool saturation. Results against `main` (b5dcfd6),
+from the review's same-input comparison (333 records, 37 configurations, both precisions, clean and
+noisy): every status equal; five MT models differ in the last bits (relative signal at most 9.7e-14,
+parameters 3.1e-12: the pulse rotation, γH and the pulse evaluation changed in the audit);
+BinghamNODDI's tensor average in Float32 (noisy viso 0.1011638 to 0.1011631, 5 iterations to 8, both
+ConvergedX); SMTT2 in Float32 (5e-7 relative: a reciprocal multiplied, not divided); the rest
+identical, the 14 time and rate forms included. The seeded design's full-length optimum agrees to
+2e-8 (0.2432551294 against 0.2432551251), its coordinates in another order. The Rician fits changed
+after that comparison (2026-12-15 and the entry above). For the CHANGELOG (A5).
+
 **RicianMean's whole start on the wrapped model (the outside review, step 3).** The owner: "Fix the
 whole start". The scale start and BestOf's scoring had the floor problem the log start had
 (2026-12-15, below): scored at a scale of 1, the Rician mean is nearly flat, so the scale's slope
