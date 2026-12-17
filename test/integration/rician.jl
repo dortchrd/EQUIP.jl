@@ -260,7 +260,8 @@ end
     cw = crlb(mf, θo; σ = 0.05, likelihood = :rician, method = :wmean, C = 0.0)
     @test all(isnan, values(cw.fit)) && all(isnan, values(cw.sd)) && all(isnan, cw.cov)
     txt = sprint(show, MIME"text/plain"(), cw)
-    @test occursin("not predicted", txt) && occursin("0.05", txt)
+    @test occursin("not predicted", txt)
+    @test occursin(r"\n\s*S0\s+1\.0\s+NaN", txt) && occursin(r"\n\s*T2\s+0\.05\s+NaN", txt)   # each row's truth
     @test all(isfinite, values(crlb(mf, θo; σ = 0.05, likelihood = :rician, method = :wmean,
                                     C = 0.1).sd))
     mcw = montecarlo(mq, θq; snr = 200, noise = :rician, likelihood = :rician, method = :wmean,

@@ -258,6 +258,13 @@ end
 const SPGR_ACQ = (offset = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3, 1e3, 2e3, 4e3, 8e3, 16e3, 32e3, 0.0],
                   B1e = [fill(4.0, 6); fill(8.0, 6); 0.0], tm = 0.012, ts = 0.002, TR = 0.030, FA = 10)
 
+# The spherical mean models' shells (s/mm²): one mean per b-value
+const SMT_B = [0.0, 500, 1000, 2000, 3000, 4500]
+# A diffusion tensor with every element nonzero (eigenvalues 0.31, 0.64, 1.35e-3 mm²/s), so that
+# a relative tolerance tests each of them
+const DTI_TRUTH = (S0 = 1000.0, Dxx = 1.2e-3, Dyy = 0.6e-3, Dzz = 0.5e-3, Dxy = 0.3e-3, Dxz = -0.2e-3,
+                   Dyz = 0.1e-3)
+
 # Each case: a model (with its acquisition), and the true values of EVERY parameter.
 const CASES = [
     (T2Decay(TE = collect(0.01:0.01:0.32)), (S0 = 1000.0, T2 = 0.08)),
@@ -301,7 +308,17 @@ const CASES = [
     (BinghamNODDI(; DWI_ACQ...), (S0 = 1000.0, vic = 0.6, viso = 0.1, ODI = 0.2, betafraction = 0.5, theta = 0.7, phi = 0.3, psi = 0.8, Dpar = 1.7e-3, Diso = 3.0e-3)),
     (WatsonNODDI(; DWI_ACQ..., extraneurite = zeppelin), (S0 = 1000.0, vic = 0.6, viso = 0.1, ODI = 0.2, theta = 0.7, phi = 0.3, Dpar = 1.7e-3, Diso = 3.0e-3)),
     (BinghamNODDI(; DWI_ACQ..., extraneurite = zeppelin), (S0 = 1000.0, vic = 0.6, viso = 0.1, ODI = 0.2, betafraction = 0.5, theta = 0.7, phi = 0.3, psi = 0.8, Dpar = 1.7e-3, Diso = 3.0e-3)),
+    (SMT(b = SMT_B), (S0 = 1000.0, vax = 0.45, Dax = 1.8e-3)),
+    (SMTFreeWater(b = SMT_B), (S0 = 1000.0, vax = 0.45, Dax = 1.8e-3, viso = 0.2, Diso = 3.0e-3)),
+    (SMTT2(b = repeat([0.0, 1000, 2500, 4500], 4), TE = repeat([0.06, 0.1, 0.15, 0.2]; inner = 4)),
+     (S0 = 1000.0, vax = 0.45, Dax = 1.8e-3, T2ax = 0.09, T2ex = 0.05)),
+    (DTI(; DWI_ACQ...), DTI_TRUTH),
 ]
+
+# The SD crlb predicts for parameter `k` over voxels whose true values differ (orientations drawn
+# at random), from each voxel's predicted SDs (`sds`, crlb's `sd` for each): the root mean
+# square, since the pooled estimates' variance is the voxels' mean variance when each is unbiased
+pooledsd(sds, k) = sqrt(mean(s[k]^2 for s in sds))
 
 # The parameters' part of a crlb or montecarlo result's named tuple (`c.fit`, `c.sd`, ...): the
 # model's derived quantities come after the parameters (QMTSIR's MPF, DTI's FA, ...), and

@@ -341,20 +341,21 @@ end
     gap(κ) = maximum(abs.(signal(m, merge(t1, (ODI = 2 / π * atan(1 / κ),))) .- nodisp))
     @test 1.8 < gap(16) / gap(32) < 2.2 && 1.8 < gap(32) / gap(64) < 2.2
     # fitted at SNR 100 (Rician), white-matter-like, orientations random: every voxel converged,
-    # vic and ODI unbiased (to 4 standard errors of the mean) with crlb's spread (within 20%),
-    # the orientation within a degree; kappa derived
+    # vic and ODI unbiased (to 4 standard errors of the mean) with the spread crlb predicts at
+    # each voxel's orientation (pooled, within 20%), the orientation within a degree; kappa derived
     nv = 300
     dirs = [normalize(SVector{3}(randn(rng, 3))) for _ in 1:nv]
     tw = (S0 = 1000.0, vic = 0.6, viso = 0.05, ODI = 0.15, theta = 0.7, phi = 0.3, Dpar = 1.7e-3, Diso = 3.0e-3)
     truth = merge(map(x -> fill(x, nv), tw), (theta = acos.(getindex.(dirs, 3)), phi = atan.(getindex.(dirs, 2), getindex.(dirs, 1))))
     Y = simulate(m, truth; snr = 100, noise = :rician, rng)
     r = fit(m, Y)
-    c = crlb(m, tw; snr = 100)
+    voxels = [merge(tw, (theta = truth.theta[i], phi = truth.phi[i])) for i in 1:nv]
+    sds = [crlb(m, t; snr = 100).sd for t in voxels]
     @test all(isconverged, r.status)
     @test median(acosd.(clamp.(abs.(dot.(fiberdirection.(r.params.theta, r.params.phi), dirs)), 0, 1))) < 1
     for k in (:vic, :ODI)
         @test abs(mean(r.params[k]) - tw[k]) < 4 * std(r.params[k]) / sqrt(nv)
-        @test std(r.params[k]) ≈ c.sd[k] rtol = 0.2
+        @test 0.8 < std(r.params[k]) / pooledsd(sds, k) < 1.2
     end
     @test derived(r).kappa ≈ @. 1 / tan(π * r.params.ODI / 2)
     cc = init(m); y = signal(m, tw); fit!(cc, y)
@@ -362,7 +363,7 @@ end
     # extraneurite = zeppelin: the zeppelin's signal averaged, as the sticks' is. At ODI = 1 both
     # compartments' spherical means, powder's closed forms (erf); at every image at least the
     # tensor-averaged signal (Jensen: ⟨e^(−bD)⟩ ≥ e^(−b⟨D⟩)), equal at b = 0; fitted at SNR 100
-    # within crlb's spread, its own fit allocation-free
+    # within crlb's spread (pooled over the orientations, as above), its own fit allocation-free
     msg = WatsonNODDI(; acq..., extraneurite = zeppelin)
     zp = zeppelin.(bv, 1.7e-3, Dp, Ref(powder))
     @test signal(msg, t1) ≈ (@. 1000 * (0.8 * (0.5 * sp + 0.5 * zp) + 0.2 * exp(-bv * 3e-3))) rtol = 1e-7
@@ -370,11 +371,11 @@ end
     @test all(ss .>= st .- 1e-9) && ss[bv .== 0] ≈ st[bv .== 0] && maximum(ss .- st) > 1
     Ys = simulate(msg, truth; snr = 100, noise = :rician, rng)
     rs = fit(msg, Ys)
-    cs = crlb(msg, tw; snr = 100)
+    sdz = [crlb(msg, t; snr = 100).sd for t in voxels]
     @test all(isconverged, rs.status)
     for k in (:vic, :ODI)
         @test abs(mean(rs.params[k]) - tw[k]) < 4 * std(rs.params[k]) / sqrt(nv)
-        @test std(rs.params[k]) ≈ cs.sd[k] rtol = 0.2
+        @test 0.8 < std(rs.params[k]) / pooledsd(sdz, k) < 1.2
     end
     cg = init(msg); fit!(cg, y)
     @test_noalloc fitallocs(cg, y) == 0
@@ -437,19 +438,21 @@ end
         end
     end
     # fitted at SNR 100 (Rician), fanning (β = 0.6κ), the fiber and the fan at random: every voxel
-    # converged, vic, ODI and betafraction unbiased (4 standard errors of the mean) with crlb's
-    # spread (within 20%), the fan's direction within 5° (median)
+    # converged, vic, ODI and betafraction unbiased (4 standard errors of the mean) with the
+    # spread crlb predicts at each voxel's fiber and fan (pooled, within 20%), the fan's direction
+    # within 5° (median)
     nv = 300
     dirs = [normalize(SVector{3}(randn(rng, 3))) for _ in 1:nv]
     tf = merge(tb, (viso = 0.05, ODI = 0.15, betafraction = 0.6))
     truth = merge(map(x -> fill(x, nv), tf), (theta = acos.(getindex.(dirs, 3)), phi = atan.(getindex.(dirs, 2), getindex.(dirs, 1)), psi = π .* rand(rng, nv)))
     Y = simulate(m, truth; snr = 100, noise = :rician, rng)
     res = fit(m, Y)
-    c = crlb(m, tf; snr = 100)
+    sds = [crlb(m, merge(tf, (theta = truth.theta[i], phi = truth.phi[i], psi = truth.psi[i]));
+                snr = 100).sd for i in 1:nv]
     @test all(isconverged, res.status)
     for k in (:vic, :ODI, :betafraction)
         @test abs(mean(res.params[k]) - tf[k]) < 4 * std(res.params[k]) / sqrt(nv)
-        @test std(res.params[k]) ≈ c.sd[k] rtol = 0.2
+        @test 0.8 < std(res.params[k]) / pooledsd(sds, k) < 1.2
     end
     fan(t, f, ψ) = EQUIP._binghamaxes(t, f, ψ)[2]                  # μβ (its sign is no matter)
     @test median([acosd(min(1, abs(fan(res.params.theta[i], res.params.phi[i], res.params.psi[i]) ⋅
@@ -509,7 +512,7 @@ end
     @test all(isconverged, res.status) && all(res.params.Dstar .>= res.params.D)
     for k in (:f, :D)
         @test abs(mean(res.params[k]) - t[k] - c.bias[k]) < 4 * std(res.params[k]) / sqrt(nv)
-        @test std(res.params[k]) ≈ c.sd[k] rtol = 0.2
+        @test 0.8 < std(res.params[k]) / c.sd[k] < 1.2
     end
 end
 
