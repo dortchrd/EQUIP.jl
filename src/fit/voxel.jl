@@ -146,8 +146,12 @@ function _fit_voxel(c::FitCache, spec::FitSpec{F,P,T}, y, v) where {F,P,T}
     #    parameter at the value that best matches the data's scale.
     start = VoxelProblem{F}(_startmodel(c.model), c.y, fixed, spec.weights)
     θ0 = _data_start(start, θ0, spec)
-    θ0 = P > _FIT_INLINE_MAXP ? (@noinline _loglinear_start(start, θ0, spec, c.buf, c.logpass)) :
-                                _loglinear_start(start, θ0, spec, c.buf, c.logpass)
+    #    (the cache's fields read here, not in the call: a call-site `@noinline` applies to every
+    #    call in its expression, field reads included, and a field read made a call copies the
+    #    cache to the heap; decisions.md, 2026-12-17)
+    buf, logpass = c.buf, c.logpass
+    θ0 = P > _FIT_INLINE_MAXP ? (@noinline _loglinear_start(start, θ0, spec, buf, logpass)) :
+                                _loglinear_start(start, θ0, spec, buf, logpass)
     if spec.candindex > 0
         θ0 = _best_start(start, θ0, spec, c.buf)
     elseif spec.scale > 0

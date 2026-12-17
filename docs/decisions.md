@@ -11,6 +11,26 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-17
 
+**A call-site `@noinline` and its arguments (the outside review, step 5).** The owner: "Read
+arguments first and add DKI to CASES". Adding DKI to `CASES` (finding 18) showed its `fit!`
+allocating 1664 bytes a voxel (1120 in Float32; `main` the same), the other models none. The cause
+is Julia's, not the log start's: a `@noinline` written at a call applies to every call in its
+expression, and `@noinline _loglinear_start(start, θ0, spec, c.buf, c.logpass)` (voxel.jl, above 8
+free parameters) made the field reads `c.buf` and `c.logpass` real calls of `getproperty`, which
+copied the 784-byte cache to the heap at each and boxed the field returned. The allocation profile
+put the copies in `getproperty` at that line; `_fit_voxel`'s compiled code had no allocation of its
+own. The fields are now read into locals before the call, the `@noinline` kept (2026-11-26's reason,
+the dataset fit's speed at 22 parameters, stands): DKI's `fit!` allocates nothing, its fits bit for
+bit the same (SSE and iterations over 20,000 voxels, both precisions), at the same speed (about 100
+µs a voxel in Float64) and compile time (10 s). The pitfall is in CONTRIBUTING.md (6). Left for
+later: the dataset fit at 22 parameters still allocates about 1080 bytes a voxel after this (2850
+before; its result maps take 189), probably the cache passed to the voxel fit called as a function;
+T2Decay's dataset fit 143 bytes a voxel (maps 21). crlb's `@_inlineifsmall` calls were checked:
+their allocations (48 kB a call for DKI, 8 kB for DTI) come from building the result and checking
+names, not from field reads. SMT, SMTFreeWater, SMTT2, DTI and DKI are in `CASES`; the review's weak
+tests are fixed (the `:wmean` table's rows read; the four 20% spread checks as the ratio itself, the
+three NODDIs' against each voxel's own prediction, pooled: ratios 0.93–1.03).
+
 **The docs the outside review found wrong or missing, and the results that differ from `main`'s (the
 outside review, step 4).** The owner: "Start step 4". `informationmatrix`'s docstring gave `vcov ≈
 inv(I_obs) * I * inv(I_obs)` without its condition: it holds when the fit weights each observation

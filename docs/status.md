@@ -21,12 +21,9 @@ ahead with plan"); the decisions in it: decisions.md, 2026-12-15.
 4. Docs: the review's findings 8, 12, 14, 15 and 17, and how the branch's results differ from
    `main`'s (done: decisions.md, 2026-12-17).
 5. Tests: five diffusion models missing from the all-model loops; weak tests (rician.jl's text
-   check of "0.05", diffusion.jl's `rtol = 0.2`). Done but DKI: SMT, SMTFreeWater, SMTT2 and DTI
-   in `CASES`; the `:wmean` table's rows checked; the four 20% spread tests as the ratio itself,
-   the three NODDIs' against each voxel's own prediction, pooled (ratios 0.93–1.03). DKI waits on
-   the owner: its fit allocates 1664 bytes a voxel (1120 in Float32; `main` too), from the log
-   start's `@noinline` above 8 parameters (voxel.jl); inlined, the fits are bit for bit the same
-   at the same speed and compile time, and allocate nothing. Twelve other tests compare an SD
+   check of "0.05", diffusion.jl's `rtol = 0.2`). Done (decisions.md, 2026-12-17), with DKI's
+   `fit!` made allocation-free on the way. Open: the dataset fit's allocations at 22 parameters
+   (about 1080 bytes a voxel) and T2Decay's (143; maps 21); twelve other tests compare an SD
    with `≈ … rtol` (0.03–0.15), which allows a little more above than below.
 6. Then A5 (below), with the lab's pulsed-MT protocol in the precompile workload and the first
    fit's compile time (T2Decay compiles 10 ms on the branch against none on `main`, probably the

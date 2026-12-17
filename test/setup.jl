@@ -264,6 +264,12 @@ const SMT_B = [0.0, 500, 1000, 2000, 3000, 4500]
 # a relative tolerance tests each of them
 const DTI_TRUTH = (S0 = 1000.0, Dxx = 1.2e-3, Dyy = 0.6e-3, Dzz = 0.5e-3, Dxy = 0.3e-3, Dxz = -0.2e-3,
                    Dyz = 0.1e-3)
+# The same tensor with a kurtosis tensor's fifteen elements (MD²·W, (mm²/s)²), each nonzero: the
+# apparent kurtosis 0.4 to 3.9 over the directions
+const DKI_TRUTH = merge(DTI_TRUTH,
+    (V1111 = 0.65e-6, V2222 = 0.55e-6, V3333 = 0.6e-6, V1112 = 0.05e-6, V1113 = -0.04e-6,
+     V1222 = 0.03e-6, V2223 = 0.04e-6, V1333 = -0.03e-6, V2333 = 0.05e-6, V1122 = 0.2e-6,
+     V1133 = 0.18e-6, V2233 = 0.19e-6, V1123 = 0.02e-6, V1223 = -0.03e-6, V1233 = 0.04e-6))
 
 # Each case: a model (with its acquisition), and the true values of EVERY parameter.
 const CASES = [
@@ -313,6 +319,7 @@ const CASES = [
     (SMTT2(b = repeat([0.0, 1000, 2500, 4500], 4), TE = repeat([0.06, 0.1, 0.15, 0.2]; inner = 4)),
      (S0 = 1000.0, vax = 0.45, Dax = 1.8e-3, T2ax = 0.09, T2ex = 0.05)),
     (DTI(; DWI_ACQ...), DTI_TRUTH),
+    (DKI(; DWI_ACQ...), DKI_TRUTH),
 ]
 
 # The SD crlb predicts for parameter `k` over voxels whose true values differ (orientations drawn

@@ -277,6 +277,9 @@ end
   fixed element type (`zeros(n)`); make them from the input's (`zero(x)`, `similar(out)`). A
   model that breaks this fails the tests' noise-free fits.
 - The fitted paths do not allocate (`fit!`, `signal!`, the crlb kernel): the tests check it.
+- **A call-site `@noinline` applies to every call in its expression**, the arguments' field
+  reads (`c.buf`) and `view`s included. Made calls, they copy an immutable struct to the heap at
+  every call: read the arguments into locals first (voxel.jl's log start).
 - **A removable singularity on dual numbers** (I₁(x)/x at x = 0): near the point, its Taylor
   series, not a constant at the point and the quotient elsewhere. A constant drops the
   derivative there (a Hessian goes wrong), and the quotient's derivative loses digits just above
