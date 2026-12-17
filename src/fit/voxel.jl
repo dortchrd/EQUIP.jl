@@ -139,22 +139,24 @@ function _fit_voxel(c::FitCache, spec::FitSpec{F,P,T}, y, v) where {F,P,T}
         return _invalid(spec)
     end
 
-    # 4. Starting point from the data (starts.jl, loglinear.jl): parameters starting at `:data`
-    #    from the model's estimates (`datastart`); those starting at `:loglinear` from the weighted
-    #    fit of ln y with ln S; then a `BestOf` parameter at its best value, or else the `:scale`
+    # 4. Starting point from the data (starts.jl, loglinear.jl), with the start's model (a
+    #    RicianMean's wrapped model, `_startmodel`): parameters starting at `:data` from the
+    #    model's estimates (`datastart`); those starting at `:loglinear` from the weighted fit of
+    #    ln y with ln S; then a `BestOf` parameter at its best value, or else the `:scale`
     #    parameter at the value that best matches the data's scale.
-    prob = VoxelProblem{F}(c.model, c.y, fixed, spec.weights)
-    θ0 = _data_start(prob, θ0, spec)
-    θ0 = P > _FIT_INLINE_MAXP ? (@noinline _loglinear_start(prob, θ0, spec, c.buf, c.logpass)) :
-                                _loglinear_start(prob, θ0, spec, c.buf, c.logpass)
+    start = VoxelProblem{F}(_startmodel(c.model), c.y, fixed, spec.weights)
+    θ0 = _data_start(start, θ0, spec)
+    θ0 = P > _FIT_INLINE_MAXP ? (@noinline _loglinear_start(start, θ0, spec, c.buf, c.logpass)) :
+                                _loglinear_start(start, θ0, spec, c.buf, c.logpass)
     if spec.candindex > 0
-        θ0 = _best_start(prob, θ0, spec, c.buf)
+        θ0 = _best_start(start, θ0, spec, c.buf)
     elseif spec.scale > 0
-        θ0 = _scale_start(prob, θ0, spec.scale, spec.lower, spec.upper, c.buf)
+        θ0 = _scale_start(start, θ0, spec.scale, spec.lower, spec.upper, c.buf)
     end
 
     # 5. Run LM and attach the names: (PSR = θ₁, R1f = θ₂, ...). A model whose labels can swap
     #    picks the ones to report (see `relabel`; the default changes nothing).
+    prob = VoxelProblem{F}(c.model, c.y, fixed, spec.weights)
     r = levmar(prob, θ0, spec.lower, spec.upper, c.opts, c.buf)
     return _VoxelFit(relabel(c.model, NamedTuple{F}(Tuple(r.θ))), r.sse, r.iterations, r.status)
 end

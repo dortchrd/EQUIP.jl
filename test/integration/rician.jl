@@ -65,6 +65,13 @@ end
     r = fit(RicianMean(m; σ = 20.0), y)
     @test isconverged(r) && isapprox(r.params.T2, 0.069; rtol = 0.1)
     @test r.params.T2 ≈ fit(m, y; likelihood = :rician, σ = 20.0, method = :mean).params.T2 rtol = 1e-6
+    # ... its BestOf and scale starts too (scored at a scale of 1, the Rician mean is flat: this
+    #     T1 ended at 0.0018, reported converged)
+    mt = T1IR(TI = [0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.2])
+    yt = simulate(mt, (M0 = 1000.0, Sf = -0.95, T1 = 0.9); noise = :rician, snr = 10,
+                  rng = MersenneTwister(2))
+    rt = fit(RicianMean(mt; σ = 100.0), yt)
+    @test isconverged(rt) && isapprox(rt.params.T1, 0.9; rtol = 0.25)
 
     # 3. :ml maximizes the Rician likelihood, written here independently (besselix): its gradient
     #    is 0 at the fit (central differences), and no other method's values do better

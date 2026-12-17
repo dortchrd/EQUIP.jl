@@ -47,14 +47,6 @@
 
 const _LOGLINEAR_PASSES = 2          # OLS, then WLS weighted by OLS's predicted signal
 
-# The model whose ln S the log start fits: the fit's own, but a RicianMean's wrapped model. At the
-# placeholder start (the scale at 1) the Rician mean lies on the noise floor, nearly flat, so the
-# passes could not move it (a T2 stayed long, then ran to its lower bound). The data's logarithm
-# is fitted with the noise-free signal instead, as the Gaussian fit that starts
-# `likelihood = :rician` does; LM then fits the Rician mean.
-_logmodel(m::MRIModel) = m
-_logmodel(w::RicianMean) = w.model
-
 # The start: θ0 with the `:loglinear` parameters and the scale moved by the two passes.
 function _loglinear_start(prob::VoxelProblem{F}, θ0::SVector{P,T}, spec, buf,
                           logpass = nothing) where {F,P,T}
@@ -96,8 +88,7 @@ end
 # weight, times (S/ymax)² when `predicted` (S the signal at θ); summed in precision S.
 @noinline function _log_normal_equations(prob::VoxelProblem{F}, θ::SVector{P,T}, buf, ymax,
                                          ::Type{S}, predicted::Bool, recip) where {F,P,T,S}
-    model = _logmodel(prob.model)
-    signal!(buf, model, _params(Val(F), _seed(θ), prob.fixed))        # S and ∂S/∂θ, as the solver
+    signal!(buf, prob.model, _params(Val(F), _seed(θ), prob.fixed))   # S and ∂S/∂θ, as the solver
     d = SVector{P,S}(ntuple(k -> recip[k] ? -S(θ[k])^2 : one(S), Val(P)))   # the chain rule
 
     A = zero(SMatrix{P,P,S})
@@ -139,7 +130,7 @@ function _logpass(model, spec::FitSpec{F,P,T}, n) where {F,P,T}
     S = promote_type(Float64, T)
     θ = SVector{P,T}(Tuple(spec.start))
     buf = Vector{Dual{FitTag,T,P}}(undef, n)
-    signal!(buf, _logmodel(model), _params(Val(F), _seed(θ), _firstvoxel(spec.fixed, T)))
+    signal!(buf, _startmodel(model), _params(Val(F), _seed(θ), _firstvoxel(spec.fixed, T)))
     d = SVector{P,S}(ntuple(k -> spec.reciprocal[k] ? -S(θ[k])^2 : one(S), Val(P)))
     f = [S(value(b)) for b in buf]
     J = [SVector{P,S}(partials(b).values) .* d * inv(S(value(b))) for b in buf]
@@ -263,7 +254,7 @@ end
 # The warning, once per model and set of `:loglinear` parameters in a session (`maxlog`, counted
 # by `_id`): a dataset, a montecarlo or a sweep sets up its fit once each, and would say it again.
 function _warn_loglinear(model, spec::FitSpec{F}) where {F}
-    r = _loglinear_nonlinearity(_logmodel(model), spec)
+    r = _loglinear_nonlinearity(_startmodel(model), spec)
     r === nothing && return nothing
     name, change = r
     M = nameof(typeof(model))

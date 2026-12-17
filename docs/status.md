@@ -17,10 +17,7 @@ ahead with plan"); the decisions in it: decisions.md, 2026-12-15.
 2. crlb's Newton steps to the Rician ML optimum recheck the bounds (done: decisions.md,
    2026-12-15).
 3. The Rician numerics: the RicianMean fits' speed, `ricianvar` in Float64 at least, and
-   RicianMean's log-linear start on the wrapped model (done: decisions.md, 2026-12-15). Open, for
-   the owner: the scale start and BestOf's scoring have the same floor problem for RicianMean
-   (17–31 iterations where 3–9 would do; one T1IR fit at SNR 10 ends at T1 = 0.0018,
-   "converged"): the whole start on the wrapped model would fix both.
+   RicianMean's whole start on the wrapped model (done: decisions.md, 2026-12-15 and 12-17).
 4. Docs: the review's findings 8, 12, 14, 15 and 17, and how the branch's results differ from
    `main`'s (MT signals in the last bits, Bingham NODDI in Float32 taking 8 iterations against 5,
    SMTT2 in Float32 at 5e-7).
