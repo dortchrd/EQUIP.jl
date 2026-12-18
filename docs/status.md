@@ -7,13 +7,24 @@ item number, and what was tried and not adopted: [design.md](design.md), an arch
 top). What was merged when, with its checks, and what each tier built: [history.md](history.md)
 (this page's own earlier sections, moved there on 2026-12-04, at its end).
 
-## Now: 0.1.0-alpha.1 in `main`, tagged (2026-12-18)
+## Now: 0.1.0-alpha.1 in `main`; its tag the owner's to push (2026-12-18)
 
-`audit-cleanup` merged into `main` (a fast-forward; the owner: "yes, merge and tag once CI passes";
-CI passed at 75671ee: EQUIP's tests on Julia 1 and 1.11 with the precompile workload, MRImages, the
-command line) and tagged `v0.1.0-alpha.1`, the first snapshot for the lab (CHANGELOG.md;
-history.md). A, the cleanup, is done. Next, the owner's to choose: B, validation, or gate 1 of C,
-the lab installing the tag (both under "The audit", below; README.md, "Install and test").
+`audit-cleanup` merged into `main` at 443f04b (a fast-forward; the owner: "yes, merge and tag once
+CI passes"; CI passed at 75671ee: EQUIP's tests on Julia 1 and 1.11 with the precompile workload,
+MRImages, the command line), the first snapshot for the lab (CHANGELOG.md; history.md). **The tag
+`v0.1.0-alpha.1` waits on the owner**: a session's push of a tag is refused (403), and creating it
+through GitHub's API instead would go around that. From a clone, the three commands below; or on
+GitHub, Releases, a new release with the tag `v0.1.0-alpha.1` on `main`, marked a pre-release. Until
+then the README's install lines, which name the tag, fail; with `#main` in their place they resolve
+(checked on Julia 1.11). Once `git ls-remote --tags origin` lists it, this paragraph goes. A, the
+cleanup, is done. Next, the owner's to choose: B, validation, or gate 1 of C, the lab installing the
+tag (both under "The audit", below; README.md, "Install and test").
+
+```
+git fetch origin main
+git tag -a v0.1.0-alpha.1 443f04b -m "EQUIP 0.1.0-alpha.1: the first prerelease snapshot for the lab"
+git push origin v0.1.0-alpha.1
+```
 
 ## Done: the outside review's six steps (2026-12-15 to 12-18)
 
