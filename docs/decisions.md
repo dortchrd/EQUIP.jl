@@ -11,6 +11,20 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-18
 
+**NODDI stays two models; its option names and ODI stay where they are.** The owner asked
+whether a `NODDI` wrapper should call the two with an option, whether `tensoraverage` and
+`zeppelin` are good names for `extraneurite`, and whether ODI belongs in dispersion.jl; then
+"Leave NODDI as is". A wrapper would be a function returning a WatsonNODDI or a BinghamNODDI
+(Bingham's two extra parameters keep them two models, 2026-12-12 below), so what takes a model
+type (`Scenario`, `nominal`, the command line) would not know it, and results would still carry
+the two names; `const NODDI = WatsonNODDI` would work everywhere but hide the distribution's
+choice, so neither. `zeppelin` is the compartment itself, averaged over the orientations as the
+sticks are; `tensoraverage` names Zhang's construction, the tensor averaged first, which is not a
+compartment seen through the view: the two names differ because the two things do. ODI is
+NODDI's form of κ, its bound the toolbox's, and ODIP, ODItot and DAB its reported indices, used
+only in noddi.jl; dispersion.jl keeps the distributions in κ and β. `_kappa` moves there when a
+second model needs ODI.
+
 **crlb's kernel without `@_inlineifsmall`: it reads as the equations.** The owner: "The repeated
 `@_inlineifsmall` calls make the mathematics difficult to read. I would prefer the code to read
 directly against the equations", with the compile time at many parameters kept practical; after
