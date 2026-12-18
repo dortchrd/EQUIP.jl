@@ -25,15 +25,23 @@ The same four as a command, `equip`, for NIfTI (or MATLAB) data without writing 
 outputs and statistics, writing your own model, simulation, crlb and montecarlo, protocol
 design, data files, the command line, and how the fitter works.
 
-This is a prerelease (0.3.0): the interface may still change.
+This is a prerelease (0.1.0-alpha.1): the interface may still change. CHANGELOG.md says what
+each snapshot changed.
 
 ## Install and test
 
-Requires Julia 1.11 or later.
+Requires Julia 1.11 or later. A snapshot, by its tag (CHANGELOG.md lists them), in Julia's
+package mode (`]`):
 
 ```julia
-] dev https://github.com/dortchrd/EQUIP.jl        # or the path of a clone: ] dev /path/to/EQUIP.jl
+] add https://github.com/dortchrd/EQUIP.jl:MRImages#v0.1.0-alpha.1    # the image files, first
+] add https://github.com/dortchrd/EQUIP.jl#v0.1.0-alpha.1
 ```
+
+MRImages, which reads and writes the image files, is a package of its own in this repository, not
+yet registered; Julia 1.11 does not find it from EQUIP's address alone, hence the first line. To
+change EQUIP itself: `] dev https://github.com/dortchrd/EQUIP.jl` (a clone of `main`), or `] dev
+/path/to/EQUIP.jl` for a clone of your own.
 
 ```sh
 julia -t auto --project=. -e 'using Pkg; Pkg.test()'                # EQUIP (unit + integration)
@@ -44,13 +52,13 @@ julia --project=cli -e 'using Pkg; Pkg.instantiate(); Pkg.test()'   # the comman
 
 Start Julia with threads (`julia -t auto`) so fitting a dataset uses all cores.
 
-The first `using EQUIP` after installing (or after a change to its code) takes about a minute:
-EQUIP compiles the common cases (a fit of most built-in models, crlb, montecarlo, a protocol
-design) and saves them, so that in every new session they run at once. Other combinations
-compile on first use, a second or two (DKI's fit about 6 s, left out on purpose:
-docs/design.md, "The prerelease"). When developing EQUIP, switch that step off with a
-`LocalPreferences.toml` next to `Project.toml` (not committed) holding `[EQUIP]` and
-`precompile_workload = false`: about 3 s per change.
+Installing takes a few minutes the first time (3.5 measured on 4 cores), about two of them
+EQUIP compiling the common cases (a fit of most built-in models, crlb, montecarlo, a protocol
+design) and saving them, so that in every new session they run at once; it compiles again after
+each new snapshot or a change to its code. Other combinations compile on first use, a second or
+two (DKI's fit about 6 s, left out on purpose: docs/design.md, "The prerelease"). When
+developing EQUIP, switch that step off with a `LocalPreferences.toml` next to `Project.toml`
+(not committed) holding `[EQUIP]` and `precompile_workload = false`: about 3 s per change.
 
 ## In short
 
@@ -150,7 +158,8 @@ other software are next.
 In order of priority (agreed 2026-11-08; docs/design.md has each item, docs/status.md what is
 left):
 
-1. **The prerelease** (0.3.0): done.
+1. **The prerelease**: done; its snapshots for the lab are 0.1.0-alpha.1, alpha.2, ...
+   (CHANGELOG.md).
 2. **Bias from noise at low SNR**: done: Rician fitting for every model (magnitude data sit on
    a floor of about 1.25σ where the signal approaches the noise, and least squares reads it as
    signal: DTI's MD is 11% low at SNR 10); crlb's second-order noise bias, checked against

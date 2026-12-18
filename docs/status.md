@@ -27,9 +27,10 @@ ahead with plan"); the decisions in it: decisions.md, 2026-12-15.
    SD tests as ratios (decisions.md, 2026-12-18).
    Before step 6, the owner's: crlb's kernel reads as the equations, `@_inlineifsmall` removed
    (decisions.md, 2026-12-18).
-6. Then A5 (below), with the lab's pulsed-MT protocol in the precompile workload and the first
-   fit's compile time (T2Decay compiles 10 ms on the branch against none on `main`, probably the
-   time forms calling their rate forms).
+6. Then A5 (below), under way (2026-12-18): the installs tested, the versions prereleases
+   (0.1.0-alpha.1), CHANGELOG.md, the load and compile times measured (decisions.md, 2026-12-18).
+   Left: the lab's pulsed-MT protocol in the precompile workload, bench/'s dated records, the merge
+   and the tag.
 
 ## The audit: the plan (2026-12-04): the code cleaned up first, then validation
 
@@ -416,15 +417,17 @@ names only, unless a change is measured.
    had the same review (2026-12-15; decisions.md): layout and comments, helpers for what was
    written twice, `equip crlb` and `equip montecarlo` refusing design's weights by parameter,
    and counts and seeds refusing anything but whole numbers.
-5. Ready to install: from a clean depot on Julia 1.11 and 1.12 (the README's `] dev url`, with
-   MRImages a `[sources]` path, not yet tried that way); the precompile workload with the lab's
-   pulsed-MT protocol; `using EQUIP`'s load time and each dependency's share (Optim: only the
-   design's Nelder–Mead polish); bench/'s dated records to `experiments`; a CHANGELOG.md per
-   package (the results that differ from `main`'s: decisions.md, 2026-12-17); the versions by
-   CONTRIBUTING's rules ("Versions and releases"): EQUIP 0.4.0 (this branch breaks users' code:
-   the NODDIs renamed, names public, not exported), EQUIPCLI's `EQUIP = "0.4"` and its own
-   0.2.0, MRImages unchanged at 0.1.0; tags `v0.4.0` and
-   `EQUIPCLI-v0.2.0`.
+5. Ready to install, under way (2026-12-18; the measurements in decisions.md). Done: installing from
+   a clean depot on Julia 1.11 and 1.13 (a tag's address, the README's two lines, as 1.11 needs
+   MRImages added first; `] dev`; the command line from a clone); the versions, prereleases until
+   EQUIP is public (CONTRIBUTING.md, "Versions and releases"): all three 0.1.0-alpha.1, EQUIPCLI's
+   `EQUIP = "0.1"`; CHANGELOG.md, its first entry what differs from `main`; `using EQUIP` 1.45 s
+   (Optim's share 0.24 s) and precompiling 130 s; the first fits against `main`'s (T2Decay 10 ms,
+   once a session). Proposed with the versions, no change made: Optim kept, T2Decay's 10 ms left.
+   Left: the lab's pulsed-MT protocol in the precompile workload (on first use now 2 s a model for
+   QMTYarnykh and QMTRamani, 15 s QMTSledPike, 10 s QMTMAMT; what it adds to the install to be
+   measured, then the owner's call); bench/'s dated records to `experiments` (which ones: the
+   owner's call); then the merge into `main` and the tag `v0.1.0-alpha.1` (the owner's).
 
 Deferred until validation is under way: the internals of crlb, derivatives and search; one
 Chebyshev implementation (the Rician fits' hot path, so with its benchmark). (design.md, also
@@ -440,17 +443,17 @@ The flagship families, one per area and the lab's own: `QMTSIR`; pulsed qMT on t
 3. EQUIP's own claim: crlb's predicted SD against the SD of repeated scans (a phantom scanned
    5–10 times with the SIR or pulsed-MT protocol, at the measured SNR).
 
-**C. Sharing, in gates.** Gate 1, the lab (after A5): lab members install v0.4.0 and fit their
-own data (stage 3), issues on GitHub. Gate 2, invited testers (the flagships past stage 2, one
-past stage 3): the README gives each model's stage and its known limits. Gate 3, public:
-MRImages registered first, then EQUIP (the General registry needs every dependency registered; a
-path source will not do); a Zenodo DOI; a JOSS paper and/or an MRM paper (B3). No new models or
-options until gate 2. Before registering, decide (the owner's, recorded 2026-12-15): the command
-line uses eight internal names, `EQUIP._found`, `_BIDS` and `_rows`, and MRImages' `_isnifti`,
-`_ismat`, `_readheader`, `_matpath` and `_matloaded`. Under the versioning rules an EQUIP 0.4.1
-that changed one would break EQUIPCLI 0.2.0, which accepts any EQUIP 0.4; harmless while all
-three install from one commit. Either make those names public, or pin the command line's compat
-to exact versions.
+**C. Sharing, in gates.** Gate 1, the lab (after A5): lab members install v0.1.0-alpha.1 and fit
+their own data (stage 3), issues on GitHub. Gate 2, invited testers (the flagships past stage 2, one
+past stage 3): the README gives each model's stage and its known limits. Gate 3, public: MRImages
+registered first, then EQUIP (the General registry needs every dependency registered; a path source
+will not do); a Zenodo DOI; a JOSS paper and/or an MRM paper (B3). No new models or options until
+gate 2. Before registering, decide (the owner's, recorded 2026-12-15): the command line uses eight
+internal names, `EQUIP._found`, `_BIDS` and `_rows`, and MRImages' `_isnifti`, `_ismat`,
+`_readheader`, `_matpath` and `_matloaded`. From the first release, under the versioning rules, an
+EQUIP 0.1.1 that changed one would break EQUIPCLI 0.1.0, which accepts any EQUIP 0.1; harmless while
+all three install from one commit, as the prereleases do. Either make those names public, or pin the
+command line's compat to exact versions.
 
 **Done on `audit-cleanup`, from another agent's handoff** (observed at a4e1ddb on Julia 1.11.9):
 - cli/bin/equip ran `julia -m EQUIPCLI`, which Julia 1.11 does not have (1.12 added it), so on
@@ -663,7 +666,8 @@ ode and maybe sled pike." Each is small; none blocks the models. Those are in no
 The order agreed with the owner on 2026-11-08 is in design.md's Roadmap ("Priorities"); what
 each built is in history.md. Left:
 
-1. **The prerelease**: done (0.3.0, 2026-11-08).
+1. **The prerelease**: done (2026-11-08; called 0.3.0 then, never tagged; its snapshots for the
+   lab are now 0.1.0-alpha.N: decisions.md, 2026-12-18).
 2. **Bias from noise at low SNR** (items 13, 16, 20): built but estimating σ (step 3, on hold:
    the owner, 2026-11-12, "let's hold off on different ways to estimate noise sd"); DKI in CSF
    with the Rician fit (item 20); `:wmean`'s second-order bias; propagation by draws (item 16);

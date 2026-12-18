@@ -56,8 +56,8 @@ history.md. Say a thing in one place and point to it from the others.
 - First setup: `julia --project=. -e 'using Pkg; Pkg.instantiate()'` (Manifest.toml is not
   committed), and for the direct test command `julia --project=test -e 'using Pkg;
   Pkg.instantiate()'`
-- The first `using EQUIP` after a code change takes about a minute (the precompile workload,
-  src/precompile.jl; 65 s measured). While developing outside the tests, switch it off with a
+- The first `using EQUIP` after a code change takes about two minutes (the precompile workload,
+  src/precompile.jl; 130 s measured on 4 cores, 2026-12-18). While developing outside the tests, switch it off with a
   `LocalPreferences.toml` (not committed) containing `[EQUIP]` and `precompile_workload = false`;
   about 3 s per change then.
 - Examples, one per part, each under a minute: examples/fit_maps.jl (files to maps), crlb.jl,

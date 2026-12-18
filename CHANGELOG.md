@@ -1,0 +1,56 @@
+# Changelog
+
+EQUIP, MRImages (MRImages/) and EQUIPCLI (cli/), newest first. Until EQUIP is public the three
+share one version, a prerelease of 0.1.0 (CONTRIBUTING.md, "Versions and releases"): each entry is
+a snapshot, installed by its tag (README.md, "Install and test").
+
+## 0.1.0-alpha.1 (to be tagged `v0.1.0-alpha.1`)
+
+The first snapshot for the lab: the models, fits, predicted errors and protocol design that
+README.md and docs/guide.md describe, after the audit and cleanup of December 2026.
+
+### For code written against `main` before it
+
+No version was released before this one (`main`'s Project.toml said 0.3.0). Scripts written
+against it need these changes:
+
+- **Renamed.** `NODDI` is `WatsonNODDI`; `NODDIConvolved` is `WatsonNODDI(...; extraneurite =
+  zeppelin)`; `BinghamNODDIConvolved` is `BinghamNODDI(...; extraneurite = zeppelin)`;
+  `directionset` is `uniformdirections`. `BinghamNODDI` keeps its name and, with its default
+  `extraneurite = tensoraverage`, its model.
+- **No longer exported, now public** (79 names): write `EQUIP.name`, or `using EQUIP: name`.
+  `BestOf`, `CRLBCache`, `CRLBResult`, `Comparison`, `DataInfo`, `DesignResult`,
+  `DiffusionDirections`, `FitResult`, `FitStatus`, `LM`, `LeakageResult`, `MRIModel`, `MRImage`,
+  `MonteCarloResult`, `Propagation`, `RFPulse`, `RicianMean`, `Sweep`, `TISSUES`, `aic`, `aicc`,
+  `bias`, `biasedcrlb`, `biasgradient`, `bic`, `bingham`, `binghamtensor`, `checkencoding`,
+  `cond`, `cor`, `crlb!`, `datastart`, `defaults`, `dof`, `dof_residual`, `fiberdirection`,
+  `fit!`, `fromderived`, `gaussian`, `hessian`, `informationmatrix`, `init`, `inner`,
+  `inversionefficiency`, `iso`, `jacobian`, `leakage`, `loglikelihood`, `lorentzian`,
+  `mamtsegments`, `newmodel`, `noisecovariance`, `noisefree`, `onbound`, `powder`, `readbvec`,
+  `readvalues`, `refit`, `relabel`, `residualsd`, `resolve`, `ricianbound`, `ricianinformation`,
+  `ricianmean`, `ricianvar`, `rss`, `sandwich`, `saturationefficiency`, `saturationrate`,
+  `signal!`, `sphericalmean`, `stick`, `superlorentzian`, `superlorentzianextrapolated`, `tissue`,
+  `vcov`, `watson`, `watsontensor`, `zeppelin`
+
+### Results that differ from `main`'s, on the same inputs
+
+- **Rician fits.** A `RicianMean(...)` fit finds each start (the scale, `:data`, `:loglinear`,
+  `BestOf`) on the model it wraps, then fits the Rician mean from there: 2–13 iterations where it
+  took 6–33, to the same optimum (Float64 within 3e-8, Float32 within 2e-4).
+  `RicianMean(T2Decay(...))` with its default starts now converges (`main` ran T2 to its lower
+  bound), and a T1IR fit at SNR 10 that ended at T1 = 0.0018, "converged", ends at 0.82 (truth
+  0.9). `ricianvar` returns Float64 at least (Float32 lost digits: 0.8% at A/σ = 300).
+- **crlb.** With `likelihood = :rician, method = :ml` and something fixed wrong, the prediction
+  is taken at the likelihood's pseudo-truth (T2 decay with its offset fitted as 0, SNR 20: T2's
+  bias +55.75%, montecarlo's +55.8%, where `main` predicted +62.8%), and a bound holds a
+  parameter only while the likelihood pushes it out of range. `method = :wmean` with something
+  fixed wrong returns NaN, with a line saying why (its weights move with the noise); montecarlo
+  runs as before.
+- **Protocol design.** A protocol that puts a free parameter on its bound in a noise-free fit
+  scores `Inf` (its SD 0 there is not the noisy fits'), and a scenario whose truth is on its
+  fit's bound is refused.
+- **In the last digits.** Five MT models (signals within 1e-13, relative; parameters 3e-12:
+  the pulse's rotation, γH and the pulse evaluation); `BinghamNODDI` and `SMTT2` in Float32
+  (within 1e-5, relative). The rest identical, the time and rate forms included.
+
+docs/decisions.md has each change, its reasons and measurements (2026-12-04 to 2026-12-18).

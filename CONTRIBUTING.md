@@ -377,20 +377,35 @@ And EQUIP:
 The repository holds three packages, each with its own Project.toml and version: EQUIP (the
 root), MRImages (MRImages/, the image files) and EQUIPCLI (cli/, the command line). CI tests each.
 
+**Until EQUIP is public, prereleases.** Nothing is released yet: the lab installs snapshots
+(docs/status.md, gate 1), each a prerelease of 0.1.0, `0.1.0-alpha.1`, then `alpha.2`, and so on.
+
+- **One version for all three packages**, raised by one at each snapshot, whatever changed: a
+  prerelease may change anything, so no rule says which number goes up.
+- **A snapshot**: the version raised in the three Project.toml files, its entry in CHANGELOG.md
+  (at the repository's root), then a tag on its commit in `main`, `v0.1.0-alpha.2`. The lab
+  installs the tag (README.md, "Install"), and each map's sidecar names it ("EQUIP
+  0.1.0-alpha.2").
+- **Bounds**: EQUIPCLI's `EQUIP = "0.1"` accepts every 0.1.0 prerelease (a bound cannot name
+  one: Julia refuses `"0.1.0-alpha"`).
+
+**From the first release on** (0.1.0, when EQUIP is shared publicly: gate 3):
+
 - **Each package's version moves with its own changes**, by semantic versioning as Julia reads it
   below 1.0: a change that breaks users' code (a name removed or renamed, a keyword's meaning
-  changed, a result changed on purpose) raises the middle number (0.3.0 to 0.4.0); anything
-  else raises the last (0.4.0 to 0.4.1). A package nothing changed in keeps its version.
+  changed, a result changed on purpose) raises the middle number (0.1.0 to 0.2.0); anything
+  else raises the last (0.2.0 to 0.2.1). A package nothing changed in keeps its version.
 - **A package that uses another states the versions it accepts** in its `[compat]` (EQUIPCLI:
-  `EQUIP = "0.3"`). When the other's middle number goes up, raise the bound, and the using
+  `EQUIP = "0.1"`). When the other's middle number goes up, raise the bound, and the using
   package's own version with it.
-- **Tags**, on the commit in `main` that is the release: `v0.4.0` for EQUIP; the package's name
-  first for the others, `MRImages-v0.1.0`, `EQUIPCLI-v0.2.0`.
-- **A CHANGELOG.md per package**, at its root (EQUIP's at the repository's), newest version
-  first: what breaks first, under its own heading, then what is new and what is fixed.
+- **Tags**, on the commit in `main` that is the release: `v0.2.0` for EQUIP; the package's name
+  first for the others, `MRImages-v0.1.1`, `EQUIPCLI-v0.2.0`.
+- **A CHANGELOG.md per package**, at its root (EQUIP's at the repository's, after the
+  prereleases' entries), newest version first: what breaks first, under its own heading, then
+  what is new and what is fixed.
 - **Registration**, when EQUIP is shared publicly (docs/status.md, gate 3): in Julia's General
   registry, MRImages first, then EQUIP, then EQUIPCLI, each from its own folder (the registry
-  needs a package's dependencies registered before it).
+  needs a package's dependencies registered before it; prereleases are not registered).
 
 ## Where to write things down
 

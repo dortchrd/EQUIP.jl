@@ -72,7 +72,8 @@ io/       encoding.jl: .bval/.bvec      data.jl: readdata, readmap      maps.jl:
 ordinary work, and the `public` ones, tools called as `EQUIP.name` or brought in by name
 (CONTRIBUTING.md, "What users see"); `src/precompile.jl` is the
 precompile workload (most built-in models' fits: not DKI's, the SMT models' or QMTMAMT's;
-crlb, montecarlo, a design; 65 s to precompile, first calls then under 0.3 s).
+crlb, montecarlo, a design; about 130 s to precompile on 4 cores, first calls then under
+0.3 s).
 
 ## The model interface (src/models/interface.jl)
 
@@ -319,7 +320,7 @@ main paths' times (about 1–2 minutes), bench/magnetizationtransfer/speed.jl th
 | QMTMAMT, one signal (7 images) | the excitation instant: 6.2 µs a block, 231 µs 64 segments; a fit's Jacobian 121 µs and 1.8 ms (against Tsit5: 37–870× faster). Played (the default): 0.20 ms a 4-image signal, 1.1 ms a Jacobian (bench/magnetizationtransfer/mamt_excitation.jl) | bench/magnetizationtransfer/mamt_ode.jl (2026-11-28); against Yarnykh's: status.md, next step 2 |
 | against other solvers (4-point SIR, 4 threads, µs a voxel) | EQUIP 0.94, NonlinearSolve TrustRegion 3.5, LsqFit 18, NonlinearSolve LM 155 | bench/solvers.jl |
 | solver size | P = 7: 2.4 µs, P = 22: 64 µs, P = 28: 74 µs a fit | Performance notes |
-| precompiling EQUIP / first calls after | 65 s / under 0.3 s | src/precompile.jl |
+| precompiling EQUIP / `using EQUIP` / first calls after | 130 s on 4 cores / 1.45 s / under 0.3 s (a clean install, 2026-12-18) | src/precompile.jl; docs/decisions.md (2026-12-18) |
 
 Where the time goes, and what did not help, is in design.md's Performance notes and its index
 ("Tried and not adopted").

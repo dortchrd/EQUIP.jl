@@ -11,6 +11,33 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-18
 
+**Versions: prereleases, 0.1.0-alpha.N, until EQUIP is public; the installs tested from a clean
+depot.** A5's plan raised EQUIP to 0.4.0 by CONTRIBUTING's rules; the owner: "the version tags feel
+a bit arbitrary at this point. i have not releaseed anythig - can we call this prerelease or
+something", then "Use alpha prereleases". No tag had been made, so nothing was released: the three
+packages now share one version, a prerelease of 0.1.0 (`0.1.0-alpha.1`, raised by one at each
+snapshot the lab installs, tagged `v0.1.0-alpha.N` on `main`), with one CHANGELOG.md; the rules by
+package start at 0.1.0, when EQUIP goes public (CONTRIBUTING.md, "Versions and releases"). Julia
+takes it: EQUIPCLI's `EQUIP = "0.1"` admits 0.1.0-alpha.N (checked on 1.11 and 1.13; a bound naming
+a prerelease is refused as unreadable), and each map's sidecar names the snapshot ("EQUIP
+0.1.0-alpha.1"). Installed from GitHub into empty depots (the branch's address, 4 cores): on 1.13,
+`] add` by address works (200 s: the registry, the downloads, 65 packages compiled, EQUIP 136 s of
+it); on 1.11 it fails ("MRImages has no known versions"): 1.11 does not read the `[sources]` of a
+package added by address, so the README gives two lines, MRImages by its folder's address first,
+which works on both; `] dev` and the command line from a clone work on both (`equip crlb` gives the
+README's numbers). Measured there: `using EQUIP` 1.45 s, of which Optim and what only it brings
+(SparseArrays most) 0.24 s and MRImages' 0.12 s; EQUIP's precompiling 113 s on `main` and 128–136 s
+here. First fits after `using`, each model in a fresh process: none compiles, as on `main`, but the
+four inversion-recovery models (3–5 ms, as on `main`) and T2Decay (10 ms, here only: its
+`:loglinear` start's linearity check, `_loglinear_nonlinearity`, whose precompiled copy makes
+run-time calls the workload did not save; a second fit dispatches nothing at run time, nor does a
+dataset fit). Proposed with the versions, and no change made: Optim kept (its Nelder–Mead polishes
+as well as EQUIP's own did: design.md, the design's search), T2Decay's 10 ms left. The lab's
+pulsed-MT protocol (bench/magnetizationtransfer/brain_pulsed.jl) on first use in a session, building
+the model and then fitting 8 voxels: QMTYarnykh 0.6 and 1.3 s, QMTRamani 0.6 and 1.5 s, QMTSledPike
+9.0 and 6.3 s, QMTMAMT (the excitation instant, the pulse at 25 µs) 3.7 and 6.9 s; in the precompile
+workload, to be measured against what it adds to the install.
+
 **NODDI stays two models; its option names and ODI stay where they are.** The owner asked
 whether a `NODDI` wrapper should call the two with an option, whether `tensoraverage` and
 `zeppelin` are good names for `extraneurite`, and whether ODI belongs in dispersion.jl; then

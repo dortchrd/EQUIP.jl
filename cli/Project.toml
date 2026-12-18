@@ -1,6 +1,6 @@
 name = "EQUIPCLI"
 uuid = "704150e9-3f2c-42b0-97f3-1070d4d8ebde"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 authors = ["Richard Dortch <richard.d.dortch@gmail.com>"]
 
 [deps]
@@ -17,7 +17,7 @@ MRImages = {path = "../MRImages"}
 
 [compat]
 Dates = "1"
-EQUIP = "0.3"
+EQUIP = "0.1"
 JSON = "1"
 MAT = "0.12"
 MRImages = "0.1"
