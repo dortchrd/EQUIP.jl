@@ -1,14 +1,21 @@
-# Where the work stands (2026-12-15)
+# Where the work stands (2026-12-18)
 
-The page to read first when coming back: the branches, what is open, what is next, and what waits
-on the owner. The code as it is: [architecture.md](architecture.md). The decisions since the
-audit (2026-12-04): [decisions.md](decisions.md); before them, with their measurements, the roadmap by
-item number, and what was tried and not adopted: [design.md](design.md), an archive (indexed at
-its top). What was merged when, with its checks, and what
-each tier built: [history.md](history.md) (this page's own earlier sections, moved there on
-2026-12-04, at its end).
+The page to read first when coming back: the branches, what is open, what is next, and what waits on
+the owner. The code as it is: [architecture.md](architecture.md). The decisions since the audit
+(2026-12-04): [decisions.md](decisions.md); before them, with their measurements, the roadmap by
+item number, and what was tried and not adopted: [design.md](design.md), an archive (indexed at its
+top). What was merged when, with its checks, and what each tier built: [history.md](history.md)
+(this page's own earlier sections, moved there on 2026-12-04, at its end).
 
-## Now: the outside review's six steps (2026-12-15)
+## Now: 0.1.0-alpha.1 in `main`, tagged (2026-12-18)
+
+`audit-cleanup` merged into `main` (a fast-forward; the owner: "yes, merge and tag once CI passes";
+CI passed at 75671ee: EQUIP's tests on Julia 1 and 1.11 with the precompile workload, MRImages, the
+command line) and tagged `v0.1.0-alpha.1`, the first snapshot for the lab (CHANGELOG.md;
+history.md). A, the cleanup, is done. Next, the owner's to choose: B, validation, or gate 1 of C,
+the lab installing the tag (both under "The audit", below; README.md, "Install and test").
+
+## Done: the outside review's six steps (2026-12-15 to 12-18)
 
 A second session reviewed `audit-cleanup` (accuracy, speed, overengineering, readability, edge
 cases, readiness to release: 26 findings, each reproduced here). The owner approved the plan ("Go
@@ -27,10 +34,10 @@ ahead with plan"); the decisions in it: decisions.md, 2026-12-15.
    SD tests as ratios (decisions.md, 2026-12-18).
    Before step 6, the owner's: crlb's kernel reads as the equations, `@_inlineifsmall` removed
    (decisions.md, 2026-12-18).
-6. Then A5 (below), under way (2026-12-18): the installs tested, the versions prereleases
+6. Then A5 (below), done (2026-12-18): the installs tested, the versions prereleases
    (0.1.0-alpha.1), CHANGELOG.md, the load and compile times measured; then, the owner: "Do both":
    the lab's pulsed-MT protocol in the precompile workload, bench/voxelfit to `experiments`
-   (decisions.md, 2026-12-18). Left: the merge and the tag (the owner's).
+   (decisions.md, 2026-12-18); then merged into `main` and tagged.
 
 ## The audit: the plan (2026-12-04): the code cleaned up first, then validation
 
@@ -417,8 +424,8 @@ names only, unless a change is measured.
    had the same review (2026-12-15; decisions.md): layout and comments, helpers for what was
    written twice, `equip crlb` and `equip montecarlo` refusing design's weights by parameter,
    and counts and seeds refusing anything but whole numbers.
-5. Ready to install, under way (2026-12-18; the measurements in decisions.md). Done: installing from
-   a clean depot on Julia 1.11 and 1.13 (a tag's address, the README's two lines, as 1.11 needs
+5. Ready to install, done (2026-12-18; the measurements in decisions.md). Done: installing from a
+   clean depot on Julia 1.11 and 1.13 (a tag's address, the README's two lines, as 1.11 needs
    MRImages added first; `] dev`; the command line from a clone); the versions, prereleases until
    EQUIP is public (CONTRIBUTING.md, "Versions and releases"): all three 0.1.0-alpha.1, EQUIPCLI's
    `EQUIP = "0.1"`; CHANGELOG.md, its first entry what differs from `main`; `using EQUIP` 1.45 s
@@ -565,11 +572,11 @@ owner's computer is still blocked (no Remote Control folder).
 
 | branch | what it is |
 |---|---|
-| `audit-cleanup` | **Start a session here.** The audit's work (made from `main` at b5dcfd6, 2026-12-04; the plan: "The audit", above); merged into `main` phase by phase, when the owner says |
+| `audit-cleanup` | **Start a session here.** The audit's work (made from `main` at b5dcfd6, 2026-12-04; the plan: "The audit", above); merged into `main` on 2026-12-18 (a fast-forward, tagged `v0.1.0-alpha.1`), the same as `main` then; for what follows, merged when the owner says |
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
-| `main` | Everything merged; the last merges on 2026-12-04 (`mamt-check`, `mtr-native` and `saturationrate`, one fast-forward; Pkg.test 3810, `agreement` 16, CI passed at a8762b6). Every merge, with its checks: history.md |
+| `main` | Everything merged; the last merge on 2026-12-18 (`audit-cleanup`, a fast-forward, tagged `v0.1.0-alpha.1`; CI passed at 75671ee). Every merge, with its checks: history.md |
 | `tables-packages-2` | its benchmark and records copied into `main` (2026-12-04: bench/tables_packages_fits.jl, design.md item 30, this page); nothing else on it; to delete |
-| `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) |
+| `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) and bench/voxelfit (2026-12-18) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
 | `claude-oneshot` | the first version (VoxelFit, 2026-10-14); in `experiments`; kept (the owner, 2026-11-29) |

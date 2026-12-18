@@ -9,6 +9,19 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-18, the owner: "yes, merge and tag once CI passes"), and
+tagged `v0.1.0-alpha.1`, the first prerelease snapshot for the lab: `audit-cleanup` (made from
+`main` at b5dcfd6 on 2026-12-04), the audit and cleanup (status.md, "The audit"; decisions.md,
+2026-12-04 to 12-18). CONTRIBUTING.md's rules applied to all of src/, MRImages and the command line;
+the exports for ordinary work, the rest `public`; the outside review's 26 findings, in its six
+steps; crlb's kernel written as the equations; the three packages' versions prereleases,
+0.1.0-alpha.1; CHANGELOG.md, which lists what code written against `main` before it must change and
+which results differ; the lab's pulsed-MT protocol in the precompile workload; bench/voxelfit moved
+to `experiments`. Checked: CI at 75671ee (EQUIP's tests on Julia 1 and 1.11 with the precompile
+workload; MRImages; the command line); the installs from a clean depot on Julia 1.11 and 1.13
+(decisions.md, 2026-12-18); the validation group runs nightly on `main`. `audit-cleanup` stays, the
+same as `main` then, for what follows.
+
 Merged into `main` (one fast-forward, 2026-12-04, the owner: "merge all three when it passes"):
 `mamt-check`, `mtr-native` and `saturationrate`, each from the one before. `mamt-check`: the
 owner's item 2, QMTMAMT's simulation and fitting checked (three stale statements fixed; the guide's
