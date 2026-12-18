@@ -184,7 +184,7 @@ end
     Yk = simulate(mk, θxk; snr = 200, n = 400, noise = :gaussian, rng = MersenneTwister(33))
     dkf = derived(fit(mk, Yk; fixk...))
     for k in (:MK, :AK, :RK)
-        @test std(dkf[k]) ≈ ck.sd[k] rtol = 0.15
+        @test 0.85 < std(dkf[k]) / ck.sd[k] < 1.15
     end
 end
 

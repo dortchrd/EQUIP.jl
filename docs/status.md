@@ -22,9 +22,9 @@ ahead with plan"); the decisions in it: decisions.md, 2026-12-15.
    `main`'s (done: decisions.md, 2026-12-17).
 5. Tests: five diffusion models missing from the all-model loops; weak tests (rician.jl's text
    check of "0.05", diffusion.jl's `rtol = 0.2`). Done (decisions.md, 2026-12-17), with DKI's
-   `fit!` made allocation-free on the way. Open: the dataset fit's allocations at 22 parameters
-   (about 1080 bytes a voxel) and T2Decay's (143; maps 21); twelve other tests compare an SD
-   with `≈ … rtol` (0.03–0.15), which allows a little more above than below.
+   `fit!` made allocation-free on the way; then crlb's kernel at 22 parameters the same way, the
+   dataset fit's allocations explained (its maps and a cache per chunk), and the thirteen other
+   SD tests as ratios (decisions.md, 2026-12-18).
 6. Then A5 (below), with the lab's pulsed-MT protocol in the precompile workload and the first
    fit's compile time (T2Decay compiles 10 ms on the branch against none on `main`, probably the
    time forms calling their rate forms).

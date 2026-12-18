@@ -427,6 +427,11 @@ _crlb!(c::CRLBCache, m::MRIModel, t::NamedTuple, σ2) = _crlb!(c, m, t, σ2, m, 
 # With the data's model and truth: the fitted model's own (above), or another's.
 function _crlb!(c::CRLBCache{F,P,T}, m::MRIModel, t::NamedTuple, σ2, dm::MRIModel,
                 dt::NamedTuple) where {F,P,T}
+    # The cache's buffers, read here, not inside the calls below: above `_CRLB_INLINE_MAXP` a
+    # call's `@noinline` applies to every call in its expression, field reads included
+    # (CONTRIBUTING.md, 6).
+    jbuf, hbuf, fitbuf, w = c.jbuf, c.hbuf, c.fitbuf, c.w
+
     # ① The noise-free fit θ̂, from the truth's free values θt. A parameter it leaves on a bound
     #    is held there: masked by u below (u = 0 for it, 1 for the others).
     θ̂, θt, r = @_inlineifsmall noisefree!(c, m, t, dm, dt)
@@ -439,7 +444,7 @@ function _crlb!(c::CRLBCache{F,P,T}, m::MRIModel, t::NamedTuple, σ2, dm::MRIMod
     #    residual of exactly 0 (nothing fixed is wrong, the usual unbiased case), the solver's one
     #    evaluation there already holds the rows of J₀ (the same model, point, fixed values and
     #    duals): copied, not evaluated again.
-    exact = r.sse <= _EXACT^2 * _sumsq(c.y, c.w)      # (weighted: Σwr² against Σwy²)
+    exact = r.sse <= _EXACT^2 * _sumsq(c.y, w)        # (weighted: Σwr² against Σwy²)
     atstart = r.iterations == 0 && iszero(r.sse) && θ̂ == r.θ
     H, G = atstart ? (@_inlineifsmall _startrows!(c)) : (@_inlineifsmall hessian!(c, m, θ̂, exact))
     Hm = (u * u') .* H + Diagonal(one(T) .- u)
@@ -461,8 +466,8 @@ function _crlb!(c::CRLBCache{F,P,T}, m::MRIModel, t::NamedTuple, σ2, dm::MRIMod
     #    threshold (biexponential T2 at three distinct echo times, four parameters), where a
     #    protocol search would take the negative values as its best.
     if !c.biased
-        M = exact ? (@_inlineifsmall meat(c.jbuf, σ2, u, c.w)) :         # J₀ᵀWΣWJ₀
-                    (@_inlineifsmall meat(c.hbuf, σ2, u, c.w))
+        M = exact ? (@_inlineifsmall meat(jbuf, σ2, u, w)) :             # J₀ᵀWΣWJ₀
+                    (@_inlineifsmall meat(hbuf, σ2, u, w))
         C = @_inlineifsmall sandwich(Hm, M)
         all(j -> C[j, j] >= 0, 1:P) || return out(_infcov(u), nan)
         return out(C, nan)
@@ -470,11 +475,11 @@ function _crlb!(c::CRLBCache{F,P,T}, m::MRIModel, t::NamedTuple, σ2, dm::MRIMod
 
     #    ... or Eq. 3: J_t (the true signal's Jacobian at the truth, in `c.fitbuf`), the bias
     #    gradient ∇b = H⁻¹J₀ᵀJ_t − I, and F = J_tᵀΣ⁻¹J_t.
-    @_inlineifsmall attruth!(c.fitbuf, c, m, t, θt)
-    K = exact ? (@_inlineifsmall crossgram(c.jbuf, c.fitbuf, u, c.w)) :
-                (@_inlineifsmall crossgram(c.hbuf, c.fitbuf, u, c.w))
+    @_inlineifsmall attruth!(fitbuf, c, m, t, θt)
+    K = exact ? (@_inlineifsmall crossgram(jbuf, fitbuf, u, w)) :
+                (@_inlineifsmall crossgram(hbuf, fitbuf, u, w))
     ∇b = @_inlineifsmall biasgradient(Hm, K)
-    Fm = @_inlineifsmall information(c.fitbuf, σ2)
+    Fm = @_inlineifsmall information(fitbuf, σ2)
     _, okF = @_inlineifsmall _cholesky(Fm)
     determinedt = N >= P && (@_inlineifsmall _determined(Fm, ones(SVector{P,T}))) && okF
     determinedt || return out(_infcov(u), ∇b)

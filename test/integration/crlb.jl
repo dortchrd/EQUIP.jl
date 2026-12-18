@@ -150,6 +150,13 @@
     t16 = EQUIP._crlb_truth(m16, θ16)
     allocs(plan16, m16, t16, fill(0.005^2, 16))
     @test_noalloc allocs(plan16, m16, t16, fill(0.005^2, 16)) == 0
+    # ... and above `_CRLB_INLINE_MAXP`, its pieces called as functions: DKI's 22 parameters
+    for cov in (:sandwich, :biased)
+        plank = CRLBCache(DKI(; DWI_ACQ...), DKI_TRUTH; cov)
+        tk = EQUIP._crlb_truth(plank.model, DKI_TRUTH)
+        allocs(plank, plank.mT, tk, 1.0)
+        @test_noalloc allocs(plank, plank.mT, tk, 1.0) == 0
+    end
     @test sqrt.(diag(EQUIP._crlb!(plan16, m16, t16, 0.005^2).cov)) ≈ collect(values(params_only(b3, b3.sd))) rtol = 1e-12
     # Several tissues by broadcasting; the display
     cs = crlb.(Ref(m4), [nominal(m4, t) for t in tissues]; snr = 200, kmf = 12.5, bounds4...)

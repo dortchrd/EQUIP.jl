@@ -23,7 +23,7 @@
     @test simulate(m, θ; Σ = Σ32, n = 5, noise = :rician, precision = Float32, rng = MersenneTwister(4)) ==
           Float32.(simulate(m, θ; Σ = Σ32, n = 5, noise = :rician, rng = MersenneTwister(4)))
     Y = simulate(m, θ; snr = 50, n = 20_000, noise = :gaussian, rng = MersenneTwister(2))
-    @test std(Y[:, 1]) ≈ 20 rtol = 0.03
+    @test 0.97 < std(Y[:, 1]) / 20 < 1.03
     @test mean(Y[:, 1]) ≈ signal(m, θ)[1] rtol = 0.003
     Yr = simulate(m, (S0 = 1000.0, T2 = 1e-4); noise = :rician, σ = 20, n = 20_000, rng = MersenneTwister(3))
     @test mean(Yr[:, end]) ≈ 20 * sqrt(π / 2) rtol = 0.02              # Rayleigh: no signal left
@@ -216,7 +216,7 @@ end
                     averaging = :magnitude, weights = pr.directions, n = 5000, rng)
     @test c.bias.vax ≈ mc.bias.vax rtol = 0.1
     @test c.bias.vax > 2 * c.sd.vax
-    @test c.sd.vax ≈ mc.sd.vax rtol = 0.1
+    @test 0.9 < mc.sd.vax / c.sd.vax < 1.1
     @test c.bias.Dax ≈ mc.bias.Dax rtol = 0.15
     # Fitting the Rician mean itself (σ known) removes the floor's bias
     Y = simulate(m, θ; snr = 20, averages = pr.directions, noise = :rician, averaging = :magnitude,

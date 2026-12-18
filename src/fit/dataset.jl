@@ -155,9 +155,11 @@ end
 function _fit_voxels!(params, sse, iterations, status, cache, spec::FitSpec{F,P}, Y,
                       voxels) where {F,P}
     for v in voxels
-        # (above `_FIT_INLINE_MAXP` free parameters, called as a function: voxel.jl)
-        r = P > _FIT_INLINE_MAXP ? (@noinline _fit_voxel(cache, spec, view(Y, v, :), v)) :
-                                   _fit_voxel(cache, spec, view(Y, v, :), v)
+        # (above `_FIT_INLINE_MAXP` free parameters, called as a function: voxel.jl; the voxel's
+        # data read first, as the `@noinline` would apply to `view` too: CONTRIBUTING.md, 6)
+        y = view(Y, v, :)
+        r = P > _FIT_INLINE_MAXP ? (@noinline _fit_voxel(cache, spec, y, v)) :
+                                   _fit_voxel(cache, spec, y, v)
 
         # Store each free parameter in its map: `map` walks the two named tuples (maps and
         # fitted values) together, name by name.

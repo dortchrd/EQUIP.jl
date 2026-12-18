@@ -38,8 +38,8 @@
     @test cov(Y)[1, 2] ≈ 50 rtol = 0.06
     @test abs(cov(Y)[1, 8]) < 2.5                                   # 0.5⁷ × 100 ≈ 0.8
     Y = simulate(mt, (S0 = 0.0, T2 = 0.08); σ = σv, n = 40_000, noise = :gaussian, rng = MersenneTwister(3))
-    @test std(Y[:, 1]) ≈ 5 rtol = 0.03
-    @test std(Y[:, end]) ≈ 20 rtol = 0.03
+    @test 0.97 < std(Y[:, 1]) / 5 < 1.03
+    @test 0.97 < std(Y[:, end]) / 20 < 1.03
     @test simulate(mt, θ; noise = :rician, σ = fill(10.0, 32), n = 3, rng = MersenneTwister(4)) ==
           simulate(mt, θ; noise = :rician, σ = 10.0, n = 3, rng = MersenneTwister(4))   # draw for draw
     # informationmatrix: the Fisher (expected) and observed information. Nothing fixed wrong:
@@ -104,7 +104,7 @@ end
     Yc = simulate(md, θ; σ = σ1, averages = nex, noise = :rician, averaging = :complex, n = 40_000, rng = MersenneTwister(2))
     Y1 = simulate(md, θ; σ = σ1, noise = :rician, n = 40_000, rng = MersenneTwister(3))
     @test mean(Ym[:, end]) ≈ mean(Y1[:, end]) rtol = 0.01
-    @test std(Ym[:, end]) ≈ std(Y1[:, end]) / sqrt(8) rtol = 0.03
+    @test 0.97 < std(Ym[:, end]) / (std(Y1[:, end]) / sqrt(8)) < 1.03
     @test mean(Yc[:, end]) < mean(Ym[:, end]) - 0.005
     # crlb: σ/√NEX (first order, however the averages were combined), as σ per observation;
     # the averages recorded and shown
@@ -222,7 +222,7 @@ end
     Rw, Ru = fit(mt, Y; weights = W), fit(mt, Y)
     Jt = jacobian(mt, θ)
     bound = sqrt(inv(Jt' * (W .* Jt))[2, 2])
-    @test std(Rw.params.T2) ≈ bound rtol = 0.07
+    @test 0.93 < std(Rw.params.T2) / bound < 1.07
     @test std(Ru.params.T2) / std(Rw.params.T2) > 1.4
     @test median(stderror(Rw).T2) ≈ bound rtol = 0.02
     # Float32, refit keeps the weights, a cache with them allocates nothing per voxel

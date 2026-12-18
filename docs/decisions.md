@@ -9,6 +9,24 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-18
+
+**The same `@noinline` pitfall in crlb's kernel and the dataset loop; what the dataset fit
+allocates.** The owner: "the other issues" (step 5's open items). crlb's kernel (`_crlb!`, what
+design calls for every tissue of every candidate) read `c.jbuf`, `c.hbuf`, `c.fitbuf` and `c.w`
+inside its `@_inlineifsmall` calls: above 8 parameters they became calls, and DKI's kernel allocated
+496 bytes a call (DTI's none). They are now read once at the kernel's top; the dataset loop reads
+the voxel's `view` before its `@noinline` call. Every `CASES` model's kernel (both covariance forms)
+and the dataset fits of DKI and T2Decay are bit for bit the same (78 records); DKI's kernel
+allocates nothing, and a test checks it at 22 parameters, both forms. What the dataset fit still
+allocates is by design, for every model: its result maps (21 bytes a voxel for T2Decay, 189 for DKI)
+and, per chunk, a task and a copy of the cache, so that threads share no buffers. Chunks grow with
+the dataset (16 voxels at 2,000, 782 at 200,000 on 4 threads), so the per-voxel share falls: T2Decay
+29 bytes a voxel at 200,000 voxels, DKI 301 at 80,000 (step 5's 143 and 1080 were measured on
+2,000–4,000 voxels). `crlb!`'s own 48 kB a call for DKI (8 kB for DTI) is its result and its name
+checks, paid once a call, not in design's loop. The thirteen other tests that compared an SD with `≈
+… rtol` now test the ratio to the reference itself, as step 5's did.
+
 ## 2026-12-17
 
 **A call-site `@noinline` and its arguments (the outside review, step 5).** The owner: "Read

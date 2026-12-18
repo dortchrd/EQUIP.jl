@@ -68,8 +68,8 @@
         r = fit(ms, T.(Y); weights = pr.directions, precision = T)
         @test all(isconverged, r.status) && eltype(r.params.vax) == T
         @test abs(mean(r.params.vax) - θ.vax) < 4 * c.sd.vax / sqrt(2000)
-        @test std(r.params.vax) ≈ c.sd.vax rtol = 0.1
-        @test std(r.params.Dax) ≈ c.sd.Dax rtol = 0.1
+        @test 0.9 < std(r.params.vax) / c.sd.vax < 1.1
+        @test 0.9 < std(r.params.Dax) / c.sd.Dax < 1.1
     end
 
     # sphericalmean: the volumes of each shell averaged (b-values within 100 s/mm² merged),
@@ -108,7 +108,7 @@
         for k in keys(rv.params)
             k === :S0 && continue
             @test abs(mean(rv.params[k]) - tv[k]) < 0.2 * cv.sd[k]
-            @test std(rv.params[k]) ≈ cv.sd[k] rtol = 0.1
+            @test 0.9 < std(rv.params[k]) / cv.sd[k] < 1.1
         end
     end
     # sphericalmean with echo times: one shell per (TE, b), by TE then b
@@ -623,7 +623,7 @@ end
         @test eltype(r.params.Dxx) == T && count(isconverged, r.status) == 300
         for k in keys(const0)
             @test abs(mean(r.params[k]) - θ[k]) < 4 * c.sd[k] / sqrt(300)
-            @test std(r.params[k]) ≈ c.sd[k] rtol = 0.15
+            @test 0.85 < std(r.params[k]) / c.sd[k] < 1.15
         end
         rc = fit(m, Y; precision = T, const0...)
         @test all(k -> maximum(abs.(r.params[k] .- rc.params[k])) < (T == Float64 ? 1e-6 : 1e-3) * 1.7e-3, keys(const0))
@@ -745,11 +745,11 @@ end
     r10 = fit(m, Y10; fixV...)
     @test count(isconverged, r10.status) == 400
     for k in (:Dxx, :Dyy, :V1111, :V3333)
-        @test std(r10.params[k]) ≈ c10.sd[k] rtol = 0.15
+        @test 0.85 < std(r10.params[k]) / c10.sd[k] < 1.15
     end
     # and the indices, by the delta method through the closed forms, against the fits' own
     d10 = derived(r10)
     for k in (:MD, :FA, :MK, :AK, :RK, :MKT)
-        @test std(d10[k]) ≈ c10.sd[k] rtol = 0.15
+        @test 0.85 < std(d10[k]) / c10.sd[k] < 1.15
     end
 end
