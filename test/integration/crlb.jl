@@ -150,7 +150,7 @@
     t16 = EQUIP._crlb_truth(m16, θ16)
     allocs(plan16, m16, t16, fill(0.005^2, 16))
     @test_noalloc allocs(plan16, m16, t16, fill(0.005^2, 16)) == 0
-    # ... and above `_CRLB_INLINE_MAXP`, its pieces called as functions: DKI's 22 parameters
+    # ... and at DKI's 22 parameters, its pieces inlined as at every P
     for cov in (:sandwich, :biased)
         plank = CRLBCache(DKI(; DWI_ACQ...), DKI_TRUTH; cov)
         tk = EQUIP._crlb_truth(plank.model, DKI_TRUTH)

@@ -25,6 +25,8 @@ ahead with plan"); the decisions in it: decisions.md, 2026-12-15.
    `fit!` made allocation-free on the way; then crlb's kernel at 22 parameters the same way, the
    dataset fit's allocations explained (its maps and a cache per chunk), and the thirteen other
    SD tests as ratios (decisions.md, 2026-12-18).
+   Before step 6, the owner's: crlb's kernel reads as the equations, `@_inlineifsmall` removed
+   (decisions.md, 2026-12-18).
 6. Then A5 (below), with the lab's pulsed-MT protocol in the precompile workload and the first
    fit's compile time (T2Decay compiles 10 ms on the branch against none on `main`, probably the
    time forms calling their rate forms).

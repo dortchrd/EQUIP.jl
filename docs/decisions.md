@@ -11,6 +11,31 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-18
 
+**crlb's kernel without `@_inlineifsmall`: it reads as the equations.** The owner: "The repeated
+`@_inlineifsmall` calls make the mathematics difficult to read. I would prefer the code to read
+directly against the equations", with the compile time at many parameters kept practical; after
+the measurements, "Adopt v6". The kernel (`_crlb!`) now calls its pieces plainly (`M = meat(rows,
+σ2, u, c.w)`, `C = sandwich(Hm, M)`; `K = crossgram(rows, c.fitbuf, u, c.w)`, `∇b =
+biasgradient(Hm, K)`, `Fm = information(c.fitbuf, σ2)`), and they keep the `@inline` they had,
+so the kernel compiles to one function at every P; the macro, its threshold
+(`_CRLB_INLINE_MAXP`, 8) and the workaround that read the cache's fields first are gone. The
+compile no longer runs away as it did on 2026-11-07 (DKI's 22 parameters unfinished after 23
+minutes) because the P×P inverse is `_cholinverse` since 2026-12-13, which Julia keeps as a call,
+and because `_infcov` (the Inf and 0 returned where the data cannot determine the parameters) is
+built from u uᵀ: entry by entry, its 484 entries at P = 22 were inlined at three returns and took
+most of the remaining compile time. Measured (bench/crlb_review/kernel_compile.jl, which has the
+table): the first call at DKI's 22 parameters 23.2 s (22.9 before) on Julia 1.13, 31 s (21) on
+1.11, design's first 20 s (15) and 27 s (11); unchanged within noise at 13 parameters and below;
+then the kernel and the design objective as fast as before at every P, no allocation, the results
+bit for bit (37 `CASES` models with both covariance forms, DKI at 10, 13 and 22, the objective,
+both Julia versions). Not adopted: the macro alone removed (34–42 s at P = 22); the `@inline`
+marks removed too, or `@noinline` on the nine costly pieces (compiles as before, but Julia then
+calls every P×P piece even at P = 2: the small models' kernel 4–21% slower, the results changed
+at rounding). One local, `rows` (J₀'s rows, first-order or nested duals), is a union of two
+types, which Julia splits at its two calls at no measured cost. The fit's own threshold
+(`_FIT_INLINE_MAXP`, voxel.jl) stays: its reason is DKI's fit run time, not compile time
+(design.md, Building blocks, 2026-11-08).
+
 **The same `@noinline` pitfall in crlb's kernel and the dataset loop; what the dataset fit
 allocates.** The owner: "the other issues" (step 5's open items). crlb's kernel (`_crlb!`, what
 design calls for every tissue of every candidate) read `c.jbuf`, `c.hbuf`, `c.fitbuf` and `c.w`

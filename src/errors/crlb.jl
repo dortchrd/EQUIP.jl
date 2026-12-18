@@ -398,18 +398,8 @@ end
 # Whether every value varied is a number (not a tie).
 _allnumbers(vary) = all(x -> x isa Real, Iterators.flatten(values(vary)))
 
-# The kernel's pieces, inlined for models with few free parameters and called as functions above
-# `_CRLB_INLINE_MAXP`: inlined, the pieces' unrolled P×P code becomes one function, whose compile
-# time grows much faster than its size (DKI's did not finish), while each piece alone compiles in
-# seconds. P is a type parameter, so the choice is made when compiling (docs/design.md, "crlb at
-# many parameters").
-const _CRLB_INLINE_MAXP = 8
-
-# `@_inlineifsmall f(...)`: the call, kept out of line when P is above `_CRLB_INLINE_MAXP`.
-macro _inlineifsmall(call)
-    esc(:(P > _CRLB_INLINE_MAXP ? (@noinline $call) : $call))
-end
-
+# The kernel. Its pieces (derivatives.jl) are inlined into it at every P, so it compiles to one
+# function; docs/decisions.md (2026-12-18) has the compile times, DKI's 22 parameters included.
 """
     _crlb!(c, m, t, σ²[, dm, dt]) -> (; fit, truth, bias, cov, status, pinned, exact, H, G, ∇b)
 
@@ -427,14 +417,9 @@ _crlb!(c::CRLBCache, m::MRIModel, t::NamedTuple, σ2) = _crlb!(c, m, t, σ2, m, 
 # With the data's model and truth: the fitted model's own (above), or another's.
 function _crlb!(c::CRLBCache{F,P,T}, m::MRIModel, t::NamedTuple, σ2, dm::MRIModel,
                 dt::NamedTuple) where {F,P,T}
-    # The cache's buffers, read here, not inside the calls below: above `_CRLB_INLINE_MAXP` a
-    # call's `@noinline` applies to every call in its expression, field reads included
-    # (CONTRIBUTING.md, 6).
-    jbuf, hbuf, fitbuf, w = c.jbuf, c.hbuf, c.fitbuf, c.w
-
     # ① The noise-free fit θ̂, from the truth's free values θt. A parameter it leaves on a bound
     #    is held there: masked by u below (u = 0 for it, 1 for the others).
-    θ̂, θt, r = @_inlineifsmall noisefree!(c, m, t, dm, dt)
+    θ̂, θt, r = noisefree!(c, m, t, dm, dt)
     pinned = map(_near, θ̂, c.lower) .| map(_near, θ̂, c.upper)
     u = map(p -> ifelse(p, zero(T), one(T)), pinned)
 
@@ -444,9 +429,10 @@ function _crlb!(c::CRLBCache{F,P,T}, m::MRIModel, t::NamedTuple, σ2, dm::MRIMod
     #    residual of exactly 0 (nothing fixed is wrong, the usual unbiased case), the solver's one
     #    evaluation there already holds the rows of J₀ (the same model, point, fixed values and
     #    duals): copied, not evaluated again.
-    exact = r.sse <= _EXACT^2 * _sumsq(c.y, w)        # (weighted: Σwr² against Σwy²)
+    exact = r.sse <= _EXACT^2 * _sumsq(c.y, c.w)      # (weighted: Σwr² against Σwy²)
     atstart = r.iterations == 0 && iszero(r.sse) && θ̂ == r.θ
-    H, G = atstart ? (@_inlineifsmall _startrows!(c)) : (@_inlineifsmall hessian!(c, m, θ̂, exact))
+    H, G = atstart ? _startrows!(c) : hessian!(c, m, θ̂, exact)
+    rows = exact ? c.jbuf : c.hbuf                   # J₀'s rows: first-order or nested duals
     Hm = (u * u') .* H + Diagonal(one(T) .- u)
     nan = fill(T(NaN), SMatrix{P,P,T})
     out(C, ∇b) = (fit = θ̂, truth = θt, bias = θ̂ - θt, cov = C, status = r.status, pinned,
@@ -456,8 +442,8 @@ function _crlb!(c::CRLBCache{F,P,T}, m::MRIModel, t::NamedTuple, σ2, dm::MRIMod
     #    nearly dependent columns of J₀ (`_determined`), or H not positive definite: Inf (no
     #    negative variance hidden by abs(), as in the MATLAB code).
     N = _ncounted(c)                                 # (weighted: the positive weights)
-    _, okH = @_inlineifsmall _cholesky(Hm)
-    determined0 = N >= count(!, pinned) && (@_inlineifsmall _determined(G, u)) && okH
+    _, okH = _cholesky(Hm)
+    determined0 = N >= count(!, pinned) && _determined(G, u) && okH
     determined0 || return out(_infcov(u), nan)
 
     # ④ The covariance. The sandwich, H⁻¹(J₀ᵀΣJ₀)H⁻¹ ... A negative variance in it means H was
@@ -466,24 +452,23 @@ function _crlb!(c::CRLBCache{F,P,T}, m::MRIModel, t::NamedTuple, σ2, dm::MRIMod
     #    threshold (biexponential T2 at three distinct echo times, four parameters), where a
     #    protocol search would take the negative values as its best.
     if !c.biased
-        M = exact ? (@_inlineifsmall meat(jbuf, σ2, u, w)) :             # J₀ᵀWΣWJ₀
-                    (@_inlineifsmall meat(hbuf, σ2, u, w))
-        C = @_inlineifsmall sandwich(Hm, M)
+        M = meat(rows, σ2, u, c.w)                   # J₀ᵀWΣWJ₀
+        C = sandwich(Hm, M)
         all(j -> C[j, j] >= 0, 1:P) || return out(_infcov(u), nan)
         return out(C, nan)
     end
 
     #    ... or Eq. 3: J_t (the true signal's Jacobian at the truth, in `c.fitbuf`), the bias
     #    gradient ∇b = H⁻¹J₀ᵀJ_t − I, and F = J_tᵀΣ⁻¹J_t.
-    @_inlineifsmall attruth!(fitbuf, c, m, t, θt)
-    K = exact ? (@_inlineifsmall crossgram(jbuf, fitbuf, u, w)) :
-                (@_inlineifsmall crossgram(hbuf, fitbuf, u, w))
-    ∇b = @_inlineifsmall biasgradient(Hm, K)
-    Fm = @_inlineifsmall information(fitbuf, σ2)
-    _, okF = @_inlineifsmall _cholesky(Fm)
-    determinedt = N >= P && (@_inlineifsmall _determined(Fm, ones(SVector{P,T}))) && okF
+    attruth!(c.fitbuf, c, m, t, θt)
+
+    K = crossgram(rows, c.fitbuf, u, c.w)
+    ∇b = biasgradient(Hm, K)
+    Fm = information(c.fitbuf, σ2)
+    _, okF = _cholesky(Fm)
+    determinedt = N >= P && _determined(Fm, ones(SVector{P,T})) && okF
     determinedt || return out(_infcov(u), ∇b)
-    return out((@_inlineifsmall biasedcrlb(∇b, Fm)), ∇b)
+    return out(biasedcrlb(∇b, Fm), ∇b)
 end
 
 # The kernel, then its numbers as a CRLBResult: named tuples by quantity, then parameter. A

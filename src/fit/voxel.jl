@@ -116,9 +116,8 @@ end
 # inlined (decided when compiling: P is a type parameter): the log start here, and the voxel fit
 # itself in the dataset loop (dataset.jl). Inlined at P = 22 (DKI), the compiler made slow code of
 # the whole: a dataset fit much slower than a loop over `fit!` of the same voxels; called as
-# functions, the small models' fits are slower, so they keep them inlined. The same threshold as
-# crlb's kernel (`_CRLB_INLINE_MAXP`), for the same reason (docs/design.md, "crlb at many
-# parameters", has the measurements).
+# functions, the small models' fits are slower, so they keep them inlined (docs/design.md,
+# "Building blocks", its 2026-11-08 entry, has the measurements).
 const _FIT_INLINE_MAXP = 8
 
 # Fit voxel `v`, whose data are `y`: the steps both `fit!` and the dataset loop (dataset.jl) run.

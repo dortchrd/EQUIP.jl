@@ -487,10 +487,10 @@ _sym(A) = (A + A') / 2
 # (`_determined` and `_near`, which crlb uses too, are in fit/statistics.jl: the fit's
 # statistics need them, and the fit layer comes first.)
 
-# Inf for every pair of parameters not on a bound, 0 for those on one.
-@inline _infcov(u::SVector{P,T}) where {P,T} =
-    SMatrix{P,P,T}(ntuple(n -> u[(n - 1) % P + 1] > 0 && u[(n - 1) ÷ P + 1] > 0 ? T(Inf) : zero(T),
-                          Val(P * P)))
+# Inf for every pair of parameters not on a bound, 0 for those on one: uᵢuⱼ is 1 for such a pair
+# and 0 otherwise. From u uᵀ, not entry by entry: the kernel inlines this at each of its returns,
+# and P² separate entries make it slow to compile at many parameters.
+@inline _infcov(u::SVector{P,T}) where {P,T} = map(x -> x > 0 ? T(Inf) : zero(T), u * u')
 
 # Forward substitution (L z = b) alone. `_cholesky` and `_chol_solve` are the solver's (levmar.jl),
 # and the inverse from the factor, `_cholinverse`, the fit's statistics' (fit/statistics.jl).
