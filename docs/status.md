@@ -29,8 +29,8 @@ ahead with plan"); the decisions in it: decisions.md, 2026-12-15.
    (decisions.md, 2026-12-18).
 6. Then A5 (below), under way (2026-12-18): the installs tested, the versions prereleases
    (0.1.0-alpha.1), CHANGELOG.md, the load and compile times measured (decisions.md, 2026-12-18).
-   Left: the lab's pulsed-MT protocol in the precompile workload, bench/'s dated records, the merge
-   and the tag.
+   Left: the lab's pulsed-MT protocol in the precompile workload and bench/voxelfit to `experiments`
+   (both measured and proposed: A5, below), the merge and the tag.
 
 ## The audit: the plan (2026-12-04): the code cleaned up first, then validation
 
@@ -424,10 +424,16 @@ names only, unless a change is measured.
    `EQUIP = "0.1"`; CHANGELOG.md, its first entry what differs from `main`; `using EQUIP` 1.45 s
    (Optim's share 0.24 s) and precompiling 130 s; the first fits against `main`'s (T2Decay 10 ms,
    once a session). Proposed with the versions, no change made: Optim kept, T2Decay's 10 ms left.
-   Left: the lab's pulsed-MT protocol in the precompile workload (on first use now 2 s a model for
-   QMTYarnykh and QMTRamani, 15 s QMTSledPike, 10 s QMTMAMT; what it adds to the install to be
-   measured, then the owner's call); bench/'s dated records to `experiments` (which ones: the
-   owner's call); then the merge into `main` and the tag `v0.1.0-alpha.1` (the owner's).
+   Measured, each the owner's call: (a) the lab's pulsed-MT protocol in the precompile workload, its
+   four models (QMTYarnykh, QMTRamani, QMTSledPike, QMTMAMT) fitted as the lab fits a dataset (4-D
+   data, a mask, the R1obs, B1 and B0 maps): EQUIP's precompiling 105 s to 124 s, once per install
+   or snapshot; the first use in a session, building the model and its first fit, 1.6 s to 0.09 s
+   (QMTYarnykh, QMTRamani alike), 13.2 s to 2.2 s (QMTSledPike: its tables are computed each
+   session), 11.1 s to 0.4 s (QMTMAMT, 0.3 s of it the fit); later fits as fast either way;
+   proposed: add it. (b) bench/: 90 of its 100 scripts are cited by name in decisions.md, design.md
+   or architecture.md, the measurements behind decisions: kept; bench/voxelfit (10, cited nowhere,
+   the comparison with VoxelFit, which needs the archived one-shot version to run): proposed for
+   `experiments`. Then the merge into `main` and the tag `v0.1.0-alpha.1` (the owner's).
 
 Deferred until validation is under way: the internals of crlb, derivatives and search; one
 Chebyshev implementation (the Rician fits' hot path, so with its benchmark). (design.md, also
