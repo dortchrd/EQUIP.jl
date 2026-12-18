@@ -1,10 +1,9 @@
 # EQUIP.jl: notes for Claude
 
-EQUIP (Estimation of QUantitative Imaging Parameters) is a Julia package for voxel-wise MRI
-fitting, an alternative to qMRLab: millions of small fits (fewer than 10 parameters, fewer than
-100 observations each) with a custom Levenberg–Marquardt solver, ForwardDiff duals and
-StaticArrays, and the errors of those fits predicted before scanning, for protocol design. The
-owner is an MRI physicist learning Julia.
+EQUIP (Estimation of QUantitative Imaging Parameters) is a Julia package for voxel-wise MRI fitting,
+an alternative to qMRLab: millions of small fits (models generally with 10 parameters or fewer) with
+a custom Levenberg–Marquardt solver, ForwardDiff duals and StaticArrays, and the errors of those
+fits predicted before scanning, for protocol design. The owner is an MRI physicist learning Julia.
 
 ## Read first
 

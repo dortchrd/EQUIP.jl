@@ -10,9 +10,9 @@ approaches in its index ("Tried and not adopted").
 ## What EQUIP is, and the choices that shape it
 
 Voxel-wise fitting of quantitative MRI models, an alternative to qMRLab: millions of small,
-independent fits (fewer than 10 parameters and 100 observations each, up to 22 for DKI), then the
-errors of those fits predicted before scanning and protocols designed from them (Dortch et al.,
-Magn Reson Med 2018;80:1824 is the formulation). The owner is an MRI physicist learning Julia.
+independent fits (models generally with 10 parameters or fewer), then the errors of those fits
+predicted before scanning and protocols designed from them (Dortch et al., Magn Reson Med
+2018;80:1824 is the formulation). The owner is an MRI physicist learning Julia.
 
 The choices everything else follows from (reasons in design.md, "Fitting pipeline" and
 "Performance notes"):

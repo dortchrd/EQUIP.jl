@@ -3,10 +3,11 @@
 *EQUIP: Estimation of QUantitative Imaging Parameters: fit, predict (CRLB), measure (Monte
 Carlo) and design MRI protocols.*
 
-MRI signal models and fast voxel-wise fitting, for quantitative maps (T1, T2, qMT, diffusion,
-...). Built for millions of small fits: fewer than 10 parameters and fewer than 100 observations
-per voxel. A custom Levenberg–Marquardt solver with automatic derivatives fits one voxel in a few
-microseconds without allocating memory, and threads spread the voxels over your CPU cores.
+MRI signal models and fast voxel-wise fitting, for quantitative maps (T1, T2, qMT, diffusion, ...).
+Built for millions of small fits: models generally have 10 parameters or fewer, with tens to
+hundreds of observations per voxel. A custom Levenberg–Marquardt solver with automatic derivatives
+fits one voxel in a few microseconds without allocating memory, and threads spread the voxels over
+your CPU cores.
 
 The signal model is the center of the package, and four parts build on it:
 
