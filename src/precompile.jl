@@ -4,12 +4,13 @@
 # Julia compiles a function the first time it is called with new argument types. For a fit that
 # means every combination of model, free parameters, precision and data shape compiles once per
 # session (a few seconds for the first fit, more than the fit itself for small datasets). The
-# workload below runs small fits of every built-in model while EQUIP precompiles, and since Julia
+# workload below runs small fits of most built-in models while EQUIP precompiles, and since Julia
 # 1.9 the compiled code is saved with the package (PrecompileTools.jl), so a new session starts
 # with it. Combinations not run here (other free parameters, Float32, ...) still compile on first
-# use. Since 2026-11-08 also DTI (fits and derived quantities; not DKI, see below), and crlb,
-# montecarlo and a protocol design as the README calls them (the SIR schemes, T2 decay). Measurements:
-# docs/design.md (Performance notes; "The prerelease: the precompile workload").
+# use. Also DTI (fits and derived quantities; not DKI, see below), the lab's pulsed-MT protocol
+# (its four models fitted as a dataset), and crlb, montecarlo and a protocol design as the README
+# calls them (the SIR schemes, T2 decay). Measurements: docs/design.md (Performance notes; "The
+# prerelease: the precompile workload") and docs/decisions.md (2026-12-18).
 # =================================================================================================
 
 using PrecompileTools: @setup_workload, @compile_workload
@@ -103,7 +104,22 @@ using PrecompileTools: @setup_workload, @compile_workload
             derived(res)
         end
 
-        # crlb, montecarlo and a protocol design (added 2026-11-08), as the README calls them:
+        # The lab's pulsed-MT protocol (bench/magnetizationtransfer/brain_pulsed.jl), its four
+        # models fitted as the lab fits a dataset: 4-D data, a mask, the R1obs, B1 and B0 maps.
+        off = [1e3, 2e3, 4e3, 8e3, 16e3]
+        lab = (offset = [off; off; 0.0], mtpulse = gaussianpulse(500, 25e-3; raster = 25e-6),
+               mtflip = [fill(500, 5); fill(1000, 5); 0], ts = 0.003, TR = 0.050, FA = 10)
+        θmt = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1000.0)
+        maps = (R1obs = fill(1.0, 2, 1, 1), B1 = fill(1.0, 2, 1, 1), B0 = fill(0.0, 2, 1, 1))
+        pulsedmodels = (QMTYarnykh(; lab...), QMTRamani(; lab...), QMTSledPike(; lab...),
+                        QMTMAMT(; lab...))
+        for m in pulsedmodels
+            y = signal(m, merge(defaults(m), θmt))
+            D = reshape(permutedims(hcat(y, 0.9 .* y)), 2, 1, 1, :)
+            fit(m, D; mask = trues(2, 1, 1), maps...)
+        end
+
+        # crlb, montecarlo and a protocol design, as the README calls them:
         # the SIR schemes with the fit assuming kmf (Dortch 2018), T2 decay at an SNR. Each
         # model's crlb compiles its own second derivatives, so other models compile at first use.
         m4 = QMTSIR(; SIR_4POINT...)

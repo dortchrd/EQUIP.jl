@@ -28,9 +28,9 @@ ahead with plan"); the decisions in it: decisions.md, 2026-12-15.
    Before step 6, the owner's: crlb's kernel reads as the equations, `@_inlineifsmall` removed
    (decisions.md, 2026-12-18).
 6. Then A5 (below), under way (2026-12-18): the installs tested, the versions prereleases
-   (0.1.0-alpha.1), CHANGELOG.md, the load and compile times measured (decisions.md, 2026-12-18).
-   Left: the lab's pulsed-MT protocol in the precompile workload and bench/voxelfit to `experiments`
-   (both measured and proposed: A5, below), the merge and the tag.
+   (0.1.0-alpha.1), CHANGELOG.md, the load and compile times measured; then, the owner: "Do both":
+   the lab's pulsed-MT protocol in the precompile workload, bench/voxelfit to `experiments`
+   (decisions.md, 2026-12-18). Left: the merge and the tag (the owner's).
 
 ## The audit: the plan (2026-12-04): the code cleaned up first, then validation
 
@@ -424,16 +424,12 @@ names only, unless a change is measured.
    `EQUIP = "0.1"`; CHANGELOG.md, its first entry what differs from `main`; `using EQUIP` 1.45 s
    (Optim's share 0.24 s) and precompiling 130 s; the first fits against `main`'s (T2Decay 10 ms,
    once a session). Proposed with the versions, no change made: Optim kept, T2Decay's 10 ms left.
-   Measured, each the owner's call: (a) the lab's pulsed-MT protocol in the precompile workload, its
-   four models (QMTYarnykh, QMTRamani, QMTSledPike, QMTMAMT) fitted as the lab fits a dataset (4-D
-   data, a mask, the R1obs, B1 and B0 maps): EQUIP's precompiling 105 s to 124 s, once per install
-   or snapshot; the first use in a session, building the model and its first fit, 1.6 s to 0.09 s
-   (QMTYarnykh, QMTRamani alike), 13.2 s to 2.2 s (QMTSledPike: its tables are computed each
-   session), 11.1 s to 0.4 s (QMTMAMT, 0.3 s of it the fit); later fits as fast either way;
-   proposed: add it. (b) bench/: 90 of its 100 scripts are cited by name in decisions.md, design.md
-   or architecture.md, the measurements behind decisions: kept; bench/voxelfit (10, cited nowhere,
-   the comparison with VoxelFit, which needs the archived one-shot version to run): proposed for
-   `experiments`. Then the merge into `main` and the tag `v0.1.0-alpha.1` (the owner's).
+   Then, the owner: "Do both": (a) the lab's pulsed-MT protocol in the precompile workload, its four
+   models (QMTYarnykh, QMTRamani, QMTSledPike, QMTMAMT) fitted as the lab fits a dataset:
+   precompiling about 150 s, their first use in a session 0.1–2.2 s instead of 1.6–13 s; (b)
+   bench/voxelfit (cited nowhere; it needs the archived one-shot version to run) moved to
+   `experiments`, the other 90 bench/ scripts, cited by the decisions they measured, kept. Left: the
+   merge into `main` and the tag `v0.1.0-alpha.1` (the owner's).
 
 Deferred until validation is under way: the internals of crlb, derivatives and search; one
 Chebyshev implementation (the Rician fits' hot path, so with its benchmark). (design.md, also
@@ -518,8 +514,8 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
    of a measurement with its EQUIP references current; keep, consolidate or archive them, the
    owner's call. A benchmark framework with a stored baseline: design.md item 21.
 5. Known code items, the owner's to decide: `propagate(m, θ, g)` differentiates every parameter;
-   the precompile workload leaves out QMTMAMT and QMTSledPike; crlb's second order on QMTMAMT
-   compiles for 171 s on its first call (nested dual numbers through `_expaffine`).
+   crlb's second order on QMTMAMT compiles for 171 s on its first call (nested dual numbers through
+   `_expaffine`).
 6. **The numerical tables and series: review as one** (the owner, 2026-12-04: "feels like a mix
    and hodge podge"). What there is now:
    - one variable, quintic Hermite (`_QuinticTable`, src/numerics/tables.jl): the

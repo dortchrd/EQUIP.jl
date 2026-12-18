@@ -11,6 +11,21 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-18
 
+**The lab's pulsed-MT protocol in the precompile workload; bench/voxelfit to `experiments`.** A5
+measured both and proposed them; the owner: "Do both". The workload now fits the four pulsed-MT
+models (QMTYarnykh, QMTRamani, QMTSledPike, QMTMAMT) as the lab fits a dataset, with
+bench/magnetizationtransfer/brain_pulsed.jl's protocol (4-D data, a mask, the R1obs, B1 and B0
+maps). Measured in one depot on 4 cores, without and with them: EQUIP precompiles in 124 s instead
+of 105 s (about 150 s from a clean install, which took 130 s before), once per install or snapshot;
+the first use in a session, building the model and its first fit, takes 0.09 s instead of 1.6 s
+(QMTYarnykh, QMTRamani alike), 2.2 s instead of 13.2 s (QMTSledPike: its tables are computed each
+session) and 0.4 s instead of 11.1 s (QMTMAMT); later fits are as fast either way. bench/voxelfit,
+the comparison with the one-shot version (VoxelFit 0.1, branch `claude-oneshot`), is cited by no
+document and needs that branch to run; it moved to `experiments` (its README, "Archived
+2026-12-18"), its results staying in design.md ("Compared with the one-shot version"). The other 90
+bench/ scripts are cited by name in decisions.md, design.md or architecture.md, the measurements
+behind decisions, and stay. src/precompile.jl.
+
 **Versions: prereleases, 0.1.0-alpha.N, until EQUIP is public; the installs tested from a clean
 depot.** A5's plan raised EQUIP to 0.4.0 by CONTRIBUTING's rules; the owner: "the version tags feel
 a bit arbitrary at this point. i have not releaseed anythig - can we call this prerelease or

@@ -52,13 +52,14 @@ julia --project=cli -e 'using Pkg; Pkg.instantiate(); Pkg.test()'   # the comman
 
 Start Julia with threads (`julia -t auto`) so fitting a dataset uses all cores.
 
-Installing takes a few minutes the first time (3.5 measured on 4 cores), about two of them
-EQUIP compiling the common cases (a fit of most built-in models, crlb, montecarlo, a protocol
-design) and saving them, so that in every new session they run at once; it compiles again after
-each new snapshot or a change to its code. Other combinations compile on first use, a second or
-two (DKI's fit about 6 s, left out on purpose: docs/design.md, "The prerelease"). When
-developing EQUIP, switch that step off with a `LocalPreferences.toml` next to `Project.toml`
-(not committed) holding `[EQUIP]` and `precompile_workload = false`: about 3 s per change.
+Installing takes a few minutes the first time (about 4 on 4 cores), two and a half of them EQUIP
+compiling the common cases (a fit of most built-in models, the lab's pulsed-MT protocol among them,
+crlb, montecarlo, a protocol design) and saving them, so that in every new session they run at once;
+it compiles again after each new snapshot or a change to its code. Other combinations compile on
+first use, a second or two (DKI's fit about 6 s, left out on purpose: docs/design.md, "The
+prerelease"). When developing EQUIP, switch that step off with a `LocalPreferences.toml` next to
+`Project.toml` (not committed) holding `[EQUIP]` and `precompile_workload = false`: about 3 s per
+change.
 
 ## In short
 
