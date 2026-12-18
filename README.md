@@ -1,15 +1,26 @@
 # EQUIP experiments, kept but not adopted
 
-This branch holds prototypes that were tried and not merged into `main`. Their outcomes are
-recorded in `main`'s docs/design.md. They are kept so the code can be looked at or picked up
-again.
+This branch holds prototypes that were tried and not merged into `main`, and code taken out of
+`main` that may be wanted again. Their outcomes are recorded in `main`'s docs/design.md and
+docs/decisions.md. They are kept so the code can be looked at or picked up again.
 
-Each archiving is one commit whose parents are the archive before it and the prototypes' last commits, so every commit of
-every prototype is still here, exactly as it was. A commit's own content is only this file: the
-prototypes were not merged into each other (they change the solver at different points in its
-history, so merging them would mean resolving conflicts in code that nobody wants).
+Each archiving is one commit whose parents are the archive before it and the last commits of what it
+keeps, so every commit of every prototype is still here, exactly as it was. A commit's own content
+is only this file: the prototypes were not merged into each other (they change the solver at
+different points in its history, so merging them would mean resolving conflicts in code that nobody
+wants).
 
-## Archived 2026-11-28 (this branch's last commit; its parents)
+## Archived 2026-12-18 (this branch's last commit; its parents)
+
+The owner, 2026-12-18: "Do both" (two proposals for the prerelease, this one to move
+bench/voxelfit, cited by no document, out of the code; decisions.md, 2026-12-18).
+
+| parent | was | last commit | what it holds, and what came of it |
+|---|---|---|---|
+| 1 | (the archive of 2026-11-28, below, and a correction to this file) | 84aaf62 | the earlier prototypes |
+| 2 | the folder bench/voxelfit, on `audit-cleanup` | 115898f (2026-12-18) | EQUIP against the one-shot version, VoxelFit 0.1 (branch `claude-oneshot`, bd6f278), on the eight models both have: the same data for both, accuracy, agreement voxel by voxel, iterations, timings, load time and first fit. Its README says how to run it (`./run.sh`, about 10 minutes; it checks out the one-shot version beside the repository). The same answers from the same starts; VoxelFit faster in six models with its own starts, the difference being the starts. design.md: "Compared with the one-shot version, VoxelFit 0.1 (2026-11-20)". Removed from `audit-cleanup` in the commit after 115898f; in `main` until that is merged. |
+
+## Archived 2026-11-28 (the commit f605956, 84aaf62's parent; its parents)
 
 The owner, 2026-11-28: "move stuff not archived and that may come back into experiments".
 
@@ -53,14 +64,14 @@ Not archived, because every commit of theirs is in `mtr-trim`: `mamt-proto`, `qm
 
 ## Getting one back
 
+By the hashes in the tables' "last commit" column:
+
 ```
 git fetch origin experiments
-git log --oneline experiments^2                # mtr's commits (bestof-proto: by its hash, 0e2e123)
-git switch -c mtr experiments^2                 # a local branch, exactly as it was
-git log --oneline experiments^1^2              # lineshape-cache (2026-11-27)
-git log --oneline experiments^1^1^2            # the 2026-11-23 ones: stopping-proto (^1^1^3 geodesic, ^1^1^4 combined)
-git log --oneline experiments^1^1^1^2          # the 2026-11-08 ones: step-proto (^1^1^1^1 varpro, ^1^1^1^3 sens, ^1^1^1^4 deadzone)
-git push -u origin mtr                          # and on GitHub again, if wanted
+git checkout 115898f -- bench/voxelfit         # a folder, into the current checkout
+git log --oneline 500951f                      # a prototype's commits (here mtr's)
+git switch -c mtr 500951f                      # a local branch, exactly as it was
+git push -u origin mtr                         # and on GitHub again, if wanted
 ```
 
-The last commits' hashes (column 3) work in place of `experiments^N` too.
+Paths such as `experiments^2` change with each archiving; the hashes do not.
