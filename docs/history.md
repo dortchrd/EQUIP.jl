@@ -9,8 +9,19 @@ says what is current.
 
 ## Branches
 
-Merged into `main` (a fast-forward, 2026-12-18, the owner: "yes, merge and tag once CI passes"), and
-tagged `v0.1.0-alpha.1`, the first prerelease snapshot for the lab: `audit-cleanup` (made from
+Merged into `main` (a fast-forward, 2026-12-19, the owner: "merge into main once CI passes"):
+`alpha-review` (made from `main` at 9d4dee4), the fixes of a third session's review of `main`
+before the tag, its eleven findings each reproduced (decisions.md, 2026-12-19): the README's install
+line, which Julia 1.13 misread; Rician fits of a signed model started and first fitted on |S|;
+crlb's Rician ML at a signal null; maps checked at `init`; the command line's percentages; Rician
+DKI allocation-free; docs, comments and tests. Checked: Pkg.test (4111), validation (80), the
+command line (215), MRImages (110) and the examples locally on Julia 1.13; records of `main`'s fits,
+crlb and designs, unchanged apart from the fixes; bench/speed.jl; CI at bea0ab8 (EQUIP, MRImages and
+the command line on Julia 1 and 1.11). The tag `v0.1.0-alpha.1` waits on the owner (status.md).
+`alpha-review` stays, the same as `main` then.
+
+Merged into `main` (a fast-forward, 2026-12-18, the owner: "yes, merge and tag once CI passes"), to
+be tagged `v0.1.0-alpha.1`, the first prerelease snapshot for the lab: `audit-cleanup` (made from
 `main` at b5dcfd6 on 2026-12-04), the audit and cleanup (status.md, "The audit"; decisions.md,
 2026-12-04 to 12-18). CONTRIBUTING.md's rules applied to all of src/, MRImages and the command line;
 the exports for ordinary work, the rest `public`; the outside review's 26 findings, in its six
