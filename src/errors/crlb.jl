@@ -399,7 +399,7 @@ end
 _allnumbers(vary) = all(x -> x isa Real, Iterators.flatten(values(vary)))
 
 # The kernel. Its pieces (derivatives.jl) are inlined into it at every P, so it compiles to one
-# function; docs/decisions.md (2026-12-18) has the compile times, DKI's 22 parameters included.
+# function; docs/decisions.md has the compile times, DKI's 22 parameters included.
 """
     _crlb!(c, m, t, σ²[, dm, dt]) -> (; fit, truth, bias, cov, status, pinned, exact, H, G, ∇b)
 
@@ -655,9 +655,9 @@ const _ML_DONE = 1e-16
 # A maximum-likelihood fit with something wrong (a fixed value, or data from another model): the
 # kernel's noise-free fit θ0 is the likelihood's pseudo-truth to first order in the misfit only.
 # Near the floor, where the Rician score is curved in the amplitude, it can be half an SD away
-# (docs/decisions.md, 2026-12-13). The pseudo-truth θ* is where the expected score is zero;
-# Newton's steps from θ0 reach it. With uᵢ, vᵢ the Rician log-likelihood's first two derivatives
-# in Aᵢ (their moments over the data from `_ricianmoments`, as `_mlnoisebias` below) and Jᵢ = ∇Aᵢ:
+# (docs/decisions.md). The pseudo-truth θ* is where the expected score is zero; Newton's steps
+# from θ0 reach it. With uᵢ, vᵢ the Rician log-likelihood's first two derivatives in Aᵢ (their
+# moments over the data from `_ricianmoments`, as `_mlnoisebias` below) and Jᵢ = ∇Aᵢ:
 #
 #   θ ← θ − H⁻¹ Σᵢ E[uᵢ]Jᵢ,   H = Σᵢ (E[vᵢ]JᵢJᵢᵀ + E[uᵢ]∇²Aᵢ), the expected log-likelihood's Hessian
 #
@@ -668,12 +668,13 @@ const _ML_DONE = 1e-16
 # the derivatives at the point accepted. Returns the kernel's result with fit, bias, cov, pinned,
 # H (−H above) and G (Σᵢ R(A*ᵢ/σᵢ)/σᵢ² JᵢJᵢᵀ, the kernel's) at θ*, and the information matrices
 # (the expected one G: the Rician information at the true magnitudes, with J at θ*, which is
-# neither K nor the fitted distribution's information; the observed one −H); for any other
-# fit, an exact one (nothing wrong: θ0 is θ*) or one the data cannot determine, the kernel's and
-# `nothing`. When the steps fail (H not negative definite, or no convergence), the kernel's with
-# status Failed, which the display flags. Allocating: the moments by quadrature.
+# neither K nor the fitted distribution's information; the observed one −H), marked not exact
+# (`_mlnoisebias` then uses the expected score); for any other fit, an exact one (nothing wrong:
+# θ0 is θ*, `_mlexact`) or one the data cannot determine, the kernel's and `nothing`. When the
+# steps fail (H not negative definite, or no convergence), the kernel's with status Failed, which
+# the display flags. Allocating: the moments by quadrature.
 function _mlpseudotruth(c::CRLBCache{F,P,T}, k, Σn) where {F,P,T}
-    misspecifiedml = c.rician === :ml && !k.exact && all(isfinite, k.cov)
+    misspecifiedml = c.rician === :ml && !_mlexact(c, k) && all(isfinite, k.cov)
     misspecifiedml || return k, nothing
     σ = sqrt.(diag(Σn))
     gsig, hess = _signalfunctions(c)
@@ -721,8 +722,23 @@ function _mlpseudotruth(c::CRLBCache{F,P,T}, k, Σn) where {F,P,T}
     observed = _sym(-hessian)
     k = merge(k, (fit = SVector{P,T}(θ), bias = SVector{P,T}(θ) - k.truth,
                   cov = SMatrix{P,P,T}(C), pinned = SVector{P,Bool}(held),
-                  H = SMatrix{P,P,T}(observed), G = SMatrix{P,P,T}(G)))
+                  H = SMatrix{P,P,T}(observed), G = SMatrix{P,P,T}(G), exact = false))
     return k, (Matrix(G), Matrix(observed))
+end
+
+# Whether the kernel's fit is exact for the likelihood too. The weighted fit leaves out the
+# observations of weight 0, those whose true magnitude is 0 (R = 0: no information there), but
+# the likelihood does not: its expected score there is 0 only if the fitted magnitude is 0 as well.
+# So exact when the weighted fit is, and the fitted magnitudes at those observations are 0 (to
+# `_EXACT`). In the exact case `c.jbuf` holds the fit's values.
+function _mlexact(c::CRLBCache, k)
+    k.exact || return false
+    r0 = zero(eltype(c.y))
+    for i in eachindex(c.y)
+        iszero(c.w[i]) || continue
+        r0 += abs2(_val(c.jbuf[i]) - c.y[i])
+    end
+    return r0 <= _EXACT^2 * _sumsq(c.y, nothing)
 end
 
 # The parameters a bound holds at θ, for `_mlpseudotruth`: on a bound, with the expected score
@@ -737,8 +753,11 @@ end
 # The information matrices at θ̂, over every free parameter: the Fisher (expected) J₀ᵀΣ⁻¹J₀, and
 # the observed, the Hessian of the negative log-likelihood of the noise-free data, which adds
 # Σᵢ wᵢ∇²gᵢ, w = Σ⁻¹r₀; they agree when the fit is exact (r₀ = 0). With one σ, the observed one is
-# H/σ².
+# H/σ². For :ml, the kernel's own G and H, weighted by the Rician information R/σ²: rebuilt here
+# from σ2 = σ²/R they would count an observation whose true magnitude is 0 (R = 0, no
+# information), where σ2 holds σ² as a stand-in.
 function _informations(c::CRLBCache, k, σ2, Σk)
+    c.rician === :ml && return Matrix(k.G), Matrix(k.H)
     rows = k.exact ? c.jbuf : c.hbuf
     info = Matrix(information(rows, σ2))
     k.exact && return info, copy(info)
@@ -933,7 +952,7 @@ end
 # model is right; with something wrong, `_mlpseudotruth`'s, where the moments are taken at the
 # model's magnitudes against the data's (each E[uᵢ] ≠ 0, their sum along Jᵢ zero). With the
 # kernel's first-order fit in its place, E[ψ] ≠ 0 there and the expansion misses by up to half
-# an SD near the floor (docs/decisions.md, 2026-12-13). σ the data's noise, one per observation;
+# an SD near the floor (docs/decisions.md). σ the data's noise, one per observation;
 # `moments` the noise model's (a, as) -> (u, v, w, uu, vu) in units of σ: the Rician one, or for
 # the tests, the Gaussian one, with which this is least squares' (`_noisebias`).
 function _mlnoisebias(c::CRLBCache{F,P,T}, k, σ, moments = _ricianmoments) where {F,P,T}
@@ -1029,7 +1048,7 @@ inverse of either is the classical CRLB. At other values, `informationmatrix(m, 
 The sandwich is built from them, `vcov(c) ≈ inv(I_obs) * I * inv(I_obs)` (`I =
 informationmatrix(c)`, `I_obs = informationmatrix(c; expected = false)`), when the fit weights
 each observation by the inverse of its noise variance: least squares with Gaussian noise and one
-σ (or `weights = 1 ./ σ.^2`), and `likelihood = :rician` with `:wmean`, or with `:ml` when nothing
+σ (or `weights = 1 ./ σ.^2`), and `likelihood = :rician` with `:wmean` or `:ml` when nothing
 fixed is wrong. Not otherwise:
 - an unweighted fit of noise whose variance varies by observation, Rician noise's included
   (`noise = :rician`, `:mean`): the sandwich is H⁻¹J₀ᵀΣJ₀H⁻¹ (24% from the identity for 32
@@ -1038,6 +1057,10 @@ fixed is wrong. Not otherwise:
   variance of the likelihood's score there, while `I` is the Rician information at the true
   magnitudes A*, ΣR(A*/σ)/σ²·JJᵀ with J at θ*, and `I_obs` the expected likelihood's curvature
   −H at θ* (1–5% from the identity, more as σ grows).
+
+Even then the identity is for the image noise alone, with every free parameter inside its
+bounds: `vcov(c)` holds a parameter on a bound at variance 0 and adds what `uncertain` inputs
+contribute, which the information matrices count neither of.
 """
 informationmatrix(c::CRLBResult; expected::Bool = true) = expected ? c.information : c.observed
 

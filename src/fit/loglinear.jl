@@ -230,8 +230,7 @@ end
 
 # The second point: each `:loglinear` parameter moved by 1/s (s its largest |∂ln S/∂φ|; through
 # 1/θ for a time constant), clamped to its bounds. A function of its own, not a closure: `s0` is
-# reassigned in the loop above, and a closure capturing it would box it (it allocated, and the
-# check took twice as long).
+# reassigned in the loop above, and a closure capturing it would box it (it allocated).
 function _logmove(θ0::SVector{P,Float64}, s0, spec) where {P}
     function moved(k)
         stays = !spec.fromlog[k] || s0[k] == 0   # not a :loglinear parameter, or none measures it

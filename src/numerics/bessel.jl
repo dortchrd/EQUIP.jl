@@ -24,7 +24,7 @@
 #     keep to about 1e-10 (tested).
 #
 # Their own Chebyshev code, not tables.jl's: the two series of one point summed in one loop, where
-# tables.jl's sum takes one series at a time (docs/decisions.md, 2026-12-11).
+# tables.jl's sum takes one series at a time (docs/decisions.md).
 # =================================================================================================
 
 # Chebyshev coefficients of f on [−1, 1] from its values at n Chebyshev points: interpolation,
@@ -90,6 +90,5 @@ end
 
 # e^(−x)·I₁(x)/x near 0 from its series, e^(−x)·(1/2 + x²/16 + x⁴/384). Its own function, never
 # inlined: written into `_i01e` above, the rarely taken branch kept that method from being
-# inlined into a fit's loop, and fits of the Rician mean took twice as long (docs/decisions.md,
-# 2026-12-15).
+# inlined into a fit's loop, which slowed fits of the Rician mean (docs/decisions.md).
 @noinline _i1overxseries(v) = exp(-v) * (one(v) / 2 + v^2 / 16 + v^4 / 384)

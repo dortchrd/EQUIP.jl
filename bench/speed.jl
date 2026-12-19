@@ -5,15 +5,16 @@
 #
 # Runs in the package's own environment (EQUIP and the standard library only; bench/solvers.jl,
 # the comparison with other packages, has its own). Each time is the best of several runs after
-# a warm-up, so compilation is not counted; "bytes" is what one call allocates (0 for the paths
-# meant to allocate nothing). About 1–2 minutes with 4 threads.
+# a warm-up, so compilation is not counted, except the design search's (one run); "bytes" is what
+# one call allocates (0 for the paths meant to allocate nothing). About 1–2 minutes with 4 threads.
 #
-#   1. fit!: one voxel, every built-in model (µs, bytes), and two fits of the Rician mean
+#   1. fit!: one voxel, eleven models and protocols (relaxometry, two diffusion decays, QMTSIR;
+#      µs, bytes), and two fits of the Rician mean
 #   2. fit: a dataset of 100,000 voxels on threads (voxels per second)
 #   3. crlb!: one prediction (µs, bytes), and a sweep (µs a setting)
 #   4. simulate (one thread, µs a copy and bytes beyond the data) and montecarlo: 10,000 noisy
 #      copies, fitted on threads
-#   5. a protocol design: one evaluation of Eq. 5 (µs, bytes), and a search
+#   5. a protocol design: one evaluation of Eq. 5 (µs, bytes), and a search (s, run once)
 #   6. fit statistics on a dataset, scenarios, leakage (where the commit has them)
 #
 # Written to run on older commits too (a section is skipped when its function is missing; the

@@ -278,7 +278,9 @@ function RicianMean(m::MRIModel; σ, averages = nothing, averaging::Symbol = :co
     n = nobs(m)
     σv = σ isa Real ? fill(Float64(σ), n) : Float64.(collect(σ))
     length(σv) == n || throw(DimensionMismatch("RicianMean: $(length(σv)) σ for $n observations"))
-    all(>(0), σv) || throw(ArgumentError("RicianMean: σ, the noise SD, must be > 0; got $σ"))
+    usable(s) = isfinite(s) && s > 0
+    all(usable, σv) || throw(ArgumentError("RicianMean: σ, the noise SD, must be finite and > 0; " *
+                                           "got $σ"))
 
     if averages !== nothing && averaging === :complex
         nex = averages isa Real ? fill(averages, n) : collect(averages)

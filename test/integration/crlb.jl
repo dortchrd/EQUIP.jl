@@ -154,6 +154,7 @@
     for cov in (:sandwich, :biased)
         plank = CRLBCache(DKI(; DWI_ACQ...), DKI_TRUTH; cov)
         tk = EQUIP._crlb_truth(plank.model, DKI_TRUTH)
+        @inferred EQUIP._crlb!(plank, plank.mT, tk, 1.0)    # its result's type known when compiling
         allocs(plank, plank.mT, tk, 1.0)
         @test_noalloc allocs(plank, plank.mT, tk, 1.0) == 0
     end

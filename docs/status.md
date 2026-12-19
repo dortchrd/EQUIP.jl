@@ -1,4 +1,4 @@
-# Where the work stands (2026-12-18)
+# Where the work stands (2026-12-19)
 
 The page to read first when coming back: the branches, what is open, what is next, and what waits on
 the owner. The code as it is: [architecture.md](architecture.md). The decisions since the audit
@@ -7,7 +7,19 @@ item number, and what was tried and not adopted: [design.md](design.md), an arch
 top). What was merged when, with its checks, and what each tier built: [history.md](history.md)
 (this page's own earlier sections, moved there on 2026-12-04, at its end).
 
-## Now: 0.1.0-alpha.1 in `main`; its tag the owner's to push (2026-12-18)
+## Now: the pre-tag review's fixes, on `alpha-review` (2026-12-19)
+
+A third session reviewed `main` (9d4dee4) before the tag and advised holding it: eleven findings
+(the README's install line on Julia 1.13; a signed model's Rician fit at the wrong sign; Rician ML
+predictions at a signal null; maps read unchecked; the command line's percentages; Rician DKI's
+allocations; docs and comments). All reproduced, and fixed on the branch `alpha-review`, from
+`main`, committed in the session's container and not pushed (the owner: "Work on a separate
+branch. Do not tag, merge or push."): decisions.md, 2026-12-19; CHANGELOG.md's alpha.1 entry.
+Waiting on the owner: push the branch and merge it into `main`; then the tag (below) on `main`'s
+head, with CHANGELOG's alpha.1 date (2026-12-18 now) set to the tag's day. Then B or gate 1 of C,
+as below.
+
+## 0.1.0-alpha.1 in `main`; its tag the owner's to push (2026-12-18)
 
 `audit-cleanup` merged into `main` (a fast-forward to 443f04b; the owner: "yes, merge and tag once
 CI passes"; CI passed at 75671ee: EQUIP's tests on Julia 1 and 1.11 with the precompile workload,

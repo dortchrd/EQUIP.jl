@@ -117,7 +117,7 @@ end
 # itself in the dataset loop (dataset.jl). Inlined at P = 22 (DKI), the compiler made slow code of
 # the whole: a dataset fit much slower than a loop over `fit!` of the same voxels; called as
 # functions, the small models' fits are slower, so they keep them inlined (docs/design.md,
-# "Building blocks", its 2026-11-08 entry, has the measurements).
+# "Building blocks", has the measurements).
 const _FIT_INLINE_MAXP = 8
 
 # Fit voxel `v`, whose data are `y`: the steps both `fit!` and the dataset loop (dataset.jl) run.
@@ -138,16 +138,16 @@ function _fit_voxel(c::FitCache, spec::FitSpec{F,P,T}, y, v) where {F,P,T}
         return _invalid(spec)
     end
 
-    # 4. Starting point from the data (starts.jl, loglinear.jl), with the start's model (a
-    #    RicianMean's wrapped model, `_startmodel`): parameters starting at `:data` from the
-    #    model's estimates (`datastart`); those starting at `:loglinear` from the weighted fit of
-    #    ln y with ln S; then a `BestOf` parameter at its best value, or else the `:scale`
-    #    parameter at the value that best matches the data's scale.
+    # 4. Starting point from the data (starts.jl, loglinear.jl), with the start's model (for a
+    #    RicianMean, its wrapped model's magnitude: `_startmodel`): parameters starting at
+    #    `:data` from the model's estimates (`datastart`); those starting at `:loglinear` from the
+    #    weighted fit of ln y with ln S; then a `BestOf` parameter at its best value, or else the
+    #    `:scale` parameter at the value that best matches the data's scale.
     start = VoxelProblem{F}(_startmodel(c.model), c.y, fixed, spec.weights)
     θ0 = _data_start(start, θ0, spec)
     #    (the cache's fields read here, not in the call: a call-site `@noinline` applies to every
     #    call in its expression, field reads included, and a field read made a call copies the
-    #    cache to the heap; decisions.md, 2026-12-17)
+    #    cache to the heap)
     buf, logpass = c.buf, c.logpass
     θ0 = P > _FIT_INLINE_MAXP ? (@noinline _loglinear_start(start, θ0, spec, buf, logpass)) :
                                 _loglinear_start(start, θ0, spec, buf, logpass)

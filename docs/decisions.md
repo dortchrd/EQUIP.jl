@@ -9,6 +9,81 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-19
+
+**The pre-tag review of `main` (9d4dee4): its eleven findings reproduced, and fixed on
+`alpha-review`.** A third session reviewed `main` before the tag and advised holding it (its report
+and evidence were given to this session by the owner; they are not in the repository). The owner:
+"First, independently assess each of the 11 findings. Reproduce the numerical issues yourself",
+then fix them in order, "as small and readable as possible ... Avoid introducing new abstractions,
+public options or architectural changes unless genuinely necessary." All eleven reproduced (Julia
+1.13.3, and 1.11.9 for the install); the fixes are the four entries below, each with a regression
+test, with no new public name or option. Checked against records made on `main` before them: the
+fits (every model in CASES, its starts, both precisions), the Rician fits, crlb and the design
+evaluations are bit for bit the same apart from the changes these entries describe. On Julia
+1.13.3 the suites pass: unit + integration (`Pkg.test()`, 4,111), validation (80), the command
+line's (215) and MRImages' (110), and the twelve examples; two of `main`'s tests had matched a
+message's wording (RicianMean's σ), and now match its name and value, as CONTRIBUTING asks.
+bench/speed.jl, `main` against the branch on one machine: every path within run-to-run noise
+(rerun alternately where one looked slower), with no allocation added.
+
+**Rician fits of a signed model: the starts and the first fit are of |S|.** The data are
+magnitudes; a signed model (`T1IR(...; magnitude = false)`) scored against them by its own signal
+starts on the wrong side of the null, and so did the least-squares fit that `likelihood = :rician`
+makes first: from noise-free data (T1 0.9) both routes ended at T1 = 0.00185, "converged" (the
+review's #2, from 2026-12-17's start on the wrapped model). `RicianMean` now finds its starts on
+`_Magnitude(model)`, the |S| model crlb already used (`_startmodel`, src/fit/starts.jl), with
+`datastart` passed through to the model, and `likelihood = :rician`'s first fit is of
+`_Magnitude(model)` (src/fit/rician.jl); the Rician objectives (already of |S|) and the result's
+model are as they were. A signed T1IR now fits as its magnitude form does, the same parameters
+bit for bit by both routes (T1 0.9 within 1e-8); a positive model's fits are unchanged. The cost
+is the |S| pass in the first fit: DTI's Rician fit 40.7 µs where `main` took 39.3 (the median of
+four alternating runs; 0.7 µs measured alone), the other Rician fits within run-to-run noise.
+Left as it is: in the keyword route, setup's check of a `:loglinear` start still looks at the
+signed signal, so a signed model with such a start (none of the built-in ones) is refused there,
+not fitted wrongly.
+
+**crlb's Rician ML at a true null (an inversion recovery's zero crossing).** There the Rician
+information is 0, so the weighted fit that finds the pseudo-truth gives the observation weight 0,
+can fit the rest exactly, and was then taken as the likelihood's optimum, which it is not when the
+model misses the null (T1IR at its null with Sf and T1 fixed wrong, σ 0.05: M0 1.0, where 1e-12
+away gave 0.793; the review's #3). `_mlexact` (src/errors/crlb.jl) now also asks that the fit's
+magnitude be 0 where the weight is, and otherwise the Newton steps on the expected score run: M0
+0.7931648698, continuous with the point 1e-12 away and with an integration of the Rice density
+apart from EQUIP's code (SpecialFunctions' Bessel function, a fine trapezoid sum: 0.7931648699,
+within 1.3e-10). At the same null, with the model right, the ML information matrix was twice
+`inv(vcov)` (383 against 191, the review's #4): it was rebuilt from the weights with σ²/R, where
+R = 0 stood in as σ². `informationmatrix` and `hessian` now return the kernel's own two matrices
+for `:ml` (`_informations`), equal to `inv(vcov)` at the null (191.2) and to `main`'s elsewhere
+within 1.4e-16, relative; `:mean` and `:wmean` are as they were.
+
+**Maps and other inputs checked once, at `init`.** A map is read without bounds checks in the
+voxel loop and its first voxel already at setup, so an empty one, or one indexed other than from
+1, read past its memory (the review's #5). `_checkmap` (src/fit/setup.jl) refuses both, for every
+fixed value, start and Rician σ, by name, where the roles are checked; a design's x must be
+indexed from 1 (`Base.require_one_based_indexing`); a model with no observations, and
+`RicianMean`'s σ not finite and positive, are refused too (the review's #9). The voxel loops are
+unchanged (checked bit for bit, and allocation-free: the roles are checked by a map over the
+tuple, 0 bytes, as on `main`).
+
+**The install line, the command line's percentages, Rician DKI's allocations, the docs; what
+stays.** README.md installs with `Pkg.add(; url, subdir, rev)`: the Pkg prompt's
+`add URL:MRImages#rev` is read on Julia 1.13 as an address ending in `:MRImages`, and a comment
+after it breaks both versions (the review's #1); checked from new environments on 1.11.9 and
+1.13.3, both resolving EQUIP and MRImages 0.1.0-alpha.1 from `main`. The command line's design
+comparison says when the given protocol scores 0, and prints a change past the integer range in
+full (`BigInt`) where it stopped before writing `--out` (#6). The Rician fit's first fit above
+`_FIT_INLINE_MAXP` parameters reads the cache's fields before its `@noinline` call, as voxel.jl
+says: Rician DKI allocated 7,984 bytes a voxel, now 0, its iterations and results the same (#7).
+`informationmatrix`'s docstring adds that `vcov(c)` holds a parameter on a bound at variance 0
+and adds the `uncertain` inputs' share, which the information counts neither of (#8); the
+CHANGELOG adds `SMTFreeWater`'s `fiso` → `viso` and the command line's whole numbers (#10); the
+dates, timings and bench paths left in src comments are gone, DKI's crlb kernel is checked with
+`@inferred` where its allocations are, and the command line's error tests match the flag and the
+value refused rather than whole sentences, as CONTRIBUTING asks (#11); bench/speed.jl's header
+says what it times. Kept, as decided before: the search controls without examples, the two model
+rewrites (the earlier review's #24 and #25), and `_crlbresult`'s noise arguments (its #21).
+
 ## 2026-12-18
 
 **The lab's pulsed-MT protocol in the precompile workload; bench/voxelfit to `experiments`.** A5

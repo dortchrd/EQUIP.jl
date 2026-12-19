@@ -187,11 +187,14 @@ function setup(model::MRIModel, ::Type{T} = Float64; weights = nothing, params..
 end
 
 # The checks a fit's roles and a scenario's share (errors/scenario.jl): something to estimate,
-# ties that name a parameter that is not itself a tie, each free parameter's bounds in order.
+# ties that name a parameter that is not itself a tie, maps that can be read, each free
+# parameter's bounds in order.
 function _check_roles(roles::NamedTuple)
     any(r -> r isa Free, values(roles)) ||
         throw(ArgumentError("no free parameters: everything is fixed"))
     _check_ties(map(r -> r isa Fixed ? r.value : r, roles))
+    checkmap(n, r) = _checkmap(n, r isa Fixed ? r.value : r.start)
+    map(checkmap, keys(roles), values(roles))    # a map over the tuple, unrolled: no allocation
     inverted(r) = r isa Free && !(something(r.lower, -Inf) <= something(r.upper, Inf))
     bad = map(inverted, values(roles))
     if any(bad)
@@ -201,6 +204,16 @@ function _check_roles(roles::NamedTuple)
     end
     return nothing
 end
+
+# A map (a fixed value's, a start's, a Rician fit's σ: one value per voxel) is read without bounds
+# checks (`_pick`), its first voxel already by `setup`: it must have values, indexed from 1.
+function _checkmap(name, x::AbstractArray)
+    isempty(x) && throw(ArgumentError("`$name`: the map is empty; a map has one value per voxel"))
+    Base.has_offset_axes(x) && throw(ArgumentError("`$name`: a map's indices must start at 1, " *
+                                                   "got $(axes(x))"))
+    return nothing
+end
+_checkmap(name, x) = nothing
 
 # Steps 3–5 of `setup`, from a complete set of roles (every parameter, in the model's order, each
 # start computed for the acquisition): what `setup` makes from the keywords, and what crlb makes
@@ -300,7 +313,7 @@ function _loglinear_long(model, F, starts, fixedvals, fromlog, ::Type{T}) where 
     function signalat(st)
         s0 = zeros(T, nobs(model))
         p = merge(_firstvoxel(st, T), _firstvoxel(fixedvals, T))
-        signal!(s0, _startmodel(model), _resolve_ties(p))   # a RicianMean's wrapped model
+        signal!(s0, _startmodel(model), _resolve_ties(p))   # a RicianMean's: |S| of its model
         return s0
     end
     valid(x) = isfinite(x) && x > 0

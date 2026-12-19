@@ -65,6 +65,7 @@
     @test ProtocolDesign(m4, s4; snr = 200, acquisition = space, scantime = st, aggregate = median)(xp) == Inf
     # x of the wrong length; every weight 0; a negative number of generations: refused
     @test_throws DimensionMismatch d4(x4[1:7])
+    @test_throws ArgumentError d4(ZeroBased(x4))                 # read from 1, unchecked
     @test occursin("every free parameter's weight is 0", msg(() -> ProtocolDesign(m4, s4; snr = 200,
         acquisition = space, scantime = st, weights = (PSR = 0, R1f = 0, Sf = 0, M0f = 0))))
     @test occursin("`generations` must be ≥ 0", msg(() -> design(d4; generations = -1)))

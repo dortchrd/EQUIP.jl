@@ -309,9 +309,10 @@ noise-free fit leaves a free parameter on a bound. `x` is not checked against th
 search keeps it within them).
 """
 function (d::ProtocolDesign)(x::AbstractVector{<:Real})
-    # `_protocol` reads x without bounds checks (the search's x always has this length)
+    # `_protocol` reads x without bounds checks (the search's x always has this length, from 1)
     length(x) == length(d.lower) || throw(DimensionMismatch("x has $(length(x)) values; the " *
         "design varies $(length(d.lower)) (the fields of `acquisition`, one after the other)"))
+    Base.require_one_based_indexing(x)
     return _objective(d, _protocol(d, x))
 end
 (d::ProtocolDesign)(m::MRIModel) = _objective(d, _checked(d, m))
@@ -372,7 +373,7 @@ _acquisitionviolation(::MRIModel) = 0.0
 
         # Inf where the data cannot determine the parameters, and where the noise-free fit leaves
         # one on a bound: held there with SD 0, it would score better than the noisy fits do
-        # (they leave the bound, and the others' SDs grow; docs/decisions.md, 2026-12-13)
+        # (they leave the bound, and the others' SDs grow)
         v[g.index[i]] = isfinite(e) && !any(k.pinned) ? e : Inf
     end
     _scenariovalues!(v, Base.tail(groups), p, τ)

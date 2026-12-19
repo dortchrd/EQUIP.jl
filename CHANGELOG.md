@@ -17,7 +17,10 @@ against it need these changes:
 - **Renamed.** `NODDI` is `WatsonNODDI`; `NODDIConvolved` is `WatsonNODDI(...; extraneurite =
   zeppelin)`; `BinghamNODDIConvolved` is `BinghamNODDI(...; extraneurite = zeppelin)`;
   `directionset` is `uniformdirections`. `BinghamNODDI` keeps its name and, with its default
-  `extraneurite = tensoraverage`, its model.
+  `extraneurite = tensoraverage`, its model. `SMTFreeWater`'s free-water fraction `fiso` is
+  `viso` (as in NODDI), in keywords and results.
+- **The command line** reads counts and seeds as whole numbers written as such: `20`, not `20.0`
+  or `2e1` (a number read as a float first could be rounded, a seed past 2^53).
 - **No longer exported, now public** (79 names): write `EQUIP.name`, or `using EQUIP: name`.
   `BestOf`, `CRLBCache`, `CRLBResult`, `Comparison`, `DataInfo`, `DesignResult`,
   `DiffusionDirections`, `FitResult`, `FitStatus`, `LM`, `LeakageResult`, `MRIModel`, `MRImage`,
@@ -39,13 +42,27 @@ against it need these changes:
   took 6–33, to the same optimum (Float64 within 3e-8, Float32 within 2e-4).
   `RicianMean(T2Decay(...))` with its default starts now converges (`main` ran T2 to its lower
   bound), and a T1IR fit at SNR 10 that ended at T1 = 0.0018, "converged", ends at 0.82 (truth
-  0.9). `ricianvar` returns Float64 at least (Float32 lost digits: 0.8% at A/σ = 300).
+  0.9). A signed model (`T1IR(...; magnitude = false)`) fits as its magnitude form does, by
+  either route (`RicianMean` or `likelihood = :rician`): its starts and its first, least-squares
+  fit are of |S|, as the data are magnitudes (`main` ended at T1 = 0.0018 from noise-free data,
+  truth 0.9). `ricianvar` returns Float64 at least (Float32 lost digits: 0.8% at A/σ = 300).
 - **crlb.** With `likelihood = :rician, method = :ml` and something fixed wrong, the prediction
   is taken at the likelihood's pseudo-truth (T2 decay with its offset fitted as 0, SNR 20: T2's
   bias +55.75%, montecarlo's +55.8%, where `main` predicted +62.8%), and a bound holds a
   parameter only while the likelihood pushes it out of range. `method = :wmean` with something
   fixed wrong returns NaN, with a line saying why (its weights move with the noise); montecarlo
-  runs as before.
+  runs as before. At a true signal null (an inversion recovery's, A = 0) the `:ml` prediction is
+  the likelihood's (`main` let the weighted fit, which gives that observation weight 0, stand:
+  M0 1.0 where the likelihood's optimum is 0.793), and the ML information matrix there is the
+  likelihood's (191, where `main` gave 383, twice `inv(vcov)`); elsewhere it differs from
+  `main`'s in the last digits (1e-15, relative).
+- **Inputs refused** with an error naming them, where `main` read past the end of an array or
+  returned nonsense: an empty map (a fixed value's, a start's, σ's), a map indexed other than
+  from 1, a model with no observations, `RicianMean(...; σ)` not finite and positive, and a
+  design's x indexed other than from 1.
+- **Command line.** A protocol search whose given protocol scores 0 says the percentage cannot be
+  computed, and a change past the integer range is printed in full (`main` stopped with an
+  error before writing `--out`).
 - **Protocol design.** A protocol that puts a free parameter on its bound in a noise-free fit
   scores `Inf` (its SD 0 there is not the noisy fits'), and a scenario whose truth is on its
   fit's bound is refused.
@@ -53,4 +70,4 @@ against it need these changes:
   the pulse's rotation, γH and the pulse evaluation); `BinghamNODDI` and `SMTT2` in Float32
   (within 1e-5, relative). The rest identical, the time and rate forms included.
 
-docs/decisions.md has each change, its reasons and measurements (2026-12-04 to 2026-12-18).
+docs/decisions.md has each change, its reasons and measurements (2026-12-04 to 2026-12-19).

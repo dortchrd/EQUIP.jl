@@ -71,6 +71,8 @@ function CommonSolve.init(model::MRIModel; precision::Type{<:AbstractFloat} = Fl
 
     T = precision
     n = nobs(model)                                # also checks the acquisition's lengths
+    n > 0 || throw(ArgumentError("$(nameof(typeof(model))) has no observations: its protocol " *
+                                 "(the acquisition) is empty"))
     spec = setup(model, T; weights, params...)     # the parameter keywords, the weights
     _warn_loglinear(model, spec)                   # a :loglinear start that is not the log fit
     opts = SolverOptions{T}(solver)

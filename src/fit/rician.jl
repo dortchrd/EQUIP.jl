@@ -70,6 +70,7 @@ struct _Magnitude{M<:MRIModel} <: MRIModel
 end
 
 nobs(w::_Magnitude) = nobs(w.model)
+datastart(w::_Magnitude, y, p) = datastart(w.model, y, p)
 relabel(w::_Magnitude, θ) = relabel(w.model, θ)
 derived(w::_Magnitude, p) = derived(w.model, p)
 function signal!(out, w::_Magnitude, p)
@@ -139,13 +140,13 @@ end
 """
     RicianFitCache
 
-What [`init`](@ref) makes for a fit with `likelihood = :rician`: the cache of the fit of the
-model itself (the first fit, its starts) and the cache of the fit with the Rician noise model
-(the second, from the first's result), with σ among the second's fixed values. Used as a
-[`FitCache`](@ref) is: [`fit!`](@ref)`(cache, y; voxel)`. Not thread-safe.
+What [`init`](@ref) makes for a fit with `likelihood = :rician`: the cache of the least-squares
+fit of the model's magnitude (the first fit, its starts) and the cache of the fit with the Rician
+noise model (the second, from the first's result), with σ among the second's fixed values. Used
+as a [`FitCache`](@ref) is: [`fit!`](@ref)`(cache, y; voxel)`. Not thread-safe.
 """
 struct RicianFitCache{G<:FitCache,R<:FitCache,M,S<:FitSpec,T,K}
-    gauss::G                # the first fit: the model itself
+    gauss::G                # the first fit: least squares of the model's magnitude |S|
     rician::R               # the second: its Rician mean, or its magnitude with the likelihood
     method::Symbol
     model::M                # the model, in the working precision (the results' model)
@@ -171,8 +172,10 @@ function _copycache(c::RicianFitCache)
 end
 
 # `init(m; likelihood = :rician, σ, method, ...)`: the two caches. The first is `init` without
-# the Rician keywords; the second shares its spec (free parameters, bounds), with σ added to the
-# fixed values and none of the starts (it starts from the first fit's values). The method is
+# the Rician keywords, fitting the model's magnitude |S|, as the data are magnitudes (a signed
+# model's signal, an inversion recovery's with `magnitude = false`, would start and end at the
+# wrong sign: T1 at 0.0018); the second shares its spec (free parameters, bounds), with σ added to
+# the fixed values and none of the starts (it starts from the first fit's values). The method is
 # checked already (`_noisemodel`).
 function _rician_init(model::MRIModel, method, precision, solver, params)
     haskey(params, :σ) || throw(ArgumentError("likelihood = :rician needs the noise SD, `σ`: a " *
@@ -187,10 +190,12 @@ function _rician_init(model::MRIModel, method, precision, solver, params)
     elseif !(σ isa AbstractArray{<:Real})
         throw(ArgumentError("`σ` is a number or a map (an array of numbers), got $(repr(σ))"))
     end
+    _checkmap(:σ, σ)
 
     T = precision
     rest = Base.structdiff((; params...), NamedTuple{(:σ,)})
-    gauss = init(model; precision, solver, rest...)
+    g = init(model; precision, solver, rest...)
+    gauss = _cache(_Magnitude(g.model), g.spec, g.opts, length(g.y), g.settings)
 
     gs = gauss.spec
     fixed = merge(gs.fixed, (σ = _value(σ, T),))
@@ -199,21 +204,24 @@ function _rician_init(model::MRIModel, method, precision, solver, params)
     spec = FitSpec{freenames(gs),P,T,typeof(gs.start),typeof(fixed),Nothing}(
         gs.lower, gs.upper, gs.start, 0, fixed, T[], 0, nostart, nostart, nostart, nothing)
 
-    rmodel = method === :ml ? _RicianLikelihood(gauss.model) : _RicianMeanSignal(gauss.model)
+    rmodel = method === :ml ? _RicianLikelihood(g.model) : _RicianMeanSignal(g.model)
     n = length(gauss.y)
     rician = FitCache(rmodel, spec, gauss.opts, similar(gauss.buf), Vector{T}(undef, n),
                       gauss.settings, nothing)
     settings = (; precision, solver, likelihood = :rician, method, params...)
-    return RicianFitCache(gauss, rician, method, gauss.model, spec, gauss.y, Vector{T}(undef, n),
+    return RicianFitCache(gauss, rician, method, g.model, spec, gauss.y, Vector{T}(undef, n),
                           Vector{T}(undef, n), settings)
 end
 
 # One voxel: the first fit, then the second from its values. Returns the lean result, as
 # `_fit_voxel` of a FitCache does (dataset.jl stores it in maps; `fit!` makes a FitResult).
 function _fit_voxel(c::RicianFitCache, spec::FitSpec{F,P,T}, y, v) where {F,P,T}
-    # (above `_FIT_INLINE_MAXP` free parameters called as a function, as dataset.jl does: voxel.jl)
-    r1 = P > _FIT_INLINE_MAXP ? (@noinline _fit_voxel(c.gauss, c.gauss.spec, y, v)) :
-                                _fit_voxel(c.gauss, c.gauss.spec, y, v)
+    # (above `_FIT_INLINE_MAXP` free parameters called as a function, as dataset.jl does, with
+    # the cache's fields read first: voxel.jl says why)
+    gauss = c.gauss
+    gspec = gauss.spec
+    r1 = P > _FIT_INLINE_MAXP ? (@noinline _fit_voxel(gauss, gspec, y, v)) :
+                                _fit_voxel(gauss, gspec, y, v)
     r1.status in (InvalidData, Failed) && return r1
 
     rc = c.rician

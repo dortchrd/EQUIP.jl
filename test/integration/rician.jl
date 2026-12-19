@@ -29,6 +29,8 @@
     @test occursin("-1.0", msg(() -> fit(m, y; likelihood = :rician, σ = -1.0)))
     # a voxel outside a σ map: refused, as for least squares
     @test occursin("not a voxel", msg(() -> fit!(init(m; likelihood = :rician, σ = fill(10.0, 3)), y; voxel = 4)))
+    @test occursin("empty", msg(() -> init(m; likelihood = :rician, σ = Float64[])))
+    @test occursin("finite", msg(() -> RicianMean(m; σ = Inf)))
     @test occursin("`weights`", msg(() -> fit(m, y; likelihood = :rician, σ = 10.0, weights = ones(32))))
     @test occursin("res.settings.σ", msg(() -> loglikelihood(r)))
     @test occursin("res.settings.σ", msg(() -> stderror(r; σ = 5.0)))
@@ -155,11 +157,35 @@ end
     r32 = fit(m, Y; likelihood = :rician, σ = σmap, precision = Float32)
     @test eltype(r32.params.T2) == Float32 && median(abs.(r32.params.T2 ./ rmap.params.T2 .- 1)) < 1e-3
 
-    # 6. Allocation-free, every method
+    # 6. Allocation-free, every method; DKI too, whose first fit is called as a function
+    #    (above `_FIT_INLINE_MAXP` free parameters), and must not copy the cache to the heap
+    md = DKI(; DWI_ACQ...)
+    yd = signal(md, DKI_TRUTH)
     for method in (:ml, :mean, :wmean)
         c = init(m; likelihood = :rician, σ, method)
         fit!(c, y)
         @test_noalloc fitallocs(c, y) == 0
+        cd = init(md; likelihood = :rician, σ = 10.0, method)
+        fit!(cd, yd)
+        @test_noalloc fitallocs(cd, yd) == 0
+    end
+end
+
+@testset "likelihood = :rician: a signed model (magnitude = false)" begin
+    # The data are magnitudes, so the start, and the least-squares fit before the Rician one,
+    # use the signal's magnitude: an inversion recovery whose signal changes sign fits as its
+    # magnitude form does, by either route (from the signed signal it converged at T1 = 0.0018)
+    ti = [0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.2]
+    θ = (M0 = 1.0, Sf = -0.95, T1 = 0.9)
+    signed, mag = T1IR(TI = ti, magnitude = false), T1IR(TI = ti)
+    y = signal(RicianMean(mag; σ = 0.01), θ)
+    rs = fit(RicianMean(signed; σ = 0.01), y)
+    @test rs.params == fit(RicianMean(mag; σ = 0.01), y).params
+    @test rs.params.T1 ≈ 0.9 rtol = 1e-8
+    for method in (:ml, :mean, :wmean)
+        r = fit(signed, y; likelihood = :rician, σ = 0.01, method)
+        @test r.params == fit(mag, y; likelihood = :rician, σ = 0.01, method).params
+        @test r.params.T1 ≈ 0.9 rtol = 1e-6
     end
 end
 
@@ -254,6 +280,22 @@ end
     xh = [ch.fit.S0, ch.fit.T2]
     uh = [EQUIP._ricianmoments(a / 0.05, as / 0.05).u / 0.05 for (a, as) in zip(Ao(xh), signal(mf, θo))]
     @test (EQUIP.ForwardDiff.jacobian(Ao, xh)' * uh)[2] > 0
+    #    at a true null (an inversion recovery's zero crossing: R = 0, no information) the
+    #    weighted fit leaves the observation out but the likelihood does not. With something
+    #    fixed wrong, :ml is moved to the pseudo-truth there too, as a hair away (M0 0.7931649,
+    #    found apart from EQUIP's code by a fine sum over the Rice density, against 1 when the
+    #    null was missed); with the model right, the information counts nothing for the null
+    tn = (M0 = 1.0, Sf = -1.0, T1 = 1.0)
+    mnull, mnear = T1IR(TI = [log(2.0), log(4.0)]), T1IR(TI = [log(2.0) + 1e-12, log(4.0)])
+    cn = crlb(mnull, tn; σ = 0.05, likelihood = :rician, Sf = 0.0, T1 = 2.0)
+    cnear = crlb(mnear, tn; σ = 0.05, likelihood = :rician, Sf = 0.0, T1 = 2.0)
+    @test signal(mnull, tn)[1] == 0
+    @test cn.fit.M0 ≈ 0.7931648699 rtol = 1e-8
+    @test isapprox(cn.fit.M0, cnear.fit.M0; rtol = 1e-9) && isapprox(cn.sd.M0, cnear.sd.M0; rtol = 1e-9)
+    for method in (:ml, :mean, :wmean)
+        ci = crlb(mnull, tn; σ = 0.05, likelihood = :rician, method, M0 = 1.0, Sf = -1.0)
+        @test informationmatrix(ci) ≈ inv(vcov(ci)) rtol = 1e-10
+    end
     #    :wmean with something fixed wrong: not predicted (its weights, from its own previous
     #    values, move its answer and add to its SD), NaN with the truth shown; montecarlo
     #    measures it, its crlb NaN alongside

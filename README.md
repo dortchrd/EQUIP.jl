@@ -31,18 +31,21 @@ each snapshot changed.
 
 ## Install and test
 
-Requires Julia 1.11 or later. A snapshot, by its tag (CHANGELOG.md lists them), in Julia's
-package mode (`]`):
+Requires Julia 1.11 or later. A snapshot, by its tag (CHANGELOG.md lists them), at the Julia
+prompt:
 
 ```julia
-] add https://github.com/dortchrd/EQUIP.jl:MRImages#v0.1.0-alpha.1    # the image files, first
-] add https://github.com/dortchrd/EQUIP.jl#v0.1.0-alpha.1
+using Pkg
+url = "https://github.com/dortchrd/EQUIP.jl"
+Pkg.add(; url, subdir = "MRImages", rev = "v0.1.0-alpha.1")    # the image files, first
+Pkg.add(; url, rev = "v0.1.0-alpha.1")
 ```
 
 MRImages, which reads and writes the image files, is a package of its own in this repository, not
 yet registered; Julia 1.11 does not find it from EQUIP's address alone, hence the first line. To
 change EQUIP itself: `] dev https://github.com/dortchrd/EQUIP.jl` (a clone of `main`), or `] dev
-/path/to/EQUIP.jl` for a clone of your own.
+/path/to/EQUIP.jl` for a clone of your own. The command line, `equip`, is set up from a clone:
+the guide's [Command line](docs/guide.md#command-line) section.
 
 ```sh
 julia -t auto --project=. -e 'using Pkg; Pkg.test()'                # EQUIP (unit + integration)

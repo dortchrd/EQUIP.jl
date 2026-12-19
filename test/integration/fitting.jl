@@ -120,6 +120,12 @@ end
     # (or mask) would put values in the wrong voxels; trailing length-1 dimensions are ignored
     @test_throws DimensionMismatch fit(m, data; T2 = Free(start = reshape(T2, nx * ny, nz)))
     @test_throws DimensionMismatch fit(m, data; mask = reshape(mask, ny, nx, nz))
+    # an empty map, or one indexed from 0: refused where it enters (`setup` already reads a map's
+    # first voxel); and a protocol with no observations
+    @test_throws ArgumentError init(m; S0 = Float64[])
+    @test_throws ArgumentError init(m; T2 = Free(start = Float64[]))
+    @test_throws ArgumentError init(m; S0 = ZeroBased([1000.0]))
+    @test_throws ArgumentError fit(T2Decay(TE = Float64[]), Float64[])
     d1 = data[:, :, 1:1, :]                                    # one slice: nx × ny × 1 × M
     @test size(fit(m, d1; T2 = Free(start = T2[:, :, 1])).params.T2) == (nx, ny, 1)
     @test size(fit(m, reshape(data, :, length(te)); mask = vec(mask)).params.T2) == (nx * ny * nz,)

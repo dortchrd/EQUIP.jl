@@ -222,17 +222,18 @@ names:
   res = fit(DTI(; acq...), dwi; mask, likelihood = :rician, σ = σmap, method = :mean)
   ```
 
-  Each voxel is first fitted by least squares, from the model's own starts, then with the Rician
-  model from that result: the result's maps, derived quantities and `refit` are as usual, its
-  `iterations` both fits', its `sse` Σ(y − E|y|)², and `fitted(res)` the data's mean under the
-  fit, E|y|. Its standard errors use the known σ (the inverse Rician information for `:ml`, the
-  sandwich with the Rician variance for `:mean`). Voxels with negative data (not magnitudes) or
-  no σ (NaN or 0 in the map) are not fitted (`InvalidData`). `crlb` and `montecarlo` take the
-  same keywords and predict or measure these fits (under "Accuracy before scanning"). Not yet
-  with it: `weights`, numbers of averages, the log-likelihood and information criteria of the
-  fit, a protocol design for it. Where the data have no information left (CSF at high b in DKI), no noise model
-  recovers it: mask such voxels. Phase-corrected real-valued data have Gaussian noise and no
-  floor: fit them as they are.
+  Each voxel is first fitted by least squares, from the model's own starts, with the model's
+  magnitude |S| (the data are magnitudes: a signed model, such as `T1IR(...; magnitude = false)`,
+  fits as its magnitude form), then with the Rician model from that result: the result's maps,
+  derived quantities and `refit` are as usual, its `iterations` both fits', its `sse`
+  Σ(y − E|y|)², and `fitted(res)` the data's mean under the fit, E|y|. Its standard errors use the
+  known σ (the inverse Rician information for `:ml`, the sandwich with the Rician variance for
+  `:mean`). Voxels with negative data (not magnitudes) or no σ (NaN or 0 in the map) are not
+  fitted (`InvalidData`). `crlb` and `montecarlo` take the same keywords and predict or measure
+  these fits (under "Accuracy before scanning"). Not yet with it: `weights`, numbers of averages,
+  the log-likelihood and information criteria of the fit, a protocol design for it. Where the data
+  have no information left (CSF at high b in DKI), no noise model recovers it: mask such voxels.
+  Phase-corrected real-valued data have Gaussian noise and no floor: fit them as they are.
 
 Mistakes raise an error before any fitting starts: a name that is neither a parameter nor an
 option, freeing a parameter tied by default without giving it a start, a missing acquisition

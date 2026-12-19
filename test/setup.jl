@@ -53,6 +53,15 @@ end
 EQUIP.parameters(::WeightsNamed) = (S0 = Free(start = :scale), weights = Free(start = 1.0))
 EQUIP.signal!(out, m::WeightsNamed, p) = (out .= p.S0 .* exp.(-m.t .* p.weights); out)
 
+# A vector indexed from 0, as an OffsetArray is (without the package): a map, or a design's x, must
+# be indexed from 1, which EQUIP checks before reading them without bounds checks
+struct ZeroBased <: AbstractVector{Float64}
+    data::Vector{Float64}
+end
+Base.size(v::ZeroBased) = size(v.data)
+Base.axes(v::ZeroBased) = (0:length(v.data)-1,)
+Base.getindex(v::ZeroBased, i::Int) = v.data[i+1]
+
 # The bytes one `fit!` allocates, measured inside a function (from top-level code Julia 1.11
 # counts the call's boxing too, 128 bytes; 1.13 does not).
 fitallocs(c, y) = @allocated fit!(c, y)

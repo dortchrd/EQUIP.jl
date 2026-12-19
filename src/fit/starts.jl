@@ -15,18 +15,20 @@
 # scale parameter solved exactly, and the SSE there. BestOf scores each of its values; the scale
 # start scores the one starting point.
 #
-# All three steps use the start's model, `_startmodel`: the fit's own, but a RicianMean's wrapped
-# model.
+# All three steps use the start's model, `_startmodel`: the fit's own, but for a RicianMean the
+# magnitude of its wrapped model's signal.
 # =================================================================================================
 
-# The model a voxel's start is found with: the fit's own, but a RicianMean's wrapped model. At the
-# placeholder start (the scale at 1) the Rician mean lies on the noise floor, nearly flat: the log
-# passes could not move from it (a T2 ran to its lower bound), the scale's slope came out about
-# mean(y)/(σ·√(π/2)), and BestOf scored its values alike (a T1 ended at 0.0018). The start is found
-# with the noise-free signal, as the Gaussian fit that starts `likelihood = :rician` is; LM then
-# fits the Rician mean.
+# The model a voxel's start is found with: the fit's own, but for a RicianMean the magnitude |S| of
+# its wrapped model's signal. At the placeholder start (the scale at 1) the Rician mean lies on
+# the noise floor, nearly flat: the log passes could not move from it (a T2 ran to its lower
+# bound), the scale's slope came out about mean(y)/(σ·√(π/2)), and BestOf scored its values alike
+# (a T1 ended at 0.0018). The start is found with the noise-free signal, as the Gaussian fit that
+# starts `likelihood = :rician` is (rician.jl); LM then fits the Rician mean. The magnitude, as the
+# data are: a signed model's signal (an inversion recovery's, `magnitude = false`) scored against
+# magnitudes would start T1 at 0.0018 again.
 _startmodel(m::MRIModel) = m
-_startmodel(w::RicianMean) = w.model
+_startmodel(w::RicianMean) = _Magnitude(w.model)
 
 # Score a candidate starting point θ. The signal is proportional to the scale parameter (number
 # `sc` among the free ones), so with s the signal at scale 1, the best scale for the data y is the

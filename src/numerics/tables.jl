@@ -127,7 +127,7 @@ end
 #
 # The Bessel functions have their own Chebyshev series of one variable (numerics/bessel.jl): two
 # series of one point summed in one loop, since they run at every observation of a Rician fit and
-# every node of Bingham's quadrature (docs/decisions.md, 2026-12-11).
+# every node of Bingham's quadrature (docs/decisions.md).
 
 # the n + 1 nodes from FastGaussQuadrature (as the Gauss–Legendre rule's, numerics/quadrature.jl),
 # reversed: the package's ascend, the coefficient sum below takes them descending, k = 0 first

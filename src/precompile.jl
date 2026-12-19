@@ -10,7 +10,7 @@
 # use. Also DTI (fits and derived quantities; not DKI, see below), the lab's pulsed-MT protocol
 # (its four models fitted as a dataset), and crlb, montecarlo and a protocol design as the README
 # calls them (the SIR schemes, T2 decay). Measurements: docs/design.md (Performance notes; "The
-# prerelease: the precompile workload") and docs/decisions.md (2026-12-18).
+# prerelease: the precompile workload") and docs/decisions.md.
 # =================================================================================================
 
 using PrecompileTools: @setup_workload, @compile_workload
@@ -74,20 +74,19 @@ using PrecompileTools: @setup_workload, @compile_workload
         y = signal(m, merge(defaults(m), (M0 = 1000.0, T1 = 1.2)))
         fit(m, permutedims(hcat(y, y)); B1 = [1.0, 0.9])
 
-        # DTI (added 2026-11-08): a voxel, a dataset, its derived quantities. The acquisition: a
-        # b = 0 image and two shells of 15 directions; D's eigenvalues 1.7, 0.4, 0.3 × 10⁻³ mm²/s.
-        # Not DKI: its fit (22 parameters) ran 20–70% slower from the package image than
-        # compiled at first use (measured 2026-11-08, cause not found; DTI, T2Decay, T1IR,
-        # QMTSIR, crlb, montecarlo and the design unchanged), so it compiles once per session
-        # (about 6 s) and runs at full speed. The command line's workload does include it: each
-        # `equip` call is a new process (docs/design.md, "The prerelease").
+        # DTI: a voxel, a dataset, its derived quantities. The acquisition: a b = 0 image and two
+        # shells of 15 directions; D's eigenvalues 1.7, 0.4, 0.3 × 10⁻³ mm²/s. Not DKI: its fit
+        # (22 parameters) ran slower from the package image than compiled at first use (cause
+        # not found; the other models and crlb, montecarlo and the design did not), so it
+        # compiles once per session and runs at full speed. The command line's workload does
+        # include it: each `equip` call is a new process (docs/design.md, "The prerelease").
         m = DTI(; diffusionencoding(dwib, dwig)...)
         y = signal(m, dti)
         fit(m, y)
         res = fit(m, permutedims(hcat(y, 0.9 .* y)))
         derived(res)
         show(IOBuffer(), MIME"text/plain"(), res)
-        # the multi-compartment models (added 2026-11-23), on the same acquisition, the fiber along x
+        # the multi-compartment models, on the same acquisition, the fiber along x
         acq = diffusionencoding(dwib, dwig)
         θw = (S0 = 1000.0, vic = 0.6, viso = 0.1, ODI = 0.2, theta = π / 2, phi = 0.0)
         θb = merge(θw, (betafraction = 0.5, psi = 0.5))
@@ -104,8 +103,8 @@ using PrecompileTools: @setup_workload, @compile_workload
             derived(res)
         end
 
-        # The lab's pulsed-MT protocol (bench/magnetizationtransfer/brain_pulsed.jl), its four
-        # models fitted as the lab fits a dataset: 4-D data, a mask, the R1obs, B1 and B0 maps.
+        # The lab's pulsed-MT protocol, its four models fitted as the lab fits a dataset: 4-D
+        # data, a mask, the R1obs, B1 and B0 maps.
         off = [1e3, 2e3, 4e3, 8e3, 16e3]
         lab = (offset = [off; off; 0.0], mtpulse = gaussianpulse(500, 25e-3; raster = 25e-6),
                mtflip = [fill(500, 5); fill(1000, 5); 0], ts = 0.003, TR = 0.050, FA = 10)
