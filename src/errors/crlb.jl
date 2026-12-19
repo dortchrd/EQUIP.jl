@@ -726,19 +726,19 @@ function _mlpseudotruth(c::CRLBCache{F,P,T}, k, Σn) where {F,P,T}
     return k, (Matrix(G), Matrix(observed))
 end
 
-# Whether the kernel's fit is exact for the likelihood too. The weighted fit leaves out the
-# observations of weight 0, those whose true magnitude is 0 (R = 0: no information there), but
-# the likelihood does not: its expected score there is 0 only if the fitted magnitude is 0 as well.
-# So exact when the weighted fit is, and the fitted magnitudes at those observations are 0 (to
+# Whether the kernel's fit is exact for the likelihood too. The kernel's test is weighted, and an
+# observation near a null weighs almost nothing (R → 0 as the true magnitude → 0, and rounding
+# can leave it a little above 0), so a fit can pass that test while missing the magnitude there.
+# The likelihood's expected score is 0 only if every fitted magnitude is the true one. So exact
+# when the weighted fit is and the unweighted residual, over every observation, is 0 too (to
 # `_EXACT`). In the exact case `c.jbuf` holds the fit's values.
 function _mlexact(c::CRLBCache, k)
     k.exact || return false
-    r0 = zero(eltype(c.y))
+    r = zero(eltype(c.y))
     for i in eachindex(c.y)
-        iszero(c.w[i]) || continue
-        r0 += abs2(_val(c.jbuf[i]) - c.y[i])
+        r += abs2(_val(c.jbuf[i]) - c.y[i])
     end
-    return r0 <= _EXACT^2 * _sumsq(c.y, nothing)
+    return r <= _EXACT^2 * _sumsq(c.y, nothing)
 end
 
 # The parameters a bound holds at θ, for `_mlpseudotruth`: on a bound, with the expected score

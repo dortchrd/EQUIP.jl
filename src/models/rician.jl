@@ -282,12 +282,11 @@ function RicianMean(m::MRIModel; σ, averages = nothing, averaging::Symbol = :co
     all(usable, σv) || throw(ArgumentError("RicianMean: σ, the noise SD, must be finite and > 0; " *
                                            "got $σ"))
 
-    if averages !== nothing && averaging === :complex
-        nex = averages isa Real ? fill(averages, n) : collect(averages)
-        length(nex) == n || throw(DimensionMismatch("RicianMean: $(length(nex)) averages for " *
-                                                    "$n observations"))
-        all(>(0), nex) || throw(ArgumentError("RicianMean: `averages` must be > 0; got $averages"))
-        σv = σv ./ sqrt.(nex)
+    if averages !== nothing
+        _check_averages(averages, n, nothing)        # whole numbers ≥ 1, as `simulate`'s
+        if averaging === :complex
+            σv = σv ./ sqrt.(_averages(averages, n))
+        end
     end
 
     return RicianMean(m, σv)

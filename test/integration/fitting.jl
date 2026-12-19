@@ -332,6 +332,11 @@ end
     @test size(sm.T1) == (6, 5) && isnan(sm.T1[1, 1]) && sm.T1[3, 4] == stderror(one).T1
     @test stderror(rm; σ = fill(5.0, 6, 5)).T1[3, 4] == stderror(rm; σ = 5.0).T1[3, 4]
     @test occursin("`σ` is a map of size", msg(() -> stderror(rm; σ = fill(5.0, 2, 2))))
+    #    a σ map of the right size indexed from 0 (read by voxel without bounds checks): refused
+    rv = fit(mf, data[:, 1, :]; B1 = b1[:, 1])
+    @test_throws ArgumentError stderror(rv; σ = ZeroBased(fill(5.0, 6)))
+    @test_throws ArgumentError vcov(rv; σ = ZeroBased(fill(5.0, 6)))
+    @test stderror(rv; σ = fill(5.0, 6)).T1 == stderror(rv; σ = 5.0).T1
     # a Float32 fit: the statistics in Float64, as the Float64 fit's to its rounding
     @test collect(values(stderror(fit(m, y; precision = Float32)))) ≈ collect(values(stderror(r))) rtol = 1e-4
     # AIC/BIC: the information criteria pick the model that made the data

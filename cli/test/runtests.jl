@@ -454,6 +454,8 @@ end
         @test EQUIPCLI._comparison(1e20, 1.0) ==        # past typemax(Int)
               "the rounded protocol's value is 10000000000000000000000% above the given protocol's"
         @test EQUIPCLI._comparison(1.0, 0.0) == "the given protocol's value is 0, with no percentage to compare by"
+        @test occursin("above", EQUIPCLI._comparison(1e307, 1e-10))     # the ratio past floatmax
+        @test occursin("above", EQUIPCLI._comparison(1.0, 5e-324))
         @test EQUIPCLI._comparison(1.0, 1.0) == "the rounded protocol's value equals the given protocol's"
         @test EQUIPCLI._comparison(1.0, Inf) == "the given protocol has no finite value to compare with"
         @test EQUIPCLI._comparison(NaN, 1.0) == "the rounded protocol has no finite value to compare with"
@@ -516,7 +518,7 @@ end
                            "--weights", "PSR=0,R1f=0,Sf=0,M0f=0"), "`weights`", "0")
         @test mentions(bad("design", sir..., "--tissue", "SIR_WM_I", "--acquisition",
                            "TI=0.01..10,TD=0.01..10", "--readout", "0.3", "--generations", "-1"),
-                       "`generations`")
+                       "`generations`", "-1")
         @test mentions(bad("models", "--bad"), "equip models", "`--bad`")
     end
 

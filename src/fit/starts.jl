@@ -21,12 +21,12 @@
 
 # The model a voxel's start is found with: the fit's own, but for a RicianMean the magnitude |S| of
 # its wrapped model's signal. At the placeholder start (the scale at 1) the Rician mean lies on
-# the noise floor, nearly flat: the log passes could not move from it (a T2 ran to its lower
-# bound), the scale's slope came out about mean(y)/(σ·√(π/2)), and BestOf scored its values alike
-# (a T1 ended at 0.0018). The start is found with the noise-free signal, as the Gaussian fit that
-# starts `likelihood = :rician` is (rician.jl); LM then fits the Rician mean. The magnitude, as the
-# data are: a signed model's signal (an inversion recovery's, `magnitude = false`) scored against
-# magnitudes would start T1 at 0.0018 again.
+# the noise floor, nearly flat: the log passes could not move from it, the scale's slope would
+# come out about mean(y)/(σ·√(π/2)), and BestOf would score its values alike. The start is found
+# with the noise-free signal, as the Gaussian fit that starts `likelihood = :rician` is
+# (rician.jl); LM then fits the Rician mean. The magnitude, as the data are: a signed model's
+# signal (an inversion recovery's, `magnitude = false`) scored against magnitudes would start at
+# the wrong sign.
 _startmodel(m::MRIModel) = m
 _startmodel(w::RicianMean) = _Magnitude(w.model)
 

@@ -201,7 +201,15 @@ end
     @test occursin("must be > 0 at every", rmsg(() -> crlb(m, θ; σ = 0.0, likelihood = :rician)))
     refused = rmsg(() -> RicianMean(m; σ = [σ, 0.0, σ]))
     @test occursin("σ", refused) && occursin("[0.05, 0.0, 0.05]", refused)
-    @test occursin("`averages` must be > 0", rmsg(() -> RicianMean(m; σ, averages = 0)))
+    # the averages: whole numbers ≥ 1, as `simulate`'s (Inf gave σ 0, 0.25 a larger σ)
+    zero_avg = rmsg(() -> RicianMean(m; σ, averages = 0))
+    @test occursin("`averages`", zero_avg) && occursin("0", zero_avg)
+    for a in (Inf, 0.25, 2.5, NaN), averaging in (:complex, :magnitude)
+        @test_throws ArgumentError RicianMean(m; σ, averages = a, averaging)
+    end
+    @test_throws DimensionMismatch RicianMean(m; σ, averages = [1, 2])
+    @test RicianMean(m; σ, averages = [1, 4, 2]).σ == σ ./ sqrt.([1, 4, 2])
+    @test RicianMean(m; σ, averages = 4.0, averaging = :magnitude).σ == fill(σ, 3)
 
     # crlb of the least-squares fit of magnitude data (`noise = :rician`) against montecarlo:
     # black holes, protocol A, SNR 20 per direction, the spherical mean a magnitude average.
@@ -249,4 +257,11 @@ end
     @test_throws "`averages` must be whole numbers, at least 1" ricianbound(m, θ; snr = 20,
         averages = [1, 0, 1])
     @test_throws "`averages` has 2 values" ricianbound(m, θ; snr = 20, averages = [1, 2])
+    # a signal of exactly 0 (an inversion recovery's null) carries no information: refused, the
+    # observation and crlb's Rician likelihood named; that gives the bound beside the null too
+    mn, tn = T1IR(TI = [log(2.0), log(4.0)]), (M0 = 1.0, Sf = -1.0, T1 = 1.0)
+    nullmsg = rmsg(() -> ricianbound(mn, tn; σ = 0.05, M0 = 1.0, Sf = -1.0))
+    @test occursin("[1]", nullmsg) && occursin("likelihood = :rician", nullmsg)
+    near = ricianbound(T1IR(TI = [log(2.0) + 1e-12, log(4.0)]), tn; σ = 0.05, M0 = 1.0, Sf = -1.0)
+    @test crlb(mn, tn; σ = 0.05, likelihood = :rician, M0 = 1.0, Sf = -1.0).sd.T1 ≈ near.sd.T1 rtol = 1e-9
 end

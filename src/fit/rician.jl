@@ -174,9 +174,9 @@ end
 # `init(m; likelihood = :rician, σ, method, ...)`: the two caches. The first is `init` without
 # the Rician keywords, fitting the model's magnitude |S|, as the data are magnitudes (a signed
 # model's signal, an inversion recovery's with `magnitude = false`, would start and end at the
-# wrong sign: T1 at 0.0018); the second shares its spec (free parameters, bounds), with σ added to
-# the fixed values and none of the starts (it starts from the first fit's values). The method is
-# checked already (`_noisemodel`).
+# wrong sign); the second shares its spec (free parameters, bounds), with σ added to the fixed
+# values and none of the starts (it starts from the first fit's values). The method is checked
+# already (`_noisemodel`).
 function _rician_init(model::MRIModel, method, precision, solver, params)
     haskey(params, :σ) || throw(ArgumentError("likelihood = :rician needs the noise SD, `σ`: a " *
         "number, or a map with one value per voxel (σ of each channel, as `simulate`'s)"))
@@ -194,8 +194,10 @@ function _rician_init(model::MRIModel, method, precision, solver, params)
 
     T = precision
     rest = Base.structdiff((; params...), NamedTuple{(:σ,)})
+    # The first cache is `init`'s with the model swapped for |S|: its buffers and its log pass,
+    # which setup made only where S is positive at the start (where |S| is S).
     g = init(model; precision, solver, rest...)
-    gauss = _cache(_Magnitude(g.model), g.spec, g.opts, length(g.y), g.settings)
+    gauss = FitCache(_Magnitude(g.model), g.spec, g.opts, g.buf, g.y, g.settings, g.logpass)
 
     gs = gauss.spec
     fixed = merge(gs.fixed, (σ = _value(σ, T),))

@@ -1451,7 +1451,8 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   alongside a least-squares fit stays the Gaussian one, so that the floor shows as the
   difference. `ricianbound(m, θ; snr, ...)` is the Cramér–Rao bound of Rician data (the information
   R(A/σ)/σ² per observation, as in Devan et al., Magn Reson Imaging 2020, Appendix), what no
-  estimator beats. `averaging = :complex` (the scanner's averages: the floor falls) or
+  estimator beats; a signal of exactly 0, with no information, is refused there (`crlb` with
+  `likelihood = :rician` gives the same bound and allows it). `averaging = :complex` (the scanner's averages: the floor falls) or
   `:magnitude` (a spherical mean over directions: it stays). Fitting `RicianMean(m; σ)` itself
   removes the floor's bias when σ is known (its starts are found with the model's own signal, the
   floor left out, so the defaults work; it gives the model's derived quantities too, DTI's MD and

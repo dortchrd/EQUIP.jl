@@ -111,16 +111,21 @@ end
 # (worse, as after a search too short to converge), by a percentage; a whole one from 100% up,
 # which a short search can reach many times over (as a BigInt: a poor protocol's can pass
 # typemax(Int)). A value that is not finite (a constraint broken, a parameter the data cannot
-# determine) has nothing to compare with, nor has a percentage of 0.
+# determine) has nothing to compare with, nor has a percentage of 0; a ratio past the largest
+# Float64 is said in words.
 function _comparison(rounded, start)
     isfinite(start) || return "the given protocol has no finite value to compare with"
     isfinite(rounded) || return "the rounded protocol has no finite value to compare with"
     rounded == start && return "the rounded protocol's value equals the given protocol's"
     iszero(start) && return "the given protocol's value is 0, with no percentage to compare by"
 
-    change = 100 * abs(1 - rounded / start)
-    percent = change >= 100 ? string(round(BigInt, change)) : string(round(change; digits = 2))
     word = rounded < start ? "below" : "above"
+    change = 100 * abs(1 - rounded / start)
+    isfinite(change) ||
+        return "the rounded protocol's value is $word the given protocol's, by a ratio too " *
+               "large to compute"
+
+    percent = change >= 100 ? string(round(BigInt, change)) : string(round(change; digits = 2))
     return "the rounded protocol's value is $percent% $word the given protocol's"
 end
 

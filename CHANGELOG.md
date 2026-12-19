@@ -51,18 +51,21 @@ against it need these changes:
   bias +55.75%, montecarlo's +55.8%, where `main` predicted +62.8%), and a bound holds a
   parameter only while the likelihood pushes it out of range. `method = :wmean` with something
   fixed wrong returns NaN, with a line saying why (its weights move with the noise); montecarlo
-  runs as before. At a true signal null (an inversion recovery's, A = 0) the `:ml` prediction is
-  the likelihood's (`main` let the weighted fit, which gives that observation weight 0, stand:
-  M0 1.0 where the likelihood's optimum is 0.793), and the ML information matrix there is the
-  likelihood's (191, where `main` gave 383, twice `inv(vcov)`); elsewhere it differs from
-  `main`'s in the last digits (1e-15, relative).
+  runs as before. At a signal null (an inversion recovery's, A = 0, or within rounding of it) the
+  `:ml` prediction is the likelihood's (`main` let the weighted fit, which gives that observation
+  weight 0 or nearly, stand: M0 1.0 where the likelihood's optimum is 0.793), and the ML
+  information matrix there is the likelihood's (191, where `main` gave 383, twice `inv(vcov)`);
+  elsewhere it differs from `main`'s in the last digits (1e-15, relative).
 - **Inputs refused** with an error naming them, where `main` read past the end of an array or
   returned nonsense: an empty map (a fixed value's, a start's, σ's), a map indexed other than
-  from 1, a model with no observations, `RicianMean(...; σ)` not finite and positive, and a
-  design's x indexed other than from 1.
+  from 1, a model with no observations, `RicianMean(...; σ)` not finite and positive, a design's
+  x indexed other than from 1, and a σ map given to `stderror` or `vcov` indexed other than from
+  1. `RicianMean`'s `averages` must be whole numbers ≥ 1, as `simulate`'s (`Inf` gave σ 0, 0.25
+  a σ twice as large). `ricianbound` at a signal of exactly 0, where the information is 0, says
+  so and names `crlb(...; likelihood = :rician)`, which allows it (it stopped on σ = Inf).
 - **Command line.** A protocol search whose given protocol scores 0 says the percentage cannot be
-  computed, and a change past the integer range is printed in full (`main` stopped with an
-  error before writing `--out`).
+  computed, a change past the integer range is printed in full, and one past Float64's range is
+  said in words (`main` stopped with an error before writing `--out`).
 - **Protocol design.** A protocol that puts a free parameter on its bound in a noise-free fit
   scores `Inf` (its SD 0 there is not the noisy fits'), and a scenario whose truth is on its
   fit's bound is refused.

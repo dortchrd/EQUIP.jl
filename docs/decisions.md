@@ -11,6 +11,61 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-19
 
+**The re-review of `main` (24d87b9): its six remaining findings reproduced, and dealt with on
+`alpha-review-2`.** The third session re-checked `main` after the fixes below: seven of the eleven
+fixed, four in part, six findings left (its report and evidence given to this session by the owner;
+not in the repository). The owner: "First, independently assess each remaining finding. Reproduce
+the numerical issues yourself", fix the two release blockers, decide of the rest "whether the fix
+is worthwhile before alpha", and "Avoid new abstractions, public names, options, dependencies or
+architectural changes." All six reproduced on 24d87b9 (Julia 1.13.3); five are fixed and one is
+refused in words, each with a regression test, with no new name or option. Checked against records
+made on 24d87b9: every model in CASES (its starts, fits, statistics, both precisions), the Rician
+fits through `init` (T2Decay, T1IR, IVIM, DTI, DKI; each method and precision), crlb and the design
+evaluations are bit for bit the same, apart from the near-null crlb predictions and the refusals
+below. On Julia 1.13.3 and 1.11.9 the suites pass: unit + integration (`Pkg.test()`, 4,131; on
+1.11, 4,019 and the 112 allocation tests that forced bounds checks skip), validation (80), the
+command line's (217) and MRImages' (110), and the twelve examples. Timed against 24d87b9 on one
+machine, alternating twice: the Rician fits (T2Decay, T1IR, DTI, DKI, each method), crlb's Rician
+and Gaussian paths and `stderror` with a σ map within run-to-run noise, the voxel fits at 0 bytes
+on both; crlb at the rounded null takes 1.1–1.5 ms where it took 16 µs, as it took at the exact
+null already (1.1 ms on both): the Newton steps now run there.
+
+**crlb's Rician ML at a null that rounds to a little above 0.** `_mlexact` (src/errors/crlb.jl)
+asked for a fitted magnitude of 0 only where an observation's weight is exactly 0. At a null that
+rounds to a little above it (T1IR at its null with T1 1.5 and the times scaled with it: the
+signal 2.2e-16; or 1e-14 from the null) the weight is tiny but not 0, the weighted fit passed as
+exact, and with Sf and T1 fixed wrong M0 came out 1.0, where the likelihood's optimum is 0.7931649
+(the review's first blocker). It now checks the unweighted residual over every observation:
+0.7931648698 in all eight cases scanned (T1 0.7 to 3, 0 to 1e-12 from the null), within 5e-13 of
+the exact null's; the cases away from the null are unchanged.
+
+**σ maps after a fit, checked; Rician init's first cache made once; RicianMean's averages.**
+`stderror(r; σ)` and `vcov(r; σ)` read a σ map by voxel without bounds checks, having checked only
+its size, so a map indexed from 0 read past its end (the second blocker); `_covariances`
+(src/fit/statistics.jl) now calls `_checkmap`, as `init` does. `likelihood = :rician`'s `init` made
+`init`'s cache, then a second for |S| with new buffers and a new log pass; it now reuses `init`'s
+(setup makes a `:loglinear` start only where S is positive there, so |S|'s log pass is S's):
+`init`'s bytes 134,136 → 121,504 for DTI, 539,816 → 505,168 for DKI, 32,384 → 29,472 for T2Decay
+(9d4dee4: 120,832 and 503,632), every fit bit for bit. `RicianMean`'s `averages` are checked by
+`_check_averages`, as `simulate`'s and `ricianbound`'s are (whole numbers ≥ 1, for `:magnitude`
+averaging too): `Inf` gave σ 0 and 0.25 a σ twice as large.
+
+**The rest: the command line's overflow, the tests, the comments; `ricianbound` at a null refused
+in words, and what waits.** The command line's design comparison says in words a ratio past
+Float64's range (1e307 against 1e-10 overflowed to Inf before the BigInt; `--out` was lost). The
+`generations` error names its value; the tests added or touched in the alpha rounds (the σ and
+averages refusals, `generations`) match names and values, and DKI's Rician warm-up is
+`@inferred`. The repeated history (a T1 of 0.0018) is gone from two comments (src/fit/starts.jl,
+src/fit/rician.jl); the mechanism stays. `ricianbound` at a signal of exactly 0 stopped on "σ ...
+got [Inf, ...]" (no information there, so its effective σ is infinite); taking the null in would
+have crlb treat an observation without information alike in its covariance and both information
+matrices, and a finite σ in its place would count the row in `informationmatrix`, the error fixed
+below for `:ml`. So it is refused, naming the observation and `crlb(...; likelihood = :rician)`,
+which gives the same bound (0.0723167 for T1, at the null and 1e-12 from it); taking it in waits
+until after the tag (status.md). So does the sweep of the older tests that match a message's
+wording (up to a few hundred `occursin` checks, the review's examples among them): fixing seven
+of them now would be arbitrary.
+
 **The pre-tag review of `main` (9d4dee4): its eleven findings reproduced, and fixed on
 `alpha-review`.** A third session reviewed `main` before the tag and advised holding it (its report
 and evidence were given to this session by the owner; they are not in the repository). The owner:

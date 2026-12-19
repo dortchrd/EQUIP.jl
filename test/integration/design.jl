@@ -68,7 +68,8 @@
     @test_throws ArgumentError d4(ZeroBased(x4))                 # read from 1, unchecked
     @test occursin("every free parameter's weight is 0", msg(() -> ProtocolDesign(m4, s4; snr = 200,
         acquisition = space, scantime = st, weights = (PSR = 0, R1f = 0, Sf = 0, M0f = 0))))
-    @test occursin("`generations` must be ≥ 0", msg(() -> design(d4; generations = -1)))
+    ng = msg(() -> design(d4; generations = -1))
+    @test occursin("`generations`", ng) && occursin("-1", ng)
     # a parameter of weight 0 adds nothing, even where its truth is 0 (its relative error 0/0)
     mo = T2DecayOffset(TE = collect(range(0.001, 0.5; length = 32)))
     so = Scenario(mo, (S0 = 1.0, T2 = 0.05, C = 0.0))

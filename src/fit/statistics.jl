@@ -267,6 +267,7 @@ end
 # The same, behind a function barrier: the spec's free parameters known to the compiler
 function _covariances(c::FitCache, spec::FitSpec{F,P,T}, r, σ, unit) where {F,P,T}
     nv = _onevoxel(r) ? 1 : length(r.sse)
+    _checkmap(:σ, σ)                                 # read unchecked below, by voxel
     σ isa AbstractArray && size(σ) != size(r.sse) && throw(DimensionMismatch("`σ` is a map " *
         "of size $(size(σ)); the fit's maps are $(size(r.sse))"))
 

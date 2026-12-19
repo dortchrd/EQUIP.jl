@@ -29,8 +29,10 @@
     @test occursin("-1.0", msg(() -> fit(m, y; likelihood = :rician, σ = -1.0)))
     # a voxel outside a σ map: refused, as for least squares
     @test occursin("not a voxel", msg(() -> fit!(init(m; likelihood = :rician, σ = fill(10.0, 3)), y; voxel = 4)))
-    @test occursin("empty", msg(() -> init(m; likelihood = :rician, σ = Float64[])))
-    @test occursin("finite", msg(() -> RicianMean(m; σ = Inf)))
+    @test_throws ArgumentError init(m; likelihood = :rician, σ = Float64[])
+    @test occursin("`σ`", msg(() -> init(m; likelihood = :rician, σ = Float64[])))
+    inf = msg(() -> RicianMean(m; σ = Inf))
+    @test occursin("σ", inf) && occursin("Inf", inf)
     @test occursin("`weights`", msg(() -> fit(m, y; likelihood = :rician, σ = 10.0, weights = ones(32))))
     @test occursin("res.settings.σ", msg(() -> loglikelihood(r)))
     @test occursin("res.settings.σ", msg(() -> stderror(r; σ = 5.0)))
@@ -163,10 +165,10 @@ end
     yd = signal(md, DKI_TRUTH)
     for method in (:ml, :mean, :wmean)
         c = init(m; likelihood = :rician, σ, method)
-        fit!(c, y)
+        @inferred fit!(c, y)
         @test_noalloc fitallocs(c, y) == 0
         cd = init(md; likelihood = :rician, σ = 10.0, method)
-        fit!(cd, yd)
+        @inferred fit!(cd, yd)
         @test_noalloc fitallocs(cd, yd) == 0
     end
 end
@@ -281,10 +283,11 @@ end
     uh = [EQUIP._ricianmoments(a / 0.05, as / 0.05).u / 0.05 for (a, as) in zip(Ao(xh), signal(mf, θo))]
     @test (EQUIP.ForwardDiff.jacobian(Ao, xh)' * uh)[2] > 0
     #    at a true null (an inversion recovery's zero crossing: R = 0, no information) the
-    #    weighted fit leaves the observation out but the likelihood does not. With something
-    #    fixed wrong, :ml is moved to the pseudo-truth there too, as a hair away (M0 0.7931649,
-    #    found apart from EQUIP's code by a fine sum over the Rice density, against 1 when the
-    #    null was missed); with the model right, the information counts nothing for the null
+    #    weighted fit leaves the observation out but the likelihood does not; at a null that
+    #    rounds to a little above 0 it weighs almost nothing. With something fixed wrong, :ml is
+    #    moved to the pseudo-truth in each case, as a hair away (M0 0.7931649, found apart from
+    #    EQUIP's code by a fine sum over the Rice density, against 1 when the null was missed);
+    #    with the model right, the information counts nothing for the null
     tn = (M0 = 1.0, Sf = -1.0, T1 = 1.0)
     mnull, mnear = T1IR(TI = [log(2.0), log(4.0)]), T1IR(TI = [log(2.0) + 1e-12, log(4.0)])
     cn = crlb(mnull, tn; σ = 0.05, likelihood = :rician, Sf = 0.0, T1 = 2.0)
@@ -292,6 +295,14 @@ end
     @test signal(mnull, tn)[1] == 0
     @test cn.fit.M0 ≈ 0.7931648699 rtol = 1e-8
     @test isapprox(cn.fit.M0, cnear.fit.M0; rtol = 1e-9) && isapprox(cn.sd.M0, cnear.sd.M0; rtol = 1e-9)
+    #    the same null at T1 1.5, the times scaled with it (rounds to 2.2e-16), and 1e-14 away
+    t15 = (M0 = 1.0, Sf = -1.0, T1 = 1.5)
+    mround, mclose = T1IR(TI = 1.5 .* [log(2.0), log(4.0)]), T1IR(TI = [log(2.0) + 1e-14, log(4.0)])
+    @test 0 < signal(mround, t15)[1] < 1e-15
+    @test crlb(mround, t15; σ = 0.05, likelihood = :rician, Sf = 0.0, T1 = 3.0).fit.M0 ≈
+          0.7931648699 rtol = 1e-8
+    @test crlb(mclose, tn; σ = 0.05, likelihood = :rician, Sf = 0.0, T1 = 2.0).fit.M0 ≈
+          0.7931648699 rtol = 1e-8
     for method in (:ml, :mean, :wmean)
         ci = crlb(mnull, tn; σ = 0.05, likelihood = :rician, method, M0 = 1.0, Sf = -1.0)
         @test informationmatrix(ci) ≈ inv(vcov(ci)) rtol = 1e-10

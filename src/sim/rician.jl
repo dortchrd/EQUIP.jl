@@ -32,7 +32,9 @@ SNR). The fit's other settings as keywords, as for [`crlb`](@ref).
 
 Computed as crlb's Gaussian bound with each observation's effective σ, σⱼ/√(NEXⱼ·Rⱼ) (magnitude
 averaging) or σⱼ/√(NEXⱼ·Rⱼ') (complex, R at the averaged SNR), and the matching weights, which
-make the fit's covariance the inverse of the Fisher information.
+make the fit's covariance the inverse of the Fisher information. A signal of exactly 0 (a null)
+carries no information, so its effective σ is infinite: refused here; `crlb` with
+`likelihood = :rician` allows it.
 
 ```julia
 using EQUIP: ricianbound   # public, not exported
@@ -54,6 +56,10 @@ function ricianbound(m::MRIModel, θ::NamedTuple; snr = nothing, σ = nothing, a
     A = abs.(signal(m, θ))
     info = averaging === :complex ? ricianinformation.(A, σ1 ./ sqrt.(nex)) :
                                     nex .* ricianinformation.(A, σ1)
+    nulls = findall(iszero, info)                    # R(0) = 0: no information at a null
+    isempty(nulls) || throw(ArgumentError("ricianbound: the signal is 0 at observation(s) " *
+        "$nulls, which carry no information; crlb(m, θ; snr or σ, likelihood = :rician) gives " *
+        "this bound (when nothing fixed is wrong) and allows them"))
 
     # crlb's Gaussian bound with σ = 1/√information and those weights: its covariance is then the
     # inverse of the Fisher information.
