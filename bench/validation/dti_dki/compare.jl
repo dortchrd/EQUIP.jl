@@ -247,7 +247,7 @@ end
 
 writecsv(joinpath(out, "criteria.csv"), rows)
 writecsv(joinpath(out, "rician.csv"), rician)
-commit = readchomp(`git -C $(@__DIR__) rev-parse --short HEAD`)
+commit = try readchomp(`git -C $(@__DIR__) rev-parse --short HEAD`) catch; "(not a git checkout)" end
 write(joinpath(out, "equip_versions.txt"),
       "EQUIP $(pkgversion(EQUIP)) at $commit\njulia $VERSION, $(Threads.nthreads()) threads\n" *
       join(speed, "\n") * "\n")
