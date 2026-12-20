@@ -1,4 +1,4 @@
-# Where the work stands (2026-12-19)
+# Where the work stands (2026-12-20)
 
 The page to read first when coming back: the branches, what is open, what is next, and what waits on
 the owner. The code as it is: [architecture.md](architecture.md). The decisions since the audit
@@ -7,18 +7,18 @@ item number, and what was tried and not adopted: [design.md](design.md), an arch
 top). What was merged when, with its checks, and what each tier built: [history.md](history.md)
 (this page's own earlier sections, moved there on 2026-12-04, at its end).
 
-## Now: `alpha-review-2` checked, for the owner's release decision (2026-12-20)
+## Now: `alpha-review-2` merged into `main`; one more check, then the tag (2026-12-20)
 
 A fourth session reviewed `alpha-review-2` (c50ec1a) and advised holding the tag: a Float32
 signed-model regression in the Rician fit's first pass (the blocker), a `RicianMean` given the
 Rician likelihood (a fixed value as a number or a map gave different fits), `ricianbound`'s
 advice under magnitude averaging, and a comment. This session reproduced the four, fixed them on
 `alpha-review-2` and verified the branch itself (decisions.md, 2026-12-20; CHANGELOG.md's alpha.1
-entry); the owner: "I intend to make the release decision from your report without another
-external review cycle." Not merged, not tagged (the owner: "Do not merge or tag."). Next, the
-owner's: merge `alpha-review-2` into `main` (a fast-forward from 24d87b9) and push the tag
-`v0.1.0-alpha.1` on `main`'s head (the commands below), with CHANGELOG's alpha.1 date set to the
-tag's day; then B, validation, or gate 1 of C, as below. Left for after the tag:
+entry); CI passed at ed0cb6e (EQUIP, MRImages and the command line on Julia 1 and 1.11). Merged
+into `main`, a fast-forward from 24d87b9 (the owner: "merge into main"). Next, the owner's: one
+more independent check of `main` by another session (the owner asked for it with the merge), then
+the tag `v0.1.0-alpha.1` on `main`'s head (the commands below), with CHANGELOG's alpha.1 date set
+to the tag's day; then B, validation, or gate 1 of C, as below. Left for after the tag:
 - `ricianbound` at a signal of exactly 0 is refused, the message naming `crlb(...; likelihood =
   :rician)` for unaveraged or complex-averaged data, which gives the same bound there (with
   magnitude averaging nothing takes the null yet). Taking it in would have crlb treat an
@@ -614,7 +614,7 @@ owner's computer is still blocked (no Remote Control folder).
 |---|---|
 | `audit-cleanup` | **Start a session here.** The audit's work (made from `main` at b5dcfd6, 2026-12-04; the plan: "The audit", above); merged into `main` on 2026-12-18 (a fast-forward, tagged `v0.1.0-alpha.1`), the same as `main` then; for what follows, merged when the owner says |
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
-| `alpha-review-2` | The re-review's fixes and the last review's (made from `main` at 24d87b9, 2026-12-19 and 20), checked; its merge and the tag the owner's ("Now", above) |
+| `alpha-review-2` | The re-review's fixes and the last review's (made from `main` at 24d87b9, 2026-12-19 and 20); merged into `main` (2026-12-20), the same as `main` then |
 | `main` | Everything merged; the last merge on 2026-12-18 (`audit-cleanup`, a fast-forward, tagged `v0.1.0-alpha.1`; CI passed at 75671ee). Every merge, with its checks: history.md |
 | `tables-packages-2` | its benchmark and records copied into `main` (2026-12-04: bench/tables_packages_fits.jl, design.md item 30, this page); nothing else on it; to delete |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) and bench/voxelfit (2026-12-18) |

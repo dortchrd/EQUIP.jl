@@ -9,6 +9,20 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-20, the owner: "merge into main"): `alpha-review-2`
+(made from `main` at 24d87b9), the fixes of two more reviews before the tag (decisions.md,
+2026-12-19 and 12-20). c50ec1a, the re-review's six findings: crlb's Rician ML at a null that
+rounds to a little above 0; σ maps checked after a fit; the rest small. ed0cb6e, the last
+review's four: the Rician fit's first pass made for |S| again (a Float32 signed model with a
+`:loglinear` start ended at a wrong fit); a `RicianMean` refused by the Rician likelihood and
+Rician noise (`fit`, `crlb`, `simulate`, `montecarlo`, `ricianbound`), which count its noise floor
+twice; `ricianbound`'s advice at a null under magnitude averaging; a comment. Checked on Julia 1.13.3
+and 1.11.9: Pkg.test (4,157; on 1.11, 4,045 and 112 allocation tests skipped), validation (80), the
+command line (217), MRImages (110), the twelve examples; records of 24d87b9's fits, crlb and
+designs, unchanged apart from the fixes; CI at ed0cb6e (EQUIP, MRImages and the command line on
+Julia 1 and 1.11). The tag `v0.1.0-alpha.1` waits on the owner, after one more check (status.md).
+`alpha-review-2` stays, the same as `main` then.
+
 Merged into `main` (a fast-forward, 2026-12-19, the owner: "merge into main once CI passes"):
 `alpha-review` (made from `main` at 9d4dee4), the fixes of a third session's review of `main`
 before the tag, its eleven findings each reproduced (decisions.md, 2026-12-19): the README's install
