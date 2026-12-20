@@ -7,16 +7,29 @@ item number, and what was tried and not adopted: [design.md](design.md), an arch
 top). What was merged when, with its checks, and what each tier built: [history.md](history.md)
 (this page's own earlier sections, moved there on 2026-12-04, at its end).
 
-## Now: `v0.1.0-alpha.1` tagged (2026-12-20); next, validation
+## Now: `v0.1.0-alpha.1` tagged (2026-12-20); validation, DTI and DKI against DIPY run
+
+Validation's first family (branch `validation`, from `main` at 8ffb4bb; not merged): DTI and DKI
+against DIPY 1.12.1 on simulated data, stage 2, the plan and criteria fixed before the run and the
+results recorded (docs/validation.md, "DTI and DKI against DIPY"; the scripts in
+bench/validation/dti_dki/). Met: EQUIP's fits match DIPY's NLLS (medians under 2.5e-3 SD, on
+Gaussian and Rician noise), every tissue voxel converges, crlb holds for the parameters; EQUIP is
+11× (DTI) and 1.8× (DKI) faster than DIPY's NLLS on one thread. Missed as written, each explained:
+criterion 2, EQUIP's start differs from DIPY's WLS in 179 voxels at SNR 20, where EQUIP's first
+pass is clamped to the bounds; criterion 4, crlb's first-order SD of DKI's AK and RK is short (up
+to 28% at SNR 100; through crlb's own Gaussian the derived quantities match the fits). Waiting on
+the owner: how to record the two (amend each with its reason, or keep it as a miss), and whether
+DTI and DKI's stage 2 is ✓. Two follow-ups found, not changed: DKI's MK near equal eigenvalues
+(EQUIP up to 2.4e-4 off, DIPY 1.2e-3; DIPY's 2.5% threshold, which EQUIP copies) with dki.jl's and
+the stage-1 test's statements about it; loglinear.jl's comment that the start is DIPY's WLS (not
+where the first pass is clamped).
 
 The owner tagged `main` at 8247a0e on 2026-12-20: `v0.1.0-alpha.1`, annotated ("EQUIP 0.1.0-alpha.1:
 the first prerelease snapshot for the lab"), CHANGELOG's entry dated the same day. The README's
 install lines now resolve it: from a clean depot, EQUIP and MRImages 0.1.0-alpha.1, the trees of
 8247a0e (checked on Julia 1.13, without precompiling; CI passed at 8247a0e: EQUIP, MRImages and the
-command line on Julia 1 and 1.11). Next: B, validation, its first family DTI and DKI against DIPY
-1.12.1 on simulated data (stage 2), its plan and pass criteria proposed to the owner and to be fixed
-before the run (docs/validation.md); or gate 1 of C, the lab installing the tag. Both under "The
-audit", below.
+command line on Julia 1 and 1.11). Then: B, validation (above); gate 1 of C, the lab installing
+the tag, open. Both under "The audit", below.
 
 Before the tag: the final independent check, by another session, of `main` at d20076e, verdict go
 (the owner: "No further review round or refactoring is needed unless there is concrete new evidence

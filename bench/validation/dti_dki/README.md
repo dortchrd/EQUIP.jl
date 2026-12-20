@@ -25,3 +25,4 @@ julia -t auto --project=bench bench/validation/dti_dki/compare.jl OUTDIR
 - fit_dipy.py: DIPY's NLLS and WLS fits on one thread (about 2.5 minutes).
 - compare.jl: EQUIP's fits; prints each criterion's summary, writes OUTDIR/criteria.csv and
   OUTDIR/rician.csv.
+- mk_quadrature.jl: MK from DIPY's fits against the mean of K(n) by quadrature (about a minute).

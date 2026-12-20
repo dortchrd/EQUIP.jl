@@ -39,7 +39,8 @@ published ranges.
 
 ✓ passed · ◐ partly (what is missing is said) · – not yet. Stages 1 and 2 from the test suite as
 of 2026-11-28 (`test/`, by file); a first pass, each row with its evidence. Stage 2's comparisons
-with reference software are not yet run for any model, so no model has passed stage 2 in full.
+with reference software: DTI and DKI against DIPY, run 2026-12-20 (below), its verdict the owner's;
+the other models not yet, so no model has passed stage 2 in full.
 
 | family | models | 1 | 2 | evidence and what is missing | 3 | 4 |
 |---|---|:-:|:-:|---|:-:|:-:|
@@ -49,7 +50,7 @@ with reference software are not yet run for any model, so no model has passed st
 | T1 saturation recovery | `T1SR`, `R1SR` | ◐ | ◐ | time and rate forms agree; no written-out check. Noise-free recovery only | – | – |
 | T1 variable flip angle | `T1MFA`, `R1MFA` | ✓ | ◐ | an `@mrimodel` copy of the equation, fits identical; a B1 map. crlb, the second-order bias (validation). To do: qMRLab's `vfa_t1` | – | – |
 | ADC, kurtosis | `ADCDecay`, `ADCKurtosis` | ✓ | ◐ | exp(−b·ADC) written out; the kurtosis form's K = 0 limit. The Rician fits (`ADCDecay`) | – | – |
-| Diffusion tensor | `DTI`, `DKI` | ✓ | ◐ | the tensor's signal written out; DKI's MK, AK, RK as DIPY defines them; the log-linear start. crlb against simulated fits, the Rician fits, the second-order bias (validation). To do: DIPY on simulated data | – | – |
+| Diffusion tensor | `DTI`, `DKI` | ✓ | ◐ | the tensor's signal written out; DKI's MK, AK, RK as DIPY defines them; the log-linear start. crlb against simulated fits, the Rician fits, the second-order bias (validation). DIPY 1.12.1 on simulated data (below, 2026-12-20): the fits match DIPY's NLLS and converge, the start is DIPY's WLS except where its first pass is clamped to the bounds, crlb holds for the parameters and its first-order SD of DKI's AK and RK is short; the verdict, the owner's | – | – |
 | Spherical mean | `SMT`, `SMTFreeWater`, `SMTT2` | ✓ | ◐ | the compartments' spherical means against Gauss–Legendre quadrature and Kaden's closed forms; Devan et al. 2020's protocols. crlb against simulated fits. To do: Kaden's SMT tool | – | – |
 | Multi-compartment | `StickZeppelin`, `StickZeppelinBall`, `BallStick` | ✓ | ◐ | the compartments against quadrature and closed forms; an `@mrimodel` copy. Simulated fits against crlb | – | – |
 | NODDI | `WatsonNODDI`, `BinghamNODDI` (each `extraneurite = tensoraverage` or `zeppelin`) | ✓ | ◐ | the Watson series against quadrature; the powder limit (ODI = 1); Bingham at β = 0 equal to Watson's; Tariq et al. 2016's indices against their Table 1. Simulated fits against crlb. To do: AMICO and the NODDI toolbox | – | – |
@@ -142,4 +143,126 @@ same objective on the same values); the bias and SD, from the truth, of the leas
 least squares, `likelihood = :rician` for the Rician fits).
 
 The scripts: bench/validation/dti_dki/ (its README says how to run them): simulate.jl, fit_dipy.py
-(with its requirements.txt), compare.jl. The results: below, once run.
+(with its requirements.txt), compare.jl. The results: below.
+
+### DTI and DKI against DIPY: the results (run 2026-12-20)
+
+EQUIP 0.1.0-alpha.1 (src as tagged) with the scripts at 8968c85, Julia 1.13.3 on 4 threads; DIPY
+1.12.1, NumPy 2.5.5, SciPy 1.18.1, Python 3.13.18; one cloud container (Linux, x86_64). 60,000
+voxels per model: 27 tissue cases and 3 of CSF, 2,000 draws each. Of the Gaussian values, 10,002
+(DTI) and 90,986 (DKI) were below 1e-4 and raised by DIPY; none of the Rician ones. The data come
+back the same from simulate.jl's seeds; compare.jl's output and CSV files are not kept in the
+repository.
+
+| criterion | DTI | DKI |
+|---|---|---|
+| 1. EQUIP against DIPY's `NLLS` | met: largest median 4.5e-6 SD | met: largest median 2.5e-3 SD (MK) |
+| 2. the start against DIPY's `WLS` | missed as written: 3.9e-3·MD, in 1 voxel; 8.9e-11·MD in the rest | missed as written: 2.1·MD, in 178 voxels; 4.8e-10·MD in the rest |
+| 3. convergence | met: every tissue voxel | met: every tissue voxel |
+| 4. crlb | met: the parameters at every SNR; the derived quantities miss in grey matter at SNR 20 only | the parameters met; the derived quantities missed (5 beyond 4 at SNR 100) |
+| 5. speed, one thread | 8.9 µs a voxel; DIPY's `NLLS` 97.8 (11×) | 116.8 µs; DIPY's `NLLS` 206.6 (1.8×) |
+
+The owner decides what criteria 2 and 4 mean for stage 2; the row above keeps ◐ until then.
+
+**1. EQUIP against DIPY's `NLLS`: met.** In every tissue case, on both noises, the median
+difference is under 5e-6 SD in DTI and 2.5e-3 SD in DKI (the worst quantity MK in every DKI case),
+the 99th percentile under 3.4e-5 and 4.4e-2 SD. No DTI tissue voxel is more than 0.1 SD apart; in
+DKI, 6 and 3 of grey matter's 6,000 at SNR 20 and 50 (7 and 2 on the Rician data), all in MK, none
+on a bound, their SSEs equal: the same fit, its MK computed differently (below, "MK near equal
+eigenvalues"). CSF, reported apart: its signal at b = 1000 is at the noise at SNR 20 (50 against σ
+= 50; 2.5 at b = 2000), and the tools part where EQUIP's fit stops at a bound, which DIPY's does
+not have. DTI at SNR 20: 200 of 2,000 voxels more than 0.1 SD apart, EQUIP's on a bound in 194,
+DIPY's SSE the lower in 197; none at SNR 50 and 100. DKI: 1,986, 1,668 and 1,026 at SNR 20, 50 and
+100, most on a bound, DIPY's SSE the lower at 20 and 50, EQUIP's at 100 (712 of 1,026); EQUIP's
+fit converged in 40%, 70% and 88% of DKI's CSF voxels.
+
+**2. The start against DIPY's `WLS`: missed as written.** The largest difference is 3.9e-3·MD in
+DTI and 2.1·MD in DKI. The cause is a step the criterion did not allow for: EQUIP clamps each pass
+to the bounds (D's diagonal in [0, 4e-3] mm²/s) before the next, and DIPY does not, so where the
+first pass (OLS) leaves the bounds the two second passes are weighted by different predictions.
+That happened in 1 DTI voxel and 178 DKI voxels (1% of DKI's at SNR 20), all at SNR 20 and each
+with values raised to 1e-4, whose logarithm (−9.2) pulls an OLS hard. In those voxels EQUIP's
+start is the WLS weighted by the clamped OLS (to 3.9e-15·MD and 3.0e-12·MD, recomputed apart); in
+all the others it is DIPY's WLS, to 8.9e-11·MD (DTI) and 4.8e-10·MD (DKI), and DIPY's WLS is the
+exact two-pass WLS (a least-squares solve, to 4e-12). The final fits do not depend on it: criterion
+1 holds in those voxels too. Written with the clamp known, the criterion would read "in every voxel
+where EQUIP's first pass is not clamped". loglinear.jl's comment ("the start is then DIPY's WLS")
+needs the same qualifier.
+
+**3. Convergence: met.** Every tissue voxel converged in EQUIP, on both noises; DIPY's results were
+all finite (its `NLLS` warned in 66 of DKI's Gaussian CSF voxels).
+
+**4. crlb.** Comparisons beyond 3 (beyond 4 in brackets), the tissue cases:
+
+| SNR | DTI, parameters | DTI, derived | DKI, parameters | DKI, derived |
+|---|---|---|---|---|
+| 20 | 0 of 126 | 12 of 72 (12) | 4 of 396, 1.0% (0) | 79 of 144 (72) |
+| 50 | 0 of 126 | 0 of 72 | 1 of 396, 0.3% (0) | 39 of 144 (33) |
+| 100 | 1 of 126, 0.8% (0) | 0 of 72 | 2 of 396, 0.5% (0) | 13 of 144 (5) |
+
+The parameters meet the criterion in both models at every SNR. DTI's derived quantities miss only
+in grey matter at SNR 20 (FA, AD and RD near isotropy; FA's SD z −13.8), and not at 50 and 100: the
+limit of crlb's range, met under the rule. DKI's derived quantities miss, and at SNR 100 too: AK's
+SD in all three crossing orientations (z about 14; Monte Carlo 0.0329, crlb 0.0257, 28% short) and
+RK's (z about 6). The fits are not the cause. Drawing the parameters from crlb's own Gaussian (its
+bias and covariance, 20,000 draws) and computing the derived quantities from the draws gives the
+fits' distribution: 2, 1 and 0 of 144 comparisons beyond 3 at SNR 20, 50 and 100, none beyond 4
+(the largest 3.4); AK's SD in the crossing at SNR 100, 0.03284 against the fits' 0.03285. So the
+parameters are distributed as crlb predicts, and what falls short is crlb's SD of a derived
+quantity, first order in the parameters (its gradient times the covariance). A likely reason: AK
+and RK are K taken along and across D's first eigenvector, which turns with the noise, and K(n) is
+stationary along an axis of the tissue's symmetry, so the eigenvector's turning enters them at
+second order, which the first-order SD does not see. Under the rule as written this fails
+criterion 4 for DKI's derived quantities.
+
+**5. Speed** (µs a voxel; DIPY on one thread, its linear algebra too):
+
+| | EQUIP, one thread | DIPY `NLLS` | DIPY `WLS` | EQUIP, 4 threads |
+|---|---|---|---|---|
+| DTI, tissue | 8.9 | 97.8 | 18.5 | 2.6 |
+| DTI, CSF | 19.6 | 126.5 | 17.5 | – |
+| DKI, tissue | 116.8 | 206.6 | 357 | 29.7 |
+| DKI, CSF | 951 | 1126 | 347 | – |
+
+EQUIP's time is the whole fit, its start included: in tissue it is faster than DIPY's `WLS` alone.
+DKI's CSF is slow in both: its signal at b = 2000 is below the noise, and EQUIP's fit often stops
+at its iteration cap there (converged in 40% to 88% of the voxels, above).
+
+**Rician noise (reported).** Criterion 1 again: met, to the same figures as on Gaussian noise (the
+same objective on the same values). The bias from the truth, % of the truth, white matter (the
+mean of the three orientations), crlb's prediction in brackets:
+
+| quantity | SNR | least squares | `:ml` | `:mean` |
+|---|---|---|---|---|
+| DTI MD | 20 | −0.7 (−0.8) | +0.2 (+0.1) | +0.2 (+0.1) |
+| DTI FA | 20 | −0.2 (−0.3) | +0.3 (+0.3) | +0.3 (+0.3) |
+| DKI MD | 20 | +0.4 (+0.5) | −0.6 (−0.5) | −0.7 (−0.6) |
+| DKI FA | 20 | +2.2 (+1.9) | +0.7 (+0.4) | +0.5 (+0.3) |
+| DKI MK | 20 | −22.9 (−9.0) | −31.7 (−17.3) | −32.2 (−17.5) |
+| DKI MK | 50 | −3.0 (−1.6) | −4.1 (−2.6) | −4.1 (−2.7) |
+| DKI AK | 20 | +25.0 (+24.1) | −12.3 (−14.9) | −14.5 (−16.7) |
+| DKI AK | 50 | +3.7 (+3.5) | −1.5 (−1.7) | −1.5 (−1.7) |
+| DKI RK | 20 | −44.2 (−43.9) | −44.4 (−34.8) | −44.2 (−34.7) |
+| DKI RK | 50 | −7.0 (−7.0) | −7.0 (−5.6) | −7.0 (−5.6) |
+
+- DTI at SNR 20: the Rician floor's bias is small (MD −0.7% by least squares) and the Rician fits
+  remove it (+0.2%); crlb predicts each to 0.1%.
+- DKI's parameters against crlb: least squares, 7 of 1,188 comparisons beyond 3, none beyond 4;
+  `:ml`, 11 and 3; `:mean`, 20 and 6.
+- DKI's derived quantities at SNR 20: the Rician fits remove the floor's bias but not the bias of
+  the derived quantities' curvature, and in least squares the two partly cancel (MK −22.9% against
+  −31.7% by `:ml`, AK +25.0% against −12.3%; RK −44% either way). So the Rician fit is not uniformly
+  the better for DKI's derived quantities at SNR 20; by SNR 50 the biases are a few percent (AK
+  +3.7% by least squares, −1.5% by `:ml`). crlb's second-order bias gives least squares' AK and RK
+  to about 1%, the Rician fits' less closely, and MK's sign but about half its size at SNR 20.
+
+**MK near equal eigenvalues** (an observation; mk_quadrature.jl). From the same D and V (DIPY's
+fits at SNR 100, 40 voxels per tissue), MK against the mean of K(n) over the sphere by quadrature
+(40 and 80 nodes agree): with distinct eigenvalues (the crossing), EQUIP's is that mean to 1.3e-12
+and DIPY's to 1.2e-5. Where two eigenvalues are within 2.5% of each other (white matter's λ2 and
+λ3, grey matter's), both switch to limit forms (DIPY's threshold, which EQUIP copies), and EQUIP's
+MK is up to 2.4e-4 off, DIPY's up to 1.2e-3. Here that is under 0.5% of MK's SD at SNR 100, so no
+criterion turns on it. It corrects two statements: dki.jl's comment that MK matches the sphere's
+mean to 12 digits (so in the general branch only), and the stage-1 test's note that DIPY's MK is at
+most 4e-5 off (1.2e-3 near equal eigenvalues). A narrower threshold, or a series about equality,
+would bring EQUIP's error down.
