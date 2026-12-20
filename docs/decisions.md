@@ -11,6 +11,14 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-20
 
+**One Rician mean per signal.** The final check of d20076e found that `RicianMean(w; σ)`
+still added the noise floor twice when `w` was itself a `RicianMean`. For T2Decay at SNR 10
+(TE 0.01 to 0.32 s by 0.01, S0 1, T2 0.08 s), that raised the last echo from 0.12638 to
+0.17097. Fitting the single mean with the double one reported convergence at T2 0.000001 s.
+The inner constructor now calls the same check as the Rician likelihood and noise. Both the
+keyword and vector forms reject the second wrapper with `ArgumentError` on Julia 1.11 and
+1.13. The single mean still gives T2 0.0800000 s.
+
 **The last review of `alpha-review-2` (c50ec1a): a blocker and three smaller findings, fixed, and
 the release checked in this session.** A fourth session reviewed `alpha-review-2` and advised
 holding the tag (its report and evidence given to this session by the owner; not in the

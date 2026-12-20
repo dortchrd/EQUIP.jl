@@ -7,7 +7,12 @@ item number, and what was tried and not adopted: [design.md](design.md), an arch
 top). What was merged when, with its checks, and what each tier built: [history.md](history.md)
 (this page's own earlier sections, moved there on 2026-12-04, at its end).
 
-## Now: `alpha-review-2` merged into `main`; one more check, then the tag (2026-12-20)
+## Now on `alpha-final` from `main` at d20076e (2026-12-20)
+
+The independent check found one more way to count the Rician floor twice. Wrapping a
+`RicianMean` in another now errors (decisions.md, 2026-12-20). The owner merges `alpha-final`
+after the checks pass, sets CHANGELOG's alpha.1 date to the tag's day and tags
+`v0.1.0-alpha.1` on `main` (commands below). Then B, validation, or gate 1 of C, as below.
 
 A fourth session reviewed `alpha-review-2` (c50ec1a) and advised holding the tag: a Float32
 signed-model regression in the Rician fit's first pass (the blocker), a `RicianMean` given the
@@ -15,10 +20,12 @@ Rician likelihood (a fixed value as a number or a map gave different fits), `ric
 advice under magnitude averaging, and a comment. This session reproduced the four, fixed them on
 `alpha-review-2` and verified the branch itself (decisions.md, 2026-12-20; CHANGELOG.md's alpha.1
 entry); CI passed at ed0cb6e (EQUIP, MRImages and the command line on Julia 1 and 1.11). Merged
-into `main`, a fast-forward from 24d87b9 (the owner: "merge into main"). Next, the owner's: one
-more independent check of `main` by another session (the owner asked for it with the merge), then
-the tag `v0.1.0-alpha.1` on `main`'s head (the commands below), with CHANGELOG's alpha.1 date set
-to the tag's day; then B, validation, or gate 1 of C, as below. Left for after the tag:
+into `main`, a fast-forward from 24d87b9 (the owner: "merge into main").
+
+Left for after the tag:
+- If the lab uses polarity restoration, validate the sign choice with its protocols (design.md,
+  "Polarity restoration"). With varying TD the sign can change more than once in TI order.
+  Use signed least squares for restored data and the raw magnitudes for the Rician likelihood.
 - `ricianbound` at a signal of exactly 0 is refused, the message naming `crlb(...; likelihood =
   :rician)` for unaveraged or complex-averaged data, which gives the same bound there (with
   magnitude averaging nothing takes the null yet). Taking it in would have crlb treat an

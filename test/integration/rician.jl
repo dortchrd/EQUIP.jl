@@ -36,7 +36,9 @@
     # A RicianMean has the noise floor in its signal: the Rician likelihood or Rician noise would
     # add it again, refused (fitted so, a fixed value as a number and as a map gave other fits)
     w, θw = RicianMean(m; σ = 10.0), (S0 = 1000.0, T2 = 0.07)
-    for f in (() -> fit(w, y; likelihood = :rician, σ = 10.0),
+    for f in (() -> RicianMean(w; σ = 10.0),
+              () -> RicianMean(w, fill(10.0, 32)),
+              () -> fit(w, y; likelihood = :rician, σ = 10.0),
               () -> fit(w, [y y]'; likelihood = :rician, σ = 10.0, method = :mean),
               () -> crlb(w, θw; σ = 10.0, likelihood = :rician),
               () -> crlb(m, θw; σ = 10.0, noise = :rician, simulate_with = w => θw),
