@@ -9,15 +9,17 @@ top). What was merged when, with its checks, and what each tier built: [history.
 
 ## Now: `main` ready for the tag `v0.1.0-alpha.1` (2026-12-20)
 
-The final independent check, by another session, of `main` at d20076e: verdict go. It found one
-more way to count the Rician floor twice, a `RicianMean` wrapped in another, which now errors
-(decisions.md, 2026-12-20), fixed on `alpha-final` and merged into `main` by that session
-(c964615; CI passed there, on `alpha-final` and on `main`: EQUIP, MRImages and the command line on
-Julia 1 and 1.11). Then this session's docs, with CHANGELOG's alpha.1 date set to 2026-12-20, the
-day of the tag (the owner: "No further review round or refactoring is needed unless there is
-concrete new evidence of a release blocker"). Next, the owner's: the tag on `main`'s head (the
-commands below; if it is pushed on a later day, CHANGELOG's date moves with it). Then B,
-validation, or gate 1 of C, as below.
+The final independent check, by another session, of `main` at d20076e: verdict go (the owner: "No
+further review round or refactoring is needed unless there is concrete new evidence of a release
+blocker"). It found one more way to count the Rician floor twice, a `RicianMean` wrapped in another,
+which now errors (decisions.md, 2026-12-20), fixed on `alpha-final` and merged into `main` by that
+session (c964615; CI passed there, on `alpha-final` and on `main`: EQUIP, MRImages and the command
+line on Julia 1 and 1.11). Then this session: the docs, with CHANGELOG's alpha.1 date set to
+2026-12-20, the day of the tag; and the fix's error message, comments and constructor written to
+CONTRIBUTING's rules (the owner: "fix wording and syntax [that] is not consistent with what we have
+decided"). Next, the owner's: the tag on `main`'s head, once CI passes there (the commands below; if
+it is pushed on a later day, CHANGELOG's date moves with it). Then B, validation, or gate 1 of C, as
+below.
 
 A fourth session reviewed `alpha-review-2` (c50ec1a) and advised holding the tag: a Float32
 signed-model regression in the Rician fit's first pass (the blocker), a `RicianMean` given the

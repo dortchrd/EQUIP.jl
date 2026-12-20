@@ -258,8 +258,8 @@ As the data a fit is judged against, it gives the bias of a least-squares fit of
 squares on the expected magnitude, a correction of the floor for any model (with σ known):
 `fit(m, data; likelihood = :rician, σ, method = :mean)` does that. With the floor in its signal
 already, it is refused by another `RicianMean`, the Rician likelihood and Rician noise
-(`likelihood = :rician`, `noise = :rician`, `ricianbound`). Give them `m`. To judge a fit of the
-mean, use data from `simulate_with = m => θ`.
+(`likelihood = :rician`, `noise = :rician`, `ricianbound`): give them `m`; data for a fit of it,
+`simulate_with = m => θ`.
 
 ```julia
 using EQUIP: RicianMean   # public, not exported
@@ -272,13 +272,13 @@ lift = signal(RicianMean(m; σ = 0.02), θ) .- signal(m, θ)   # the noise floor
 struct RicianMean{M<:MRIModel,S<:AbstractVector} <: MRIModel
     model::M
     σ::S                                # each observation's σ, after complex averaging
-
-    function RicianMean{M,S}(model, σ) where {M<:MRIModel,S<:AbstractVector}
+    # By position, the model and one σ per observation. An inner constructor (the only way to make
+    # one), so a RicianMean never wraps another, which would add the noise floor again.
+    function RicianMean(model::MRIModel, σ::AbstractVector)
         _refuse_ricianmean(model)
-        return new{M,S}(model, σ)
+        return new{typeof(model),typeof(σ)}(model, σ)
     end
 end
-RicianMean(m::M, σ::S) where {M<:MRIModel,S<:AbstractVector} = RicianMean{M,S}(m, σ)
 
 # By keyword: σ one number or one per observation, divided by √NEX for complex averaging
 function RicianMean(m::MRIModel; σ, averages = nothing, averaging::Symbol = :complex)
@@ -314,10 +314,13 @@ fromderived(::Type{<:RicianMean{M}}) where {M} = fromderived(M)
 _with_precision(w::RicianMean, ::Type{T}) where {T} =
     RicianMean(_with_precision(w.model, T), Vector{T}(w.σ))
 
-_refuse_ricianmean(m) = m isa RicianMean && throw(ArgumentError("A RicianMean already includes " *
-    "the noise floor. Another RicianMean, the Rician likelihood (likelihood = :rician, " *
-    "ricianbound) or Rician noise (noise = :rician) would add it again. Give them the model " *
-    "inside it. To judge a least-squares fit of the RicianMean, use simulate_with = model => θ."))
+# A RicianMean's signal has the noise floor in it already; another RicianMean, the Rician likelihood
+# and Rician noise would add it again. Refused where they are given one: RicianMean's constructor,
+# `fit`, `crlb`, `simulate`, `ricianbound`.
+_refuse_ricianmean(m) = m isa RicianMean && throw(ArgumentError("a RicianMean's signal has the " *
+    "noise floor in it already: another RicianMean, the Rician likelihood (likelihood = :rician, " *
+    "ricianbound) or Rician noise (noise = :rician) would add it again; give them the model " *
+    "inside it (to judge a least-squares fit of the RicianMean: simulate_with = model => θ)"))
 
 # The wrapped model's signal, then each observation's Rician mean
 function signal!(out, w::RicianMean, p)

@@ -1459,9 +1459,9 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   with the model's own signal, the floor left out, so the defaults work; it gives the model's
   derived quantities too, DTI's MD and FA), at 1–4 times the Gaussian fit's cost; `fit(m, data;
   likelihood = :rician, σ, method = :mean)` does that in one call. A `RicianMean` has the floor
-  in its signal already, so the Rician likelihood and Rician noise refuse it (`likelihood =
-  :rician`, `noise = :rician`, `ricianbound`): give them `m`, and to predict or simulate a fit of
-  the `RicianMean`, data from `m` (`simulate_with = m => θ`).
+  in its signal already, so another `RicianMean`, the Rician likelihood and Rician noise refuse it
+  (`likelihood = :rician`, `noise = :rician`, `ricianbound`): give them `m`, and to predict or
+  simulate a fit of the `RicianMean`, data from `m` (`simulate_with = m => θ`).
   `ricianmean`, `ricianvar`, `ricianinformation` for one value.
 - Not modelled by crlb: bounds reached by noisy fits, nonlinearity at low SNR. That is what
   montecarlo is for.

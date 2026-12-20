@@ -33,8 +33,9 @@
     @test occursin("`σ`", msg(() -> init(m; likelihood = :rician, σ = Float64[])))
     inf = msg(() -> RicianMean(m; σ = Inf))
     @test occursin("σ", inf) && occursin("Inf", inf)
-    # A RicianMean has the noise floor in its signal: the Rician likelihood or Rician noise would
-    # add it again, refused (fitted so, a fixed value as a number and as a map gave other fits)
+    # A RicianMean has the noise floor in its signal: another RicianMean, the Rician likelihood or
+    # Rician noise would add it again, refused (fitted so, a fixed value as a number and as a map
+    # gave other fits; wrapped twice, T2 ended at its lower bound)
     w, θw = RicianMean(m; σ = 10.0), (S0 = 1000.0, T2 = 0.07)
     for f in (() -> RicianMean(w; σ = 10.0),
               () -> RicianMean(w, fill(10.0, 32)),

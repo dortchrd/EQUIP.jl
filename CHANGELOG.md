@@ -63,9 +63,9 @@ against it need these changes:
   1. `RicianMean`'s `averages` must be whole numbers ≥ 1, one number or a vector, as `simulate`'s
   (`Inf` gave σ 0, 0.25 a σ twice as large). `ricianbound` at a signal of exactly 0, where the
   information is 0, says so (it stopped on σ = Inf) and, for unaveraged or complex-averaged data,
-  names `crlb(...; likelihood = :rician)`, which allows it. Another `RicianMean`, the Rician
-  likelihood and Rician noise (`likelihood = :rician`, `noise = :rician`, `ricianbound`) refuse
-  a `RicianMean` because they would count the noise floor twice. Give them the model inside it.
+  names `crlb(...; likelihood = :rician)`, which allows it. A `RicianMean` given to another
+  `RicianMean`, the Rician likelihood or Rician noise (`likelihood = :rician`, `noise = :rician`,
+  `ricianbound`), which would count its noise floor twice: give them the model inside it.
 - **Command line.** A protocol search whose given protocol scores 0 says the percentage cannot be
   computed, a change past the integer range is printed in full, and one past Float64's range is
   said in words (`main` stopped with an error before writing `--out`).
