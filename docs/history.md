@@ -9,6 +9,16 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (2026-12-20, by the session that made the final check): `alpha-final` (made from
+`main` at d20076e), c964615, a `RicianMean` wrapped in another refused: it counted the noise floor
+twice (T2 0.000001 s for 0.08 s, reported as converged; decisions.md, 2026-12-20). The check's
+verdict: go for `v0.1.0-alpha.1`. Checked by that session: Pkg.test (4,161 on Julia 1.13; on 1.11,
+4,049 and 112 allocation tests skipped), validation (80), the command line (217), MRImages (110),
+the twelve examples; against 24d87b9, no other change in results or speed, and the voxel fits at 0
+bytes; CI at c964615, on `alpha-final` and on `main` (EQUIP, MRImages and the command line on Julia
+1 and 1.11). Then the docs, with CHANGELOG's alpha.1 date set to 2026-12-20. The tag waits on the
+owner (status.md). `alpha-final` stays, the same as `main` then.
+
 Merged into `main` (a fast-forward, 2026-12-20, the owner: "merge into main"): `alpha-review-2`
 (made from `main` at 24d87b9), the fixes of two more reviews before the tag (decisions.md,
 2026-12-19 and 12-20). c50ec1a, the re-review's six findings: crlb's Rician ML at a null that

@@ -4,7 +4,7 @@ EQUIP, MRImages (MRImages/) and EQUIPCLI (cli/), newest first. Until EQUIP is pu
 share one version, a prerelease of 0.1.0 (CONTRIBUTING.md, "Versions and releases"): each entry is
 a snapshot, installed by its tag (README.md, "Install and test").
 
-## 0.1.0-alpha.1 (2026-12-18, tagged `v0.1.0-alpha.1`)
+## 0.1.0-alpha.1 (2026-12-20, tagged `v0.1.0-alpha.1`)
 
 The first snapshot for the lab: the models, fits, predicted errors and protocol design that
 README.md and docs/guide.md describe, after the audit and cleanup of December 2026.

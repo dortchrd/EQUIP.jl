@@ -7,12 +7,17 @@ item number, and what was tried and not adopted: [design.md](design.md), an arch
 top). What was merged when, with its checks, and what each tier built: [history.md](history.md)
 (this page's own earlier sections, moved there on 2026-12-04, at its end).
 
-## Now on `alpha-final` from `main` at d20076e (2026-12-20)
+## Now: `main` ready for the tag `v0.1.0-alpha.1` (2026-12-20)
 
-The independent check found one more way to count the Rician floor twice. Wrapping a
-`RicianMean` in another now errors (decisions.md, 2026-12-20). The owner merges `alpha-final`
-after the checks pass, sets CHANGELOG's alpha.1 date to the tag's day and tags
-`v0.1.0-alpha.1` on `main` (commands below). Then B, validation, or gate 1 of C, as below.
+The final independent check, by another session, of `main` at d20076e: verdict go. It found one
+more way to count the Rician floor twice, a `RicianMean` wrapped in another, which now errors
+(decisions.md, 2026-12-20), fixed on `alpha-final` and merged into `main` by that session
+(c964615; CI passed there, on `alpha-final` and on `main`: EQUIP, MRImages and the command line on
+Julia 1 and 1.11). Then this session's docs, with CHANGELOG's alpha.1 date set to 2026-12-20, the
+day of the tag (the owner: "No further review round or refactoring is needed unless there is
+concrete new evidence of a release blocker"). Next, the owner's: the tag on `main`'s head (the
+commands below; if it is pushed on a later day, CHANGELOG's date moves with it). Then B,
+validation, or gate 1 of C, as below.
 
 A fourth session reviewed `alpha-review-2` (c50ec1a) and advised holding the tag: a Float32
 signed-model regression in the Rician fit's first pass (the blocker), a `RicianMean` given the
@@ -23,9 +28,6 @@ entry); CI passed at ed0cb6e (EQUIP, MRImages and the command line on Julia 1 an
 into `main`, a fast-forward from 24d87b9 (the owner: "merge into main").
 
 Left for after the tag:
-- If the lab uses polarity restoration, validate the sign choice with its protocols (design.md,
-  "Polarity restoration"). With varying TD the sign can change more than once in TI order.
-  Use signed least squares for restored data and the raw magnitudes for the Rician likelihood.
 - `ricianbound` at a signal of exactly 0 is refused, the message naming `crlb(...; likelihood =
   :rician)` for unaveraged or complex-averaged data, which gives the same bound there (with
   magnitude averaging nothing takes the null yet). Taking it in would have crlb treat an
@@ -498,6 +500,14 @@ The flagship families, one per area and the lab's own: `QMTSIR`; pulsed qMT on t
 2. Stage 3 on the lab's data for the flagships.
 3. EQUIP's own claim: crlb's predicted SD against the SD of repeated scans (a phantom scanned
    5–10 times with the SIR or pulsed-MT protocol, at the measured SNR).
+4. Polarity restoration as a second route for magnitude inversion recovery, beside the magnitude
+   and Rician fits (decisions.md, 2026-12-20; design.md, "Polarity restoration"): restoration
+   for each protocol, first QMTSIR's four- and five-point protocols, compared by bias, precision,
+   convergence and the ambiguity of the sign choice (PSR with kmf fixed), in a Monte Carlo that
+   restores the signs inside each trial; and the tissue ranges in which the expected signs hold.
+   With TD varying by TI the sign can change more than once in TI order, so one zero crossing is
+   not enough there. Restored data go to the `magnitude = false` forms by least squares; the
+   Rician likelihood stays on the measured magnitudes. Nothing changes in the code before then.
 
 **C. Sharing, in gates.** Gate 1, the lab (after A5): lab members install v0.1.0-alpha.1 and fit
 their own data (stage 3), issues on GitHub. Gate 2, invited testers (the flagships past stage 2, one
@@ -622,6 +632,7 @@ owner's computer is still blocked (no Remote Control folder).
 | `audit-cleanup` | **Start a session here.** The audit's work (made from `main` at b5dcfd6, 2026-12-04; the plan: "The audit", above); merged into `main` on 2026-12-18 (a fast-forward, tagged `v0.1.0-alpha.1`), the same as `main` then; for what follows, merged when the owner says |
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
 | `alpha-review-2` | The re-review's fixes and the last review's (made from `main` at 24d87b9, 2026-12-19 and 20); merged into `main` (2026-12-20), the same as `main` then |
+| `alpha-final` | The final check's fix, a `RicianMean` in another refused (made from `main` at d20076e, 2026-12-20); merged into `main` by that session, the same as `main` then |
 | `main` | Everything merged; the last merge on 2026-12-18 (`audit-cleanup`, a fast-forward, tagged `v0.1.0-alpha.1`; CI passed at 75671ee). Every merge, with its checks: history.md |
 | `tables-packages-2` | its benchmark and records copied into `main` (2026-12-04: bench/tables_packages_fits.jl, design.md item 30, this page); nothing else on it; to delete |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) and bench/voxelfit (2026-12-18) |

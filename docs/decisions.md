@@ -11,6 +11,27 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-20
 
+**Polarity restoration: not in the alpha; a question for validation.** Magnitude inversion
+recovery (T1IR, R1IR, T1IRTD, R1IRTD, QMTSIR) can be fitted three ways: least squares on |S|, what
+EQUIP does; polarity restoration, the magnitudes' signs inferred and restored and the signed model
+fitted by least squares (Barral et al., MRM 2010; qMRLab); or the Rician likelihood (or the
+expected Rician magnitude) on the magnitudes as measured. The owner: magnitude data "CAN be fitted
+with a signed model if polarity is restored based on an appropriate assumption about the
+underlying signal", a legitimate and established route to keep open. Restoring the signs neither
+removes the noise floor nor recovers the complex data, so the Rician likelihood stays on the
+nonnegative magnitudes, with |S| inside whatever the model's `magnitude` option; restored data go
+to the `magnitude = false` forms by least squares, as now. The final check (another session)
+measured restoration again. For T1IR, choosing between the two sign patterns around the smallest
+magnitude did not make T1 consistently more accurate than the grid-start magnitude fit (as
+design.md, "Polarity restoration", found). With TD varying by TI the sign can change more than
+once in TI order, so one zero crossing is the wrong assumption. For QMTSIR, across 10,000 tissues
+simulated from the SIR example, the signs were `---+` on the four-point protocol and `----+` on
+the five-point; but in 4 of the 10,000 four-point fits with kmf fixed at 12.5, different sign
+choices gave substantially different PSRs at essentially the same magnitude residual, an
+ambiguity in the magnitudes themselves; and outside the tissue ranges tested the signs can
+change. The owner: "Do not change the current implementation for the alpha release. This is a
+scientific validation question to revisit afterward." The plan: status.md, B, item 4.
+
 **One Rician mean per signal.** The final check of d20076e found that `RicianMean(w; σ)`
 still added the noise floor twice when `w` was itself a `RicianMean`. For T2Decay at SNR 10
 (TE 0.01 to 0.32 s by 0.01, S0 1, T2 0.08 s), that raised the last echo from 0.12638 to
