@@ -11,6 +11,14 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-20
 
+**DTI and DKI's stage 2: DIPY on Gaussian noise decides, Rician noise is shown.** The owner: "maybe
+do gaussian as main to check they are the same and rician to show maybe where ours is better". DIPY
+has no Rician-likelihood fit for DTI or DKI (its source, 1.12.1), so the comparison that can pass or
+fail is the one both tools make: least squares, on the same values. DIPY raises every value below
+1e-4 to 1e-4 before it fits, and Gaussian noise makes DKI's b = 2000 values negative often at low
+SNR; EQUIP is given the values DIPY fits for that comparison, and the raw values for crlb's. The
+plan and the pass criteria, written before the run: validation.md, "DTI and DKI against DIPY".
+
 **Polarity restoration: not in the alpha; a question for validation.** Magnitude inversion
 recovery (T1IR, R1IR, T1IRTD, R1IRTD, QMTSIR) can be fitted three ways: least squares on |S|, what
 EQUIP does; polarity restoration, the magnitudes' signs inferred and restored and the signed model

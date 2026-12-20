@@ -75,3 +75,71 @@ with reference software are not yet run for any model, so no model has passed st
 The scripts go in bench/ (its own environment, so the reference packages are not EQUIP's
 dependencies), one per family, taking the data's paths; their results, with the data, the
 software's versions and EQUIP's commit, go in this page.
+
+## Stage 2 against reference software: the runs
+
+### DTI and DKI against DIPY: the plan and pass criteria (fixed 2026-12-20, before the run)
+
+The owner: "main validation is that we match DIPY ... our fit should be faster and match their
+results ... so maybe do gaussian as main to check they are the same and rician to show maybe where
+ours is better". The same least-squares objective on the same values should give the same answer
+whatever the noise; where it can part is at low SNR (EQUIP's bounds, local minima, the stopping
+rules), and that is reported where it happens.
+
+**The data.**
+
+- DIPY 1.12.1 (NumPy 2.5.5, SciPy 1.18.1), the version whose values stage 1 checks against; EQUIP at
+  the commit the results name.
+- Protocols: DTI, 6 images at b = 0 and 30 directions at b = 1000 s/mm²; DKI, 6 at b = 0 and 30
+  directions at each of b = 1000 and 2000 (`uniformdirections(30)` on each shell).
+- Tissues, each at three random orientations: white matter with one fibre; two fibres crossing at
+  90° (60/40); grey matter, nearly isotropic. DTI's tensors are given directly; DKI's D and W are
+  those of two Gaussian compartments (intra- and extra-axonal in white matter, a slow and a fast one
+  in grey), W from the compartments' variance. CSF (isotropic, 3.0e-3 mm²/s, W = 0), one
+  orientation, is reported apart. The data come from each model's own signal: the fitting is tested,
+  not how well the model describes tissue.
+- Noise at b = 0 SNR 20, 50 and 100 (S0 = 1000, σ = S0/SNR), 2,000 draws per case: Gaussian, and
+  Rician (the magnitude of complex Gaussian noise), the same values given to both tools.
+- DIPY raises every value below 1e-4 (its `MIN_POSITIVE_SIGNAL`) to 1e-4 before it fits; EQUIP fits
+  the values given. EQUIP is therefore fitted twice: to the values DIPY fits (the comparison with
+  DIPY: the same numbers) and to the raw values (the comparison with crlb, whose noise is Gaussian).
+
+**The fits.**
+
+- Matched: EQUIP's default (least squares from its two-pass WLS start, D's diagonal held in [0,
+  4e-3] mm²/s) against DIPY's `NLLS` (least squares from its OLS start, unbounded; `fail_is_nan =
+  True`, so that a failure shows).
+- The start: EQUIP's (`solver = LM(maxiter = 0)`) against DIPY's `WLS`, both OLS then WLS weighted
+  by the predicted signal².
+- Each tool's default: DIPY's `WLS` against EQUIP's least squares, what a user moving between them
+  sees. Reported.
+- On the Rician data, EQUIP's `likelihood = :rician` (σ known), methods `:ml` and `:mean`. Reported.
+- Compared: S0, D's six elements, V's fifteen (DKI; DIPY's W times its MD²), MD, FA, AD and RD, and
+  DKI's MK, AK, RK and MKT (DIPY's defaults, which EQUIP's are: stage 1).
+
+**Pass criteria**: Gaussian noise, the tissue cases (CSF reported apart).
+
+1. EQUIP against DIPY's `NLLS`, on the same values: in each case and for each quantity, the median
+   |EQUIP − DIPY| below 0.1 of the Monte Carlo SD (EQUIP's, over the case's 2,000 fits). Reported
+   with it: the 99th percentile, and for the voxels more than 0.1 SD apart, which fit has the lower
+   SSE and whether EQUIP's ended on a bound.
+2. EQUIP's start against DIPY's `WLS`, on the same values: in every voxel where EQUIP's start is not
+   on a bound, D's elements within 1e-8·MD of each other and V's within 1e-8·MD².
+3. Convergence: at least 99% of each case's voxels converged in EQUIP (status ConvergedX, F or G);
+   DIPY's results finite.
+4. crlb, on the raw values: in each case and for each quantity, the Monte Carlo bias (from the
+   truth) and SD against crlb's (`secondorder = true`), as z-scores in Monte Carlo standard errors
+   (SD/√n for the bias, SD/√(2(n − 1)) for the SD). Within 3, allowing for chance (0.27% of the
+   comparisons beyond 3 when all agree): none beyond 4, and at most 1% beyond 3. A miss that shrinks
+   as the SNR rises and is gone at SNR 100 is recorded as the limit of crlb's range, not a failure;
+   one at SNR 100 fails.
+5. Speed, reported: per voxel on one thread (EQUIP's `fit!` voxel by voxel; DIPY with its linear
+   algebra on one thread), and EQUIP's dataset fit on every thread.
+
+**Reported, Rician noise**: EQUIP against DIPY's `NLLS` again (criterion 1, expected to hold: the
+same objective on the same values); the bias and SD, from the truth, of the least-squares fits, of
+`:ml` and of `:mean`, for each quantity and SNR, beside crlb's predictions (`noise = :rician` for
+least squares, `likelihood = :rician` for the Rician fits).
+
+The scripts: bench/validation/dti_dki/ (its README says how to run them): simulate.jl, fit_dipy.py
+(with its requirements.txt), compare.jl. The results: below, once run.
