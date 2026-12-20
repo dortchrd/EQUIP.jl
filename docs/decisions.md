@@ -9,6 +9,75 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-20
+
+**The last review of `alpha-review-2` (c50ec1a): a blocker and three smaller findings, fixed, and
+the release checked in this session.** A fourth session reviewed `alpha-review-2` and advised
+holding the tag (its report and evidence given to this session by the owner; not in the
+repository). The owner: "Independently assess its findings and reproduce the numerical problems
+before changing anything. Your job is to bring this branch to release readiness, including
+performing your own final independent verification", with "No new abstractions, dependencies,
+public names or options", and "The goal is a trustworthy lab alpha. Perfection is not the
+release criterion." All four reproduced on c50ec1a and 24d87b9 (Julia 1.13.3) with this
+session's own scripts; the fixes are the three entries below, each with a regression test.
+Checked against records made on 24d87b9 (Julia 1.13.3): every model in CASES (its starts, fits,
+statistics, both precisions; 372 records), crlb (109) and the design evaluations (155) are bit for
+bit the same, and the review cases (102, the Rician fits through `init` among them) differ only
+by the 12-19 changes (crlb near a null, the averages refused, `ricianbound`'s message). On Julia
+1.13.3 and 1.11.9 the suites pass: unit + integration (`Pkg.test()`, 4,157; on 1.11, 4,045 and the
+112 allocation tests that forced bounds checks skip), validation (80), the command line's (217)
+and MRImages' (110), and the twelve examples; the Float32 scan below gives the same on both.
+Timed against 24d87b9 on one machine, alternating twice: the Rician voxel fits (T2Decay, T1IR,
+DTI, DKI, each method) at 0 bytes on both; their times, crlb's, `init`'s and `stderror`'s within
+the machine's run-to-run noise (which reached ±40% on paths no change touched).
+
+**The first fit's log pass is |S|'s again.** c50ec1a gave the first fit of a `likelihood =
+:rician` fit (of |S|) `init`'s log pass, made for S. Setup checks a `:loglinear` start with the
+acquisition in Float64; in Float32, S at an observation just past a null can round to the other
+sign (signed R1IRTD, its first TI 1e-10 s past the null: S −5.96e-8 where |S| is +5.96e-8), and
+the log fit leaves out that row: M0 0.016 for a truth of 1000, Mz_td0 −4987, "converged" (24d87b9:
+M0 1000.997, Mz_td0 0.1498). `_rician_init` (src/fit/rician.jl) makes |S|'s log pass again, as
+24d87b9 did, and still reuses `init`'s buffers. Chosen over the review's guard (remake it only
+when a stored value is negative), which is right only by an argument about where S and |S| agree;
+this one is right by construction, and gives back part of the bytes saved: `init`'s, counted as
+on 12-19, 32,400 → 31,328 for T2Decay, 134,152 → 129,824 for DTI, 539,832 → 528,592 for DKI from
+24d87b9 (c50ec1a: 29,488, 121,520, 505,184). On the review's grid (four delays, 12 TI spacings,
+three lengths, 14 truths, the three methods: 6,048 Float32 fits) the signed form now gives the
+magnitude form's fit, and 24d87b9's, in every case; c50ec1a's differed in 6,025 (in the last
+digits, or far).
+
+**A `RicianMean` refused by the Rician likelihood and by Rician noise.** A `RicianMean`'s signal
+is the magnitude's mean, the noise floor in it. Fitted with `likelihood = :rician` the floor
+counted twice, and a fixed value given as a number or as a map of the same number gave different
+fits (T2 decay with an offset, SNR 100: T2 0.0798 against 0.000408; 24d87b9 gave 0.000408 for
+both, from a start on the Rician mean). The same double count gave crlb with `likelihood =
+:rician` and `ricianbound` an SD without a word (T2 0.00163, where the model's is 0.00159), and
+crlb, montecarlo and simulate with `noise = :rician` the floor twice (a least-squares fit of the
+RicianMean, T2 decay at SNR 10: a predicted T2 bias of +0.0116 s, 14%, for a fit whose bias is
+0). The review's other fix, the per-voxel start on the same model as the cached one, would have
+made the two agree on a double count; the owner: "If combining these interfaces is
+scientifically inappropriate, explicitly refuse the combination rather than complicating the
+implementation." So refused, by one check (`_refuse_ricianmean`, src/models/rician.jl) where the
+likelihood or the noise meets a model: `init`'s Rician cache, crlb's (and its data model, with
+Rician noise), `simulate` with `noise = :rician` (montecarlo's data) and `ricianbound`. The
+message says to give them the model inside, and, to judge a fit of the RicianMean, data from it
+(`simulate_with = m => θ`; checked: montecarlo's T2 bias 0.0004 ± 0.0002 s, its SD 0.0103 against
+crlb's 0.0102, as `likelihood = :rician, method = :mean` gives).
+
+**`ricianbound`'s advice at a null, and a comment's implication.** At a signal of exactly 0
+`ricianbound` named `crlb(...; likelihood = :rician)`, which gives that bound and allows the
+null; with magnitude averaging crlb refuses those data (the mean of NEX Rician values is not
+Rician), so the message now says so there (move the observation off the null), and names crlb
+only for unaveraged or complex-averaged data (the docstring and the guide too). `_mlexact`'s
+comment (src/errors/crlb.jl) had the implication backwards: matching every magnitude makes the
+expected score 0, not the reverse (at the null, with Sf and T1 fixed wrong, the ML fit's first
+magnitude is 0.2323 for a true 0, and the score is 1.8e-14, the second observation's
+cancelling). `init`'s time for `likelihood = :rician` is left as it is (the review, at c50ec1a:
+T2Decay 26 → 31 µs on 1.13, 193 → 122 µs on 1.11): once per dataset. Corrections to the entry
+below: the reason it gave for reusing S's log pass was wrong (above); and its "bit for bit"
+leaves out `RicianMean` with `averages` given as `3f0` (σ/√3 from an Int now: the last digits
+differ) and as a tuple (refused now: a number or a vector).
+
 ## 2026-12-19
 
 **The re-review of `main` (24d87b9): its six remaining findings reproduced, and dealt with on

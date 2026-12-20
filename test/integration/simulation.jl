@@ -264,4 +264,11 @@ end
     @test occursin("[1]", nullmsg) && occursin("likelihood = :rician", nullmsg)
     near = ricianbound(T1IR(TI = [log(2.0) + 1e-12, log(4.0)]), tn; σ = 0.05, M0 = 1.0, Sf = -1.0)
     @test crlb(mn, tn; σ = 0.05, likelihood = :rician, M0 = 1.0, Sf = -1.0).sd.T1 ≈ near.sd.T1 rtol = 1e-9
+    # averaged as magnitudes, crlb's Rician likelihood takes neither the data nor the null: the
+    # message does not send the user there
+    mavg = (; σ = 0.5, M0 = 1.0, Sf = -1.0, averages = 4, averaging = :magnitude)
+    magmsg = rmsg(() -> ricianbound(mn, tn; mavg...))
+    @test occursin("[1]", magmsg) && occursin("magnitude", magmsg)
+    @test !occursin("likelihood = :rician", magmsg)
+    @test_throws ArgumentError crlb(mn, tn; mavg..., likelihood = :rician)
 end

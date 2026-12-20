@@ -33,6 +33,22 @@
     @test occursin("`σ`", msg(() -> init(m; likelihood = :rician, σ = Float64[])))
     inf = msg(() -> RicianMean(m; σ = Inf))
     @test occursin("σ", inf) && occursin("Inf", inf)
+    # A RicianMean has the noise floor in its signal: the Rician likelihood or Rician noise would
+    # add it again, refused (fitted so, a fixed value as a number and as a map gave other fits)
+    w, θw = RicianMean(m; σ = 10.0), (S0 = 1000.0, T2 = 0.07)
+    for f in (() -> fit(w, y; likelihood = :rician, σ = 10.0),
+              () -> fit(w, [y y]'; likelihood = :rician, σ = 10.0, method = :mean),
+              () -> crlb(w, θw; σ = 10.0, likelihood = :rician),
+              () -> crlb(m, θw; σ = 10.0, noise = :rician, simulate_with = w => θw),
+              () -> crlb(w, θw; σ = 10.0, noise = :rician),
+              () -> ricianbound(w, θw; σ = 10.0),
+              () -> simulate(w, θw; σ = 10.0, noise = :rician),
+              () -> montecarlo(w, θw; σ = 10.0, noise = :rician, n = 10))
+        @test_throws ArgumentError f()
+        @test occursin("RicianMean", msg(f))
+    end
+    # its least-squares fit of data from the model inside: the floor once, no bias
+    @test abs(crlb(w, θw; σ = 10.0, noise = :rician, simulate_with = m => θw).bias.T2) < 1e-12
     @test occursin("`weights`", msg(() -> fit(m, y; likelihood = :rician, σ = 10.0, weights = ones(32))))
     @test occursin("res.settings.σ", msg(() -> loglikelihood(r)))
     @test occursin("res.settings.σ", msg(() -> stderror(r; σ = 5.0)))
@@ -188,6 +204,21 @@ end
         r = fit(signed, y; likelihood = :rician, σ = 0.01, method)
         @test r.params == fit(mag, y; likelihood = :rician, σ = 0.01, method).params
         @test r.params.T1 ≈ 0.9 rtol = 1e-6
+    end
+    # In Float32 beside a null: setup checks the start in Float64, where S at the first TI is
+    # just above 0; in Float32 it is just below. The first fit's log pass is |S|'s, so the signed
+    # form still fits as the magnitude form (from S's it reported convergence at M0 = 0.016)
+    td = 0.19
+    ti32 = [log(2 - exp(-td)) + 1e-10 + 0.05i for i in 0:3]
+    θ32 = (M0 = 1000.0, Sf = -1.0, R1 = 1.0, Mz_td0 = 0.15)
+    y32 = abs.(signal(R1IRTD(TI = ti32, TD = td), θ32))
+    for method in (:ml, :mean, :wmean)
+        kw = (; precision = Float32, likelihood = :rician, σ = 1.0, method, Sf = -1.0, R1 = 1.0,
+              Mz_td0 = Free(start = :loglinear))
+        rs = fit(R1IRTD(TI = ti32, TD = td, magnitude = false), y32; kw...)
+        rm = fit(R1IRTD(TI = ti32, TD = td), y32; kw...)
+        @test rs.params == rm.params && rs.sse == rm.sse && rs.iterations == rm.iterations
+        @test rs.params.M0[1] ≈ 1000 rtol = 0.01
     end
 end
 

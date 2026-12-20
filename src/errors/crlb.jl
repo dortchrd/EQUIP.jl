@@ -476,6 +476,8 @@ end
 function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dm, dt, Σn, Σ, simulate_with,
                      averages = nothing, noise = :gaussian, averaging = nothing,
                      unc = nothing, so = nothing) where {F,P,T}
+    ricianmagnitudes = c.rician !== :none || noise === :rician
+    ricianmagnitudes && _refuse_ricianmean(dm)       # Rician noise on the data's model
     if simulate_with === nothing                     # the data's model and truth
         dmT, dtt = c.mT, t
     else
@@ -613,6 +615,7 @@ end
 # The cache (`_rician_crlbcache`) holds the method's model; each call sets its σ (the data's,
 # from `snr` or `σ`) and weights from the truth's magnitudes (`_rician!`).
 function _rician_crlbcache(m, mT, roles, method, cov)
+    _refuse_ricianmean(m)
     cov === :sandwich || throw(ArgumentError("crlb of a fit with likelihood = :rician: the " *
         "sandwich only (`cov = :sandwich`); Eq. 3 is a bound for least-squares fits"))
     n = nobs(mT)
@@ -729,9 +732,10 @@ end
 # Whether the kernel's fit is exact for the likelihood too. The kernel's test is weighted, and an
 # observation near a null weighs almost nothing (R → 0 as the true magnitude → 0, and rounding
 # can leave it a little above 0), so a fit can pass that test while missing the magnitude there.
-# The likelihood's expected score is 0 only if every fitted magnitude is the true one. So exact
-# when the weighted fit is and the unweighted residual, over every observation, is 0 too (to
-# `_EXACT`). In the exact case `c.jbuf` holds the fit's values.
+# A fit that matches every magnitude makes the likelihood's expected score 0, so it is then the
+# likelihood's optimum; near a null the weighted test cannot show that match. So exact when the
+# weighted fit is and the unweighted residual, over every observation, is 0 too (to `_EXACT`).
+# In the exact case `c.jbuf` holds the fit's values.
 function _mlexact(c::CRLBCache, k)
     k.exact || return false
     r = zero(eltype(c.y))

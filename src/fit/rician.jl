@@ -178,6 +178,7 @@ end
 # values and none of the starts (it starts from the first fit's values). The method is checked
 # already (`_noisemodel`).
 function _rician_init(model::MRIModel, method, precision, solver, params)
+    _refuse_ricianmean(model)
     haskey(params, :σ) || throw(ArgumentError("likelihood = :rician needs the noise SD, `σ`: a " *
         "number, or a map with one value per voxel (σ of each channel, as `simulate`'s)"))
     :σ in keys(parameters(model)) && throw(ArgumentError("$(nameof(typeof(model))) has a " *
@@ -194,10 +195,12 @@ function _rician_init(model::MRIModel, method, precision, solver, params)
 
     T = precision
     rest = Base.structdiff((; params...), NamedTuple{(:σ,)})
-    # The first cache is `init`'s with the model swapped for |S|: its buffers and its log pass,
-    # which setup made only where S is positive at the start (where |S| is S).
+    # The first cache is `init`'s with the model swapped for |S|, and the log pass made for |S|:
+    # S's can differ from it in sign near a null, once the acquisition is in the fit's precision.
     g = init(model; precision, solver, rest...)
-    gauss = FitCache(_Magnitude(g.model), g.spec, g.opts, g.buf, g.y, g.settings, g.logpass)
+    mag = _Magnitude(g.model)
+    logpass = _logpass(mag, g.spec, length(g.y))
+    gauss = FitCache(mag, g.spec, g.opts, g.buf, g.y, g.settings, logpass)
 
     gs = gauss.spec
     fixed = merge(gs.fixed, (σ = _value(σ, T),))

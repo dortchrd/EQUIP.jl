@@ -7,25 +7,28 @@ item number, and what was tried and not adopted: [design.md](design.md), an arch
 top). What was merged when, with its checks, and what each tier built: [history.md](history.md)
 (this page's own earlier sections, moved there on 2026-12-04, at its end).
 
-## Now: the re-review's fixes on `alpha-review-2`, waiting on a final review (2026-12-19)
+## Now: `alpha-review-2` checked, for the owner's release decision (2026-12-20)
 
-A third session re-checked `main` (24d87b9) after the pre-tag review's fixes: seven of its eleven
-findings fixed, four in part, six findings left, two of them release blockers (crlb's Rician ML
-at a null that rounds to a little above 0; a σ map read unchecked after a fit). All six reproduced
-and dealt with on `alpha-review-2`, made from `main` at 24d87b9 (decisions.md, 2026-12-19, "The
-re-review"; CHANGELOG.md's alpha.1 entry). Not merged, not tagged: the owner, "Do not merge or
-tag. I want one final independent review before release." Next: that review of
-`alpha-review-2`; then, the owner's to say, its merge into `main` and the tag `v0.1.0-alpha.1` on
-`main`'s head (the commands below), with CHANGELOG's alpha.1 date set to the tag's day; then B or
-gate 1 of C, as below. Left for after the tag:
+A fourth session reviewed `alpha-review-2` (c50ec1a) and advised holding the tag: a Float32
+signed-model regression in the Rician fit's first pass (the blocker), a `RicianMean` given the
+Rician likelihood (a fixed value as a number or a map gave different fits), `ricianbound`'s
+advice under magnitude averaging, and a comment. This session reproduced the four, fixed them on
+`alpha-review-2` and verified the branch itself (decisions.md, 2026-12-20; CHANGELOG.md's alpha.1
+entry); the owner: "I intend to make the release decision from your report without another
+external review cycle." Not merged, not tagged (the owner: "Do not merge or tag."). Next, the
+owner's: merge `alpha-review-2` into `main` (a fast-forward from 24d87b9) and push the tag
+`v0.1.0-alpha.1` on `main`'s head (the commands below), with CHANGELOG's alpha.1 date set to the
+tag's day; then B, validation, or gate 1 of C, as below. Left for after the tag:
 - `ricianbound` at a signal of exactly 0 is refused, the message naming `crlb(...; likelihood =
-  :rician)`, which gives the same bound there. Taking it in would have crlb treat an observation
-  without information alike in its covariance and both information matrices (a finite σ in its
-  place would count the row in `informationmatrix`): a change to crlb's shared sums.
+  :rician)` for unaveraged or complex-averaged data, which gives the same bound there (with
+  magnitude averaging nothing takes the null yet). Taking it in would have crlb treat an
+  observation without information alike in its covariance and both information matrices (a
+  finite σ in its place would count the row in `informationmatrix`): a change to crlb's shared
+  sums.
 - The tests that match an error message's wording rather than the name or value it is about
   (CONTRIBUTING, "Tests"): up to a few hundred `occursin` checks of text across the suites (not
-  all of them on messages), the command line's oldest among them. Those added or touched in the alpha rounds now match names
-  and values; the rest is a sweep of its own.
+  all of them on messages), the command line's oldest among them. Those added or touched in the
+  alpha rounds match names and values; the rest is a sweep of its own.
 
 The pre-tag review's fixes (9d4dee4's eleven findings) were merged into `main` before it (a
 fast-forward to bea0ab8, then 24d87b9; the owner: "merge into main once CI passes"; CI passed at
@@ -611,7 +614,7 @@ owner's computer is still blocked (no Remote Control folder).
 |---|---|
 | `audit-cleanup` | **Start a session here.** The audit's work (made from `main` at b5dcfd6, 2026-12-04; the plan: "The audit", above); merged into `main` on 2026-12-18 (a fast-forward, tagged `v0.1.0-alpha.1`), the same as `main` then; for what follows, merged when the owner says |
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
-| `alpha-review-2` | The re-review's fixes (made from `main` at 24d87b9, 2026-12-19), waiting on a final review before its merge and the tag ("Now", above) |
+| `alpha-review-2` | The re-review's fixes and the last review's (made from `main` at 24d87b9, 2026-12-19 and 20), checked; its merge and the tag the owner's ("Now", above) |
 | `main` | Everything merged; the last merge on 2026-12-18 (`audit-cleanup`, a fast-forward, tagged `v0.1.0-alpha.1`; CI passed at 75671ee). Every merge, with its checks: history.md |
 | `tables-packages-2` | its benchmark and records copied into `main` (2026-12-04: bench/tables_packages_fits.jl, design.md item 30, this page); nothing else on it; to delete |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) and bench/voxelfit (2026-12-18) |

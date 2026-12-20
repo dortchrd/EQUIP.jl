@@ -64,6 +64,7 @@ function simulate(m::MRIModel, truth::NamedTuple; snr = nothing, σ = nothing, �
     M = nobs(m)
     scale, L = _checked_noise(m, M, snr, σ, Σ, averages)
     noise = _checked_kind(noise)             # :rician or :gaussian, given (no default)
+    noise === :rician && _refuse_ricianmean(m)
     averaging = _checked_averaging(averaging, noise, averages)
     nex = averages === nothing ? nothing : _averages(averages, M)
 

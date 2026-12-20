@@ -256,7 +256,9 @@ leaves the mean, so the floor, as it is.
 As the data a fit is judged against, it gives the bias of a least-squares fit of magnitude data
 (the noise floor's): what `crlb(m, θ; snr, noise = :rician)` uses. Fitted itself, it is least
 squares on the expected magnitude, a correction of the floor for any model (with σ known):
-`fit(m, data; likelihood = :rician, σ, method = :mean)` does that.
+`fit(m, data; likelihood = :rician, σ, method = :mean)` does that. With the floor in its signal
+already, it is refused by the Rician likelihood and Rician noise (`likelihood = :rician`,
+`noise = :rician`, `ricianbound`): give them `m`; data for a fit of it, `simulate_with = m => θ`.
 
 ```julia
 using EQUIP: RicianMean   # public, not exported
@@ -304,6 +306,14 @@ fromderived(::Type{<:RicianMean{M}}, q::NamedTuple) where {M} = fromderived(M, q
 fromderived(::Type{<:RicianMean{M}}) where {M} = fromderived(M)
 _with_precision(w::RicianMean, ::Type{T}) where {T} =
     RicianMean(_with_precision(w.model, T), Vector{T}(w.σ))
+
+# A RicianMean's signal has the noise floor in it already; the Rician likelihood and Rician noise
+# would add it again. Refused where they are given one: `fit`, `crlb`, `simulate`, `ricianbound`.
+_refuse_ricianmean(m) = m isa RicianMean && throw(ArgumentError("a RicianMean's signal is the " *
+    "magnitude's mean, the noise floor in it already: the Rician likelihood (likelihood = " *
+    ":rician, ricianbound) or Rician noise (noise = :rician) would add the floor again. Give " *
+    "them the model inside it; to judge a least-squares fit of the RicianMean, data from that " *
+    "model (simulate_with = model => θ)"))
 
 # The wrapped model's signal, then each observation's Rician mean
 function signal!(out, w::RicianMean, p)

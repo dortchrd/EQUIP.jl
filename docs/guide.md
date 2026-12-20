@@ -1451,13 +1451,17 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   alongside a least-squares fit stays the Gaussian one, so that the floor shows as the
   difference. `ricianbound(m, θ; snr, ...)` is the Cramér–Rao bound of Rician data (the information
   R(A/σ)/σ² per observation, as in Devan et al., Magn Reson Imaging 2020, Appendix), what no
-  estimator beats; a signal of exactly 0, with no information, is refused there (`crlb` with
-  `likelihood = :rician` gives the same bound and allows it). `averaging = :complex` (the scanner's averages: the floor falls) or
-  `:magnitude` (a spherical mean over directions: it stays). Fitting `RicianMean(m; σ)` itself
-  removes the floor's bias when σ is known (its starts are found with the model's own signal, the
-  floor left out, so the defaults work; it gives the model's derived quantities too, DTI's MD and
-  FA), at 1–4 times the Gaussian fit's cost; `fit(m,
-  data; likelihood = :rician, σ, method = :mean)` does that in one call.
+  estimator beats; a signal of exactly 0, with no information, is refused there (unaveraged or
+  averaged as complex data, `crlb` with `likelihood = :rician` gives the same bound and allows it;
+  averaged as magnitudes, neither takes a null yet). `averaging = :complex` (the scanner's
+  averages: the floor falls) or `:magnitude` (a spherical mean over directions: it stays).
+  Fitting `RicianMean(m; σ)` itself removes the floor's bias when σ is known (its starts are found
+  with the model's own signal, the floor left out, so the defaults work; it gives the model's
+  derived quantities too, DTI's MD and FA), at 1–4 times the Gaussian fit's cost; `fit(m, data;
+  likelihood = :rician, σ, method = :mean)` does that in one call. A `RicianMean` has the floor
+  in its signal already, so the Rician likelihood and Rician noise refuse it (`likelihood =
+  :rician`, `noise = :rician`, `ricianbound`): give them `m`, and to predict or simulate a fit of
+  the `RicianMean`, data from `m` (`simulate_with = m => θ`).
   `ricianmean`, `ricianvar`, `ricianinformation` for one value.
 - Not modelled by crlb: bounds reached by noisy fits, nonlinearity at low SNR. That is what
   montecarlo is for.
