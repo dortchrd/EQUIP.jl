@@ -21,8 +21,10 @@
 # Two passes, OLS then WLS (Chung et al., NeuroImage 2006; DIPY's default): the first with only the
 # fit's own observation weights (by rule: a start from a map would shape any other weighting), the
 # second weighted by the first's predicted signal², since the noise in ln y is about σ/S. For a
-# model whose ln S is linear the start is then DIPY's WLS (to 1e-13); for one that is not, two
-# Gauss–Newton steps that LM refines (`init` warns: below). A fixed number of passes, not a
+# model whose ln S is linear the start is then DIPY's WLS (to 1e-13), except where the first pass
+# leaves the bounds: clamped to them, it weights the second differently (DTI and DKI at SNR 20, 179
+# of 108,000 voxels; docs/validation.md). For a model whose ln S is not linear, two Gauss–Newton
+# steps that LM refines (`init` warns: below). A fixed number of passes, not a
 # convergence test: each pass changes the weights, and the LM fit that follows is what converges.
 # Weighting by the data, y² (Basser et al., J Magn Reson B 1994), puts the noise into the weights:
 # its MD came out 2.0% low at b = 2500, against 0.2% here (docs/design.md, "Predicted-signal

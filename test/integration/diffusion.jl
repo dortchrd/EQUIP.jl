@@ -670,9 +670,9 @@ end
     # The indices. DIPY 1.12.1's own values, from its fit methods' defaults (analytic; K
     # clipped to [−3/7, 10]; 0 where an eigenvalue is not positive), for tensors reaching each
     # branch: D's six elements in EQUIP's order, W's fifteen in DIPY's (= V's / MD²). MK to
-    # 1e-4 (DIPY's Carlson tolerances leave it up to 4e-5 off; EQUIP's are tighter), the
-    # others to 1e-10; for an oblate tensor (λ1 = λ2) the principal direction is undefined,
-    # so only MK and MKT are compared.
+    # 1e-4 (DIPY's Carlson tolerances leave it up to 4e-5 off here, more near equal
+    # eigenvalues: docs/validation.md; EQUIP's are tighter), the others to 1e-10; for an oblate
+    # tensor (λ1 = λ2) the principal direction is undefined, so only MK and MKT are compared.
     ref = [
         ((1.030382074422773e-3, 3.6535853537401707e-4, 1.0042593902032104e-3, -1.6421296987182451e-4, -6.304008115368565e-4, 2.0922097553227018e-4),
          (1.3, 0.8, 1.1, 0.05, -0.04, 0.03, 0.02, -0.06, 0.04, 0.3833333333333333, 0.30333333333333334, 0.35333333333333333, 0.01, -0.02, 0.03),

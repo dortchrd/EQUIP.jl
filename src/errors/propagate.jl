@@ -53,8 +53,10 @@ By the delta method, from `c`'s covariance, as for a model's own [`derived`](@re
 (the same numbers for those): SD √(∇g C ∇gᵀ), the bias g(θ̂) − g(truth) (what a fixed value
 assumed wrong does to g), and with `crlb(...; secondorder = true)` the noise's own,
 ∇g·b + ½ tr(∇²g C); `cov` holds the covariance between several. First order otherwise, as crlb:
-for a strongly curved g at low SNR, [`montecarlo`](@ref) is the reference (compute g from
-`mc.result`'s estimates). For a sweep, `propagate.(s.results, Ref(g))`.
+for a strongly curved g, [`montecarlo`](@ref) is the reference (compute g from `mc.result`'s
+estimates). How far off the first order can be: DKI's AK, 28% short in a crossing at SNR 100,
+where the parameters' SDs hold (docs/validation.md, DTI and DKI against DIPY). For a sweep,
+`propagate.(s.results, Ref(g))`.
 
 ```julia
 m = T1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015)

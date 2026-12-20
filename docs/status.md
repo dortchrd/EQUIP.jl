@@ -19,10 +19,15 @@ criterion 2, EQUIP's start differs from DIPY's WLS in 179 voxels at SNR 20, wher
 pass is clamped to the bounds; criterion 4, crlb's first-order SD of DKI's AK and RK is short (up
 to 28% at SNR 100; through crlb's own Gaussian the derived quantities match the fits). Waiting on
 the owner: how to record the two (amend each with its reason, or keep it as a miss), and whether
-DTI and DKI's stage 2 is ✓. Two follow-ups found, not changed: DKI's MK near equal eigenvalues
-(EQUIP up to 2.4e-4 off, DIPY 1.2e-3; DIPY's 2.5% threshold, which EQUIP copies) with dki.jl's and
-the stage-1 test's statements about it; loglinear.jl's comment that the start is DIPY's WLS (not
-where the first pass is clamped).
+DTI and DKI's stage 2 is ✓. Found and left as it is: DKI's MK near equal eigenvalues (EQUIP up to
+2.4e-4 off, DIPY 1.2e-3; DIPY's 2.5% threshold, which EQUIP copies); the comments that said
+otherwise (dki.jl, the DKI test, loglinear.jl's on the start) corrected. crlb's SD of a derived
+quantity (the delta method) documented with its measured limits (crlb's and propagate's
+docstrings, the guide); `ProtocolDesign` scores the parameters only, so it is not affected.
+Waiting on the owner: whether crlb should take the derived quantities' bias and SD from draws of
+its own Gaussian through `derived` instead (measured in scratch, 2026-12-20: from 3,000 draws, none
+of DTI's or DKI's comparisons with the fits beyond 4 at SNR 20, 50 or 100, where the first order
+is up to 58% off; 4 µs a draw for DKI, so 12 ms a crlb call against 0.2 ms now).
 
 The owner tagged `main` at 8247a0e on 2026-12-20: `v0.1.0-alpha.1`, annotated ("EQUIP 0.1.0-alpha.1:
 the first prerelease snapshot for the lab"), CHANGELOG's entry dated the same day. The README's

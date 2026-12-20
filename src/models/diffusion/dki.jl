@@ -359,8 +359,10 @@ _G2(a, b, c) = (a + b + c)^2 / (3 * sqrt(b * c) * (sqrt(b) + sqrt(c))^2)
 # divides by 4, until their spread (Q, scaled by 4⁻ⁿ) is small against their mean, then a Taylor
 # series in the remaining spread. DIPY's `carlson_rf` and `carlson_rd`, with a tighter tolerance:
 # DIPY's (3e-4 and 1e-4) leave R_F about 1e-6 off, which MK's formula amplifies to about 4e-5;
-# at 1e-12, MK matches the sphere average of K(n) to 12 digits (docs/design.md, the Carlson
-# tolerance). So EQUIP's MK differs from DIPY's by DIPY's error, at most a few 1e-5. Generic in
+# at 1e-12, MK matches the sphere average of K(n) to 12 digits where D's eigenvalues are distinct
+# (docs/design.md, the Carlson tolerance). Where two are within 2.5% of each other, `_F1` and `_F2`
+# take their limits (above): MK up to 2.4e-4 off, DIPY's up to 1.2e-3 (docs/validation.md, MK
+# near equal eigenvalues). So EQUIP's MK differs from DIPY's by about DIPY's error. Generic in
 # the number type: the loop's test compares values, so dual numbers pass through.
 function _carlson_rf(x, y, z; errtol = 1e-12)
     xn, yn, zn = x, y, z

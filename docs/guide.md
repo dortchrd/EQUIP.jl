@@ -1287,8 +1287,15 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   the bias g(θ̂) − g(θ), and the SD by the delta method, √(∇g·C·∇gᵀ) (C the parameters'
   covariance, ∇g by dual numbers through `derived`), first order in the noise as the
   parameters'; montecarlo's: from each copy's fit, so it also measures the noise's own bias of a
-  nonlinear quantity (FA's, MK's at low SNR). Measured: DTI (6 b = 0 and 30 directions, SNR 50)
-  and DKI (22 parameters, SNR 100), every SD within 1.5% of 4000–20 000 fits'. NaN where
+  nonlinear quantity (FA's, MK's at low SNR). How far crlb's SD holds depends on the quantity
+  (docs/validation.md, DTI and DKI against DIPY: three tissues, SNR 20, 50 and 100): MD's as the
+  parameters' (MD is linear in them); FA's, AD's and RD's within the Monte Carlo's error where the
+  tensor is anisotropic, up to about 15% long near isotropy (grey matter: DKI's protocol at SNR
+  50, DTI's at SNR 20); DKI's MK within about 5% at SNR 100 and 10% at 50; DKI's AK and RK not:
+  28% and 10% short in a crossing at SNR 100, 46% and 25% at 50, AK up to 15% long in grey
+  matter. They follow D's principal eigenvector, which turns with the noise, and a first-order
+  SD does not see that. For them, and for any derived quantity at low SNR, montecarlo is the
+  reference. `ProtocolDesign` scores the parameters only (Protocol design, below). NaN where
   `derived` has no derivative: AD, RD, V1, AK and RK where λ1 = λ2 (no principal direction);
   MK and RK where two of D's eigenvalues are equal and W is not symmetric about the third axis
   (the axially symmetric truths `nominal` makes are: finite). A principal direction is folded into
