@@ -7,19 +7,24 @@ item number, and what was tried and not adopted: [design.md](design.md), an arch
 top). What was merged when, with its checks, and what each tier built: [history.md](history.md)
 (this page's own earlier sections, moved there on 2026-12-04, at its end).
 
-## Now: `main` ready for the tag `v0.1.0-alpha.1` (2026-12-20)
+## Now: `v0.1.0-alpha.1` tagged (2026-12-20); next, validation
 
-The final independent check, by another session, of `main` at d20076e: verdict go (the owner: "No
-further review round or refactoring is needed unless there is concrete new evidence of a release
-blocker"). It found one more way to count the Rician floor twice, a `RicianMean` wrapped in another,
-which now errors (decisions.md, 2026-12-20), fixed on `alpha-final` and merged into `main` by that
-session (c964615; CI passed there, on `alpha-final` and on `main`: EQUIP, MRImages and the command
-line on Julia 1 and 1.11). Then this session: the docs, with CHANGELOG's alpha.1 date set to
-2026-12-20, the day of the tag; and the fix's error message, comments and constructor written to
-CONTRIBUTING's rules (the owner: "fix wording and syntax [that] is not consistent with what we have
-decided"). Next, the owner's: the tag on `main`'s head, once CI passes there (the commands below; if
-it is pushed on a later day, CHANGELOG's date moves with it). Then B, validation, or gate 1 of C, as
-below.
+The owner tagged `main` at 8247a0e on 2026-12-20: `v0.1.0-alpha.1`, annotated ("EQUIP 0.1.0-alpha.1:
+the first prerelease snapshot for the lab"), CHANGELOG's entry dated the same day. The README's
+install lines now resolve it: from a clean depot, EQUIP and MRImages 0.1.0-alpha.1, the trees of
+8247a0e (checked on Julia 1.13, without precompiling; CI passed at 8247a0e: EQUIP, MRImages and the
+command line on Julia 1 and 1.11). Next: B, validation, its first family DTI and DKI against DIPY
+1.12.1 on simulated data (stage 2), its plan and pass criteria proposed to the owner and to be fixed
+before the run (docs/validation.md); or gate 1 of C, the lab installing the tag. Both under "The
+audit", below.
+
+Before the tag: the final independent check, by another session, of `main` at d20076e, verdict go
+(the owner: "No further review round or refactoring is needed unless there is concrete new evidence
+of a release blocker"). It found one more way to count the Rician floor twice, a `RicianMean`
+wrapped in another, which now errors (decisions.md, 2026-12-20), fixed on `alpha-final` and merged
+into `main` by that session (c964615). Then this session: the docs, with CHANGELOG's alpha.1 date;
+and the fix's error message, comments and constructor written to CONTRIBUTING's rules (the owner:
+"fix wording and syntax [that] is not consistent with what we have decided").
 
 A fourth session reviewed `alpha-review-2` (c50ec1a) and advised holding the tag: a Float32
 signed-model regression in the Rician fit's first pass (the blocker), a `RicianMean` given the
@@ -44,27 +49,6 @@ Left for after the tag:
 The pre-tag review's fixes (9d4dee4's eleven findings) were merged into `main` before it (a
 fast-forward to bea0ab8, then 24d87b9; the owner: "merge into main once CI passes"; CI passed at
 bea0ab8: EQUIP, MRImages and the command line on Julia 1 and 1.11).
-
-## 0.1.0-alpha.1 in `main`; its tag the owner's to push (2026-12-18)
-
-`audit-cleanup` merged into `main` (a fast-forward to 443f04b; the owner: "yes, merge and tag once
-CI passes"; CI passed at 75671ee: EQUIP's tests on Julia 1 and 1.11 with the precompile workload,
-MRImages, the command line), then the docs after it (the opening's wording, this note; the owner:
-"Fast-forward main"), the first snapshot for the lab (CHANGELOG.md; history.md). **The tag
-`v0.1.0-alpha.1` waits on the owner**, after a second session's check of `main`: a session's push of
-a tag is refused (403), and creating it through GitHub's API instead would go around that. From a
-clone, the three commands below; or on GitHub, Releases, a new release with the tag `v0.1.0-alpha.1`
-on `main`, marked a pre-release. Until then the README's install lines, which name the tag, fail;
-with `#main` in their place they resolve (checked on Julia 1.11). Once `git ls-remote --tags origin`
-lists it, this paragraph goes. A, the cleanup, is done. Next, the owner's to choose: B, validation,
-or gate 1 of C, the lab installing the tag (both under "The audit", below; README.md, "Install and
-test").
-
-```
-git fetch origin main
-git tag -a v0.1.0-alpha.1 origin/main -m "EQUIP 0.1.0-alpha.1: the first prerelease snapshot for the lab"
-git push origin v0.1.0-alpha.1
-```
 
 ## Done: the outside review's six steps (2026-12-15 to 12-18)
 
@@ -486,8 +470,8 @@ names only, unless a change is measured.
    models (QMTYarnykh, QMTRamani, QMTSledPike, QMTMAMT) fitted as the lab fits a dataset:
    precompiling about 150 s, their first use in a session 0.1–2.2 s instead of 1.6–13 s; (b)
    bench/voxelfit (cited nowhere; it needs the archived one-shot version to run) moved to
-   `experiments`, the other 90 bench/ scripts, cited by the decisions they measured, kept. Left: the
-   merge into `main` and the tag `v0.1.0-alpha.1` (the owner's).
+   `experiments`, the other 90 bench/ scripts, cited by the decisions they measured, kept. Then
+   merged into `main` and, after three more reviews, tagged `v0.1.0-alpha.1` (2026-12-20).
 
 Deferred until validation is under way: the internals of crlb, derivatives and search; one
 Chebyshev implementation (the Rician fits' hot path, so with its benchmark). (design.md, also
@@ -631,11 +615,11 @@ owner's computer is still blocked (no Remote Control folder).
 
 | branch | what it is |
 |---|---|
-| `audit-cleanup` | **Start a session here.** The audit's work (made from `main` at b5dcfd6, 2026-12-04; the plan: "The audit", above); merged into `main` on 2026-12-18 (a fast-forward, tagged `v0.1.0-alpha.1`), the same as `main` then; for what follows, merged when the owner says |
+| `audit-cleanup` | The audit's work (made from `main` at b5dcfd6, 2026-12-04; the plan: "The audit", above); merged into `main` on 2026-12-18 (a fast-forward), the same as `main` then |
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
 | `alpha-review-2` | The re-review's fixes and the last review's (made from `main` at 24d87b9, 2026-12-19 and 20); merged into `main` (2026-12-20), the same as `main` then |
 | `alpha-final` | The final check's fix, a `RicianMean` in another refused (made from `main` at d20076e, 2026-12-20); merged into `main` by that session, the same as `main` then |
-| `main` | Everything merged; the last merge on 2026-12-18 (`audit-cleanup`, a fast-forward, tagged `v0.1.0-alpha.1`; CI passed at 75671ee). Every merge, with its checks: history.md |
+| `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-20 (`alpha-final`). Every merge, with its checks: history.md |
 | `tables-packages-2` | its benchmark and records copied into `main` (2026-12-04: bench/tables_packages_fits.jl, design.md item 30, this page); nothing else on it; to delete |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) and bench/voxelfit (2026-12-18) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |

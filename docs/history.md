@@ -9,6 +9,11 @@ says what is current.
 
 ## Branches
 
+Tagged `v0.1.0-alpha.1` (2026-12-20, by the owner): `main` at 8247a0e, the first prerelease snapshot
+for the lab (CHANGELOG.md). The README's install lines resolve it from a clean depot (EQUIP and
+MRImages 0.1.0-alpha.1, the trees of 8247a0e). A local tag this session made on 2026-12-18, never
+pushed (its push refused), was deleted.
+
 Merged into `main` (2026-12-20, by the session that made the final check): `alpha-final` (made from
 `main` at d20076e), c964615, a `RicianMean` wrapped in another refused: it counted the noise floor
 twice (T2 0.000001 s for 0.08 s, reported as converged; decisions.md, 2026-12-20). The check's
