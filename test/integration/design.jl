@@ -192,7 +192,36 @@
                                                                           snr = 200, acquisition = space, scantime = st)))
 end
 
+# A derived quantity that changes with the acquisition, the first echo's signal.
+@mrimodel DesignEcho(TE; S0 = Free(start = :scale, lower = 0)) = S0 * exp(-TE / 0.08)
+EQUIP.derived(m::DesignEcho, p) = (firstecho = p.S0 * exp(-m.TE[1] / 0.08),)
+
+@mrimodel DesignDelay(TR; S0 = Free(start = :scale, lower = 0)) = S0 * exp(-TR / 0.08)
+
 @testset "ProtocolDesign for derived quantities (draws), and with data from another model" begin
+    a = DesignEcho(TE = [0.01, 0.02, 0.03])
+    b = DesignEcho(TE = [0.1, 0.2, 0.3])
+    se = Scenario(a, (S0 = 1.0,))
+    de = ProtocolDesign(a, se; σ = 0.001, acquisition = (TE = (0.001, 0.5),),
+                        scantime = m -> 1.0, weights = (firstecho = 1,))
+    ce = crlb(b, se; σ = 0.001, secondorder = true, draws = 2000)
+    @test de(b.TE) ≈ ce.relrmse.firstecho^2 rtol = 1e-12
+
+    # Only the data's model has a pulse. Its 12 ms and 2 ms delay must fit in TR.
+    mt = QMTRamani(offset = [2e3, 8e3, 0.0], B1e = [6.0, 6.0, 0.0], tm = 0.012,
+                   ts = 0.002, TR = 0.030, FA = 10)
+    tm = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.0,
+          R1m = 1.0, R1obs = 1.0, B1 = 1.0, B0 = 0.0)
+    delay = DesignDelay(TR = fill(0.03, 3))
+    ddly = ProtocolDesign(delay, Scenario(delay, (S0 = 1.0,)); σ = 0.001,
+                          acquisition = (TR = (0.005, 0.1),), scantime = m -> 1.0,
+                          simulate_with = mt => tm)
+    @test ddly(fill(0.01, 3)) == Inf && isfinite(ddly(fill(0.03, 3)))
+
+    # Check the rebuilt model's length before its signal writes into the fit's buffer.
+    ds = EQUIP._DataSource(a, delay, (S0 = 1.0,))
+    @test_throws DimensionMismatch EQUIP._datamodel(ds, DesignEcho(TE = [0.01, 0.02]))
+
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
     tissues = (:SIR_WM_I, :SIR_GM)
     st(m) = sum(m.TI .+ m.TD .+ 0.3)
@@ -221,13 +250,30 @@ end
         end
         @test v == maximum(dq.values) * st(m) && vp == maximum(dqp.values) * st(m)
     end
-    # a copy for another task gives the same; the search runs on it (its protocol with the points
-    # sorted, which changes the sums' rounding, and the draws follow it)
+    # A copy for another task gives the same. The search runs on it and keeps its order.
     @test copy(dq)(m4) == dq(m4) && copy(dq)([m4b.TI; m4b.TD]) == dq(m4b)
     r = design(dq; starts = 1, generations = 2, polish = false, round = nothing,
                rng = MersenneTwister(1))
     @test isfinite(r.value) && r.value == dq(r.x)
-    @test dq(r.protocol) ≈ r.value rtol = 1e-6
+    @test dq(r.protocol) == r.value
+
+    # Each b must stay with its gradient direction, including in each start and after rounding.
+    md = DTI(b = [zeros(3); fill(1000.0, 15)], g = [uniformdirections(3); uniformdirections(15)])
+    md = EQUIP._with_precision(md, Float32)
+    td = nominal(DTI; S0 = 1000, MD = 0.8e-3, FA = 0.7, direction = (1, 0, 0))
+    fd = ProtocolDesign(md, Scenario(md, td); snr = 20, acquisition = (b = (0.0, 3000.0),),
+                        scantime = m -> 1.0, weights = (FA = 1,), draws = 100)
+    @test fd(md) == fd(md.b)
+    rd = design(fd; starts = 2, popsize = 6, generations = 1, polish = false, round = 10,
+                rng = MersenneTwister(1))
+    @test isfinite(rd.value) && fd(rd.protocol) == rd.value == fd(rd.x)
+    @test fd(rd.rounded) == rd.rounded_value
+    @test map(fd, rd.startprotocols) == rd.starts
+
+    # Per-point noise cannot be sorted with the protocol either.
+    dw = ProtocolDesign(m4, s4; σ = [0.005, 0.01, 0.015, 0.02], acquisition = space, scantime = st)
+    xw = [reverse(m4.TI); reverse(m4.TD)]
+    @test EQUIP._sortedprotocol(dw, xw).TI == xw[1:4]
 
     # Data from another model: a mono-exponential fit to bi-exponential data, the echo times
     # each protocol's, so that its value is crlb's with the data's model at that protocol. On
@@ -253,6 +299,7 @@ end
 
     # mistakes
     @test occursin("or a derived quantity of QMTSIR (MPF)", msg(() -> PD(weights = (FA = 1,))))
+    @test occursin("cov = :sandwich", msg(() -> PD(weights = (MPF = 1,), cov = :biased)))
     @test occursin("`weights` names none", msg(() -> PD(draws = 100)))
     @test occursin("an integer of at least 2", msg(() -> PD(weights = (MPF = 1,), draws = 1)))
     @test occursin("every weight is 0", msg(() -> PD(weights = (MPF = 0,))))

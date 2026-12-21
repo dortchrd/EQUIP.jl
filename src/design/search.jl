@@ -7,7 +7,7 @@
 #         2. Nelder–Mead from its best point (local: the last digits; Optim.jl's)
 #         3. the rearrangement step: one point moved onto another's settings and the protocol
 #            polished again, kept when better
-#       the best start's protocol, sorted by its first varied field; the same rounded, evaluated
+#       the best start's protocol, sorted when interchangeable; the same rounded, evaluated
 #
 # Why these: the variables are a handful of continuous acquisition values within bounds, the case
 # differential evolution was made for (Storn & Price, J Glob Optim 1997;11:341). Optimal
@@ -29,9 +29,10 @@
 
 What [`design`](@ref) returns:
 
-- `protocol`: the best protocol found, a model, points sorted by the first varied field (for
-  an objective of your own, `design(f, lower, upper)`: the values x), and `value`, the
-  objective there
+- `protocol`, the best protocol found, and `value`, its objective. The model's points are
+  sorted by the first varied field, except with directions, flags, fit weights, per-point
+  noise, a separate data source or derived quantities in the objective. Those keep the
+  search order. For `design(f, lower, upper)` the protocol is the values x.
 - `rounded` and `rounded_value`: the same rounded (to the ms by default for a fit's errors,
   `ProtocolDesign`; as `round` says for an objective of your own) and its objective: of the
   ways to round each value down or up, the best, since rounding each to the nearest step can

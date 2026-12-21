@@ -884,10 +884,11 @@ end
 # in `bias` always, kept apart in `noisebias` with `secondorder` (as the parameters' is).
 function _derivedbydraws(g, ĝ, gt, θ̂::SVector{P}, b2, C, n) where {P}
     θc = SVector{P,Float64}(b2 === nothing ? θ̂ : θ̂ + b2)
-    s, nd, _ = _bydraws(g, ĝ, θc, C, n)
-    e = _quantityerrors(ĝ, gt, s, nd)
+    s, μ, _ = _bydraws(g, ĝ, θc, C, n)
+    e = _quantityerrors(μ, gt, s, nothing)
+    nd = b2 === nothing ? nothing : map(-, μ, ĝ)
     return (fit = ĝ, bias = e.bias, sd = s, rmse = e.rmse, relbias = e.relbias, relsd = e.relsd,
-            relrmse = e.relrmse, noisebias = b2 === nothing ? nothing : nd)
+            relrmse = e.relrmse, noisebias = nd)
 end
 
 # The errors of quantities computed from the fit (named tuples by name), from their noise-free
@@ -968,13 +969,12 @@ function _keptcov(Q, a, b)
 end
 
 # The draws' numbers as the delta method's are given (crlb's derived quantities and `propagate`):
-# the SDs and the noise's own bias (the draws' mean less ĝ) by name, and the covariance between
-# the quantities.
+# their SDs and means by name and their covariance. Compute total bias from the mean directly.
+# The quantity can be undefined at the noise-free fit and finite at every draw.
 function _bydraws(g, ĝ::NamedTuple{G}, θc, C, n) where {G}
     μ, Cq = _drawn(g, θc, C, n)
     sd = NamedTuple{G}(Tuple(sqrt.(max.(diag(Cq), 0))))
-    nb = map(-, NamedTuple{G}(Tuple(μ)), ĝ)
-    return sd, nb, Cq
+    return sd, NamedTuple{G}(Tuple(μ)), Cq
 end
 
 # --- The noise's own bias, to second order (`secondorder = true`) --------------------------------

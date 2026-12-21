@@ -21,7 +21,13 @@ a snapshot, installed by its tag (README.md, "Install and test").
   docs/decisions.md, 2026-12-21).
 - **`ProtocolDesign(...; simulate_with = m2 => θ2)`**: data from another model in a design, as in
   crlb (a tissue's own signal, a fit's assumptions judged by their bias), m2's fields named as the
-  protocol's taken from each protocol. Designs on parameters alone are unchanged.
+  protocol's taken from each protocol. Acquisition timing rules apply to both models.
+
+### Fixed
+
+- Protocol searches keep observations in acquisition order when sorting could separate a
+  b-value from its gradient direction, or a measurement from its noise level or fit weight.
+  Float32 directions are promoted consistently when scoring a protocol or its b-values.
 
 ## 0.1.0-alpha.1 (2026-12-20, tagged `v0.1.0-alpha.1`)
 

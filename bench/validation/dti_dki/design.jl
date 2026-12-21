@@ -113,7 +113,7 @@ function main()
     open(joinpath(OUT, "grid.csv"), "w") do io
         println(io, "protocol,", join(("$(k)_$t" for k in (WAYS..., :mc) for t in TNAMES), ","))
         for r in rows
-            println(io, r.label, ",", join((getfield(r.s[t], k) for k in (WAYS..., :mc)
+            println(io, '"', r.label, '"', ",", join((getfield(r.s[t], k) for k in (WAYS..., :mc)
                                              for t in TNAMES), ","))
         end
     end

@@ -333,6 +333,13 @@ end
     @test occursin("2000 draws", sprint(show, MIME"text/plain"(), b))
     @test occursin("2000 draws", sprint(show, MIME"text/plain"(), rl))
 
+    # Undefined at the noise-free fit alone. All the draws and the truth are finite.
+    decay = T2Decay(TE = collect(0.01:0.01:0.32))
+    t = (S0 = 1000.0, T2 = 0.08)
+    c = crlb(decay, t; snr = 50, draws = 2000, simulate_with = decay => (S0 = 800.0, T2 = 0.08))
+    missingfit = propagate(c, p -> p.S0 == c.fit.S0 ? NaN : p.S0)
+    @test isnan(missingfit.fit) && missingfit.bias == propagate(c, p -> p.S0).bias
+
     # The draws themselves (`_drawn`). Eight parameters whose SDs run over 9 orders (as DKI's S0
     # and kurtosis terms do), correlated: drawn as given (C's own eigenvalues, accurate only to its
     # largest entry, gave one variance 23% short here). A parameter with SD 0 (held on a bound)

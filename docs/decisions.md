@@ -11,6 +11,31 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-21
 
+**A second rotation of the AK grid.** Keeping the 108 protocols, SNR 20 and noise seeds
+and drawing the three rotations with `Xoshiro(1701)` gave rank correlations 0.712 for the
+delta method and 0.967 for 2000 draws with second-order bias. The latter again picked
+6/20/40 images at b = 0/300/2000. At 40,000 fits its score was 0.5435 against 0.6201 for
+the delta method's pick. With 500 draws the rank correlation was 0.986 this time. Both
+counts picked the same protocol on both grids. Keep 2000 for its smaller sampling error.
+
+**Keep the protocol that was scored.** Sorting b alone changed a DTI search's FA score from
+0.32468 to 0.36737 when the returned model was evaluated. Keep acquisition order with directions,
+flags, per-row noise or fit weights, derived quantities and separate data sources. The best,
+rounded and per-start protocols then gave the recorded scores on one and four threads. Promote
+Float32 directions as for `d(m)` (`d(x)` differed by up to 5.6e-8 relative). Check the rebuilt
+data model's length and timing too. Otherwise a 14 ms pulse and delay could score at TR 10 ms.
+The parameter objectives matched across 160 perturbations and four seeded searches, with no
+additional allocations (four-point SIR about 11 µs, DKI about 55 µs).
+
+**Use the candidate's truth and the draws' mean.** With the first echo's signal as the target,
+moving the first echo from 10 to 100 ms scored 0.456 against the template's truth. Recomputing
+the target at each protocol gives 1.18e-5, as `crlb` does. Use its second-order check too.
+With the five-point SIR protocol and kmf fixed to 12.5, the MPF score was 0.1750 with Eq. 3,
+a combination `crlb` refuses. The sandwich gives 0.1760 by both routes. For draws, subtract the
+truth from the mean directly. In a decay example a quantity undefined only at the noise-free fit
+gave NaN bias despite all 2000 draws being finite. Its bias is −200.011, the same as for the
+unmodified quantity. The separate noise bias still needs a finite noise-free value.
+
 **Protocol design for derived quantities: draws with the second-order bias, and data from another
 model.** The demonstration asked for on 2026-12-20 (below), judged by montecarlo
 (bench/validation/dti_dki/design.jl: 4000 fits a tissue at every protocol, each way's pick at

@@ -21,6 +21,8 @@ fit, where the noisy fits center), `truth` (g at the true values), `bias` (with 
 `relbias`, `relsd`, `relrmse` (divided by |truth|), and `cov`, the covariance between the
 quantities. Each a number when `g` returns a number, a named tuple by name when it returns a
 named tuple (`r.sd.R1`); `crlb` is the result it was propagated from.
+With draws, each covariance uses the draws finite for both quantities. If the sets differ,
+the resulting matrix need not be positive semidefinite.
 
 ```julia
 m = T1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015)
@@ -99,9 +101,9 @@ function propagate(c::CRLBResult, g)
         # At crlb's draws, centred as its derived quantities' are (crlb.jl's `_derivedcrlb`): the
         # draws' mean less ĝ, the noise's own bias, kept apart only with `secondorder`
         b2 = c.noisebias === nothing ? nothing : SVector{P,Float64}(Tuple(c.noisebias[F]))
-        sd, nd, Cg = _bydraws(gθ, ĝ, b2 === nothing ? θ̂ : θ̂ + b2, C, c.draws)
-        nb = b2 === nothing ? nothing : nd
-        e = _quantityerrors(ĝ, gt, sd, nd)
+        sd, μ, Cg = _bydraws(gθ, ĝ, b2 === nothing ? θ̂ : θ̂ + b2, C, c.draws)
+        nb = b2 === nothing ? nothing : map(-, μ, ĝ)
+        e = _quantityerrors(μ, gt, sd, nothing)
     else
         # Its covariance and SD by the delta method (Inf when crlb's is)
         ∇g = ForwardDiff.jacobian(θ -> SVector(values(gθ(θ))), θ̂)    # length(G) × P

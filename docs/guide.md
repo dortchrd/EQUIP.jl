@@ -1312,13 +1312,14 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   three orientations, SNR 20, 50 and 100), with `secondorder = true` every bias and SD within 4
   standard errors (the largest SD 6.9% off), where the delta method has up to 58% off. At low SNR
   give `secondorder = true` with it: the parameters' own noise bias moves the centre (DKI at SNR
-  20 without it: 13 of 72 biases beyond 4). The parameters' own numbers do not change. The same
-  draws every call (one seed, the factor of crlb's covariance continuous in it, so nearby
-  protocols get nearby draws), with about 1.6% sampling error in an SD at 2000; a quantity not
-  finite at more than 1% of them is NaN. About 3.5 ms a call for DTI and 9 ms for DKI, against
-  0.03 and 0.2 ms. Not yet with `uncertain`. These are draws of the parameters' Gaussian, not
-  fits: where the parameters' own SDs fail (very low SNR, near a bound), montecarlo is the
-  reference.
+  20 without it: 13 of 72 biases beyond 4). The parameters' own numbers do not change. Each call
+  uses the same standard normal samples. The factor varies continuously while the same
+  parameters have positive SD and their correlation matrix is positive definite. A change
+  of rank can change the samples abruptly. At 2000 draws a Gaussian SD has about 1.6%
+  sampling error. A quantity nonfinite at more than 1% of the draws is NaN. About 3.5 ms a call
+  for DTI and 9 ms for DKI, against 0.03 and 0.2 ms. Not yet with `uncertain`. These are draws of
+  the parameters' Gaussian, not fits: where the parameters' own SDs fail (very low SNR, near a
+  bound), montecarlo is the reference.
 - **Any other function of the parameters: `propagate`.** The same delta method for a quantity
   the model does not derive, after the fact, from a crlb result: `propagate(c, p -> 1 / p.T1)`
   (R1 from a T1 fit), or several by name, `propagate(c, p -> (kfm = p.PSR * p.kmf, f = p.PSR /
@@ -1536,17 +1537,17 @@ r.rounded, r.rounded_value      # to the ms: 0.243304
 - **For a derived quantity**: `weights = (FA = 1,)` names it (DTI's FA or MD, DKI's AK, MK, ...,
   the qMT models' MPF: what `derived` reports). Its bias and SD come from 2000 draws of the
   parameters (`draws`), centred on the noise-free fit plus its second-order noise bias, as
-  `crlb(m, θ; secondorder = true, draws = 2000)` gives them, at every protocol tried; the free
-  parameters not named weigh 0 (name them too to add them). The delta method's prediction can
+  `crlb(m, θ; secondorder = true, draws = 2000)` gives them, at every protocol tried. This
+  requires `cov = :sandwich`. Unnamed free parameters weigh 0. The delta method's prediction can
   rank protocols wrongly: over 108 DKI protocols for AK (66 images, the split between b = 0 and
-  two shells and the two b values varied, SNR 20), its pick had 14% more error than the best by
-  40,000 Monte Carlo fits, and it ranked them as Monte Carlo did only loosely (rank correlation
-  0.76); the draws with second order picked the best, with Monte Carlo's five best as their five
-  best (0.975). For DTI's FA the two agree (bench/validation/dti_dki/design.jl;
-  docs/decisions.md, 2026-12-21). Slower: per scenario and protocol about 0.1 ms for QMTSIR's
-  MPF, 2 ms for DTI's FA, 70 ms for DKI's AK (mostly its second-order bias), against
-  microseconds. The same draws (one seed) at every protocol, so the search sees a smooth
-  objective; `draws = 500` is quicker and ranked DKI's protocols nearly as well (0.944).
+  two shells and the two b values varied, SNR 20), the delta method ranked them with
+  correlation 0.76 against 4000 fits per tissue. Draws with second order scored 0.975 and picked
+  the same five best as those fits. At 40,000 fits per tissue for the selected protocols, the
+  delta method's pick had 14% higher relative mean squared error. For DTI's FA the two agree
+  (bench/validation/dti_dki/design.jl, docs/decisions.md, 2026-12-21). Slower: per scenario and
+  protocol about 0.1 ms for QMTSIR's MPF, 2 ms for DTI's FA, 70 ms for DKI's AK (mostly its
+  second-order bias), against microseconds. Reusing the same random numbers reduces noise when
+  comparing protocols. `draws = 500` is quicker and ranked DKI's protocols nearly as well (0.944).
 
   ```julia
   m = DTI(b = [fill(0.0, 6); fill(1000.0, 30)], g = [uniformdirections(6); uniformdirections(30)])
@@ -1558,8 +1559,10 @@ r.rounded, r.rounded_value      # to the ms: 0.243304
 - **Data from another model**: `simulate_with = m2 => θ2`, as crlb's: the data from m2 (a
   tissue's own signal), the fit the scenario's, so the fitted model's own error (DKI's
   truncation at high b) counts as bias. m2's fields named as the protocol's (`b` and `g`, `TE`)
-  are each protocol's, its others stay as given; one pair for every scenario, or a vector with
-  one for each (`nothing` for a scenario whose data are the fitted model's own). The sandwich
+  come from each protocol. This applies to flags and scalars too. Use matching meanings
+  and units. The other fields stay as given, so compute anything that depends on a varied
+  field in the signal or in the positional constructor. Give one pair for all scenarios or
+  a vector of pairs (`nothing` for a scenario whose data are the fitted model's own). The sandwich
   covariance only. DKI's AK over the grid above needs it: with the data from DKI's own signal,
   which past its minimum rises with b, the best second b looked like 2750, an artefact.
 - **What is not searched**: how many points go where. `design` varies the values of a fixed
