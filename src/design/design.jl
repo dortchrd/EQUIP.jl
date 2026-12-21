@@ -99,8 +99,8 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
   wrongly (it picked a DKI protocol with 14% more error in AK than the draws' choice, which
   Monte Carlo confirmed best; docs/decisions.md). With a derived quantity named, the free
   parameters not named weigh 0. Slower: per scenario and protocol about 0.1 ms for QMTSIR's
-  MPF, 2 ms for DTI's FA and 70 ms for DKI's AK (mostly its second-order bias), against
-  microseconds for the parameters alone.
+  MPF, 2 ms for DTI's FA and 6 ms for DKI's AK with a tissue's data (two thirds of it the
+  draws), against microseconds for the parameters alone.
 - `draws`: with derived quantities in `weights`, how many draws (default 2000, as validated:
   500 ranked the DKI protocols less as Monte Carlo did, docs/decisions.md).
 - `simulate_with`: data from another model, as for `crlb`: `m2 => θ2`, for every scenario, or

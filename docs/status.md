@@ -43,7 +43,9 @@ v0.1.0-alpha.1 returns DTI and DKI protocols with b moved off its direction, fix
 once crlb-draws merges). Tests include design.jl (the derived
 score against crlb's, data from another model against crlb's at two protocols, the refusals, a
 search). Not searched: how many points go where (b = 0 images, directions per shell): `d(m)`
-compares such splits. Merging `validation` and `crlb-draws`: the owner's.
+compares such splits. The second-order bias rewritten for speed (decisions.md, 2026-12-21): a
+DKI AK evaluation with tissue data 134 → 19 ms, the biases unchanged to 7e-15 SD; the draws are
+now most of what remains. Merging `validation` and `crlb-draws`: the owner's.
 
 The owner tagged `main` at 8247a0e on 2026-12-20: `v0.1.0-alpha.1`, annotated ("EQUIP 0.1.0-alpha.1:
 the first prerelease snapshot for the lab"), CHANGELOG's entry dated the same day. The README's

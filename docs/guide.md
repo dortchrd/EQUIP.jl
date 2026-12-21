@@ -1545,8 +1545,8 @@ r.rounded, r.rounded_value      # to the ms: 0.243304
   the same five best as those fits. At 40,000 fits per tissue for the selected protocols, the
   delta method's pick had 14% higher relative mean squared error. For DTI's FA the two agree
   (bench/validation/dti_dki/design.jl, docs/decisions.md, 2026-12-21). Slower: per scenario and
-  protocol about 0.1 ms for QMTSIR's MPF, 2 ms for DTI's FA, 70 ms for DKI's AK (mostly its
-  second-order bias), against microseconds. Reusing the same random numbers reduces noise when
+  protocol about 0.1 ms for QMTSIR's MPF, 2 ms for DTI's FA, 6 ms for DKI's AK with a tissue's
+  data (two thirds of it the draws), against microseconds. Reusing the same random numbers reduces noise when
   comparing protocols. `draws = 500` is quicker and ranked DKI's protocols nearly as well (0.944).
 
   ```julia

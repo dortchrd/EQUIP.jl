@@ -11,6 +11,21 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-21
 
+**The second-order bias, made cheaper (DKI's about 10 times).** Its terms are now sums of
+matrix–vector products over the observations, with tr(C∇²gᵢ) computed once for each rather than
+once per parameter. τ, the third-derivative term needed when the fit is not exact, is now the
+gradient of Q second derivatives along the draws' factor of C. It used to be the gradient of all
+N × P² second derivatives. C's eigenvectors gave τ wrong by 6.5e-5 SD, because they lose DKI's
+kurtosis scales, 16 orders below S0's variance; the correlations' Cholesky factor keeps them.
+Over 11 cases (least squares and Rician ML, exact and not, weighted, per-point noise), every bias
+stayed within 7e-15 of its SD of the old value. Old and new are both within 5e-15 SD of a
+256-bit reference. The design's scores were the same to 15 digits. DKI with tissue data: crlb
+43 → 3.6 ms and 49 → 4.3 MB; Rician ML 73 → 30 ms (the rest is the pseudo-truth's steps). An AK
+design over three tissues: 134 → 19 ms and 145 → 10 MB per evaluation; a 128-evaluation search
+17.9 → 2.7 s on one thread and 7.3 → 1.0 s on four (dkitime scripts, not kept). The draws are now
+two thirds of an evaluation: 2 µs per draw for DKI's derived quantities, MK and RK included. They
+allocate 82 bytes per draw, which is not worth chasing. `draws = 500` is the user's lever.
+
 **The review of crlb-draws, adopted; two findings left documented.** Every fixed finding
 reproduced on 7226d53 and was gone on 7a6c7e0. Parameters-only designs were unchanged: the
 155-entry record matched but for file paths in four messages, with the same bytes and time.

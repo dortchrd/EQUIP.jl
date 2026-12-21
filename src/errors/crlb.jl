@@ -1023,30 +1023,28 @@ function _noisebias(c::CRLBCache{F,P,T}, k, Σk, m = c.mT) where {F,P,T}
     U = [j for j in 1:P if !k.pinned[j]]
     isempty(U) && return zero(SVector{P,Float64})
 
-    # The derivatives at θ0, over the parameters not on a bound
+    # The derivatives at θ0, over the parameters not on a bound: J and each observation's
+    # Hessian ∇²gᵢ, Hs[i] (Q × Q)
     N, Q = length(c.y), length(U)
     gsig, hess = _signalfunctions(c, m)
     θ0 = Vector{Float64}(k.fit)
     J = ForwardDiff.jacobian(gsig, θ0)[:, U]
-    Hs = hess(θ0)[:, U, U]                                   # [i, l, j]: ∂²gᵢ/∂θ_l∂θⱼ
+    h = hess(θ0)
+    Hs = [h[i, U, U] for i in 1:N]
     w = c.w === nothing ? ones(N) : Vector{Float64}(c.w)
     v = w .* (gsig(θ0) .- c.y)                               # wᵢ r₀ᵢ
     C = Matrix(k.cov)[U, U]
 
-    # E[b]'s terms
-    H = J' * (w .* J) + sum(v[i] * Hs[i, :, :] for i in 1:N)
+    # E[b]'s terms, each a sum over the observations (tr(C∇²gᵢ) as inner(C, ∇²gᵢ): both symmetric)
+    H = J' * (w .* J) + sum(v[i] * Hs[i] for i in 1:N)
     C1 = H \ (J' * (Diagonal(w) * Σk * Diagonal(w)))         # H⁻¹JᵀWΣW, Q × N
-    term1 = [sum(Hs[i, l, j] * C1[j, i] for i in 1:N, j in 1:Q) for l in 1:Q]
-    HC = [sum(Hs[i, l, j] * C[j, kk] for j in 1:Q) for i in 1:N, l in 1:Q, kk in 1:Q]
-    A2 = [2 * sum(w[i] * HC[i, l, kk] * J[i, kk] for i in 1:N, kk in 1:Q) for l in 1:Q]
-    A3 = [sum(J[i, l] * w[i] * tr(C * Hs[i, :, :]) for i in 1:N) for l in 1:Q]
+    CJ = C * J'                                              # column i: C Jᵢ
+    term1 = sum(Hs[i] * C1[:, i] for i in 1:N)               # Σᵢ ∇²gᵢ C1[:, i]
+    A2 = 2 * sum(w[i] * (Hs[i] * CJ[:, i]) for i in 1:N)     # 2 Σᵢ wᵢ ∇²gᵢ C Jᵢ
+    A3 = sum(w[i] * inner(C, Hs[i]) * J[i, :] for i in 1:N)  # Σᵢ wᵢ tr(C∇²gᵢ) Jᵢ
 
     # τ: the residual's third-derivative term (0 for an exact fit)
-    function s(θ)
-        h = hess(θ)
-        return sum(v[i] * sum(C .* h[i, U, U]) for i in 1:N)
-    end
-    τ = k.exact ? zeros(Q) : ForwardDiff.gradient(s, θ0)[U]
+    τ = k.exact ? zeros(Q) : _thirdterm(gsig, v, C, U, θ0, Val(P))
 
     b = zeros(P)
     b[U] = H \ (term1 .- (τ .+ A2 .+ A3) ./ 2)
@@ -1065,6 +1063,21 @@ function _signalfunctions(c::CRLBCache{F,P}, m = c.mT) where {F,P}
     end
     hess(θ) = reshape(ForwardDiff.jacobian(t -> vec(ForwardDiff.jacobian(gsig, t)), θ), N, P, P)
     return gsig, hess
+end
+
+# τ_l = ∂/∂θ_l Σᵢ aᵢ tr(C∇²gᵢ(θ)) at θ0 (aᵢ = wᵢr₀ᵢ, or the Rician E[uᵢ]), over the parameters U.
+# Σᵢ aᵢ tr(C∇²gᵢ) = tr(C∇²φ) with φ = Σᵢ aᵢgᵢ, and with C = LLᵀ, tr(C∇²φ) = Σₘ Lₘᵀ∇²φ Lₘ, each
+# φ's second derivative along L's column m: τ is the gradient of those Q second derivatives,
+# rather than of all N × P² second derivatives. L is the draws' factor, which keeps the
+# smallest scales (DKI's kurtosis terms, 16 orders below S0's variance); C's eigenvectors lose them.
+function _thirdterm(gsig, a, C, U, θ0, ::Val{P}) where {P}
+    Cf = zeros(P, P)
+    Cf[U, U] = C
+    L = _drawfactor(Cf, Val(P))
+    φ(θ) = inner(a, gsig(θ))
+    along(θ, u) = ForwardDiff.derivative(s -> ForwardDiff.derivative(t -> φ(θ + t * u), s), 0.0)
+    trCφ(θ) = sum(along(θ, L[:, m]) for m in 1:P if !iszero(L[:, m]); init = zero(eltype(θ)))
+    return Vector(ForwardDiff.gradient(trCφ, SVector{P,Float64}(θ0)))[U]
 end
 
 # The maximum-likelihood fit's second-order bias (likelihood = :rician, method = :ml): Cox and
@@ -1111,7 +1124,8 @@ function _mlnoisebias(c::CRLBCache{F,P,T}, k, σ, moments = _ricianmoments) wher
     θ0 = Vector{Float64}(k.fit)
     A = gsig(θ0)
     J = ForwardDiff.jacobian(gsig, θ0)[:, U]
-    Hs = hess(θ0)[:, U, U]                                   # [i, l, j]: ∂²Aᵢ/∂θ_l∂θⱼ
+    h = hess(θ0)
+    Hs = [h[i, U, U] for i in 1:N]                           # ∇²Aᵢ, Q × Q
     mo = [moments(A[i] / σ[i], c.y[i] / σ[i]) for i in 1:N]   # c.y: the data's (true |S★|)
     Eu = k.exact ? zeros(N) : [mo[i].u / σ[i] for i in 1:N]
     Ev = [mo[i].v / σ[i]^2 for i in 1:N]
@@ -1120,27 +1134,23 @@ function _mlnoisebias(c::CRLBCache{F,P,T}, k, σ, moments = _ricianmoments) wher
     Cvu = [mo[i].vu / σ[i]^3 for i in 1:N]
 
     # H, K and C = H⁻¹KH⁻¹
-    H = sum(Ev[i] * J[i, :] * J[i, :]' + Eu[i] * Hs[i, :, :] for i in 1:N)
+    H = sum(Ev[i] * J[i, :] * J[i, :]' + Eu[i] * Hs[i] for i in 1:N)
     K = sum(Vu[i] * J[i, :] * J[i, :]' for i in 1:N)
     Hi = inv(H)
     C = Hi * K * Hi
     C = (C + C') / 2
 
-    # E[b]'s terms
-    HJ = Hi * J'                                             # Q × N: H⁻¹Jᵢ
-    CJ = C * J'
-    EVa = [-sum(Cvu[i] * J[i, l] * inner(J[i, :], HJ[:, i]) +
-                Vu[i] * inner(Hs[i, l, :], HJ[:, i]) for i in 1:N) for l in 1:Q]
-    S = [sum(Ew[i] * J[i, l] * inner(J[i, :], CJ[:, i]) +
-             Ev[i] * (2 * inner(Hs[i, l, :], CJ[:, i]) + J[i, l] * tr(C * Hs[i, :, :]))
-             for i in 1:N) for l in 1:Q]
+    # E[b]'s terms, each a sum over the observations (tr(C∇²Aᵢ) as inner(C, ∇²Aᵢ): both
+    # symmetric)
+    HJ = Hi * J'                                             # column i: H⁻¹Jᵢ
+    CJ = C * J'                                              # column i: CJᵢ
+    EVa = -sum(Cvu[i] * inner(J[i, :], HJ[:, i]) * J[i, :] + Vu[i] * (Hs[i] * HJ[:, i])
+               for i in 1:N)
+    S = sum(Ew[i] * inner(J[i, :], CJ[:, i]) * J[i, :] +
+            Ev[i] * (2 * (Hs[i] * CJ[:, i]) + inner(C, Hs[i]) * J[i, :]) for i in 1:N)
 
     # τ: the third derivatives' term (0 when the model is right)
-    function s(θ)
-        h = hess(θ)
-        return sum(Eu[i] * sum(C .* h[i, U, U]) for i in 1:N)
-    end
-    τ = k.exact ? zeros(Q) : ForwardDiff.gradient(s, θ0)[U]
+    τ = k.exact ? zeros(Q) : _thirdterm(gsig, Eu, C, U, θ0, Val(P))
 
     b = zeros(P)
     b[U] = -(H \ (EVa .+ (S .+ τ) ./ 2))
