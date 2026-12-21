@@ -345,6 +345,17 @@ end
     @test all(abs.(diag(Cq) ./ diag(C) .- 1) .< 0.05)
     μh, Ch = EQUIP._drawn(θ -> (a = θ[1], b = θ[2]), SVector(1.0, 2.0), [1.0 0; 0 0], 1000)
     @test μh[2] == 2 && Ch[2, 2] == 0 && Ch[1, 2] == 0
+
+    # Nearby covariances give nearby draws (a design compares protocols by them): uncorrelated,
+    # then correlated by 1e-4, the first parameter's variance the same to 1e-3 (the eigenvectors
+    # of [1 ε; ε 1] turn by 45° as ε leaves 0, and drew it anew: 2.5% apart). Perfectly correlated
+    # (not positive definite): drawn all the same, the second twice the first.
+    ab(θ) = (a = θ[1], b = θ[2])
+    _, C0 = EQUIP._drawn(ab, SVector(0.0, 0.0), [1.0 0; 0 1], 2000)
+    _, Cε = EQUIP._drawn(ab, SVector(0.0, 0.0), [1.0 1e-4; 1e-4 1], 2000)
+    @test isapprox(Cε[1, 1], C0[1, 1]; rtol = 1e-3)
+    _, C1 = EQUIP._drawn(ab, SVector(0.0, 0.0), [1.0 2; 2 4], 2000)
+    @test isapprox(C1[2, 2], 4 * C1[1, 1]; rtol = 1e-8) && isapprox(C1[1, 2]^2, C1[1, 1] * C1[2, 2]; rtol = 1e-8)
     above(θ, t) = (q = θ[1] > t ? NaN : θ[1],)                  # not finite above t
     @test isnan(first(EQUIP._drawn(θ -> above(θ, 1.5), SVector(0.0), fill(1.0, 1, 1), 2000))[1])
     @test isfinite(first(EQUIP._drawn(θ -> above(θ, 3.5), SVector(0.0), fill(1.0, 1, 1), 2000))[1])

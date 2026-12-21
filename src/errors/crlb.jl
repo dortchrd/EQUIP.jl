@@ -910,20 +910,14 @@ const _DRAWSEED = 1
 # the free values that returns a named tuple of numbers): the quantities' mean and covariance over
 # the draws. Not first order in g, as the delta method is: each quantity's own curvature is in its
 # mean (FA's rise near isotropy) and its spread is g's at the draws (DKI's AK in a crossing, which
-# the delta method has 28% short; docs/validation.md). C = LLᵀ with L = S·V·√Λ, VΛVᵀ the
-# eigenvalues of the correlation matrix S⁻¹CS⁻¹ (S the SDs): of C itself they would be accurate
-# only to C's largest entry (DKI's S0, against the kurtosis terms 18 orders smaller), of the
-# correlations to 1. A parameter held on a bound (SD 0) has L's row 0: it stays at its value. A
-# quantity not finite at a draw (MK where a draw's tensor is not positive) is left out there; not
-# finite at more than 1% of the draws, NaN (the Gaussian is a poor guide there: montecarlo). The
-# same draws every call (one seed), so the same answer twice, and the same for `propagate` as for
-# crlb.
+# the delta method has 28% short; docs/validation.md), each draw θc + Lz with z standard normal
+# and LLᵀ = C (`_drawfactor`, below). A quantity not finite at a draw (MK where a draw's tensor is
+# not positive) is left out there; not finite at more than 1% of the draws, NaN (the Gaussian is
+# a poor guide there: montecarlo). The same z every call (one seed), so the same answer twice, the
+# same for `propagate` as for crlb, and nearby answers at nearby protocols, which a design
+# compares.
 function _drawn(g, θc::SVector{P,Float64}, C, n::Int) where {P}
-    sd = sqrt.(max.(diag(C), 0))
-    S = Diagonal(sd)
-    Sinv = Diagonal([x > 0 ? 1 / x : 0.0 for x in sd])        # 0 for a parameter held
-    E = eigen(Symmetric(Sinv * Matrix{Float64}(C) * Sinv))
-    L = SMatrix{P,P,Float64}(S * E.vectors * Diagonal(sqrt.(max.(E.values, 0))))
+    L = _drawfactor(C, Val(P))
     rng = Xoshiro(_DRAWSEED)
     Q = Matrix{Float64}(undef, length(g(θc)), n)            # a column per draw
     for j in 1:n
@@ -933,6 +927,31 @@ function _drawn(g, θc::SVector{P,Float64}, C, n::Int) where {P}
     μ = [_keptmean(Q, a) for a in 1:G]
     Cq = [_keptcov(Q, a, b) for a in 1:G, b in 1:G]
     return μ, Cq
+end
+
+# L with LLᵀ = C, for the draws: L = S·Lr, Lr the Cholesky factor of the correlation matrix
+# S⁻¹CS⁻¹ (S the SDs) over the parameters with SD > 0. The correlations, not C itself: C's
+# entries span 18 orders in DKI (S0's variance against the kurtosis terms'), and a factor of C
+# is accurate only to its largest; the correlations' to 1. Cholesky, not the eigenvectors: it is
+# continuous in C, so the same z give nearby draws at nearby protocols, where the eigenvectors
+# can swap or change sign between them (a DTI design scored by 2000 draws ranked its protocols
+# as 20,000 did this way, and worse the other: docs/decisions.md). Where the correlations are
+# not positive definite but for rounding (|ρ| near 1), the eigenvalues, the negative ones as 0.
+# A parameter held on a bound (SD 0) has L's row 0: it stays at its value.
+function _drawfactor(C, ::Val{P}) where {P}
+    sd = sqrt.(max.(diag(C), 0))
+    kept = [j for j in 1:P if sd[j] > 0]
+    R = Symmetric([C[i, j] / (sd[i] * sd[j]) for i in kept, j in kept])
+    F = cholesky(R; check = false)
+    if issuccess(F)
+        Lr = Matrix(F.L)
+    else
+        E = eigen(R)
+        Lr = E.vectors * Diagonal(sqrt.(max.(E.values, 0)))
+    end
+    L = zeros(P, P)
+    L[kept, kept] = Diagonal(sd[kept]) * Lr
+    return SMatrix{P,P,Float64}(L)
 end
 
 # Whether quantity a (Q's row a) is not finite at more than 1% of the draws.
