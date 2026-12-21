@@ -38,7 +38,9 @@ noise-free fit plus its second-order noise bias, and `simulate_with` gives a sce
 another model, rebuilt under each protocol. Over 108 DKI protocols for AK, that score ranks them as
 Monte Carlo does (0.975) and picks its best, where the delta method's pick has 14% more error;
 for DTI's FA every way agrees. Searches keep acquisition order where sorting could separate
-b-values from directions or noise levels from observations. Tests include design.jl (the derived
+b-values from directions or noise levels from observations (Codex's review, 7a6c7e0, adopted;
+v0.1.0-alpha.1 returns DTI and DKI protocols with b moved off its direction, fixed on `main`
+once crlb-draws merges). Tests include design.jl (the derived
 score against crlb's, data from another model against crlb's at two protocols, the refusals, a
 search). Not searched: how many points go where (b = 0 images, directions per shell): `d(m)`
 compares such splits. Merging `validation` and `crlb-draws`: the owner's.

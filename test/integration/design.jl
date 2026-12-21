@@ -299,7 +299,8 @@ EQUIP.derived(m::DesignEcho, p) = (firstecho = p.S0 * exp(-m.TE[1] / 0.08),)
 
     # mistakes
     @test occursin("or a derived quantity of QMTSIR (MPF)", msg(() -> PD(weights = (FA = 1,))))
-    @test occursin("cov = :sandwich", msg(() -> PD(weights = (MPF = 1,), cov = :biased)))
+    @test occursin("names a derived quantity, scored with the second-order bias: it needs " *
+                   "cov = :sandwich", msg(() -> PD(weights = (MPF = 1,), cov = :biased)))
     @test occursin("`weights` names none", msg(() -> PD(draws = 100)))
     @test occursin("an integer of at least 2", msg(() -> PD(weights = (MPF = 1,), draws = 1)))
     @test occursin("every weight is 0", msg(() -> PD(weights = (MPF = 0,))))

@@ -11,6 +11,15 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-21
 
+**The review of crlb-draws, adopted; two findings left documented.** Every fixed finding
+reproduced on 7226d53 and was gone on 7a6c7e0. Parameters-only designs were unchanged: the
+155-entry record matched but for file paths in four messages, with the same bytes and time.
+Covariances from draws finite for each pair stay as they are: each quantity's set misses at
+most 1% of the draws (more makes it NaN), the design reads only the diagonal, and using
+only the draws finite for all would change each SD. The data model stays rebuilt from its
+fields by name, as the fitted protocol always has been. Mapping fields explicitly would be
+new API, and that need has not come up twice.
+
 **A second rotation of the AK grid.** Keeping the 108 protocols, SNR 20 and noise seeds
 and drawing the three rotations with `Xoshiro(1701)` gave rank correlations 0.712 for the
 delta method and 0.967 for 2000 draws with second-order bias. The latter again picked
@@ -29,7 +38,8 @@ additional allocations (four-point SIR about 11 µs, DKI about 55 µs).
 
 **Use the candidate's truth and the draws' mean.** With the first echo's signal as the target,
 moving the first echo from 10 to 100 ms scored 0.456 against the template's truth. Recomputing
-the target at each protocol gives 1.18e-5, as `crlb` does. Use its second-order check too.
+the target at each protocol gives 1.18e-5, as `crlb` does. Refuse `cov = :biased` with
+derived weights, as `crlb` refuses it with `secondorder`.
 With the five-point SIR protocol and kmf fixed to 12.5, the MPF score was 0.1750 with Eq. 3,
 a combination `crlb` refuses. The sandwich gives 0.1760 by both routes. For draws, subtract the
 truth from the mean directly. In a decay example a quantity undefined only at the noise-free fit

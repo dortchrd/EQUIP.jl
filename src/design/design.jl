@@ -375,7 +375,9 @@ end
 # A separate function so that F and P are known here (a function barrier).
 function _groupof(c::CRLBCache{F,P}, m, ss, idx, snr, σ, averages, weights, unnamed, data,
                   derived) where {F,P}
-    _secondorder(c, derived !== nothing)    # as in crlb, the noise bias needs the sandwich
+    # A derived quantity's score has the second-order bias, which needs the sandwich (as crlb's)
+    derived !== nothing && c.biased && throw(ArgumentError("`weights` names a derived " *
+        "quantity, scored with the second-order bias: it needs cov = :sandwich (the default)"))
     truths = [_crlb_truth(m, ss[i].truth) for i in idx]
 
     # Each scenario's noise in the kernel's form: one variance (a number), or one per point (a
