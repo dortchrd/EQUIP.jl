@@ -2,8 +2,10 @@
 # (criteria.csv's "4 crlb" rows: 2000 noisy voxels a case), every tissue but CSF, its three
 # orientations, SNR 20, 50 and 100: each derived quantity's bias and SD, z counting both standard
 # errors (the fits' and the draws'), with and without `secondorder` (docs/decisions.md,
-# 2026-12-20). Measured 2026-12-21: with it, every bias and SD within 4 but DKI's MKT in white
-# matter at SNR 20 (9.8% off, z 4.4); without it, DKI at SNR 20 has 6 of 72 biases beyond 4.
+# 2026-12-20). Measured 2026-12-21, the draws by Cholesky: with it, every bias and SD within 4
+# (the largest SD error 6.9%, DKI at SNR 20); without it, DKI at SNR 20 has 13 of 72 biases beyond
+# 4. (By eigenvectors, before: with it, one beyond, MKT in white matter at SNR 20, 9.8% off;
+# without it, 6 of 72.)
 #
 #   julia -t auto --project=bench bench/validation/dti_dki/draws.jl OUTDIR
 #

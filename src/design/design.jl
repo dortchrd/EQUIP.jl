@@ -22,19 +22,41 @@
 # =================================================================================================
 
 # The scenarios that share a fit: the cache, and each one's truth, noise and place in the list.
-# One group per fit and kind of truth, so the vectors below have concrete element types.
-struct _Group{C<:CRLBCache,TT,P,S}
+# One group per fit, kind of truth and kind of data, so the vectors below have concrete element
+# types.
+struct _Group{C<:CRLBCache,TT,P,S,D,Q}
     cache::C                       # the fit these scenarios share
     truths::Vector{TT}             # their truths, in the kernel's form (`_crlb_truth`)
     σ2::Vector{S}                  # their noise variances: a number each (one σ for every
                                    # observation), or a vector each (σ per observation, averages)
     weights::SVector{P,Float64}    # each free parameter's weight, in the cache's order
     index::Vector{Int}             # their places among the design's scenarios
+    data::D                        # nothing (the fitted model's own data), or each one's
+                                   # `_DataSource` (`simulate_with`)
+    derived::Q                     # nothing, or the derived quantities weighted (`_Derived`)
+end
+
+# Where a scenario's data come from when not from the fitted model (`simulate_with = m2 => θ2`):
+# m2's fields as every protocol holds them, its truth as given (for the noise) and in the
+# kernel's form. W, m2's type without its parameters; S, the fields it shares by name with the
+# fitted model, each protocol's (`_datamodel`).
+struct _DataSource{W,S,X,T,G}
+    fields::X
+    truth::T
+    given::G
+end
+
+# The derived quantities weighted (`weights = (AK = 1,)`), G their names: their weights, each
+# scenario's true values, and the number of draws they are scored by.
+struct _Derived{G,N}
+    weights::NamedTuple{G,NTuple{N,Float64}}
+    truths::Vector{NamedTuple{G,NTuple{N,Float64}}}
+    draws::Int
 end
 
 """
     ProtocolDesign(m, scenarios; snr or σ, averages, acquisition, scantime, constraints, shared,
-                   weights, budget, aggregate, cov)
+                   weights, draws, simulate_with, budget, aggregate, cov)
 
 The objective of a protocol search, made once: called with the varied acquisition values
 `d(x)`, or with a protocol `d(m)`, it gives Eq. 5 of Dortch et al., MRM 2018 (after Li et al.,
@@ -70,8 +92,24 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
   bound: there crlb holds it, SD 0, which the noisy fits do not). A scenario whose truth is on
   a bound of its fit is refused, a cautious rule: with nothing fixed wrong every protocol would
   score `Inf`; with something wrong the search would choose by whether the bias moves it inside.
-- `weights`: per free parameter, by name (default 1 each, as Eq. 5); `weights = (PSR = 1,
-  R1f = 1, Sf = 0, M0f = 0)`.
+- `weights`: by name, per free parameter (default 1 each, as Eq. 5), `weights = (PSR = 1,
+  R1f = 1, Sf = 0, M0f = 0)`, or per derived quantity of the model ([`derived`](@ref): DTI's
+  FA, DKI's AK), `weights = (AK = 1,)`. A derived quantity's bias and SD come from `draws` draws
+  of the parameters centred on the noise-free fit plus its second-order noise bias, at each
+  protocol, as `crlb(...; secondorder = true, draws)`: the delta method can rank protocols
+  wrongly (it picked a DKI protocol with 14% more error in AK than the draws' choice, which
+  Monte Carlo confirmed best; docs/decisions.md). With a derived quantity named, the free
+  parameters not named weigh 0. Slower: per scenario and protocol about 0.1 ms for QMTSIR's
+  MPF, 2 ms for DTI's FA and 70 ms for DKI's AK (mostly its second-order bias), against
+  microseconds for the parameters alone.
+- `draws`: with derived quantities in `weights`, how many draws (default 2000, as validated:
+  500 ranked the DKI protocols less as Monte Carlo did, docs/decisions.md).
+- `simulate_with`: data from another model, as for `crlb`: `m2 => θ2`, for every scenario, or
+  a vector with one for each (`nothing` for a scenario whose data are the fitted model's own).
+  `m2`'s fields named as the protocol's (DKI's `b` and `g`) are each protocol's; the others
+  stay. A tissue's own signal rather than DKI's expansion, whose signal past its minimum rises
+  with b, so a design sees DKI's bias at high b: `simulate_with = Tissue(b = m.b, g = m.g) =>
+  (S0 = 1000.0,)` (a model of your own, `@mrimodel`). The sandwich only (`cov`).
 - `budget`: `nothing` (default, × T: precision per unit time, Eq. 5), or a scan time B (s):
   Σⱼ Wⱼ(bⱼ² + σⱼ²·T/B)/θⱼ², averaging to fill the budget shrinks the variance, never the bias.
 - `aggregate`: how the scenarios are combined, a function of the vector of their values:
@@ -115,15 +153,17 @@ end
 # x); the scenarios grouped by fit; then the objective, evaluated once at the protocol given.
 function ProtocolDesign(m::MRIModel, scenarios; snr = nothing, σ = nothing,
                         averages = nothing, acquisition = nothing, scantime = nothing,
-                        constraints = nothing, shared = (), weights = (;),
-                        budget = nothing, aggregate = maximum, cov::Symbol = :sandwich)
+                        constraints = nothing, shared = (), weights = (;), draws = nothing,
+                        simulate_with = nothing, budget = nothing, aggregate = maximum,
+                        cov::Symbol = :sandwich)
     acquisition, weights, ss = _checkeddesign(m, scenarios; snr, σ, acquisition, scantime,
                                               weights, budget, cov)
+    data = _designdata(m, ss, simulate_with, cov)
 
     N = nobs(m)
     V, sh, offsets, lower, upper = _protocolspace(m, acquisition, shared)
     fields = NamedTuple{fieldnames(typeof(m))}(map(x -> _static(x, Val(N)), _fields(m)))
-    groups = _scenariogroups(m, ss, snr, σ, averages, weights, cov)
+    groups = _scenariogroups(m, ss, snr, σ, averages, weights, cov, data, draws)
 
     W = Base.typename(typeof(m)).wrapper
     d = ProtocolDesign{N,V,W,typeof(m),typeof(fields),typeof(offsets),typeof(sh),typeof(groups),
@@ -195,16 +235,54 @@ _perpoint(x, N) = x isa AbstractVector{<:Real} && !(x isa AbstractVector{Bool}) 
 # anything else (a flag, a scalar) as it is.
 _static(x, ::Val{N}) where {N} = _perpoint(x, N) ? SVector{N,Float64}(x) : x
 
+# Each scenario's data: `nothing` (the fitted model's own), or where they come from
+# (`_DataSource`), from `simulate_with`: one `m2 => θ2` for every scenario, or a vector with one
+# for each.
+function _designdata(m, ss, simulate_with, cov)
+    simulate_with === nothing && return Any[nothing for _ in ss]
+    each = simulate_with isa AbstractVector ? simulate_with : fill(simulate_with, length(ss))
+    length(each) == length(ss) || throw(ArgumentError("`simulate_with`: one `model => truth` " *
+        "for every scenario, or a vector with one for each of the $(length(ss)) (`nothing` for " *
+        "a scenario whose data are the fitted model's own); got $(length(each))"))
+    fromanother = any(x -> x !== nothing, each)
+    fromanother && cov === :biased && throw(ArgumentError("`simulate_with`: the sandwich only " *
+        "(cov = :sandwich): Eq. 3 needs the true model's derivatives with respect to the " *
+        "fitted model's parameters"))
+    return Any[x === nothing ? nothing : _DataSource(m, _datasource(m, s.truth, x)...)
+               for (s, x) in zip(ss, each)]
+end
+
+# A data source from the data's model dm and its values dθ (checked by `_datasource`: a model
+# with as many observations, its values as numbers).
+function _DataSource(m::MRIModel, dm::MRIModel, dθ::NamedTuple)
+    N = nobs(m)
+    W = Base.typename(typeof(dm)).wrapper
+    S = Tuple(f for f in fieldnames(typeof(dm)) if f in fieldnames(typeof(m)))
+    dmT = _with_precision(dm, Float64)
+    fields = NamedTuple{fieldnames(typeof(dmT))}(map(x -> _static(x, Val(N)), _fields(dmT)))
+    t = _crlb_truth(dm, dθ)
+    return _DataSource{W,S,typeof(fields),typeof(t),typeof(dθ)}(fields, t, dθ)
+end
+
+# The data's model under protocol p: its fields, those it shares with the fitted model by name
+# (DKI's b and g) p's, rebuilt with its positional constructor as `_protocol` rebuilds p.
+@inline function _datamodel(ds::_DataSource{W,S}, p) where {W,S}
+    own = NamedTuple{S}(ntuple(i -> getfield(p, S[i]), Val(length(S))))
+    return W(values(merge(ds.fields, own))...)
+end
+
 # The scenarios, by fit: one cache for each, shared by the scenarios that differ only in the
-# truth (and the kind of truth, so each group's truths have one type). The weights checked
-# against the free parameters of all of them.
-function _scenariogroups(m, ss, snr, σ, averages, weights, cov)
-    # a scenario's fit: its roles (free, their bounds, the fixed values), kind of truth, weights
-    fitof(s) = (map(_fitkey, s.roles), typeof(_crlb_truth(m, s.truth)), s.weights)
+# truth (and the kind of truth and of data, so each group's vectors have one type). The weights
+# checked against the free parameters of all of them and the model's derived quantities.
+function _scenariogroups(m, ss, snr, σ, averages, weights, cov, data, draws)
+    # a scenario's fit: its roles (free, their bounds, the fixed values), kind of truth, weights,
+    # and kind of data
+    fitof(i) = (map(_fitkey, ss[i].roles), typeof(_crlb_truth(m, ss[i].truth)), ss[i].weights,
+                typeof(data[i]))
     fits = Any[]
     members = Vector{Int}[]
-    for (i, s) in enumerate(ss)
-        k = fitof(s)
+    for i in eachindex(ss)
+        k = fitof(i)
         g = findfirst(isequal(k), fits)
         if g === nothing
             push!(fits, k)
@@ -214,17 +292,44 @@ function _scenariogroups(m, ss, snr, σ, averages, weights, cov)
         end
     end
 
+    # The names: free parameters, then the model's derived quantities (parameters first)
     free = unique(n for s in ss for (n, r) in pairs(s.roles) if r isa Free)
+    quantities = _derivednames(m, first(ss))
     for n in keys(weights)
-        n in free || throw(ArgumentError("`weights`: `$n` is not a free parameter of the " *
-                                         "scenarios' fits ($(join(free, ", ")))"))
+        known = n in free || n in quantities
+        known || throw(ArgumentError("`weights`: `$n` is not a free parameter of the " *
+            "scenarios' fits ($(join(free, ", ")))" * (isempty(quantities) ? "" :
+            " or a derived quantity of $(nameof(typeof(m))) ($(join(quantities, ", ")))")))
         weights[n] >= 0 || throw(ArgumentError("`weights`: `$n` must be ≥ 0"))
     end
-    allzero = all(n -> get(weights, n, 1.0) == 0, free)
-    allzero && throw(ArgumentError("`weights`: every free parameter's weight is 0, so every " *
-                                   "protocol scores 0; nothing to optimize"))
-    return Tuple(_group(m, ss, idx, snr, σ, averages, weights, cov) for idx in members)
+
+    # With a derived quantity named, the free parameters not named weigh 0 (1 otherwise: Eq. 5)
+    G = Tuple(n for n in keys(weights) if !(n in free))
+    if isempty(G)
+        draws === nothing || throw(ArgumentError("`draws`: how many draws the derived " *
+            "quantities in `weights` are scored by; `weights` names none"))
+        derived, unnamed = nothing, 1.0
+    else
+        derived = (NamedTuple{G}(map(n -> Float64(weights[n]), G)), _designdraws(draws))
+        unnamed = 0.0
+    end
+    allzero = all(n -> get(weights, n, unnamed) == 0, free) && all(n -> weights[n] == 0, G)
+    allzero && throw(ArgumentError("`weights`: every weight is 0, so every protocol scores 0; " *
+                                   "nothing to optimize"))
+    return Tuple(_group(m, ss, idx, snr, σ, averages, weights, unnamed, cov, data, derived)
+                 for idx in members)
 end
+
+# The model's derived quantities' names, at a scenario's truth (none: an empty tuple).
+function _derivednames(m, s)
+    q = derived(_with_precision(m, Float64), map(float, resolve(m, s.truth)))
+    return q === nothing ? () : keys(q)
+end
+
+# The number of draws for the derived quantities: 2000 by default (their SDs to about 1.6%; the
+# same draws at every protocol, so a design compares protocols more finely than that).
+_designdraws(::Nothing) = 2000
+_designdraws(n) = _checkdraws(n, false)
 
 # A scenario whose true value of a free parameter lies on one of the fit's bounds: refused, a
 # cautious rule. With nothing fixed wrong its noise-free fit is the truth, held on the bound in
@@ -248,30 +353,34 @@ end
 _fitkey(r::Free) = (:free, r.lower, r.upper)
 _fitkey(r::Fixed) = (:fixed, r.value)
 
-# One group: the cache of the first scenario's fit, and every member's truth, noise and weights.
-function _group(m, ss, idx, snr, σ, averages, weights, cov)
+# One group: the cache of the first scenario's fit, and every member's truth, noise, weights and
+# data. `unnamed`: the weight of a free parameter `weights` does not name.
+function _group(m, ss, idx, snr, σ, averages, weights, unnamed, cov, data, derived)
     # The Rician fits' crlb sets its noise and weights from each truth's signal, which here would
     # change with every protocol tried: not yet in the design's allocation-free kernel.
     any(i -> ss[i].likelihood === :rician, idx) && throw(ArgumentError("a protocol design for " *
         "fits with likelihood = :rician: not yet (crlb and montecarlo of such fits are)"))
-    return _groupof(_CRLBCache(m, ss[idx[1]], cov), m, ss, idx, snr, σ, averages, weights)
+    return _groupof(_CRLBCache(m, ss[idx[1]], cov), m, ss, idx, snr, σ, averages, weights,
+                    unnamed, data, derived)
 end
 
 # A separate function so that F and P are known here (a function barrier).
-function _groupof(c::CRLBCache{F,P}, m, ss, idx, snr, σ, averages, weights) where {F,P}
+function _groupof(c::CRLBCache{F,P}, m, ss, idx, snr, σ, averages, weights, unnamed, data,
+                  derived) where {F,P}
     truths = [_crlb_truth(m, ss[i].truth) for i in idx]
 
     # Each scenario's noise in the kernel's form: one variance (a number), or one per point (a
     # vector: σ per point, or averages that differ), so that the group's vector has one
-    # concrete element type, a number each or a vector each.
-    s2 = [_kernelnoise(noisecovariance(m, ss[i].truth; snr, σ, averages), P) for i in idx]
+    # concrete element type, a number each or a vector each. With data from another model, `snr`
+    # is relative to its scale parameter, as for crlb.
+    s2 = [_kernelnoise(_designnoise(m, ss[i], data[i]; snr, σ, averages), P) for i in idx]
     if all(x -> x isa Real, s2)
         σ2 = Float64[x for x in s2]
     else
         σ2 = [x isa Real ? fill(Float64(x), length(c.y)) : Vector{Float64}(x) for x in s2]
     end
 
-    w = SVector{P,Float64}(map(n -> Float64(get(weights, n, 1.0)), F))
+    w = SVector{P,Float64}(map(n -> Float64(get(weights, n, unnamed)), F))
     for t in truths, j in 1:P
         w[j] > 0 && _freevalues(c, t)[j] == 0 && throw(ArgumentError("`$(F[j])` is 0 in a " *
             "scenario's truth: its relative error is not defined; give it weight 0"))
@@ -279,7 +388,33 @@ function _groupof(c::CRLBCache{F,P}, m, ss, idx, snr, σ, averages, weights) whe
     for (i, t) in zip(idx, truths)
         _check_inside(c, t, i)
     end
-    return _Group(c, truths, σ2, w, collect(idx))
+
+    # The data: the fitted model's own for every member (nothing), or each one's source (one type
+    # in a group); the derived quantities weighted, with each member's true values
+    ds = all(i -> data[i] === nothing, idx) ? nothing : [data[i] for i in idx]
+    dq = derived === nothing ? nothing : _derivedtruths(c, ss, idx, derived...)
+    return _Group(c, truths, σ2, w, collect(idx), ds, dq)
+end
+
+# A scenario's noise covariance: at its truth, or at its data's (another model's, at the
+# template's acquisition: `snr` relative to that model's scale parameter).
+_designnoise(m, s, ::Nothing; snr, σ, averages) = noisecovariance(m, s.truth; snr, σ, averages)
+_designnoise(m, s, ds::_DataSource; snr, σ, averages) =
+    noisecovariance(_datamodel(ds, m), ds.given; snr, σ, averages)
+
+# The derived quantities weighted, with each scenario's true values (from its truth, as crlb's);
+# a true value 0 with a weight is refused, as a free parameter's is.
+function _derivedtruths(c::CRLBCache, ss, idx, w::NamedTuple{G}, draws) where {G}
+    function truthof(i)
+        q = derived(c.mT, map(float, resolve(c.model, ss[i].truth)))
+        return map(Float64, NamedTuple{G}(q))
+    end
+    truths = [truthof(i) for i in idx]
+    for t in truths, n in G
+        w[n] > 0 && t[n] == 0 && throw(ArgumentError("`$n` is 0 in a scenario's truth: its " *
+            "relative error is not defined; give it weight 0"))
+    end
+    return _Derived(w, truths, draws)
 end
 
 # --- Evaluation ----------------------------------------------------------------------------------
@@ -305,8 +440,9 @@ end
 The objective at the acquisition values `x` (the varied fields one after the other, as
 `acquisition` lists them) or at a protocol `m` (a model of the same kind, with as many points).
 `Inf` where a constraint is broken, the data cannot determine the parameters, or a scenario's
-noise-free fit leaves a free parameter on a bound. `x` is not checked against the bounds (the
-search keeps it within them).
+noise-free fit leaves a free parameter on a bound (and with a derived quantity weighted, where it
+is not finite at more than 1% of the draws). `x` is not checked against the bounds (the search
+keeps it within them).
 """
 function (d::ProtocolDesign)(x::AbstractVector{<:Real})
     # `_protocol` reads x without bounds checks (the search's x always has this length, from 1)
@@ -364,11 +500,17 @@ _acquisitionviolation(::MRIModel) = 0.0
 # which the compiler unrolls: each group's loop is compiled for its own types.
 @inline _scenariovalues!(v, ::Tuple{}, p, τ) = nothing
 @inline function _scenariovalues!(v, groups::Tuple, p, τ)
-    g = first(groups)
+    _groupvalues!(v, first(groups), p, τ)
+    _scenariovalues!(v, Base.tail(groups), p, τ)
+end
+
+# The free parameters' terms, from the kernel alone (no derived quantity weighted): allocation-free.
+@inline function _groupvalues!(v, g::_Group{C,TT,P,S,D,Nothing}, p,
+                              τ) where {C<:CRLBCache,TT,P,S,D}
     # a parameter of weight 0 adds nothing, even where its truth is 0 (0/0 otherwise)
     term(w, b, s, θ) = iszero(w) ? 0.0 : w * (b^2 + τ * s) / θ^2
     @inbounds for i in eachindex(g.truths)
-        k = _crlb!(g.cache, p, g.truths[i], g.σ2[i])
+        k = _kernelat(g, i, p, g.σ2[i])
         e = sum(map(term, g.weights, k.bias, diag(k.cov), k.truth))
 
         # Inf where the data cannot determine the parameters, and where the noise-free fit leaves
@@ -376,14 +518,70 @@ _acquisitionviolation(::MRIModel) = 0.0
         # (they leave the bound, and the others' SDs grow)
         v[g.index[i]] = isfinite(e) && !any(k.pinned) ? e : Inf
     end
-    _scenariovalues!(v, Base.tail(groups), p, τ)
+    return nothing
+end
+
+# With derived quantities weighted: each scenario's value by `_derivedvalue` (milliseconds).
+function _groupvalues!(v, g::_Group, p, τ)
+    for i in eachindex(g.truths)
+        v[g.index[i]] = _derivedvalue(g, i, p, τ)
+    end
+    return nothing
+end
+
+# The kernel for scenario i of a group under protocol p, with noise variance σ2: the data the
+# fitted model's own, or another model's under p.
+@inline _kernelat(g::_Group{C,TT,P,S,Nothing}, i, p, σ2) where {C<:CRLBCache,TT,P,S} =
+    _crlb!(g.cache, p, g.truths[i], σ2)
+@inline function _kernelat(g::_Group, i, p, σ2)
+    ds = @inbounds g.data[i]
+    return _crlb!(g.cache, p, g.truths[i], σ2, _datamodel(ds, p), ds.truth)
+end
+
+# Scenario i's value with derived quantities weighted: Σ W(b² + σ²)/q² over them and over the free
+# parameters, with the noise's variance τσ² (`budget`: averaging to fill it). The kernel under p,
+# then the parameters' second-order noise bias b2 (under p: the kernel left p's data in the
+# cache), then the derived quantities at draws of the parameters from N(θ̂ + b2, C), as crlb's
+# `draws` with `secondorder`: each one's bias the draws' mean less its true value, its SD the
+# draws'. Inf as for the parameters alone (not determined, or on a bound), and where a quantity
+# is not finite at more than 1% of the draws (NaN, `_drawn`).
+function _derivedvalue(g::_Group{<:CRLBCache{F,P}}, i, p, τ) where {F,P}
+    c, dq = g.cache, g.derived
+    σ2 = τ * g.σ2[i]
+    k = _kernelat(g, i, p, σ2)
+    (all(isfinite, k.cov) && !any(k.pinned)) || return Inf
+    b2 = _noisebias(c, k, Diagonal(σ2 isa Real ? fill(σ2, length(c.y)) : σ2), p)
+
+    μ, Cq = _drawnquantities(dq, p, c, SVector{P,Float64}(k.fit + b2), k.cov)
+    w, qt = values(dq.weights), values(dq.truths[i])
+    e = 0.0
+    for j in eachindex(w)
+        iszero(w[j]) || (e += w[j] * ((μ[j] - qt[j])^2 + Cq[j, j]) / qt[j]^2)
+    end
+
+    # the free parameters named too, with the same noise bias
+    bias = k.bias + b2
+    for j in 1:P
+        w = g.weights[j]
+        iszero(w) || (e += w * (bias[j]^2 + k.cov[j, j]) / k.truth[j]^2)
+    end
+    return isfinite(e) ? e : Inf
+end
+
+# The derived quantities weighted, at draws of the parameters from N(θc, C) under protocol p
+# (`_drawn`): their means and covariance. A separate function so that their names G are known
+# here, and with them each draw's type.
+function _drawnquantities(dq::_Derived{G}, p, c::CRLBCache{F}, θc, C) where {G,F}
+    q(θ) = NamedTuple{G}(derived(p, _params(Val(F), θ, c.fixed)))
+    return _drawn(q, θc, C, dq.draws)
 end
 
 # --- For the search (search.jl), with `_rank` above ----------------------------------------------
 
 # A copy with buffers of its own (the caches and the values), for another task.
 function Base.copy(d::ProtocolDesign{N,V,W,M,X,O,H,G,S,C,A}) where {N,V,W,M,X,O,H,G,S,C,A}
-    groups = map(g -> _Group(_copy(g.cache), g.truths, g.σ2, g.weights, g.index), d.groups)
+    groups = map(g -> _Group(_copy(g.cache), g.truths, g.σ2, g.weights, g.index, g.data,
+                             g.derived), d.groups)
     return ProtocolDesign{N,V,W,M,X,O,H,G,S,C,A}(d.model, d.fields, d.lower, d.upper, d.offsets,
         d.shared, groups, d.scenarios, zeros(length(d.values)), d.scantime, d.constraints,
         d.aggregate, d.budget, d.cov)

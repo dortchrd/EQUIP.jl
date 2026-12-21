@@ -23,17 +23,25 @@ DTI and DKI's stage 2 is ✓. Found and left as it is: DKI's MK near equal eigen
 2.4e-4 off, DIPY 1.2e-3; DIPY's 2.5% threshold, which EQUIP copies); the comments that said
 otherwise (dki.jl, the DKI test, loglinear.jl's on the start) corrected. crlb's SD of a derived
 quantity (the delta method) documented with its measured limits (crlb's and propagate's
-docstrings, the guide); `ProtocolDesign` scores the parameters only, so it is not affected.
+docstrings, the guide); `ProtocolDesign` scores it by draws now (`crlb-draws`, below).
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; not merged): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
 draws = 2000)` and `propagate` from its result, the default unchanged bit for bit (every crlb
 record of the baseline the same; the default's time and allocations the same). Tests: derived.jl
 (the draws' numbers, `propagate`, the factorization's scaling, the refusals) and agreement.jl
-(against 4000 fits; validation group). Next: Part B's demonstration, whether designing for a
-derived quantity (DTI's FA, then DKI's AK) picks a better protocol, each winner measured by
-montecarlo, before any design code (decisions.md, 2026-12-20). Merging `validation` and
-`crlb-draws`: the owner's.
+(against 4000 fits; validation group). The draws' factor is the Cholesky factor of the
+correlations, continuous in crlb's covariance, so nearby protocols get nearby draws. Part B,
+built after its demonstration (decisions.md, 2026-12-21; bench/validation/dti_dki/design.jl):
+`ProtocolDesign`'s `weights` may name a derived quantity, scored by draws (2000) centred on the
+noise-free fit plus its second-order noise bias, and `simulate_with` gives a scenario data from
+another model, rebuilt under each protocol. Over 108 DKI protocols for AK, that score ranks them as
+Monte Carlo does (0.975) and picks its best, where the delta method's pick has 14% more error;
+for DTI's FA every way agrees. Designs on parameters alone unchanged (the src/design record bit for
+bit, allocation-free, the same time). Tests: design.jl (the derived score against crlb's, data
+from another model against crlb's at two protocols, the refusals, a search). Not searched: how
+many points go where (b = 0 images, directions per shell): `d(m)` compares such splits. Merging
+`validation` and `crlb-draws`: the owner's.
 
 The owner tagged `main` at 8247a0e on 2026-12-20: `v0.1.0-alpha.1`, annotated ("EQUIP 0.1.0-alpha.1:
 the first prerelease snapshot for the lab"), CHANGELOG's entry dated the same day. The README's

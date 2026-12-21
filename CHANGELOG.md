@@ -13,6 +13,15 @@ a snapshot, installed by its tag (README.md, "Install and test").
   `propagate` from that result the same: each quantity's bias the draws' mean less its true value,
   its SD theirs. The default, `draws = nothing`, is unchanged (docs/guide.md, "Derived quantities
   by draws"; docs/decisions.md, 2026-12-20).
+- **`ProtocolDesign(...; weights = (FA = 1,))`**: a design for a derived quantity (DTI's FA, DKI's
+  AK, MPF, ...), each scored by `draws` draws (2000 by default) centred on the noise-free fit plus
+  its second-order noise bias, as `crlb(...; secondorder = true, draws)`; the free parameters not
+  named weigh 0. Over 108 DKI protocols the delta method's pick for AK had 14% more error than
+  this one's, which Monte Carlo confirmed best (docs/guide.md, "Protocol design";
+  docs/decisions.md, 2026-12-21).
+- **`ProtocolDesign(...; simulate_with = m2 => θ2)`**: data from another model in a design, as in
+  crlb (a tissue's own signal, a fit's assumptions judged by their bias), m2's fields named as the
+  protocol's taken from each protocol. Designs on parameters alone are unchanged.
 
 ## 0.1.0-alpha.1 (2026-12-20, tagged `v0.1.0-alpha.1`)
 

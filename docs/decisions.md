@@ -9,6 +9,47 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-21
+
+**Protocol design for derived quantities: draws with the second-order bias, and data from another
+model.** The demonstration asked for on 2026-12-20 (below), judged by montecarlo
+(bench/validation/dti_dki/design.jl: 4000 fits a tissue at every protocol, each way's pick at
+40,000). DTI's FA over 276 protocols (36 images: the b = 0 count and one b): every way of
+predicting the error ranks them as Monte Carlo does (rank correlation 0.998), each pick within
+0.1% of the best. DKI's AK over 108 protocols (66 images: the b = 0 count, the split between two
+shells and both b values; the data from the tissue's compartments): the delta method ranks them
+loosely (0.758) and picks one with 14% more error than the best (0.611 against 0.534); draws
+alone, 0.809; the delta method with the second-order bias, 0.474 (it triples grey matter's error);
+draws with it, 0.975, picking the best, its five best Monte Carlo's five, its error's size 0.93–1.01
+of Monte Carlo's (median by tissue). The owner, on whether to try the split as well: "Give it a try
+before we decide", then "Decide", then approved building it ("Yes"). So `ProtocolDesign`'s
+`weights` may name a derived quantity, scored as `crlb(...; secondorder = true, draws)` scores it,
+the free parameters not named weighing 0; and `simulate_with` gives a scenario data from another
+model, the fields it shares with the protocol (DKI's b and g) taken from each protocol. Without that
+DKI's design sees its own signal, which past its minimum rises with b, and the best second b moved
+to 2750, an artefact. `draws` defaults to 2000: 500 ranked DKI's protocols 0.944 (the same pick,
+the five best 13% worse on average against 9%) and saves little where the second-order bias
+dominates. A scenario and protocol cost 0.1 ms for QMTSIR's MPF, 2 ms for DTI's FA, 70 ms for
+DKI's AK (mostly the second-order bias), against microseconds on parameters; the quantities' names
+are a type parameter of the draws' function (`_drawnquantities`), without which each draw
+allocated (QMTSIR: 474 µs a scenario, now 35). Designs on parameters alone are unchanged: the
+src/design record (155 entries, the searches included) bit for bit but two messages that now list
+the new names, allocation-free, the same time (QMTSIR's objective 11.5 µs). Not searched: how many
+points go where (b = 0 images, directions per shell); `d(m)` compares such splits, as the grid did.
+
+**Draws: the Cholesky factor of the correlations, not their eigenvectors.** A design compares
+nearby protocols with the same draws (one seed), so the draws must change little when crlb's
+covariance does. Eigenvectors do not: they swap or change sign as eigenvalues cross. Scoring DTI's
+276 protocols by FA with 2000 draws by eigenvectors ranked them 0.993 against Monte Carlo and picked
+one 3% worse than the best; 20,000 draws, 0.998. The Cholesky factor of the correlation matrix is
+continuous in it: 0.998 with 2000 draws, the pick within 0.1%. Eigenvalues remain where the
+correlations are not positive definite but for rounding (|ρ| near 1). A correlation of 1e-4 moved
+the eigenvector draws' first variance by 2.5% and the Cholesky draws' not at all (derived.jl tests
+it). Against the validation's fits (draws.jl): with `secondorder`, every bias and SD within 4
+standard errors (the largest SD error 6.9%), where the eigenvectors left one at 9.8%; without it,
+DKI at SNR 20 has 13 of 72 biases beyond 4 (6 before, other draws, the same advice: give
+`secondorder` at low SNR).
+
 ## 2026-12-20
 
 **Derived quantities' SD: draws as an option; no second-order variance.** The validation (DTI and

@@ -27,3 +27,6 @@ julia -t auto --project=bench bench/validation/dti_dki/compare.jl OUTDIR
   OUTDIR/rician.csv.
 - mk_quadrature.jl: MK from DIPY's fits against the mean of K(n) by quadrature (about a minute).
 - draws.jl: crlb's derived quantities by draws against EQUIP's fits (about three minutes).
+- design.jl: protocol design for a derived quantity (DTI's FA, DKI's AK): which prediction
+  ranks protocols as Monte Carlo does, `dti` or `dki` (about 1.5 and 10 minutes on 4 threads;
+  its header has the results).

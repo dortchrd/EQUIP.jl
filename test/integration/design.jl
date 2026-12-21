@@ -1,7 +1,8 @@
 # =================================================================================================
 # test/integration/design.jl: Protocol design: ProtocolDesign's objective (Eq. 5) at Dortch et al., MRM 2018, Table 2,
 # and design's search (named optimize_protocol until 2026-11-09); a model's own acquisition rule
-# kept by the search (pulsed MT's TR ≥ tm + ts).
+# kept by the search (pulsed MT's TR ≥ tm + ts); derived quantities weighted (by draws), and data
+# from another model (`simulate_with`).
 #
 # Part of EQUIP's tests (test/runtests.jl runs it, after test/setup.jl). Alone, from the repository:
 #     julia -t auto --project=test test/runtests.jl design
@@ -66,7 +67,7 @@
     # x of the wrong length; every weight 0; a negative number of generations: refused
     @test_throws DimensionMismatch d4(x4[1:7])
     @test_throws ArgumentError d4(ZeroBased(x4))                 # read from 1, unchecked
-    @test occursin("every free parameter's weight is 0", msg(() -> ProtocolDesign(m4, s4; snr = 200,
+    @test occursin("every weight is 0", msg(() -> ProtocolDesign(m4, s4; snr = 200,
         acquisition = space, scantime = st, weights = (PSR = 0, R1f = 0, Sf = 0, M0f = 0))))
     ng = msg(() -> design(d4; generations = -1))
     @test occursin("`generations`", ng) && occursin("-1", ng)
@@ -189,6 +190,82 @@
     @test occursin("the scenario is for QMTSIR", msg(() -> ProtocolDesign(T2Decay(TE = TD5), s4; snr = 200, acquisition = (TE = (0.01, 1.0),), scantime = sum)))
     @test occursin("is 0 in a scenario's truth", msg(() -> ProtocolDesign(m4, [Scenario(QMTSIR, nominal(QMTSIR, :SIR_WM_I; PSR = 0.0))];
                                                                           snr = 200, acquisition = space, scantime = st)))
+end
+
+@testset "ProtocolDesign for derived quantities (draws), and with data from another model" begin
+    msg(f) = try f(); "" catch e; sprint(showerror, e) end
+    tissues = (:SIR_WM_I, :SIR_GM)
+    st(m) = sum(m.TI .+ m.TD .+ 0.3)
+    space = (TI = (0.01, 10.0), TD = (0.01, 10.0))
+    m4 = QMTSIR(; SIR_4POINT..., magnitude = false)
+    m4b = QMTSIR(TI = [0.01, 0.1, 0.5, 2.0], TD = fill(2.0, 4), magnitude = false)
+    s4 = [Scenario(QMTSIR, nominal(QMTSIR, t); kmf = 12.5) for t in tissues]
+    PD(; kw...) = ProtocolDesign(m4, s4; snr = 200, acquisition = space, scantime = st, kw...)
+
+    # A derived quantity weighted (QMTSIR's MPF): each scenario's value is crlb's with the
+    # second-order bias and the same draws, (bias² + SD²)/MPF², at every protocol; the free
+    # parameters not named weigh 0. Named with a parameter, the two add, the parameter's bias
+    # with its second-order part too
+    relmse(c, n, t) = (c.bias[n]^2 + c.sd[n]^2) / t^2
+    dq = PD(weights = (MPF = 1,), draws = 300)
+    dqp = PD(weights = (MPF = 1, PSR = 2))
+    for m in (m4, m4b)
+        v, vp = dq(m), dqp(m)
+        for (j, t) in enumerate(tissues)
+            θ = nominal(QMTSIR, t)
+            c = crlb(m, s4[j]; snr = 200, secondorder = true, draws = 300)
+            c2 = crlb(m, s4[j]; snr = 200, secondorder = true, draws = 2000)
+            @test dq.values[j] ≈ relmse(c, :MPF, derived(m, θ).MPF) rtol = 1e-12
+            @test dqp.values[j] ≈ relmse(c2, :MPF, derived(m, θ).MPF) +
+                                  2 * relmse(c2, :PSR, θ.PSR) rtol = 1e-12
+        end
+        @test v == maximum(dq.values) * st(m) && vp == maximum(dqp.values) * st(m)
+    end
+    # a copy for another task gives the same; the search runs on it (its protocol with the points
+    # sorted, which changes the sums' rounding, and the draws follow it)
+    @test copy(dq)(m4) == dq(m4) && copy(dq)([m4b.TI; m4b.TD]) == dq(m4b)
+    r = design(dq; starts = 1, generations = 2, polish = false, round = nothing,
+               rng = MersenneTwister(1))
+    @test isfinite(r.value) && r.value == dq(r.x)
+    @test dq(r.protocol) ≈ r.value rtol = 1e-6
+
+    # Data from another model: a mono-exponential fit to bi-exponential data, the echo times
+    # each protocol's, so that its value is crlb's with the data's model at that protocol. On
+    # parameters alone, still without allocation
+    te = collect(0.01:0.01:0.32)
+    mt = T2Decay(TE = te)
+    θb = (S0 = 1000.0, fshort = 0.2, T2short = 0.02, T2long = 0.08)
+    sm = [Scenario(T2Decay, (S0 = 1000.0, T2 = 0.08))]
+    dd = ProtocolDesign(mt, sm; snr = 100, acquisition = (TE = (0.005, 0.5),),
+                        scantime = m -> 1.0, simulate_with = T2BiexpDecay(TE = te) => θb)
+    for m in (mt, T2Decay(TE = collect(range(0.005, 0.5, 32))))
+        c = crlb(m, sm[1]; snr = 100, simulate_with = T2BiexpDecay(TE = m.TE) => θb)
+        @test dd(m) ≈ relmse(c, :S0, 1000.0) + relmse(c, :T2, 0.08) rtol = 1e-12
+    end
+    allocs(d, x) = @allocated d(x)
+    allocs(dd, te)
+    @test_noalloc allocs(dd, te) == 0
+    # one for each scenario, `nothing` for the fitted model's own data
+    d2 = ProtocolDesign(mt, [sm; sm]; snr = 100, acquisition = (TE = (0.005, 0.5),),
+                        scantime = m -> 1.0, simulate_with = [T2BiexpDecay(TE = te) => θb, nothing])
+    own = ProtocolDesign(mt, sm; snr = 100, acquisition = (TE = (0.005, 0.5),), scantime = m -> 1.0)
+    @test d2(mt) == max(dd(mt), own(mt)) && length(d2.groups) == 2
+
+    # mistakes
+    @test occursin("or a derived quantity of QMTSIR (MPF)", msg(() -> PD(weights = (FA = 1,))))
+    @test occursin("`weights` names none", msg(() -> PD(draws = 100)))
+    @test occursin("an integer of at least 2", msg(() -> PD(weights = (MPF = 1,), draws = 1)))
+    @test occursin("every weight is 0", msg(() -> PD(weights = (MPF = 0,))))
+    @test occursin("`MPF` is 0 in a scenario's truth", msg(() -> ProtocolDesign(m4,
+        [Scenario(QMTSIR, nominal(QMTSIR, :SIR_WM_I; PSR = 0.0); kmf = 12.5,
+                  PSR = Free(lower = -1, upper = 1))];
+        snr = 200, acquisition = space, scantime = st, weights = (MPF = 1,))))
+    @test occursin("the sandwich only", msg(() -> ProtocolDesign(mt, sm; snr = 100,
+        acquisition = (TE = (0.005, 0.5),), scantime = m -> 1.0, cov = :biased,
+        simulate_with = T2BiexpDecay(TE = te) => θb)))
+    @test occursin("one for each of the 1", msg(() -> ProtocolDesign(mt, sm; snr = 100,
+        acquisition = (TE = (0.005, 0.5),), scantime = m -> 1.0,
+        simulate_with = [T2BiexpDecay(TE = te) => θb, nothing])))
 end
 
 @testset "design for an objective of your own: known optima, constraints, the start, rounding" begin

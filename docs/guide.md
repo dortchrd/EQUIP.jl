@@ -1294,8 +1294,8 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   50, DTI's at SNR 20); DKI's MK within about 5% at SNR 100 and 10% at 50; DKI's AK and RK not:
   28% and 10% short in a crossing at SNR 100, 46% and 25% at 50, AK up to 15% long in grey
   matter. They follow D's principal eigenvector, which turns with the noise, and a first-order
-  SD does not see that. For them, `draws` (next) or montecarlo. `ProtocolDesign` scores the
-  parameters only (Protocol design, below). NaN where
+  SD does not see that. For them, `draws` (next) or montecarlo, as `ProtocolDesign` scores a
+  derived quantity (Protocol design, below). NaN where
   `derived` has no derivative: AD, RD, V1, AK and RK where λ1 = λ2 (no principal direction);
   MK and RK where two of D's eigenvalues are equal and W is not symmetric about the third axis
   (the axially symmetric truths `nominal` makes are: finite). A principal direction is folded into
@@ -1309,11 +1309,12 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   +0.045, montecarlo +0.047, the delta method 0; its SD 0.048, montecarlo 0.048, the delta method
   0.063) and AK's spread in a crossing (the delta method 21% short at SNR 100). Against EQUIP's
   fits across the validation's cases (docs/validation.md, DTI and DKI against DIPY: three tissues,
-  three orientations, SNR 20, 50 and 100), every bias and SD within 4 standard errors but one
-  (DKI's MKT in white matter at SNR 20, 10% off), where the delta method has up to 58% off. At low
-  SNR give `secondorder = true` with it: the parameters' own noise bias moves the centre (DKI at
-  SNR 20 without it: 6 of 72 biases beyond 4). The parameters' own numbers do not change. The same
-  draws every call (one seed), with about 1.6% sampling error in an SD at 2000; a quantity not
+  three orientations, SNR 20, 50 and 100), with `secondorder = true` every bias and SD within 4
+  standard errors (the largest SD 6.9% off), where the delta method has up to 58% off. At low SNR
+  give `secondorder = true` with it: the parameters' own noise bias moves the centre (DKI at SNR
+  20 without it: 13 of 72 biases beyond 4). The parameters' own numbers do not change. The same
+  draws every call (one seed, the factor of crlb's covariance continuous in it, so nearby
+  protocols get nearby draws), with about 1.6% sampling error in an SD at 2000; a quantity not
   finite at more than 1% of them is NaN. About 3.5 ms a call for DTI and 9 ms for DKI, against
   0.03 and 0.2 ms. Not yet with `uncertain`. These are draws of the parameters' Gaussian, not
   fits: where the parameters' own SDs fail (very low SNR, near a bound), montecarlo is the
@@ -1528,9 +1529,44 @@ r.rounded, r.rounded_value      # to the ms: 0.243304
 - In one call, `design(m, ss; snr = 200, acquisition, constraints, scantime, starts = 8, rng)`:
   `ProtocolDesign`'s keywords and the search's together, the objective made inside (as
   `fit(m, data)` is `init` then `fit!`). (`design` was `optimize_protocol` until 2026-11-09.)
-- Options: `weights` per parameter, `budget` (a fixed scan time instead of × T),
-  `aggregate` (`maximum` by default, Vmax; `mean`, a quantile, `v -> sum(w .* v)` with tissue
-  weights), `shared = (:TD,)` (one TD for every point), `cov`.
+- Options: `weights` per parameter or derived quantity (next), `budget` (a fixed scan time
+  instead of × T), `aggregate` (`maximum` by default, Vmax; `mean`, a quantile,
+  `v -> sum(w .* v)` with tissue weights), `shared = (:TD,)` (one TD for every point), `cov`,
+  `simulate_with` (next but one).
+- **For a derived quantity**: `weights = (FA = 1,)` names it (DTI's FA or MD, DKI's AK, MK, ...,
+  the qMT models' MPF: what `derived` reports). Its bias and SD come from 2000 draws of the
+  parameters (`draws`), centred on the noise-free fit plus its second-order noise bias, as
+  `crlb(m, θ; secondorder = true, draws = 2000)` gives them, at every protocol tried; the free
+  parameters not named weigh 0 (name them too to add them). The delta method's prediction can
+  rank protocols wrongly: over 108 DKI protocols for AK (66 images, the split between b = 0 and
+  two shells and the two b values varied, SNR 20), its pick had 14% more error than the best by
+  40,000 Monte Carlo fits, and it ranked them as Monte Carlo did only loosely (rank correlation
+  0.76); the draws with second order picked the best, with Monte Carlo's five best as their five
+  best (0.975). For DTI's FA the two agree (bench/validation/dti_dki/design.jl;
+  docs/decisions.md, 2026-12-21). Slower: per scenario and protocol about 0.1 ms for QMTSIR's
+  MPF, 2 ms for DTI's FA, 70 ms for DKI's AK (mostly its second-order bias), against
+  microseconds. The same draws (one seed) at every protocol, so the search sees a smooth
+  objective; `draws = 500` is quicker and ranked DKI's protocols nearly as well (0.944).
+
+  ```julia
+  m = DTI(b = [fill(0.0, 6); fill(1000.0, 30)], g = [uniformdirections(6); uniformdirections(30)])
+  tissue(FA) = nominal(DTI; S0 = 1000, MD = 0.8e-3, FA, direction = (1, 0, 0))
+  d = ProtocolDesign(m, scenarios(DTI, (wm = tissue(0.7), gm = tissue(0.1))); snr = 20,
+                     acquisition = (b = (0.0, 3000.0),), scantime = m -> 1.0, weights = (FA = 1,))
+  d(m)                            # 0.339: grey matter's (bias² + SD²)/FA², in about 4 ms
+  ```
+- **Data from another model**: `simulate_with = m2 => θ2`, as crlb's: the data from m2 (a
+  tissue's own signal), the fit the scenario's, so the fitted model's own error (DKI's
+  truncation at high b) counts as bias. m2's fields named as the protocol's (`b` and `g`, `TE`)
+  are each protocol's, its others stay as given; one pair for every scenario, or a vector with
+  one for each (`nothing` for a scenario whose data are the fitted model's own). The sandwich
+  covariance only. DKI's AK over the grid above needs it: with the data from DKI's own signal,
+  which past its minimum rises with b, the best second b looked like 2750, an artefact.
+- **What is not searched**: how many points go where. `design` varies the values of a fixed
+  number of points (each b, TI, ...), not how many b = 0 images or directions a shell has; to
+  compare such splits, evaluate each with `d(m)` (as many points as the design's model), as
+  bench/validation/dti_dki/design.jl does, or search them yourself with `design(f, lower, upper)`
+  (next section) with `f` calling `d`.
 - **Sets of scenarios**: `scenarios` makes the truths a design is judged over, the modes of the
   paper's `calcVmax`: one tissue, several (`'multiple'`), or a box of true values
   (`'ranges'`: every combination of the values given, plus with `midpoint = true` the center,

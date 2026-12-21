@@ -1015,14 +1015,17 @@ end
 # E[b] above, for the cache's fit at the kernel's noise-free fit k (its sandwich k.cov, from the
 # image noise alone) and the noise covariance Σk; zero for the parameters on a bound, and when
 # the data cannot determine the parameters (their covariance is Inf already).
-function _noisebias(c::CRLBCache{F,P,T}, k, Σk) where {F,P,T}
+#
+# `m`, the protocol: the cache's own, or another with as many observations (a design's
+# candidate, after the kernel was called with it, so that c.y is its data).
+function _noisebias(c::CRLBCache{F,P,T}, k, Σk, m = c.mT) where {F,P,T}
     all(isfinite, k.cov) || return zero(SVector{P,Float64})
     U = [j for j in 1:P if !k.pinned[j]]
     isempty(U) && return zero(SVector{P,Float64})
 
     # The derivatives at θ0, over the parameters not on a bound
     N, Q = length(c.y), length(U)
-    gsig, hess = _signalfunctions(c)
+    gsig, hess = _signalfunctions(c, m)
     θ0 = Vector{Float64}(k.fit)
     J = ForwardDiff.jacobian(gsig, θ0)[:, U]
     Hs = hess(θ0)[:, U, U]                                   # [i, l, j]: ∂²gᵢ/∂θ_l∂θⱼ
@@ -1051,12 +1054,13 @@ function _noisebias(c::CRLBCache{F,P,T}, k, Σk) where {F,P,T}
 end
 
 # The fitted model's signal as a function of the free values (a vector, of dual numbers for the
-# derivatives) and its Hessians, one P×P per observation: for the second-order biases (allocating)
-function _signalfunctions(c::CRLBCache{F,P}) where {F,P}
+# derivatives) and its Hessians, one P×P per observation: for the second-order biases (allocating).
+# Under protocol m: the cache's own, or another with as many observations.
+function _signalfunctions(c::CRLBCache{F,P}, m = c.mT) where {F,P}
     N = length(c.y)
     function gsig(θ)
         out = Vector{eltype(θ)}(undef, N)
-        signal!(out, c.mT, _params(Val(F), SVector{P}(θ), c.fixed))
+        signal!(out, m, _params(Val(F), SVector{P}(θ), c.fixed))
         return out
     end
     hess(θ) = reshape(ForwardDiff.jacobian(t -> vec(ForwardDiff.jacobian(gsig, t)), θ), N, P, P)

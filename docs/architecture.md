@@ -62,7 +62,11 @@ errors/   scenario.jl: Scenario (a truth + the fit judged against it; its roles 
           propagate.jl: propagate(c, g)      sweep.jl: over SNR and true values; scenarios
           images.jl (unmerged): propagate(m, θ, g), a quantity calculated from the images (MTR)
   │
-design/   design.jl: ProtocolDesign (Eq. 5)      search.jl: design (DE, Optim's Nelder–Mead, rearrangement)
+design/   design.jl: ProtocolDesign (Eq. 5; scenarios grouped by fit, each group's cache shared;
+          a group on parameters alone takes crlb's kernel only, allocation-free; one with derived
+          quantities in `weights` adds the second-order bias and draws; data from another model,
+          `simulate_with`, rebuilt under each protocol)
+          search.jl: design (DE, Optim's Nelder–Mead, rearrangement)
           objective.jl (unmerged): design(f, lower, upper), a search for an objective of your own
           each objective's methods for the search beside its type (search.jl's header lists them)
   │
@@ -249,7 +253,8 @@ sidecar (`_jsonvalue`, src/io/maps.jl).
 These are checked by the tests; a change that breaks one is a regression.
 
 - **Allocation-free where it matters**: `fit!` (one voxel), `signal!`, crlb's kernel and pieces
-  (`crlb!`, derivatives.jl), `ProtocolDesign`'s objective. Checked by `@test_noalloc`.
+  (`crlb!`, derivatives.jl), `ProtocolDesign`'s objective on parameters (not with a derived
+  quantity weighted: its draws allocate). Checked by `@test_noalloc`.
 - **Type-stable**: `@inferred fit!(c, y)` for every model in `CASES`.
 - **Both precisions**: every model in `CASES` fitted noise-free in Float64 and Float32.
 - **Thread-safe**: a `FitCache` per task; models and settings immutable; no global state but the
