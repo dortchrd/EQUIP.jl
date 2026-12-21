@@ -30,6 +30,8 @@
 #      value) and kmf's 1.1 times, while PSR's, T2m's and M0f's are within 2% (measured 2026-12-04
 #      with the guide's fitting recipe, 2000 copies; docs/design.md item 6, "Fitted end to end").
 #      2000 copies, first order (its testset says why).
+#   6. Derived quantities by draws (`draws = 2000`), where the delta method is off: DTI's FA near
+#      isotropy and DKI's kurtosis in a crossing, against 4000 fits.
 #
 # Moved from bench/agreement.jl (its printout, made assertions). Part of EQUIP's validation group,
 # run apart (about two minutes):
@@ -107,4 +109,42 @@ end
     X = reduce(hcat, (g(Y[c, :]) for c in 1:size(Y, 1)))
     @test all(abs.(vec(std(X; dims = 2)) ./ e.sd .- 1) .< 0.02)
     @test cov(X[1, :], X[2, :]) ≈ e.cov[1, 2] rtol = 0.05
+end
+
+@testset "agreement: derived quantities by draws (DTI's FA near isotropy, DKI's kurtosis in a crossing)" begin
+    # crlb's derived quantities at 2000 draws of the parameters from its Gaussian, against 4000
+    # fits where the delta method is off: DTI's FA in grey matter at SNR 20 (its SD 19% long, its
+    # bias, +0.043, left out: z −17 and 67) and DKI's AK and RK in a 60/40 crossing at 90° at SNR
+    # 100 (21% and 8% short: z 19 and 7). Measured 2026-12-20: the draws' |z| at most 1.7. Their
+    # z counts both standard errors, the fits' and the draws'.
+    zdraws(mc, c, q) = max(abs(mc.sd[q] - c.sd[q]) / sqrt(mc.se_sd[q]^2 + c.sd[q]^2 / (2 * (c.draws - 1))),
+                           abs(mc.bias[q] - c.bias[q]) / sqrt(mc.se_mean[q]^2 + c.sd[q]^2 / c.draws))
+    zdelta(mc, c, q) = abs(mc.sd[q] - c.sd[q]) / mc.se_sd[q]
+    dirs = uniformdirections(30)
+    b0 = fill(SVector(1.0, 0, 0), 6)
+    mdti = DTI(b = [fill(0.0, 6); fill(1000.0, 30)], g = [b0; dirs])
+    θdti = (S0 = 1000.0, Dxx = 0.9e-3, Dyy = 0.82e-3, Dzz = 0.74e-3, Dxy = 0.0, Dxz = 0.0, Dyz = 0.0)
+    mc = montecarlo(mdti, θdti; snr = 20, noise = :gaussian, n = 4000, rng = Xoshiro(1))
+    c = crlb(mdti, θdti; snr = 20, draws = 2000)
+    @test mc.converged == 1 && all(q -> zdraws(mc, c, q) < 4, (:MD, :FA))
+    @test zdelta(mc, crlb(mdti, θdti; snr = 20), :FA) > 4
+
+    # The crossing: two fibres (along x, 60%, and y, 40%), each 60% intracellular and 40%
+    # extracellular Gaussian compartments (docs/validation.md's); D their mean, V the spread of
+    # their fourth moments, V_ijkl = Σ f·m(D_c) − m(D), m(D)_ijkl = DᵢⱼDₖₗ + DᵢₖDⱼₗ + DᵢₗDⱼₖ
+    mdki = DKI(b = [fill(0.0, 6); fill(1000.0, 30); fill(2000.0, 30)], g = [b0; dirs; dirs])
+    Di, De = Diagonal([1.2, 0.2, 0.2]) * 1e-3, Diagonal([2.4, 0.8, 0.8]) * 1e-3
+    swap = [0 1 0; 1 0 0; 0 0 1]
+    comps = [(0.36, Di), (0.24, De), (0.24, swap * Di * swap), (0.16, swap * De * swap)]
+    D = sum(f * Dc for (f, Dc) in comps)
+    mom(D, i, j, k, l) = D[i, j] * D[k, l] + D[i, k] * D[j, l] + D[i, l] * D[j, k]
+    V(i, j, k, l) = sum(f * mom(Dc, i, j, k, l) for (f, Dc) in comps) - mom(D, i, j, k, l)
+    vnames = filter(n -> startswith(string(n), "V"), keys(parameters(mdki)))
+    θdki = merge((S0 = 1000.0, Dxx = D[1, 1], Dyy = D[2, 2], Dzz = D[3, 3], Dxy = D[1, 2],
+                  Dxz = D[1, 3], Dyz = D[2, 3]),
+                 NamedTuple{vnames}(Tuple(V(parse.(Int, collect(string(v)[2:5]))...) for v in vnames)))
+    mc = montecarlo(mdki, θdki; snr = 100, noise = :gaussian, n = 4000, rng = Xoshiro(1))
+    c = crlb(mdki, θdki; snr = 100, draws = 2000)
+    @test mc.converged == 1 && all(q -> zdraws(mc, c, q) < 4, (:MK, :AK, :RK))
+    @test zdelta(mc, crlb(mdki, θdki; snr = 100), :AK) > 4
 end

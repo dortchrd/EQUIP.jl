@@ -1294,13 +1294,30 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
   50, DTI's at SNR 20); DKI's MK within about 5% at SNR 100 and 10% at 50; DKI's AK and RK not:
   28% and 10% short in a crossing at SNR 100, 46% and 25% at 50, AK up to 15% long in grey
   matter. They follow D's principal eigenvector, which turns with the noise, and a first-order
-  SD does not see that. For them, and for any derived quantity at low SNR, montecarlo is the
-  reference. `ProtocolDesign` scores the parameters only (Protocol design, below). NaN where
+  SD does not see that. For them, `draws` (next) or montecarlo. `ProtocolDesign` scores the
+  parameters only (Protocol design, below). NaN where
   `derived` has no derivative: AD, RD, V1, AK and RK where λ1 = λ2 (no principal direction);
   MK and RK where two of D's eigenvalues are equal and W is not symmetric about the third axis
   (the axially symmetric truths `nominal` makes are: finite). A principal direction is folded into
   one hemisphere in each fit, so montecarlo's V1 near the fold (fibers in the x–y plane) is the
   folded vectors'. `vcov`, `stderror`, `cor` and `cond` stay the parameters'.
+- **Derived quantities by draws: `draws = 2000`.** crlb then computes each derived quantity at
+  2000 draws of the parameters from its Gaussian (centred on the noise-free fit, plus the noise's
+  bias with `secondorder = true`; crlb's covariance): its bias the draws' mean less its true
+  value, its SD the draws'. `propagate` from that result does the same. This keeps what the delta
+  method drops, the quantity's own curvature: FA's rise near isotropy (grey matter at SNR 20,
+  +0.045, montecarlo +0.047, the delta method 0; its SD 0.048, montecarlo 0.048, the delta method
+  0.063) and AK's spread in a crossing (the delta method 21% short at SNR 100). Against EQUIP's
+  fits across the validation's cases (docs/validation.md, DTI and DKI against DIPY: three tissues,
+  three orientations, SNR 20, 50 and 100), every bias and SD within 4 standard errors but one
+  (DKI's MKT in white matter at SNR 20, 10% off), where the delta method has up to 58% off. At low
+  SNR give `secondorder = true` with it: the parameters' own noise bias moves the centre (DKI at
+  SNR 20 without it: 6 of 72 biases beyond 4). The parameters' own numbers do not change. The same
+  draws every call (one seed), with about 1.6% sampling error in an SD at 2000; a quantity not
+  finite at more than 1% of them is NaN. About 3.5 ms a call for DTI and 9 ms for DKI, against
+  0.03 and 0.2 ms. Not yet with `uncertain`. These are draws of the parameters' Gaussian, not
+  fits: where the parameters' own SDs fail (very low SNR, near a bound), montecarlo is the
+  reference.
 - **Any other function of the parameters: `propagate`.** The same delta method for a quantity
   the model does not derive, after the fact, from a crlb result: `propagate(c, p -> 1 / p.T1)`
   (R1 from a T1 fit), or several by name, `propagate(c, p -> (kfm = p.PSR * p.kmf, f = p.PSR /

@@ -56,7 +56,8 @@ sim/      tissues.jl: TISSUES, nominal      noise.jl: snr/σ/Σ      simulate.jl
   │
 errors/   scenario.jl: Scenario (a truth + the fit judged against it; its roles checked by fit's
           `_check_roles`, as a fit's are)
-          derivatives.jl: crlb's pieces, allocation-free      crlb.jl: crlb, crlb! (bias, SD, RMSE)
+          derivatives.jl: crlb's pieces, allocation-free      crlb.jl: crlb, crlb! (bias, SD, RMSE;
+          derived quantities by the delta method or, with `draws`, at draws of crlb's Gaussian)
           montecarlo.jl      compare.jl      diagnostics.jl: cond, cor, leakage
           propagate.jl: propagate(c, g)      sweep.jl: over SNR and true values; scenarios
           images.jl (unmerged): propagate(m, θ, g), a quantity calculated from the images (MTR)

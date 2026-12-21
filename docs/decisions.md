@@ -11,6 +11,36 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-20
 
+**Derived quantities' SD: draws as an option; no second-order variance.** The validation (DTI and
+DKI against DIPY) found crlb's first-order SD of a derived quantity right for MD and anisotropic FA,
+but not for AK and RK (28% and 10% short in a crossing at SNR 100) or FA near isotropy (up to 15%
+long), and its bias blind to a quantity's own curvature (FA's +0.045 near isotropy at SNR 20). Two
+remedies were measured against the validation's fits. The second-order variance, ∇gᵀC∇g +
+½ tr((HC)²), fixed the crossing's AK but overshot near isotropy (DKI at SNR 100: 11 of 72
+comparisons beyond 4 standard errors, against 5 for first order), and it is incomplete at its
+order (it leaves out a third-derivative term and the parameters' own O(σ⁴) covariance). Drawing the
+parameters from crlb's Gaussian and computing each quantity at the draws matched the fits. The
+owner: "proceed with Part A, retain second-order bias, and abandon the proposed analytical
+second-order variance correction based on the measurements presented." So `crlb(...; draws =
+2000)`, and `propagate` from its result: a quantity's bias is the draws' mean less its true value
+(its curvature included, with or without `secondorder`), its SD theirs; the parameters' numbers and
+the default (`draws = nothing`) unchanged, bit for bit. Measured as built (2026-12-21,
+bench/validation/dti_dki/draws.jl): with `secondorder = true`, every bias and SD of the
+validation's cases within 4 standard errors but one (DKI's MKT in white matter at SNR 20, 9.8%
+off); without it, DKI at SNR 20 has 6 of 72 biases beyond 4 (the parameters' own noise bias moves
+the centre), so the guide advises both at low SNR. 3.5 ms a call for DTI, 9 ms for DKI. The
+covariance is factored through its correlation matrix: C's own eigenvalues are accurate only to its
+largest entry, and DKI's run over 18 orders, which made the first build's MK, AK and RK 55–80% long
+in a rotated crossing (caught against montecarlo; derived.jl tests the scaling, agreement.jl the
+two cases against 4000 fits). Not the default: whether designs need it is the next question.
+
+**Protocol design for derived quantities: a demonstration before any code.** `ProtocolDesign`'s
+`weights` name parameters only, so a design for the most precise FA has no objective yet. Scoring
+derived quantities (by first order, or by a fixed set of draws) is built only if a demonstration
+shows it picks a better protocol: a DTI design for FA both ways, each winner's FA measured by
+independent montecarlo fits; then one DKI design for AK. The owner: "Then demonstrate that Part B
+actually improves acquisition design through independent Monte Carlo validation."
+
 **DTI and DKI's stage 2: DIPY on Gaussian noise decides, Rician noise is shown.** The owner: "maybe
 do gaussian as main to check they are the same and rician to show maybe where ours is better". DIPY
 has no Rician-likelihood fit for DTI or DKI (its source, 1.12.1), so the comparison that can pass or

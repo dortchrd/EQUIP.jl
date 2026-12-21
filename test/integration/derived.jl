@@ -1,7 +1,7 @@
 # =================================================================================================
 # test/integration/derived.jl: Derived quantities: in crlb and montecarlo (the delta method), truths given by them
-# (nominal, fromderived) with the eigen derivatives, presets, Scenario, simulate and sweeps; and
-# propagate, the same for any function of the parameters.
+# (nominal, fromderived) with the eigen derivatives, presets, Scenario, simulate and sweeps;
+# propagate, the same for any function of the parameters; and both by draws (`draws`).
 #
 # Part of EQUIP's tests (test/runtests.jl runs it, after test/setup.jl). Alone, from the repository:
 #     julia -t auto --project=test test/runtests.jl derived
@@ -297,6 +297,63 @@ end
     @test occursin("a number or a named tuple of numbers", msg(() -> propagate(c, p -> "T1")))
     @test occursin("not yet", msg(() -> propagate(crlb(m, θ; snr = 100, B1 = 1.05, secondorder = true,
                                                         uncertain = (B1 = 0.03,)), g -> g.T1)))
+end
+
+@testset "draws: the derived quantities at draws of the parameters from crlb's Gaussian" begin
+    msg(f) = try f(); "" catch e; sprint(showerror, e) end
+    # DTI near isotropy at SNR 20: the parameters' numbers as without draws; FA's bias the draws'
+    # mean less its true value (its rise near isotropy, which first order leaves out: about +0.04,
+    # montecarlo's +0.043, test/validation/agreement.jl); the same twice; propagate gives crlb's
+    dirs = uniformdirections(30)
+    md = DTI(b = vcat(fill(0.0, 6), fill(1000.0, 30)), g = vcat(fill(SVector(1.0, 0, 0), 6), dirs))
+    θd = (S0 = 1000.0, Dxx = 0.9e-3, Dyy = 0.82e-3, Dzz = 0.74e-3, Dxy = 0.0, Dxz = 0.0, Dyz = 0.0)
+    a = crlb(md, θd; snr = 20)
+    b = crlb(md, θd; snr = 20, draws = 2000)
+    @test all(p -> a.sd[p] == b.sd[p] && a.bias[p] == b.bias[p], keys(parameters(md)))
+    @test vcov(a) == vcov(b) && a.draws === nothing && b.draws == 2000
+    @test a.bias.FA == 0 && 0.035 < b.bias.FA < 0.05 && b.sd.FA < a.sd.FA
+    @test b.sd == crlb(md, θd; snr = 20, draws = 2000).sd && b.noisebias === nothing
+    r = propagate(b, p -> (FA = derived(md, p).FA, MD = derived(md, p).MD))
+    @test isapprox(r.sd.FA, b.sd.FA; rtol = 1e-12) && isapprox(r.bias.FA, b.bias.FA; rtol = 1e-12)
+    @test isapprox(r.sd.MD, b.sd.MD; rtol = 1e-12) && r.noisebias === nothing
+    # With secondorder: centred on the fit plus the noise's bias, the draws' part kept apart
+    b2 = crlb(md, θd; snr = 20, draws = 2000, secondorder = true)
+    @test b2.bias.FA ≈ b2.noisebias.FA rtol = 1e-12          # (the noise-free fit is exact)
+    @test isapprox(propagate(b2, p -> derived(md, p).FA).noisebias, b2.noisebias.FA; rtol = 1e-12)
+    # A linear function: the draws' SD within their sampling error of the exact one (2000 draws:
+    # about 1.6%), their mean on the noise-free fit's value
+    m = T1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015)
+    θ = (M0 = 1000.0, T1 = 1.0, B1 = 1.0)
+    lin(p) = 2p.M0 + 3p.T1
+    rl = propagate(crlb(m, θ; snr = 100, draws = 2000), lin)
+    @test isapprox(rl.sd, propagate(crlb(m, θ; snr = 100), lin).sd; rtol = 0.05)
+    @test abs(rl.bias) < 4 * rl.sd / sqrt(2000)
+    # A sweep and the scenario sets take it; shown by name
+    @test all(x -> x.draws == 500, crlb(md, θd; snr = [20, 50], draws = 500).results)
+    @test occursin("2000 draws", sprint(show, MIME"text/plain"(), b))
+    @test occursin("2000 draws", sprint(show, MIME"text/plain"(), rl))
+
+    # The draws themselves (`_drawn`). Eight parameters whose SDs run over 9 orders (as DKI's S0
+    # and kurtosis terms do), correlated: drawn as given (C's own eigenvalues, accurate only to its
+    # largest entry, gave one variance 23% short here). A parameter with SD 0 (held on a bound)
+    # stays at its value. A quantity not finite at more than 1% of the draws is NaN; at fewer, its
+    # numbers are the rest's.
+    sds = 10.0 .^ range(1, -8; length = 8)
+    C = Diagonal(sds) * cor(randn(Xoshiro(2), 8, 16); dims = 2) * Diagonal(sds)
+    _, Cq = EQUIP._drawn(θ -> NamedTuple{Tuple(Symbol.("p", 1:8))}(Tuple(θ)), SVector{8}(zeros(8)),
+                         C, 20_000)
+    @test all(abs.(diag(Cq) ./ diag(C) .- 1) .< 0.05)
+    μh, Ch = EQUIP._drawn(θ -> (a = θ[1], b = θ[2]), SVector(1.0, 2.0), [1.0 0; 0 0], 1000)
+    @test μh[2] == 2 && Ch[2, 2] == 0 && Ch[1, 2] == 0
+    above(θ, t) = (q = θ[1] > t ? NaN : θ[1],)                  # not finite above t
+    @test isnan(first(EQUIP._drawn(θ -> above(θ, 1.5), SVector(0.0), fill(1.0, 1, 1), 2000))[1])
+    @test isfinite(first(EQUIP._drawn(θ -> above(θ, 3.5), SVector(0.0), fill(1.0, 1, 1), 2000))[1])
+
+    # Mistakes
+    @test occursin("at least 2", msg(() -> crlb(md, θd; snr = 20, draws = 1)))
+    @test occursin("at least 2", msg(() -> crlb(md, θd; snr = 20, draws = 2.5)))
+    @test occursin("not yet", msg(() -> crlb(m, θ; snr = 100, B1 = 1.05, uncertain = (B1 = 0.03,),
+                                             draws = 100)))
 end
 
 @testset "propagate from the images: a quantity calculated, not fitted (MTR)" begin

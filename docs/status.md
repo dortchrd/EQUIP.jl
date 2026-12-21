@@ -1,4 +1,4 @@
-# Where the work stands (2026-12-20)
+# Where the work stands (2026-12-21)
 
 The page to read first when coming back: the branches, what is open, what is next, and what waits on
 the owner. The code as it is: [architecture.md](architecture.md). The decisions since the audit
@@ -24,10 +24,16 @@ DTI and DKI's stage 2 is ✓. Found and left as it is: DKI's MK near equal eigen
 otherwise (dki.jl, the DKI test, loglinear.jl's on the start) corrected. crlb's SD of a derived
 quantity (the delta method) documented with its measured limits (crlb's and propagate's
 docstrings, the guide); `ProtocolDesign` scores the parameters only, so it is not affected.
-Waiting on the owner: whether crlb should take the derived quantities' bias and SD from draws of
-its own Gaussian through `derived` instead (measured in scratch, 2026-12-20: from 3,000 draws, none
-of DTI's or DKI's comparisons with the fits beyond 4 at SNR 20, 50 or 100, where the first order
-is up to 58% off; 4 µs a draw for DKI, so 12 ms a crlb call against 0.2 ms now).
+
+Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; not merged): the
+owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
+draws = 2000)` and `propagate` from its result, the default unchanged bit for bit (every crlb
+record of the baseline the same; the default's time and allocations the same). Tests: derived.jl
+(the draws' numbers, `propagate`, the factorization's scaling, the refusals) and agreement.jl
+(against 4000 fits; validation group). Next: Part B's demonstration, whether designing for a
+derived quantity (DTI's FA, then DKI's AK) picks a better protocol, each winner measured by
+montecarlo, before any design code (decisions.md, 2026-12-20). Merging `validation` and
+`crlb-draws`: the owner's.
 
 The owner tagged `main` at 8247a0e on 2026-12-20: `v0.1.0-alpha.1`, annotated ("EQUIP 0.1.0-alpha.1:
 the first prerelease snapshot for the lab"), CHANGELOG's entry dated the same day. The README's

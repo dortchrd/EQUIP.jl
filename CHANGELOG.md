@@ -4,6 +4,16 @@ EQUIP, MRImages (MRImages/) and EQUIPCLI (cli/), newest first. Until EQUIP is pu
 share one version, a prerelease of 0.1.0 (CONTRIBUTING.md, "Versions and releases"): each entry is
 a snapshot, installed by its tag (README.md, "Install and test").
 
+## Unreleased
+
+### New
+
+- **`crlb(...; draws = 2000)`**: the derived quantities (DTI's FA, DKI's MK, AK, RK, ...) at
+  2000 draws of the parameters from crlb's Gaussian, in place of the delta method, and
+  `propagate` from that result the same: each quantity's bias the draws' mean less its true value,
+  its SD theirs. The default, `draws = nothing`, is unchanged (docs/guide.md, "Derived quantities
+  by draws"; docs/decisions.md, 2026-12-20).
+
 ## 0.1.0-alpha.1 (2026-12-20, tagged `v0.1.0-alpha.1`)
 
 The first snapshot for the lab: the models, fits, predicted errors and protocol design that

@@ -40,9 +40,10 @@ not in it), `onbound` (free parameters on a bound in the noise-free fit: held th
 values), `model`, `data` (`nothing`, or the `model => truth` the data came from, with
 `simulate_with`), `Σ` (`nothing`, or the noise covariance matrix given), `averages` (`nothing`,
 or the number of averages of each observation), `weights` (`nothing`, or the fit's weights),
-`uncertain` (`nothing`, or the SD of each uncertain fixed value given) and `noisebias`
+`uncertain` (`nothing`, or the SD of each uncertain fixed value given), `noisebias`
 (`nothing`, or with `secondorder = true` the noise's own bias to second order, by parameter
-then derived quantity: already in `bias`). [`informationmatrix`](@ref)`(c)`, [`vcov`](@ref)`(c)`
+then derived quantity: already in `bias`) and `draws` (`nothing`, or the number of draws the
+derived quantities were computed from). [`informationmatrix`](@ref)`(c)`, [`vcov`](@ref)`(c)`
 and [`stderror`](@ref)`(c)` give the information and covariance matrices and the SDs, under
 StatsAPI's names.
 
@@ -85,13 +86,14 @@ struct CRLBResult{M<:MRIModel,N<:NamedTuple,Tr<:NamedTuple,X<:NamedTuple,D,S,G}
     averaging::Union{Nothing,Symbol}   # with Rician noise and averages: :complex or :magnitude
     uncertain::Union{Nothing,NamedTuple}   # nothing, or the SD of each uncertain input given
     noisebias::Union{Nothing,NamedTuple}   # nothing, or the noise's own bias to second order
+    draws::Union{Nothing,Int}  # nothing (the delta method), or the derived quantities' draws
 end
 
 """
     crlb(m, s::Scenario; snr or σ or Σ, averages, noise, averaging, cov = :sandwich, vary,
-         simulate_with, uncertain, secondorder) -> CRLBResult or Sweep
+         simulate_with, uncertain, secondorder, draws) -> CRLBResult or Sweep
     crlb(m, θ; snr or σ or Σ, averages, noise, averaging, cov, vary, simulate_with, uncertain,
-         secondorder, changes...)
+         secondorder, draws, changes...)
     crlb(m, (name1 = s1, name2 = s2, ...); ...) -> Sweep
     crlb(m, set; snr or σ or Σ, averages, cov) -> Sweep          (a set from `scenarios`)
 
@@ -195,11 +197,26 @@ SD from the derivatives at that fit's answer, first order in the noise.
   parameters'; with `secondorder = true`, the noise's own bias of a nonlinear g too (FA's at
   low SNR, above). That SD can be far off where the parameters' holds: for a quantity that
   follows D's principal eigenvector (DKI's AK, 28% short in a crossing at SNR 100) or one near
-  isotropy (FA, up to 15% long in grey matter at SNR 50); [`montecarlo`](@ref) measures them
-  (docs/validation.md, DTI and DKI against DIPY). Where `derived` has no derivative, NaN: DTI's
+  isotropy (FA, up to 15% long in grey matter at SNR 50); `draws` (below) and
+  [`montecarlo`](@ref) measure them (docs/validation.md, DTI and DKI against DIPY). Where
+  `derived` has no derivative, NaN: DTI's
   AD, RD and V1, and DKI's AK and RK, where λ1 = λ2 (the principal direction is not defined);
   DKI's MK and RK where two of D's eigenvalues are equal and W is not symmetric about the third
   axis (the truths `nominal` makes from derived quantities are symmetric: finite there).
+- `draws = 2000`: the derived quantities (and [`propagate`](@ref)'s, from this result) at 2000
+  draws of the parameters from crlb's Gaussian, in place of the delta method: centred on the
+  noise-free fit (plus the noise's bias with `secondorder`), with crlb's covariance; each
+  quantity's bias the draws' mean less its true value, its SD theirs. Not first order in the
+  quantity: its curvature is in its bias (FA's rise near isotropy, which the first order leaves
+  out: the example below) and its spread is its own (DKI's AK in a crossing, 21% short by the
+  delta method at SNR 100). Against the fits of the validation's DTI and DKI cases, within 4
+  standard errors but for one SD of 72 at SNR 20, where the delta method is up to 58% off
+  (docs/guide.md, "Derived quantities by draws"). At low SNR, with `secondorder = true` (the
+  parameters' own noise bias moves the centre). The parameters' numbers are unchanged. The same
+  draws every call (one seed): about 1.6% sampling error in an SD at 2000. A quantity not finite
+  at more than 1% of the draws: NaN. V1's components near the fold (z = 0) are the folded
+  vectors', as [`montecarlo`](@ref)'s. About 3.5 ms a call for DTI, 9 ms for DKI. Not yet with
+  `uncertain`.
 - Data from another model: `simulate_with = m2 => θ2` (a model with as many observations, and
   every value of its parameters). The noise-free fit of `m` to `m2`'s signal gives the bias,
   against the scenario's truth, your reference values for `m`'s parameters (e.g. the long T2 of
@@ -238,6 +255,10 @@ crlb(T1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015), (M0 = 1000.0, T1 = 1.0, B1 
      snr = 1000, B1 = 1.05, uncertain = (B1 = 0.03,))   # a B1 map 5% high, with a 3% SD
 crlb(T1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015), (M0 = 1000.0, T1 = 1.0, B1 = 1.0);
      snr = 100, secondorder = true)          # T1's noise bias, +0.026 s (montecarlo: +0.026)
+md = DTI(b = [zeros(6); fill(1000.0, 30)], g = uniformdirections(36))   # 6 at b = 0
+θd = (S0 = 1000.0, Dxx = 0.9e-3, Dyy = 0.82e-3, Dzz = 0.74e-3, Dxy = 0.0, Dxz = 0.0, Dyz = 0.0)
+crlb(md, θd; snr = 20, draws = 2000)   # grey matter, FA: bias +0.045, SD 0.048 (montecarlo
+                                       # +0.047, 0.048; the delta method 0, 0.063)
 crlb(m, (assumed = s, exact = Scenario(m, θ)); snr = 200)   # side by side
 te = 0.01:0.01:0.32
 θb = (S0 = 1.0, fshort = 0.2, T2short = 0.02, T2long = 0.08)       # bi-exponential data,
@@ -248,24 +269,26 @@ crlb(T2Decay(TE = te), (S0 = 1.0, T2 = 0.08); snr = 100,           # fitted mono
 function crlb(m::MRIModel, θ::NamedTuple; snr = nothing, σ = nothing, Σ = nothing,
               averages = nothing, noise = nothing, averaging = nothing, cov::Symbol = :sandwich,
               vary = (;), simulate_with = nothing, uncertain = (;), secondorder::Bool = false,
-              changes...)
+              draws = nothing, changes...)
     # The scenario from the truth and the changes: every keyword that is not one of crlb's own,
     # as for `fit`.
     ch = _fitsettings("crlb", m, changes, (:snr, :σ, :Σ, :averages, :noise, :averaging, :cov,
-                                           :vary, :simulate_with, :uncertain, :secondorder))
+                                           :vary, :simulate_with, :uncertain, :secondorder,
+                                           :draws))
     return crlb(m, Scenario(m, θ; ch...); snr, σ, Σ, averages, noise, averaging, cov, vary,
-                simulate_with, uncertain, secondorder)
+                simulate_with, uncertain, secondorder, draws)
 end
 
 # From a scenario, fits side by side by name, or a set from `scenarios`.
 function crlb(m::MRIModel, s::Union{Scenario,_Scenarios}; snr = nothing, σ = nothing,
               Σ = nothing, averages = nothing, cov::Symbol = :sandwich, vary = (;),
               simulate_with = nothing, noise = nothing, averaging = nothing,
-              uncertain = (;), secondorder::Bool = false)
+              uncertain = (;), secondorder::Bool = false, draws = nothing)
     noise, averaging = _crlb_noise(_scenarios(s), noise, averaging, averages)
     foreach(x -> _check_protocol(m, x), _scenarios(s))
     vary = _varyaxes(vary)
     _check_simulate_with(simulate_with)
+    ndraws = _checkdraws(draws, _hasuncertain(uncertain))   # (a new name: `resultof` captures it)
 
     # Uncertain inputs (diagnostics.jl): each scenario's leakage cache, made once
     unc(x) = _uncertain(m, x, uncertain; noise, simulate_with)
@@ -288,12 +311,12 @@ function crlb(m::MRIModel, s::Union{Scenario,_Scenarios}; snr = nothing, σ = no
             if numbers
                 return _crlb_varied!(cacheof(st), _truth_of(st, _scenario_of(st, s), nothing);
                                      snr = _snr_of(st, snr), σ, Σ, averages, noise, averaging,
-                                     uncertain = uncof(st), secondorder)
+                                     uncertain = uncof(st), secondorder, draws = ndraws)
             end
             return crlb!(cacheof(st), _truth_of(st, _scenario_of(st, s), simulate_with);
                          snr = _snr_of(st, snr), σ, Σ, averages, noise, averaging,
                          simulate_with = _data_of(st, simulate_with), uncertain = uncof(st),
-                         secondorder)
+                         secondorder, draws = ndraws)
         end
 
         results = [resultof(st) for st in settings]
@@ -301,8 +324,23 @@ function crlb(m::MRIModel, s::Union{Scenario,_Scenarios}; snr = nothing, σ = no
     end
 
     return crlb!(_CRLBCache(m, s, cov), s.truth; snr, σ, Σ, averages, noise, averaging,
-                 simulate_with, uncertain = unc(s), secondorder)
+                 simulate_with, uncertain = unc(s), secondorder, draws = ndraws)
 end
+
+# The `draws` keyword checked: `nothing` (the delta method) or a count of at least 2. Not yet with
+# uncertain inputs: a derived quantity moves with an input directly too (Sm with B1), which draws
+# of the parameters alone leave out.
+function _checkdraws(draws, withinputs::Bool)
+    draws === nothing && return nothing
+    draws isa Integer && draws >= 2 || throw(ArgumentError("`draws`: how many draws of the " *
+        "parameters from crlb's Gaussian the derived quantities are computed from, an integer " *
+        "of at least 2 (2000 gives their SDs to about 1.6%), got $(repr(draws))"))
+    withinputs && throw(ArgumentError("`draws` with `uncertain`: not yet"))
+    return Int(draws)
+end
+
+# Whether `uncertain` names any input (`(;)`, the default, names none).
+_hasuncertain(u) = !(u === nothing || isempty(u))
 
 # The data's noise, `noise`: `:gaussian` (real-valued data; the default for a least-squares fit)
 # or `:rician` (magnitude images: the default, and the only choice, for a fit with likelihood =
@@ -328,7 +366,7 @@ _isricianfit(c::CRLBCache) = c.rician !== :none
 
 """
     crlb!(c::CRLBCache, truth; snr or σ or Σ, averages, noise, averaging,
-          simulate_with) -> CRLBResult
+          simulate_with, secondorder, draws) -> CRLBResult
 
 [`crlb`](@ref) with the fit and the covariance already in a [`CRLBCache`](@ref): for many noise
 levels or truths with the same fit, the setup is made once. The fit stays the cache's: with a
@@ -344,12 +382,13 @@ cs = [crlb!(c, nominal(m, :SIR_WM_I); snr) for snr in (50, 100, 200)]
 """
 function crlb!(c::CRLBCache, truth::NamedTuple; snr = nothing, σ = nothing, Σ = nothing,
                averages = nothing, noise = nothing, averaging = nothing, simulate_with = nothing,
-               uncertain = nothing, secondorder::Bool = false)
+               uncertain = nothing, secondorder::Bool = false, draws = nothing)
     _check_simulate_with(simulate_with)
     # (`uncertain` here is what `crlb` makes from its keyword, with the scenario's leakage cache;
     # a cache alone has no scenario to make one from.)
     uncertain isa NamedTuple && throw(ArgumentError("`uncertain`: give it to `crlb(m, θ; ...)` " *
         "or `crlb(m, s; ...)`, which make the leakage cache it needs from the scenario"))
+    draws = _checkdraws(draws, uncertain !== nothing)
 
     # The data's noise; Eq. 3 needs the data to be the fitted model's own
     noise, averaging = _crlb_noise((c,), noise, averaging, averages)
@@ -372,10 +411,10 @@ function crlb!(c::CRLBCache, truth::NamedTuple; snr = nothing, σ = nothing, Σ 
     # (docs/design.md, "Step 8, built and measured")
     if _secondorder(c, secondorder) === nothing
         return _crlbresult(c, truth, t, dm, dt, Σn, Σ, simulate_with, averages, noise, averaging,
-                           uncertain, nothing)
+                           uncertain, nothing, draws)
     end
     return _crlbresult(c, truth, t, dm, dt, Σn, Σ, simulate_with, averages, noise, averaging,
-                       uncertain, _SecondOrder())
+                       uncertain, _SecondOrder(), draws)
 end
 
 # Every parameter's name, from the cache's types (its free ones and its fixed ones): known when
@@ -388,14 +427,14 @@ _parameternames(c::CRLBCache{F}) where {F} = (F..., keys(c.fixed)...)
 # when every varied value is a number and the data are the fitted model's own.
 function _crlb_varied!(c::CRLBCache, truth::NamedTuple; snr, σ, Σ, averages = nothing,
                        noise = :gaussian, averaging = nothing, uncertain = nothing,
-                       secondorder::Bool = false)
+                       secondorder::Bool = false, draws = nothing)
     Σn = noisecovariance(c.model, truth; snr, σ, Σ, averages)
     if _secondorder(c, secondorder) === nothing   # (two calls: concrete types, as in crlb!)
         return _crlbresult(c, truth, map(_tie, truth), c.model, truth, Σn, Σ, nothing, averages,
-                           noise, averaging, uncertain, nothing)
+                           noise, averaging, uncertain, nothing, draws)
     end
     return _crlbresult(c, truth, map(_tie, truth), c.model, truth, Σn, Σ, nothing, averages,
-                       noise, averaging, uncertain, _SecondOrder())
+                       noise, averaging, uncertain, _SecondOrder(), draws)
 end
 
 # Whether every value varied is a number (not a tie).
@@ -478,7 +517,7 @@ end
 # separate function (a "function barrier") so that F and P are known types here.
 function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dm, dt, Σn, Σ, simulate_with,
                      averages = nothing, noise = :gaussian, averaging = nothing,
-                     unc = nothing, so = nothing) where {F,P,T}
+                     unc = nothing, so = nothing, draws = nothing) where {F,P,T}
     ricianmagnitudes = c.rician !== :none || noise === :rician
     ricianmagnitudes && _refuse_ricianmean(dm)       # Rician noise on the data's model
     if simulate_with === nothing                     # the data's model and truth
@@ -490,23 +529,23 @@ function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dm, dt, Σn, Σ, simulate_wi
     if c.rician !== :none                            # a fit with likelihood = :rician (below)
         σ2r, dmr = _rician!(c, simulate_with === nothing ? c.mT.model : dmT, dtt, Σn)
         return _crlbresult(c, truth, t, dmr, dtt, Σn, Diagonal(σ2r), σ2r, Σ, simulate_with,
-                           averages, noise, averaging, unc, so)
+                           averages, noise, averaging, unc, so, draws)
     elseif noise === :rician                         # least squares on magnitude data (below)
         σ2r, dmr = _riciandata(dmT, dtt, Σn, averages, averaging)
         return _crlbresult(c, truth, t, dmr, dtt, Σn, Diagonal(σ2r), σ2r, Σ, simulate_with,
-                           averages, noise, averaging, unc, so)
+                           averages, noise, averaging, unc, so, draws)
     end
 
     # Least squares on data with Gaussian noise
     return _crlbresult(c, truth, t, dmT, dtt, Σn, Σn, _kernelnoise(Σn, P), Σ, simulate_with,
-                       averages, noise, averaging, unc, so)
+                       averages, noise, averaging, unc, so, draws)
 end
 
 # The rest, given the kernel's noise σ2 (and Σk, the same as a matrix) and the data's model: a
 # function of its own, so that each branch above calls it with concrete types (a function
 # barrier: the Rician branch's σ2 is a vector, least squares' often a number).
 function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dmT, dtt, Σn, Σk, σ2, Σ, simulate_with,
-                     averages, noise, averaging, unc, so) where {F,P,T}
+                     averages, noise, averaging, unc, so, draws) where {F,P,T}
     # The kernel; a maximum-likelihood fit with something wrong then moved on to the likelihood's
     # pseudo-truth (`_mlpseudotruth`). Uncertain inputs: their covariance added to the image
     # noise's (diagnostics.jl), before anything is computed from it (SD, RMSE, the derived
@@ -542,7 +581,7 @@ function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dmT, dtt, Σn, Σk, σ2, Σ,
     # parameters alone for a model that derives none.
     q = (fit = nt(k.fit), bias = nt(bias), sd = nt(sd), rmse = nt(rmse),
          relbias = nt(rel(bias)), relsd = nt(rel(sd)), relrmse = nt(rel(rmse)))
-    g = _derivedcrlb(c, k, truth, b2, k0.cov, D === nothing ? nothing : (unc, D))
+    g = _derivedcrlb(c, k, truth, b2, k0.cov, D === nothing ? nothing : (unc, D), draws)
     q = g === nothing ? q : map(merge, q, Base.structdiff(g, NamedTuple{(:noisebias,)}))
 
     # The noise's own bias, kept apart too: the parameters', then the derived quantities'
@@ -571,7 +610,7 @@ function _crlbresult(c::CRLBCache{F,P,T}, truth, t, dmT, dtt, Σn, Σk, σ2, Σ,
                       Σ === nothing ? nothing : Matrix{Float64}(Σ), info, observed,
                       averages === nothing ? nothing : _averages(averages, length(c.y)),
                       c.w === nothing || c.rician !== :none ? nothing : copy(c.w), c.rician,
-                      noise, averaging, unc === nothing ? nothing : unc.sd, nb)
+                      noise, averaging, unc === nothing ? nothing : unc.sd, nb, draws)
 end
 
 # A least-squares fit of magnitude data (`noise = :rician`): the data's mean is the Rician mean of
@@ -789,15 +828,23 @@ _nans(x::NamedTuple) = map(_ -> NaN, x)
 # is not differentiable (a repeated eigenvalue: AD and V1 where λ1 = λ2). The parameters on a
 # bound have C's rows 0, so they add nothing; when the data cannot determine the parameters
 # (C is Inf), neither the derived quantities (SD Inf). `nothing` for a model that derives none:
-# known from the model's type, so the branch costs nothing when compiling for it.
+# known from the model's type, so the branch costs nothing when compiling for it. With `draws`,
+# the bias and SD at draws of the parameters instead (`_drawn`, below).
 function _derivedcrlb(c::CRLBCache{F,P,T}, k, truth, b2 = nothing, C0 = nothing,
-                      inputs = nothing) where {F,P,T}
+                      inputs = nothing, draws = nothing) where {F,P,T}
     g(θ) = derived(c.mT, _params(Val(F), θ, c.fixed))
     ĝ = g(k.fit)
     ĝ === nothing && return nothing
     _check_derivednames(c.model, ĝ)
     G = keys(ĝ)
     gt = map(Float64, derived(c.mT, map(float, resolve(c.model, truth))))   # at the truth
+
+    # By draws (below); where C is Inf, as without them
+    if draws !== nothing && all(isfinite, k.cov)
+        return _derivedbydraws(g, map(Float64, ĝ), gt, k.fit, b2, k.cov, draws)
+    end
+
+    # The delta method
     ∇g = ForwardDiff.jacobian(θ -> SVector(values(g(θ))), k.fit)          # length(G) × P
 
     # The SD: the delta method, with the uncertain inputs' part when given
@@ -832,6 +879,17 @@ function _derivedcrlb(c::CRLBCache{F,P,T}, k, truth, b2 = nothing, C0 = nothing,
             relsd = e.relsd, relrmse = e.relrmse, noisebias = nb)
 end
 
+# The derived quantities by draws (`draws = n`, `_drawn` below), centred on the noise-free fit θ̂
+# (with `secondorder`, plus the noise's bias b2): the draws' mean less ĝ is the noise's own bias,
+# in `bias` always, kept apart in `noisebias` with `secondorder` (as the parameters' is).
+function _derivedbydraws(g, ĝ, gt, θ̂::SVector{P}, b2, C, n) where {P}
+    θc = SVector{P,Float64}(b2 === nothing ? θ̂ : θ̂ + b2)
+    s, nd, _ = _bydraws(g, ĝ, θc, C, n)
+    e = _quantityerrors(ĝ, gt, s, nd)
+    return (fit = ĝ, bias = e.bias, sd = s, rmse = e.rmse, relbias = e.relbias, relsd = e.relsd,
+            relrmse = e.relrmse, noisebias = b2 === nothing ? nothing : nd)
+end
+
 # The errors of quantities computed from the fit (named tuples by name), from their noise-free
 # fit's values ĝ, true values gt, SDs s and the noise's own bias nb (or nothing): the bias,
 # g(θ̂) − g(truth) with nb added, the RMSE √(bias² + SD²), and each relative to |truth|. Shared
@@ -841,6 +899,63 @@ function _quantityerrors(ĝ, gt, s, nb)
     r = map((b, s) -> sqrt(b^2 + s^2), b, s)
     rel(x) = map((x, t) -> x / abs(t), x, gt)
     return (bias = b, rmse = r, relbias = rel(b), relsd = rel(s), relrmse = rel(r))
+end
+
+# --- The derived quantities by draws (`draws = n`) -----------------------------------------------
+
+# The seed of the draws: any fixed number.
+const _DRAWSEED = 1
+
+# n draws of the free parameters from crlb's Gaussian, N(θc, C), each through g (a function of
+# the free values that returns a named tuple of numbers): the quantities' mean and covariance over
+# the draws. Not first order in g, as the delta method is: each quantity's own curvature is in its
+# mean (FA's rise near isotropy) and its spread is g's at the draws (DKI's AK in a crossing, which
+# the delta method has 28% short; docs/validation.md). C = LLᵀ with L = S·V·√Λ, VΛVᵀ the
+# eigenvalues of the correlation matrix S⁻¹CS⁻¹ (S the SDs): of C itself they would be accurate
+# only to C's largest entry (DKI's S0, against the kurtosis terms 18 orders smaller), of the
+# correlations to 1. A parameter held on a bound (SD 0) has L's row 0: it stays at its value. A
+# quantity not finite at a draw (MK where a draw's tensor is not positive) is left out there; not
+# finite at more than 1% of the draws, NaN (the Gaussian is a poor guide there: montecarlo). The
+# same draws every call (one seed), so the same answer twice, and the same for `propagate` as for
+# crlb.
+function _drawn(g, θc::SVector{P,Float64}, C, n::Int) where {P}
+    sd = sqrt.(max.(diag(C), 0))
+    S = Diagonal(sd)
+    Sinv = Diagonal([x > 0 ? 1 / x : 0.0 for x in sd])        # 0 for a parameter held
+    E = eigen(Symmetric(Sinv * Matrix{Float64}(C) * Sinv))
+    L = SMatrix{P,P,Float64}(S * E.vectors * Diagonal(sqrt.(max.(E.values, 0))))
+    rng = Xoshiro(_DRAWSEED)
+    Q = Matrix{Float64}(undef, length(g(θc)), n)            # a column per draw
+    for j in 1:n
+        Q[:, j] = SVector(values(g(θc + L * randn(rng, SVector{P,Float64}))))
+    end
+    G = size(Q, 1)
+    μ = [_keptmean(Q, a) for a in 1:G]
+    Cq = [_keptcov(Q, a, b) for a in 1:G, b in 1:G]
+    return μ, Cq
+end
+
+# Whether quantity a (Q's row a) is not finite at more than 1% of the draws.
+_toofew(Q, a) = 100 * count(!isfinite, view(Q, a, :)) > size(Q, 2)
+
+# Quantity a's mean over the draws where it is finite (NaN: `_toofew`).
+_keptmean(Q, a) = _toofew(Q, a) ? NaN : mean(filter(isfinite, view(Q, a, :)))
+
+# The covariance of quantities a and b over the draws where both are finite (NaN: `_toofew`).
+function _keptcov(Q, a, b)
+    (_toofew(Q, a) || _toofew(Q, b)) && return NaN
+    both = [j for j in axes(Q, 2) if isfinite(Q[a, j]) && isfinite(Q[b, j])]
+    return cov(Q[a, both], Q[b, both])
+end
+
+# The draws' numbers as the delta method's are given (crlb's derived quantities and `propagate`):
+# the SDs and the noise's own bias (the draws' mean less ĝ) by name, and the covariance between
+# the quantities.
+function _bydraws(g, ĝ::NamedTuple{G}, θc, C, n) where {G}
+    μ, Cq = _drawn(g, θc, C, n)
+    sd = NamedTuple{G}(Tuple(sqrt.(max.(diag(Cq), 0))))
+    nb = map(-, NamedTuple{G}(Tuple(μ)), ĝ)
+    return sd, nb, Cq
 end
 
 # --- The noise's own bias, to second order (`secondorder = true`) --------------------------------
@@ -1131,15 +1246,17 @@ function Base.show(io::IO, ::MIME"text/plain", c::CRLBResult)
              (nb === nothing ? () : (f(nb[n]),))..., pct(c.relbias[n]),
              f(c.sd[n]), pct(c.relsd[n]), f(c.rmse[n]), pct(c.relrmse[n])) for n in keys(c.fit)]
     P = length(_freenames(c))                # then the model's derived quantities, if any
-    _print_table(io, header, rows; at = P + 1,
-                 note = "derived from the parameters (SD by the delta method):")
+    how = c.draws === nothing ? "SD by the delta method" :
+          "bias and SD at $(c.draws) draws of the parameters from crlb's Gaussian"
+    _print_table(io, header, rows; at = P + 1, note = "derived from the parameters ($how):")
 end
 
 # The true value of a result's parameter or derived quantity: the noise-free fit less its bias
 # (and the noise's own, when `secondorder` added it to the bias); from the truth itself where the
-# fit is not predicted (NaN: :wmean with something fixed wrong).
+# fit is not predicted (NaN: :wmean with something fixed wrong) or the bias holds the draws' mean
+# (`draws`: the noise's own, kept apart only with `secondorder`).
 function _truevalue(c::CRLBResult, n)
-    if isnan(c.fit[n])
+    if isnan(c.fit[n]) || c.draws !== nothing
         θt = resolve(c.model, c.truth)
         return haskey(θt, n) ? Float64(θt[n]) : Float64(derived(c.model, θt)[n])
     end

@@ -8,7 +8,8 @@
 # `_derivedcrlb`), with any function in their place: the noise-free fit's value g(θ̂), its bias
 # against g at the truth, SD √(∇g C ∇gᵀ) and the covariance ∇g C ∇gᵀ between several (C crlb's
 # covariance, ∇g taken with dual numbers), and with `secondorder = true` the noise's own,
-# ∇g·b + ½ tr(∇²g C). After the fact, from a result: one crlb, then as many functions as wanted.
+# ∇g·b + ½ tr(∇²g C); or, when crlb was given `draws`, at its draws (crlb.jl's `_drawn`). After
+# the fact, from a result: one crlb, then as many functions as wanted.
 # =================================================================================================
 
 """
@@ -53,10 +54,11 @@ By the delta method, from `c`'s covariance, as for a model's own [`derived`](@re
 (the same numbers for those): SD √(∇g C ∇gᵀ), the bias g(θ̂) − g(truth) (what a fixed value
 assumed wrong does to g), and with `crlb(...; secondorder = true)` the noise's own,
 ∇g·b + ½ tr(∇²g C); `cov` holds the covariance between several. First order otherwise, as crlb:
-for a strongly curved g, [`montecarlo`](@ref) is the reference (compute g from `mc.result`'s
-estimates). How far off the first order can be: DKI's AK, 28% short in a crossing at SNR 100,
-where the parameters' SDs hold (docs/validation.md, DTI and DKI against DIPY). For a sweep,
-`propagate.(s.results, Ref(g))`.
+how far off that can be, DKI's AK, 28% short in a crossing at SNR 100, where the parameters' SDs
+hold (docs/validation.md, DTI and DKI against DIPY). When `c` was computed with `draws = n`, g
+is computed at its n draws of the parameters instead, as its derived quantities are: the bias
+and SD of g itself under crlb's Gaussian, its curvature included. [`montecarlo`](@ref) is the
+reference (compute g from `mc.result`'s estimates). For a sweep, `propagate.(s.results, Ref(g))`.
 
 ```julia
 m = T1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015)
@@ -91,25 +93,33 @@ function propagate(c::CRLBResult, g)
     scalar = xt isa Real                             # a number in, numbers out
     gt = map(Float64, scalar ? (value = xt,) : xt)
 
-    # Its covariance and SD by the delta method (Inf when crlb's is)
-    ∇g = ForwardDiff.jacobian(θ -> SVector(values(gθ(θ))), θ̂)        # length(G) × P
     C = SMatrix{P,P,Float64}(c.cov)
     finite = all(isfinite, C)
-    Cg = finite ? Matrix(∇g * C * ∇g') : fill(Inf, length(G), length(G))
-    sd = NamedTuple{G}(Tuple(finite ? sqrt.(max.(diag(Cg), 0)) : fill(Inf, length(G))))
-
-    # The noise's own bias, when crlb computed the parameters' (`secondorder = true`), from the
-    # image noise's covariance; with uncertain inputs too, c.cov holds theirs as well
-    nb = if c.noisebias === nothing
-        nothing
+    if c.draws !== nothing && finite
+        # At crlb's draws, centred as its derived quantities' are (crlb.jl's `_derivedcrlb`): the
+        # draws' mean less ĝ, the noise's own bias, kept apart only with `secondorder`
+        b2 = c.noisebias === nothing ? nothing : SVector{P,Float64}(Tuple(c.noisebias[F]))
+        sd, nd, Cg = _bydraws(gθ, ĝ, b2 === nothing ? θ̂ : θ̂ + b2, C, c.draws)
+        nb = b2 === nothing ? nothing : nd
+        e = _quantityerrors(ĝ, gt, sd, nd)
     else
-        c.uncertain === nothing || throw(ArgumentError("propagate of a crlb with both " *
-            "`secondorder` and `uncertain`: not yet (its covariance holds the inputs' too)"))
-        b2 = SVector{P,Float64}(Tuple(c.noisebias[F]))
-        NamedTuple{G}(Tuple(_derivednoisebias(gθ, θ̂, ∇g, b2, C)))
-    end
+        # Its covariance and SD by the delta method (Inf when crlb's is)
+        ∇g = ForwardDiff.jacobian(θ -> SVector(values(gθ(θ))), θ̂)    # length(G) × P
+        Cg = finite ? Matrix(∇g * C * ∇g') : fill(Inf, length(G), length(G))
+        sd = NamedTuple{G}(Tuple(finite ? sqrt.(max.(diag(Cg), 0)) : fill(Inf, length(G))))
 
-    e = _quantityerrors(ĝ, gt, sd, nb)               # bias, RMSE, relative (crlb.jl)
+        # The noise's own bias, when crlb computed the parameters' (`secondorder = true`), from
+        # the image noise's covariance; with uncertain inputs too, c.cov holds theirs as well
+        nb = if c.noisebias === nothing
+            nothing
+        else
+            c.uncertain === nothing || throw(ArgumentError("propagate of a crlb with both " *
+                "`secondorder` and `uncertain`: not yet (its covariance holds the inputs' too)"))
+            b2 = SVector{P,Float64}(Tuple(c.noisebias[F]))
+            NamedTuple{G}(Tuple(_derivednoisebias(gθ, θ̂, ∇g, b2, C)))
+        end
+        e = _quantityerrors(ĝ, gt, sd, nb)           # bias, RMSE, relative (crlb.jl)
+    end
 
     # Each as `g` gave it: a number for a number, else the named tuple
     function out(x)
@@ -125,8 +135,10 @@ function Base.show(io::IO, ::MIME"text/plain", r::Propagation)
     f(x) = isfinite(x) ? string(round(x; sigdigits = 4)) : string(x)
     pct(x) = isfinite(x) ? string(round(100 * x; sigdigits = 3), "%") : string(x)
     c = r.crlb
+    how = c.draws === nothing ? "by the delta method" :
+          "at $(c.draws) draws of the parameters from crlb's Gaussian"
     print(io, "propagate for ", nameof(typeof(c.model)), ": crlb's ",
-          _noisetext(c.σ, c.Σ, c.averages), ", by the delta method",
+          _noisetext(c.σ, c.Σ, c.averages), ", ", how,
           r.noisebias === nothing ? "" : "; bias with the noise's own, to second order")
 
     as(x) = x isa NamedTuple ? x : (value = x,)
