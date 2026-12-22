@@ -1,8 +1,8 @@
 # DTI and DKI against DIPY
 
-Stage 2 of DTI's and DKI's validation: the plan, the pass criteria and the results are in
-[docs/validation.md](../../../docs/validation.md), "DTI and DKI against DIPY". From the repository's
-root, with OUTDIR a folder for the data (about 100 MB):
+Stage 2 of DTI's and DKI's validation, on the template that every family follows: the design and
+the results are in [docs/validation.md](../../../docs/validation.md), "Stage 2: the design" and "DTI
+and DKI against DIPY". From the repository's root, with OUTDIR a folder for the data (about 20 MB):
 
 ```bash
 julia --project=bench bench/validation/dti_dki/simulate.jl OUTDIR
@@ -21,12 +21,14 @@ julia -t auto --project=bench bench/validation/dti_dki/compare.jl OUTDIR
 ```
 
 - cases.jl: the protocols, the tissues and the noise, shared by the two Julia scripts.
-- simulate.jl: the data, Gaussian and Rician, for both tools (about 15 s).
-- fit_dipy.py: DIPY's NLLS and WLS fits on one thread (about 2.5 minutes).
-- compare.jl: EQUIP's fits; prints each criterion's summary, writes OUTDIR/criteria.csv and
-  OUTDIR/rician.csv.
-- mk_quadrature.jl: MK from DIPY's fits against the mean of K(n) by quadrature (about a minute).
-- draws.jl: crlb's derived quantities by draws against EQUIP's fits (about three minutes).
-- design.jl: protocol design for a derived quantity (DTI's FA, DKI's AK): which prediction
-  ranks protocols as Monte Carlo does, `dti` or `dki` (about 1.5 and 10 minutes on 4 threads;
-  its header has the results).
+- simulate.jl: the data, Gaussian and Rician, as plain files both tools read (about 15 s).
+- fit_dipy.py: DIPY's NLLS fits on one thread, timed (about 10 s).
+- compare.jl: EQUIP's fits of the same files; prints a verdict for each question (EQUIP against
+  DIPY, crlb against the fits) and for convergence, and the speed; writes OUTDIR/results.csv
+  (about 4 minutes on 4 threads, most of it compiling).
+
+The steps meet only through OUTDIR's files, so the middle one can run on another machine.
+
+A study kept beside them, not part of the check: design.jl, protocol design for a derived quantity
+(DTI's FA, DKI's AK), which prediction of its error ranks protocols as Monte Carlo does (its header
+has the results; docs/decisions.md, 2026-12-21).

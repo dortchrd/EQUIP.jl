@@ -7,23 +7,23 @@ item number, and what was tried and not adopted: [design.md](design.md), an arch
 top). What was merged when, with its checks, and what each tier built: [history.md](history.md)
 (this page's own earlier sections, moved there on 2026-12-04, at its end).
 
-## Now: `v0.1.0-alpha.1` tagged (2026-12-20); validation, DTI and DKI against DIPY run
+## Now: `v0.1.0-alpha.1` tagged (2026-12-20); stage 2 designed, DTI and DKI passed
 
-Validation's first family (branch `validation`, from `main` at 8ffb4bb; merged 2026-12-22): DTI and DKI
-against DIPY 1.12.1 on simulated data, stage 2, the plan and criteria fixed before the run and the
-results recorded (docs/validation.md, "DTI and DKI against DIPY"; the scripts in
-bench/validation/dti_dki/). Met: EQUIP's fits match DIPY's NLLS (medians under 2.5e-3 SD, on
-Gaussian and Rician noise), every tissue voxel converges, crlb holds for the parameters; EQUIP is
-11× (DTI) and 1.8× (DKI) faster than DIPY's NLLS on one thread. Missed as written, each explained:
-criterion 2, EQUIP's start differs from DIPY's WLS in 179 voxels at SNR 20, where EQUIP's first
-pass is clamped to the bounds; criterion 4, crlb's first-order SD of DKI's AK and RK is short (up
-to 22% at SNR 100; through crlb's own Gaussian the derived quantities match the fits). Waiting on
-the owner: how to record the two (amend each with its reason, or keep it as a miss), and whether
-DTI and DKI's stage 2 is ✓. Found and left as it is: DKI's MK near equal eigenvalues (EQUIP up to
-2.4e-4 off, DIPY 1.2e-3; DIPY's 2.5% threshold, which EQUIP copies); the comments that said
-otherwise (dki.jl, the DKI test, loglinear.jl's on the start) corrected. crlb's SD of a derived
-quantity (the delta method) documented with its measured limits (crlb's and propagate's
-docstrings, the guide); `ProtocolDesign` scores it by draws now (`crlb-draws`, below).
+Validation's stage 2, designed 2026-12-22 (the owner: "maybe the first goal is to just test that our
+fitting matches established tools"; docs/validation.md, "Stage 2: the design"; decisions.md,
+2026-12-22): per family, one simulation answers two questions, does EQUIP's fit agree with an
+established tool's on the same data (median |difference| under 0.1 SD), and do crlb's bias and SD
+match the fits' (SD within 10%, bias within 0.2 SD; derived quantities by draws), with convergence
+and speed beside them. Three scripts per family in bench/validation/FAMILY/ (simulate.jl,
+fit_TOOL.py or .m, compare.jl), so the reference tool can run on another machine. DTI and DKI, the
+first family, passed (branch `validation-2`, from `main` at 625b47a; validation.md, "DTI and DKI
+against DIPY"): every check on Gaussian and Rician noise, crlb's SD within 8.8% and bias within 0.08
+SD, EQUIP 10× (DTI) and 1.7× (DKI) faster than DIPY's NLLS on one thread; the run about 4.5 minutes.
+Its two earlier runs (2026-12-20 and 2026-12-22, under the first plan's z-score rule) are condensed
+there, in full at 2eccf01. Waiting on the owner: merging `validation-2`; the GitHub issue's comment
+that DTI and DKI moved up a stage. Next: the next family on the template (SIR qMT suggested: the
+lab's main use, its reference the lab's MATLAB or qMRLab, run on the owner's machine); tag
+0.1.0-alpha.2 (the owner's).
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
@@ -50,12 +50,7 @@ Codex's review of e4edcf5 (2026-12-22): one fix, the second-order bias when two 
 derivatives nearly align (decisions.md, 2026-12-22), merged into `main` (history.md). A sweep of
 the code against CONTRIBUTING.md (branch `code-sweep`, from `main` at 736795e): comments, layout
 and names, one wrong figure in the docs (AK's 28% short is 22%), results bit for bit the same
-(decisions.md, 2026-12-22); merged into `main` (history.md). Validation run again (2026-12-22,
-branch `validation-2`, from `main` at 625b47a), criteria 2 and 4 amended first (the owner
-approving): criteria 1 to 3 met; criterion 4 nothing beyond 4, two groups one comparison over the 1%
-allowance (validation.md, "the second run"). Waiting on the owner: the verdict on those two and
-whether DTI and DKI's stage 2 is ✓; merging `validation-2`. Then: tag 0.1.0-alpha.2 (the owner's),
-and the next family's validation.
+(decisions.md, 2026-12-22); merged into `main` (history.md).
 
 The owner tagged `main` at 8247a0e on 2026-12-20: `v0.1.0-alpha.1`, annotated ("EQUIP 0.1.0-alpha.1:
 the first prerelease snapshot for the lab"), CHANGELOG's entry dated the same day. The README's

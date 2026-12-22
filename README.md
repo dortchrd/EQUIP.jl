@@ -150,13 +150,13 @@ data, anyone can rerun). Where each stands, and the evidence: [docs/validation.m
 | family | verified | benchmarked | internal | external |
 |---|:-:|:-:|:-:|:-:|
 | T1, T2 relaxometry | ✓ (T1 saturation recovery, bi-exponential T2: partly) | partly | – | – |
-| Diffusion: ADC, DTI, DKI | ✓ | partly | – | – |
+| Diffusion: ADC, DTI, DKI | ✓ | DTI, DKI: ✓ (ADC: partly) | – | – |
 | Diffusion microstructure: SMT, multi-compartment, NODDI | ✓ (IVIM: partly) | partly | – | – |
 | qMT: SIR | ✓ | partly | – | – |
 | qMT: CW and pulsed (Yarnykh, Ramani, MAMT, Sled & Pike) | ✓ | partly | – | – |
 
 "Partly" for benchmarked: the fits are checked against the truth and crlb; the comparisons with
-other software are next.
+established software are next. DTI and DKI agree with DIPY's fits (2026-12-22).
 
 ## Roadmap
 

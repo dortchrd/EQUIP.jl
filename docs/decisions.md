@@ -11,6 +11,22 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-22
 
+**Stage 2 of the validation redesigned: two questions, tolerances, three scripts a family** (the
+owner: "what is the goal of this validation at this stage. i am starting to think we are doing too
+much. maybe the first goal is to just test that our fitting matches establihsed tools ... maybe we
+can use montecarlo to test this ... and we need scripts for each model set so we can run
+extnernally"; then "yes" to the proposal). One simulation per family answers: does EQUIP's fit agree
+with an established tool's on the same data (the signal model and the fitter; median |difference|
+under 0.1 SD), and do crlb's bias and SD match the fits' (the error predictions; SD within 10%, bias
+within 0.2 SD, the derived quantities by draws), with convergence and speed beside them. Tolerances
+in place of the first plan's z-scores: with 2000 fits those flagged 2–3% differences, real but
+immaterial to a design, and its counts beyond 3 turned on chance (two groups one over in the second
+run). Dropped from the first family's plan: the start against DIPY's WLS, CSF, the three-method
+Rician report, three orientations and three SNRs. The scripts in three steps (simulate.jl,
+fit_TOOL.py or .m, compare.jl) so that a tool on another machine (MATLAB) can run its step there.
+DTI and DKI, on the template's scripts, passed every check (validation.md, "DTI and DKI against
+DIPY"; bench/validation/dti_dki/).
+
 **DTI and DKI's criteria 2 and 4 amended, and the validation run again** (the owner, approving the
 proposal: "Merge and rerun validation"). Criterion 2 now compares EQUIP's start with DIPY's WLS
 where EQUIP's first pass is not clamped to D's bounds, the step the first wording left out.
@@ -24,7 +40,7 @@ the 1% allowance (DKI's parameters at SNR 20, as in the first run; FA's and AD's
 grey-matter case at SNR 100, within 2 by 20,000 draws), the verdict the owner's. By draws, the
 Rician report's predictions of DKI's derived quantities come close (MK at SNR 20, −21.8% against the
 fits' −22.9%; −9.0% by the delta method). EQUIP is 10× (DTI) and 1.9× (DKI) faster than DIPY's NLLS
-on one thread (validation.md, "the second run"; bench/validation/dti_dki/compare.jl).
+on one thread (validation.md at 2eccf01, "the second run"; bench/validation/dti_dki/compare.jl).
 
 **A sweep of the code against CONTRIBUTING.md, after the changes since the alpha** (the owner: "do a
 quick audit check of all the new code changes we've made recently, especially those from Codex",
