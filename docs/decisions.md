@@ -11,14 +11,21 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-22
 
-**The covariance in the second-order bias when two parameters look alike.** In `_noisebias`
-and `_mlnoisebias`, apply H⁻¹ to the Jacobian before forming the sandwich. Forming JᵀWΣWJ
-(or K) first lost precision with nearly collinear columns of J. The last solve for the bias
-amplified the loss. For two echoes at 79.99 and 80.01 ms, T2 = 80 ms, S0 = 1000 and σ = 0.001,
-the bias from the curvature of ΔTE/log(A₁/A₂) is 18.916 µs. Least squares gave 5.483 µs and
-Rician ML 27.542 µs. Both now give 18.916 µs (test/integration/rician.jl). Only the noise
-bias uses this order of operations. The fitted values, reported covariance and draws' factor
-are unchanged.
+**The second-order bias when two parameters' derivatives nearly align** (found by Codex's review of
+e4edcf5). `_noisebias` took its C from the kernel's sandwich and `_mlnoisebias` built it with
+inv(H): explicit inverses, accurate entry by entry (the SDs), but the bias's terms need C Jᵀ, which
+cancels when two columns of J nearly align and brings out their rounding. Both now solve with H:
+D = H⁻¹JᵀW gives C = DΣDᵀ and C1 = DΣW (for ML, H⁻¹Jᵀ gives C and E[Va]), the same equations. Two
+echoes 20 µs apart (T2 80 ms, S0 1000, σ 0.001), where Box's bias has a closed form, 18.916 µs:
+least squares gave 5.483 and ML 27.542, both now 18.916 (test/integration/rician.jl). The error
+grew about as the square of H's condition number (J's columns scaled to one), 2e-10 of the bias at
+1e5, 5e-4 at 1e7 and 0.7 at 2.6e8, and now about as the number itself (4e-8 at 2.6e8). The
+realistic protocols checked sit far below 1e7 (MWF's biexponential 290; T2s of 70 and 90 ms at
+SNR 1e4, 1.3e6, main 2.5e-6 of the bias off), so nothing in practice changes: over 15 cases
+(weights, correlated noise, a bound, data from another model, Rician ML and mean, QMTSIR, DTI, DKI)
+at most 2e-14 SD; DKI's AK design scores at most 9e-15, in the same order; time unchanged (paired
+ratios 0.96 to 1.03); allocations 1% more by least squares and 5% fewer by ML
+(bench/crlb_review/secondorder_conditioning.jl).
 
 ## 2026-12-21
 

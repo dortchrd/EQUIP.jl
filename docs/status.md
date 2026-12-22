@@ -46,6 +46,9 @@ search). Not searched: how many points go where (b = 0 images, directions per sh
 compares such splits. The second-order bias rewritten for speed (decisions.md, 2026-12-21): a
 DKI AK evaluation with tissue data 134 → 19 ms, the biases unchanged to 7e-15 SD; the draws are
 now most of what remains. Both branches merged into `main` (a fast-forward, 2026-12-22; history.md).
+Codex's review of e4edcf5 (2026-12-22): one fix, the second-order bias when two parameters'
+derivatives nearly align (decisions.md, 2026-12-22), on `secondorder-review`; not merged. Then
+validation: the owner's decisions on DTI and DKI's criteria 2 and 4 (above).
 
 The owner tagged `main` at 8247a0e on 2026-12-20: `v0.1.0-alpha.1`, annotated ("EQUIP 0.1.0-alpha.1:
 the first prerelease snapshot for the lab"), CHANGELOG's entry dated the same day. The README's

@@ -1012,9 +1012,8 @@ function _secondorder(c::CRLBCache, on::Bool)
     return _SecondOrder()
 end
 
-# E[b] above, for the cache's fit at the kernel's noise-free fit k (its sandwich k.cov, from the
-# image noise alone) and the noise covariance Σk; zero for the parameters on a bound, and when
-# the data cannot determine the parameters (their covariance is Inf already).
+# E[b] above, at the kernel's noise-free fit k and for the image noise's covariance Σk; zero for
+# the parameters on a bound, and when the data cannot determine the parameters (k.cov is Inf).
 #
 # `m`, the protocol: the cache's own, or another with as many observations (a design's
 # candidate, after the kernel was called with it, so that c.y is its data).
@@ -1034,16 +1033,15 @@ function _noisebias(c::CRLBCache{F,P,T}, k, Σk, m = c.mT) where {F,P,T}
     w = c.w === nothing ? ones(N) : Vector{Float64}(c.w)
     v = w .* (gsig(θ0) .- c.y)                               # wᵢ r₀ᵢ
 
-    # E[b]'s terms, each a sum over the observations (tr(C∇²gᵢ) as inner(C, ∇²gᵢ): both symmetric)
+    # H, then C and C1 from the one solve D = H⁻¹JᵀW: not k.cov, an explicit inverse's, whose
+    # rounding C Jᵀ below brings out when two columns of J nearly align
     H = J' * (w .* J) + sum(v[i] * Hs[i] for i in 1:N)
-
-    # Apply H⁻¹ to Jᵀ before forming the sandwich. With nearly collinear columns, forming
-    # JᵀWΣWJ first loses precision in C, amplified by the final solve for b.
-    D = H \ (J' * Diagonal(w))                              # a = Dε
+    D = H \ (J' * Diagonal(w))                               # a = Dε
     DΣ = D * Σk
-    C = _sym(DΣ * D')                                       # Cov a
-    C1 = DΣ * Diagonal(w)                                   # H⁻¹JᵀWΣW, Q × N
+    C = _sym(DΣ * D')                                        # Cov a = DΣDᵀ
+    C1 = DΣ * Diagonal(w)                                    # H⁻¹JᵀWΣW, Q × N
 
+    # E[b]'s terms, each a sum over the observations (tr(C∇²gᵢ) as inner(C, ∇²gᵢ): both symmetric)
     CJ = C * J'                                              # column i: C Jᵢ
     term1 = sum(Hs[i] * C1[:, i] for i in 1:N)               # Σᵢ ∇²gᵢ C1[:, i]
     A2 = 2 * sum(w[i] * (Hs[i] * CJ[:, i]) for i in 1:N)     # 2 Σᵢ wᵢ ∇²gᵢ C Jᵢ
@@ -1139,10 +1137,10 @@ function _mlnoisebias(c::CRLBCache{F,P,T}, k, σ, moments = _ricianmoments) wher
     Vu = [mo[i].uu / σ[i]^2 for i in 1:N]
     Cvu = [mo[i].vu / σ[i]^3 for i in 1:N]
 
-    # C = H⁻¹KH⁻¹ with K = Jᵀ diag(Var u) J. Apply H⁻¹ to Jᵀ first, as in _noisebias.
+    # H, then H⁻¹Jᵀ and C from a solve, not an inverse (as in `_noisebias`)
     H = sum(Ev[i] * J[i, :] * J[i, :]' + Eu[i] * Hs[i] for i in 1:N)
-    HJ = H \ J'                                             # column i: H⁻¹Jᵢ
-    C = _sym(HJ * Diagonal(Vu) * HJ')
+    HJ = H \ J'                                              # column i: H⁻¹Jᵢ
+    C = _sym(HJ * Diagonal(Vu) * HJ')                        # H⁻¹KH⁻¹, K = Jᵀ diag(Var u) J
 
     # E[b]'s terms, each a sum over the observations (tr(C∇²Aᵢ) as inner(C, ∇²Aᵢ): both
     # symmetric)
