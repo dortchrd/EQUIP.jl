@@ -9,6 +9,17 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-22
+
+**The covariance in the second-order bias when two parameters look alike.** In `_noisebias`
+and `_mlnoisebias`, apply H⁻¹ to the Jacobian before forming the sandwich. Forming JᵀWΣWJ
+(or K) first lost precision with nearly collinear columns of J. The last solve for the bias
+amplified the loss. For two echoes at 79.99 and 80.01 ms, T2 = 80 ms, S0 = 1000 and σ = 0.001,
+the bias from the curvature of ΔTE/log(A₁/A₂) is 18.916 µs. Least squares gave 5.483 µs and
+Rician ML 27.542 µs. Both now give 18.916 µs (test/integration/rician.jl). Only the noise
+bias uses this order of operations. The fitted values, reported covariance and draws' factor
+are unchanged.
+
 ## 2026-12-21
 
 **The second-order bias, made cheaper (DKI's about 10 times).** Its terms are now sums of

@@ -409,3 +409,17 @@ end
     @test occursin(":rician", msg(() -> crlb(m, θ; σ, likelihood = :rician, noise = :gaussian)))
     @test occursin("`averages`", msg(() -> crlb(m, θ; σ, noise = :rician, averaging = :complex)))
 end
+
+@testset "two closely spaced echoes" begin
+    # Two echoes give T2 = Δ / log(A₁/A₂). Half the trace of its Hessian times σ²
+    # gives Box's bias, also the Rician limit at high SNR. The columns of J nearly agree.
+    t = (S0 = 1000.0, T2 = 0.08)
+    te = [0.07999, 0.08001]
+    m = T2Decay(TE = te)
+    σ = 0.001
+    a, b = 1 ./ signal(m, t).^2
+    r = t.T2 / (te[2] - te[1])
+    bias = σ^2 * t.T2 * r * (r * (a + b) + (a - b) / 2)
+    @test crlb(m, t; σ, secondorder = true).noisebias.T2 ≈ bias rtol = 1e-4
+    @test crlb(m, t; σ, secondorder = true, likelihood = :rician).noisebias.T2 ≈ bias rtol = 1e-4
+end
