@@ -50,9 +50,12 @@ Codex's review of e4edcf5 (2026-12-22): one fix, the second-order bias when two 
 derivatives nearly align (decisions.md, 2026-12-22), merged into `main` (history.md). A sweep of
 the code against CONTRIBUTING.md (branch `code-sweep`, from `main` at 736795e): comments, layout
 and names, one wrong figure in the docs (AK's 28% short is 22%), results bit for bit the same
-(decisions.md, 2026-12-22); merged into `main` (history.md). Next: validation again, on the
-current `main`; the owner's decisions on DTI and DKI's criteria 2 and 4 (above) to be settled
-before that run.
+(decisions.md, 2026-12-22); merged into `main` (history.md). Validation run again (2026-12-22,
+branch `validation-2`, from `main` at 625b47a), criteria 2 and 4 amended first (the owner
+approving): criteria 1 to 3 met; criterion 4 nothing beyond 4, two groups one comparison over the 1%
+allowance (validation.md, "the second run"). Waiting on the owner: the verdict on those two and
+whether DTI and DKI's stage 2 is ✓; merging `validation-2`. Then: tag 0.1.0-alpha.2 (the owner's),
+and the next family's validation.
 
 The owner tagged `main` at 8247a0e on 2026-12-20: `v0.1.0-alpha.1`, annotated ("EQUIP 0.1.0-alpha.1:
 the first prerelease snapshot for the lab"), CHANGELOG's entry dated the same day. The README's

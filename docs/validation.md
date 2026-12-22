@@ -39,7 +39,7 @@ published ranges.
 
 ✓ passed · ◐ partly (what is missing is said) · – not yet. Stages 1 and 2 from the test suite as
 of 2026-11-28 (`test/`, by file); a first pass, each row with its evidence. Stage 2's comparisons
-with reference software: DTI and DKI against DIPY, run 2026-12-20 (below), its verdict the owner's;
+with reference software: DTI and DKI against DIPY, run 2026-12-20 and again 2026-12-22 (below), its verdict the owner's;
 the other models not yet, so no model has passed stage 2 in full.
 
 | family | models | 1 | 2 | evidence and what is missing | 3 | 4 |
@@ -50,7 +50,7 @@ the other models not yet, so no model has passed stage 2 in full.
 | T1 saturation recovery | `T1SR`, `R1SR` | ◐ | ◐ | time and rate forms agree; no written-out check. Noise-free recovery only | – | – |
 | T1 variable flip angle | `T1MFA`, `R1MFA` | ✓ | ◐ | an `@mrimodel` copy of the equation, fits identical; a B1 map. crlb, the second-order bias (validation). To do: qMRLab's `vfa_t1` | – | – |
 | ADC, kurtosis | `ADCDecay`, `ADCKurtosis` | ✓ | ◐ | exp(−b·ADC) written out; the kurtosis form's K = 0 limit. The Rician fits (`ADCDecay`) | – | – |
-| Diffusion tensor | `DTI`, `DKI` | ✓ | ◐ | the tensor's signal written out; DKI's MK, AK, RK as DIPY defines them; the log-linear start. crlb against simulated fits, the Rician fits, the second-order bias (validation). DIPY 1.12.1 on simulated data (below, 2026-12-20): the fits match DIPY's NLLS and converge, the start is DIPY's WLS except where its first pass is clamped to the bounds, crlb holds for the parameters and its first-order SD of DKI's AK and RK is short; the verdict, the owner's | – | – |
+| Diffusion tensor | `DTI`, `DKI` | ✓ | ◐ | the tensor's signal written out; DKI's MK, AK, RK as DIPY defines them; the log-linear start. crlb against simulated fits, the Rician fits, the second-order bias (validation). DIPY 1.12.1 on simulated data (below; second run 2026-12-22, criteria 2 and 4 amended): the fits match DIPY's NLLS and converge, the start is DIPY's WLS where its first pass is not clamped, crlb holds for the parameters and, by draws, the derived quantities; two counts one over the 1% allowance, the verdict the owner's | – | – |
 | Spherical mean | `SMT`, `SMTFreeWater`, `SMTT2` | ✓ | ◐ | the compartments' spherical means against Gauss–Legendre quadrature and Kaden's closed forms; Devan et al. 2020's protocols. crlb against simulated fits. To do: Kaden's SMT tool | – | – |
 | Multi-compartment | `StickZeppelin`, `StickZeppelinBall`, `BallStick` | ✓ | ◐ | the compartments against quadrature and closed forms; an `@mrimodel` copy. Simulated fits against crlb | – | – |
 | NODDI | `WatsonNODDI`, `BinghamNODDI` (each `extraneurite = tensoraverage` or `zeppelin`) | ✓ | ◐ | the Watson series against quadrature; the powder limit (ODI = 1); Bingham at β = 0 equal to Watson's; Tariq et al. 2016's indices against their Table 1. Simulated fits against crlb. To do: AMICO and the NODDI toolbox | – | – |
@@ -286,3 +286,84 @@ criterion turns on it. It corrects two statements: dki.jl's comment that MK matc
 mean to 12 digits (so in the general branch only), and the stage-1 test's note that DIPY's MK is at
 most 4e-5 off (1.2e-3 near equal eigenvalues). A narrower threshold, or a series about equality,
 would bring EQUIP's error down.
+
+### DTI and DKI against DIPY: the second run (2026-12-22, criteria 2 and 4 amended)
+
+EQUIP at `main` 625b47a with the amended scripts (3bf0d04, branch `validation-2`), Julia 1.13.3 on 4
+threads; DIPY 1.12.1 as before; one cloud container. Everything regenerated from scratch: the
+simulated data and DIPY's fits came back byte for byte the same as the first run's, and EQUIP's fits
+the same (its Monte Carlo SDs of the parameters, all 870, identical). What changed is the two
+criteria and crlb's prediction of the derived quantities (draws).
+
+| criterion | DTI | DKI |
+|---|---|---|
+| 1. EQUIP against DIPY's `NLLS` | met: largest median 4.5e-6 SD | met: largest median 2.5e-3 SD (MK) |
+| 2. the start, where the first pass is not clamped | met: 8.9e-11·MD (1 voxel clamped) | met: 4.8e-10·MD (178 voxels clamped) |
+| 3. convergence | met: every tissue voxel | met: every tissue voxel |
+| 4. crlb, the derived quantities by draws | met: 1 of 594 comparisons beyond 3, none beyond 4 | none beyond 4; two groups one over the 1% allowance (below) |
+| 5. speed, one thread | 12.9 µs a voxel; DIPY's `NLLS` 131 (10×) | 145 µs; DIPY's `NLLS` 270 (1.9×) |
+
+**2.** Where the first pass is clamped, EQUIP's start is the WLS weighted by the clamped OLS, to
+3.9e-15·MD (DTI) and 3.0e-12·MD (DKI). As first written (every voxel) the figures are the first
+run's, 3.9e-3·MD and 2.1·MD.
+
+**4.** Comparisons beyond 3 (beyond 4 in brackets), the tissue cases; the derived quantities by
+draws, the delta method's beside them for comparison:
+
+| SNR | DTI, parameters | DTI, derived | DKI, parameters | DKI, derived | delta method: DTI, DKI derived |
+|---|---|---|---|---|---|
+| 20 | 0 of 126 | 0 of 72 | 4 of 396, 1.01% (0) | 0 of 144 | 12 (12), 79 (72) |
+| 50 | 0 of 126 | 0 of 72 | 1 of 396 (0) | 0 of 144 | 0, 39 (33) |
+| 100 | 1 of 126 (0) | 0 of 72 | 2 of 396 (0) | 2 of 144, 1.4% (0) | 0, 13 (5) |
+
+By draws, the derived quantities that missed by the delta method now agree: DKI's AK in the crossing
+at SNR 100, Monte Carlo's SD 0.0329 against 0.0336 by draws (z −1.0; the delta method's 0.0257, z
+13.8), and DTI's FA, AD and RD in grey matter at SNR 20. Nothing is beyond 4 in any tissue case.
+Read strictly, two groups go one comparison over "at most 1% beyond 3":
+
+- DKI's parameters at SNR 20, 4 of 396 (1.01%; 3 allowed). The same four as in the first run, whose
+  write-up rounded it to 1.0% and counted it as met.
+
+- DKI's derived quantities at SNR 100, 2 of 144 (1.4%; 1 allowed): FA's and AD's bias in grey
+  matter, one orientation (z −3.1 and −3.2), two quantities that move together (both follow λ1), in
+  the case whose fits also have two parameters beyond 3 (Dxy 3.4, V1222 3.6). With 20,000 draws in
+  place of 2000 the two are −1.8 and −2.0: the 2000 draws' own sampling error in the bias (FA's
+  0.0080 by 2000 draws, 0.0070 by 20,000) on top of a fits' sample a little off.
+
+When all agree, 0.27% of the comparisons fall beyond 3 by chance, and comparisons within a case
+share its 2000 fits, so such a group is not unexpected over the twelve counted. The verdict on the
+two, the owner's.
+
+**5. Speed** (µs a voxel; DIPY on one thread, its linear algebra too). The container ran both tools
+about 30% slower than in the first run; the ratios held (DTI 11× then, DKI 1.8×):
+
+| | EQUIP, one thread | DIPY `NLLS` | DIPY `WLS` | EQUIP, 4 threads |
+|---|---|---|---|---|
+| DTI, tissue | 12.9 | 131 | 22.9 | 2.8 |
+| DTI, CSF | 26.5 | 149 | 22.7 | – |
+| DKI, tissue | 145 | 270 | 366 | 38.8 |
+| DKI, CSF | 1293 | 1484 | 507 | – |
+
+**Rician noise (reported).** Criterion 1 again met, to the same figures. The bias from the truth, %
+of the truth, white matter (the mean of the three orientations), crlb's prediction in brackets, its
+derived quantities now by draws:
+
+| quantity | SNR | least squares | `:ml` | `:mean` |
+|---|---|---|---|---|
+| DTI MD | 20 | −0.7 (−0.7) | +0.2 (+0.2) | +0.2 (+0.2) |
+| DTI FA | 20 | −0.2 (−0.3) | +0.3 (+0.2) | +0.3 (+0.2) |
+| DKI MD | 20 | +0.4 (+0.7) | −0.6 (−0.4) | −0.7 (−0.4) |
+| DKI FA | 20 | +2.2 (+2.2) | +0.7 (+0.7) | +0.5 (+0.6) |
+| DKI MK | 20 | −22.9 (−21.8) | −31.7 (−30.2) | −32.2 (−30.3) |
+| DKI MK | 50 | −3.0 (−2.8) | −4.1 (−3.9) | −4.1 (−3.9) |
+| DKI AK | 20 | +25.0 (+26.3) | −12.3 (−11.1) | −14.5 (−12.8) |
+| DKI AK | 50 | +3.7 (+4.5) | −1.5 (−0.7) | −1.5 (−0.7) |
+| DKI RK | 20 | −44.2 (−42.8) | −44.4 (−42.9) | −44.2 (−42.7) |
+| DKI RK | 50 | −7.0 (−7.4) | −7.0 (−7.4) | −7.0 (−7.4) |
+
+The fits are the first run's; the predictions of the derived quantities are not. By the delta method
+crlb gave DKI's MK at SNR 20 as −9.0% (least squares) and −17.3% (`:ml`); by draws −21.8% and
+−30.2%, against the fits' −22.9% and −31.7%. Over the tissue cases, DKI's derived quantities beyond
+3: 5, 6 and 8 of 432 (least squares, `:ml`, `:mean`; 1, 3 and 3 beyond 4), against 127, 134 and 134
+by the delta method; DTI's, 0 of 216 each (12 before). The parameters unchanged: DKI 7, 11 and 20 of
+1,188 beyond 3 (0, 3 and 6 beyond 4), DTI 1 of 378 each.

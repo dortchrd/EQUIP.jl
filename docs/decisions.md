@@ -11,6 +11,21 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-22
 
+**DTI and DKI's criteria 2 and 4 amended, and the validation run again** (the owner, approving the
+proposal: "Merge and rerun validation"). Criterion 2 now compares EQUIP's start with DIPY's WLS
+where EQUIP's first pass is not clamped to D's bounds, the step the first wording left out.
+Criterion 4 judges the derived quantities by crlb's draws (2000), in the fits' and the draws'
+standard errors combined, since draws are how EQUIP now predicts a derived quantity's error and how
+a design scores it; the delta method's numbers stay reported. Amended after the first run, before
+the second, and said so in validation.md, where the first run's results stay as judged then. The
+second run (main 625b47a, everything regenerated, the data and DIPY's fits byte for byte the first
+run's) meets criteria 1 to 3; criterion 4 has nothing beyond 4 and two groups one comparison over
+the 1% allowance (DKI's parameters at SNR 20, as in the first run; FA's and AD's bias in one
+grey-matter case at SNR 100, within 2 by 20,000 draws), the verdict the owner's. By draws, the
+Rician report's predictions of DKI's derived quantities come close (MK at SNR 20, −21.8% against the
+fits' −22.9%; −9.0% by the delta method). EQUIP is 10× (DTI) and 1.9× (DKI) faster than DIPY's NLLS
+on one thread (validation.md, "the second run"; bench/validation/dti_dki/compare.jl).
+
 **A sweep of the code against CONTRIBUTING.md, after the changes since the alpha** (the owner: "do a
 quick audit check of all the new code changes we've made recently, especially those from Codex",
 then "a full sweep of all the code"). Every file of src/, ext/, the command line and MRImages
