@@ -1,10 +1,10 @@
 # The data of DTI's and DKI's stage 2 against DIPY (docs/validation.md, "DTI and DKI against
 # DIPY"): every case of cases.jl, with Gaussian noise and with Rician noise, written for both
-# tools to read.
+# tools to read (about 15 s, after EQUIP's first load).
 #   julia --project=bench bench/validation/dti_dki/simulate.jl OUTDIR
 # Writes, for each model (dti, dki): NAME.bval and NAME.bvec (FSL's); NAME_gaussian.f64 and
 # NAME_rician.f64, Float64, voxels × images, column-major (the voxels of one image together); and
-# NAME_cases.csv, each case's voxels (from 1; CSF's last, so that both tools time it apart).
+# NAME_cases.csv, each case's voxels (from 1).
 include(joinpath(@__DIR__, "cases.jl"))
 using DelimitedFiles
 
@@ -18,8 +18,8 @@ for name in (:dti, :dki)
 
     list = cases(name)
     writedlm(joinpath(out, "$(name)_cases.csv"),
-             [("tissue", "orientation", "snr", "first", "last");
-              [(c.tissue, c.orientation, c.snr, first(c.voxels), last(c.voxels)) for c in list]],
+             [("tissue", "snr", "first", "last");
+              [(c.tissue, c.snr, first(c.voxels), last(c.voxels)) for c in list]],
              ',')
     nvox, n = last(list).voxels[end], length(b)
     gaussian, rician = zeros(nvox, n), zeros(nvox, n)

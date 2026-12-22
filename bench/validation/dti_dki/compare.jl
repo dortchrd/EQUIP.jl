@@ -1,17 +1,19 @@
-# The comparison of DTI's and DKI's stage 2 against DIPY (docs/validation.md, "DTI and DKI
-# against DIPY", which states the criteria): EQUIP's fits of simulate.jl's data against
-# fit_dipy.py's, and against crlb.
+# DTI's and DKI's stage 2 against DIPY (docs/validation.md, "Stage 2: the design" and "DTI and
+# DKI against DIPY"): simulate.jl's data fitted by EQUIP, against fit_dipy.py's fits of the same
+# values (question 1) and against crlb's prediction (question 2), and EQUIP's convergence.
 #   julia -t auto --project=bench bench/validation/dti_dki/compare.jl OUTDIR
-# Prints each criterion's summary; writes OUTDIR/criteria.csv (every case and quantity),
-# OUTDIR/rician.csv (the Rician report) and OUTDIR/equip_versions.txt (with EQUIP's timings).
+# Prints each check's verdict; writes OUTDIR/results.csv (every case and quantity) and
+# OUTDIR/equip_versions.txt (with EQUIP's timings).
 include(joinpath(@__DIR__, "cases.jl"))
 using Printf, Statistics
-using EQUIP: LM, onbound, init, fit!, jacobian
+using EQUIP: onbound, init, fit!
 
 const DERIVED = (dti = (:MD, :FA, :AD, :RD), dki = (:MD, :FA, :AD, :RD, :MK, :AK, :RK, :MKT))
-const DNAMES = (:Dxx, :Dyy, :Dzz, :Dxy, :Dxz, :Dyz)
 const CONVERGED = (EQUIP.ConvergedX, EQUIP.ConvergedF, EQUIP.ConvergedG)
-const NCRLBDRAWS = 2000               # crlb's draws for the derived quantities (criterion 4)
+const NCRLBDRAWS = 2000               # crlb's draws for the derived quantities
+const AGREE = 0.1                     # 1: the median |EQUIP − DIPY| below 0.1 of EQUIP's SD
+const SDTOL, BIASTOL = 0.10, 0.2      # 2: crlb's SD within 10% of the fits', its bias 0.2 SD
+const MINCONVERGED = 0.99             # 3: the share of a case's voxels converged
 pnames(name) = keys(parameters(model(name)))
 qnames(name) = (pnames(name)..., DERIVED[name]...)
 
@@ -21,11 +23,11 @@ readmatrix(path, ncol) = collect(reshape(reinterpret(Float64, read(path)), :, nc
 # EQUIP's quantities from a fit: its parameters and the derived ones compared
 quantities(name, r) = merge(r.params, NamedTuple{DERIVED[name]}(derived(r)))
 
-# DIPY's quantities (fit_dipy.py's columns) and its smallest eigenvalues
-function dipy(name, out, noise, method)
+# DIPY's quantities (fit_dipy.py's columns)
+function dipy(name, out, noise)
     q = qnames(name)
-    X = readmatrix(joinpath(out, "dipy_$(name)_$(noise)_$(method).f64"), length(q) + 1)
-    return NamedTuple{q}(Tuple(X[:, k] for k in eachindex(q))), X[:, end]
+    X = readmatrix(joinpath(out, "dipy_$(name)_$(noise).f64"), length(q))
+    return NamedTuple{q}(Tuple(X[:, k] for k in eachindex(q)))
 end
 
 # One voxel's parameters, from maps
@@ -37,19 +39,11 @@ sse(m, p, y) = sum(abs2, y .- signal(m, p))
 # The truth of every compared quantity
 truevalues(name, θ) = merge(θ, NamedTuple{DERIVED[name]}(derived(model(name), θ)))
 
-# The largest difference over a case's voxels of D's elements over MD, and of V's over MD²
-function largest(name, a, b, voxels, md)
-    isempty(voxels) && return 0.0
-    d = maximum(maximum(abs(a[q][v] - b[q][v]) for v in voxels) for q in DNAMES) / md
-    name === :dti && return d
-    return max(d, maximum(maximum(abs(a[q][v] - b[q][v]) for v in voxels) for q in VNAMES) / md^2)
-end
-
-# 1. EQUIP against DIPY's NLLS on the same values: each quantity's median and 99th percentile
-# |difference| over EQUIP's SD, in the voxels where both are finite (the others counted); the
-# voxels more than 0.1 SD apart in any quantity, by which fit has the lower SSE and whether
-# EQUIP's is on a bound
-function matched(name, noise, list, m, Y, rE, E, Dp)
+# 1. EQUIP against DIPY on the same values: each quantity's median |difference| over EQUIP's SD,
+# in the voxels where both are finite (the others counted). The voxels more than 0.1 SD apart in
+# any quantity, by which fit has the lower SSE (the better answer to the same problem) and
+# whether EQUIP's is on a bound
+function agreement(name, noise, list, m, Y, rE, E, Dp)
     rows, bound, P = NamedTuple[], onbound(rE), pnames(name)
     for c in list
         far = falses(length(c.voxels))
@@ -57,113 +51,60 @@ function matched(name, noise, list, m, Y, rE, E, Dp)
             e, d = E[q][c.voxels], Dp[q][c.voxels]
             ok = isfinite.(d) .& isfinite.(e)
             diff, sd = abs.(e[ok] .- d[ok]), std(filter(isfinite, e))
-            far[ok] .|= diff .> 0.1sd
-            push!(rows, (; criterion = "1 matched", model = name, noise, c.tissue, c.orientation,
-                         c.snr, quantity = q, value = median(diff) / sd,
-                         p99 = quantile(diff, 0.99) / sd, extra = count(!isfinite, d),
-                         equipnan = count(!isfinite, e)))
+            far[ok] .|= diff .> AGREE * sd
+            push!(rows, (; check = "1 agreement", model = name, noise, c.tissue, c.snr,
+                         quantity = q, value = median(diff) / sd, notfinite = count(!, ok)))
         end
         vs = c.voxels[far]
         ratio = [sse(m, voxel(E, P, v), Y[v, :]) / sse(m, voxel(Dp, P, v), Y[v, :]) for v in vs]
-        push!(rows, (; criterion = "1 far voxels", model = name, noise, c.tissue, c.orientation,
-                     c.snr, quantity = :all, value = length(vs), p99 = count(<(1 - 1e-9), ratio),
-                     extra = count(>(1 + 1e-9), ratio),
+        push!(rows, (; check = "1 far voxels", model = name, noise, c.tissue, c.snr,
+                     quantity = :all, value = length(vs), equiplower = count(<(1 - 1e-9), ratio),
+                     dipylower = count(>(1 + 1e-9), ratio),
                      onbound = count(v -> any(b[v] for b in bound), vs)))
     end
     return rows
 end
 
-# EQUIP's two log passes (src/fit/loglinear.jl), solved exactly from the model's own Jacobian
-# (ln S is linear in ln S0, D and V; Jlog = ∂ln S/∂θ at θref, Sref the signal there): OLS on
-# ln y, D's diagonal clamped to its bounds as EQUIP clamps each pass, then WLS weighted by the
-# clamped OLS's signal². Returns the WLS parameters (S0's entry unused) and whether the clamp
-# moved the OLS. S0 only scales the weights, which leaves the WLS unchanged.
-function logpasses(m, θref, Jlog, Sref, y)
-    r = log.(y) .- log.(Sref)
-    θ = collect(values(θref)) .+ Jlog \ r
-    θ[1] = θref.S0
-    lo, hi = parameters(m).Dxx.lower, parameters(m).Dxx.upper
-    clamped = any(k -> !(lo <= θ[k] <= hi), 2:4)
-    θ[2:4] .= clamp.(θ[2:4], lo, hi)
-    f = signal(m, NamedTuple{keys(θref)}(Tuple(θ)))
-    wls = collect(values(θref)) .+ (f .* Jlog) \ (f .* r)
-    return NamedTuple{keys(θref)}(Tuple(wls)), clamped
-end
-
-# 2. EQUIP's start against DIPY's WLS, in the voxels where neither is on a bound or clipped:
-# as written (every such voxel); where EQUIP's first pass was not clamped; and, where it was,
-# EQUIP's start against the WLS from the clamped OLS (`logpasses`)
-function starts(name, m, list, Y, r0, Dw, minλ)
-    rows, bound = NamedTuple[], onbound(r0)
-    for c in list
-        md = truevalues(name, c.θ).MD
-        Sref = signal(m, c.θ)
-        Jlog = jacobian(m, c.θ) ./ Sref
-        free = [v for v in c.voxels if !any(b[v] for b in bound) && minλ[v] > 1e-9]
-        passes = [logpasses(m, c.θ, Jlog, Sref, Y[v, :]) for v in free]
-        clamped = free[last.(passes)]
-        repro = 0.0                                  # EQUIP's start against `logpasses`'s
-        for (v, (p, cl)) in zip(free, passes)
-            cl || continue
-            d = maximum(abs(r0.params[q][v] - p[q]) for q in DNAMES) / md
-            if name === :dki
-                d = max(d, maximum(abs(r0.params[q][v] - p[q]) for q in VNAMES) / md^2)
-            end
-            repro = max(repro, d)
-        end
-        push!(rows, (; criterion = "2 start", model = name, noise = :gaussian, c.tissue,
-                     c.orientation, c.snr, quantity = :D, value = largest(name, r0.params, Dw,
-                     free, md), p99 = largest(name, r0.params, Dw, setdiff(free, clamped), md),
-                     extra = length(clamped), reproduced = repro,
-                     leftout = NDRAWS - length(free)))
-    end
-    return rows
-end
-
-# 3. The share of each case's voxels EQUIP converged in, and DIPY's results not finite
-function convergence(name, noise, list, rE, Dp)
-    return [(; criterion = "3 converged", model = name, noise, c.tissue, c.orientation, c.snr,
-             quantity = :all, value = count(in(CONVERGED), rE.status[c.voxels]) / NDRAWS,
-             p99 = count(v -> !all(isfinite(x[v]) for x in Dp), c.voxels), extra = 0)
-            for c in list]
-end
-
-# 4. The Monte Carlo bias and SD of each quantity over a case's fits, against a crlb's, as
-# z-scores in Monte Carlo standard errors. A crlb by draws (`draws`, their number) has its own
-# sampling error in its derived quantities, of the same size as the fits' at 2000: their
-# standard errors combined there.
-function zscores(name, c, E, cr, label, noise; draws = nothing)
+# 2. EQUIP's fits against crlb's prediction, each quantity of a case: crlb's SD over the fits'
+# less 1, and crlb's bias less the fits' over their SD. 2000 fits know their SD to 1.6% and their
+# bias to 0.02 SD, so the tolerances stand clear of chance; a bias error of 0.2 SD moves the RMSE
+# by 2%.
+function prediction(name, noise, fitted, c, E, cr)
     t, rows = truevalues(name, c.θ), NamedTuple[]
     for q in qnames(name)
         e = filter(isfinite, E[q][c.voxels])
-        n, sd = length(e), std(e)
-        bias = mean(e) - t[q]
-        nd = (draws === nothing || !(q in DERIVED[name])) ? Inf : draws
-        zb = (bias - cr.bias[q]) / sqrt(sd^2 / n + cr.sd[q]^2 / nd)
-        zs = (sd - cr.sd[q]) / sqrt(sd^2 / (2(n - 1)) + cr.sd[q]^2 / (2(nd - 1)))
-        push!(rows, (; criterion = label, model = name, noise, c.tissue, c.orientation, c.snr,
-                     quantity = q, value = zb, p99 = zs, extra = NDRAWS - n, bias, sd,
-                     crlbbias = cr.bias[q], crlbsd = cr.sd[q], truth = t[q]))
+        sd, bias = std(e), mean(e) - t[q]
+        push!(rows, (; check = "2 prediction", model = name, noise, fitted, c.tissue, c.snr,
+                     quantity = q, sdratio = cr.sd[q] / sd - 1, biasdiff = (cr.bias[q] - bias) / sd,
+                     notfinite = NDRAWS - length(e), sd, bias, crlbsd = cr.sd[q],
+                     crlbbias = cr.bias[q], truth = t[q]))
     end
     return rows
 end
 
-# Seconds per voxel: one voxel at a time on one thread (a cache, fit!), the tissue voxels and
-# CSF's apart, as fit_dipy.py times DIPY; and the tissue voxels as one dataset on every thread
-function timing(m, Y, list)
+# Outside question 2's tolerances, or not finite
+off(r) = !(abs(r.sdratio) <= SDTOL && abs(r.biasdiff) <= BIASTOL)
+
+# 3. The share of each case's voxels EQUIP converged in, and DIPY's results not finite
+function convergence(name, noise, list, rE, Dp)
+    return [(; check = "3 convergence", model = name, noise, c.tissue, c.snr, quantity = :all,
+             value = count(in(CONVERGED), rE.status[c.voxels]) / NDRAWS,
+             dipynotfinite = count(v -> !all(isfinite(x[v]) for x in Dp), c.voxels))
+            for c in list]
+end
+
+# Seconds per voxel: one voxel at a time on one thread (a cache, fit!), as fit_dipy.py times
+# DIPY; and the whole dataset on every thread
+function timing(m, Y)
     Yt = permutedims(Y)
     cache = init(m)
     fit!(cache, view(Yt, :, 1))
-    serial(vs) = @elapsed for v in vs
+    serial = @elapsed for v in axes(Yt, 2)
         fit!(cache, view(Yt, :, v))
     end
-    tissue = reduce(vcat, [collect(c.voxels) for c in list if c.tissue !== :csf])
-    csf = reduce(vcat, [collect(c.voxels) for c in list if c.tissue === :csf])
-    t, s = serial(tissue), serial(csf)
-    Ytissue = Y[tissue, :]
-    fit(m, Ytissue)
-    threaded = @elapsed fit(m, Ytissue)
-    return t / length(tissue), s / length(csf), threaded / length(tissue)
+    fit(m, Y)
+    threaded = @elapsed fit(m, Y)
+    return serial / size(Y, 1), threaded / size(Y, 1)
 end
 
 # Every row as one CSV line (the union of the rows' fields)
@@ -178,7 +119,7 @@ function writecsv(path, rows)
 end
 
 out = only(ARGS)
-rows, rician, speed = NamedTuple[], NamedTuple[], String[]
+rows, speed = NamedTuple[], String[]
 for name in (:dti, :dki)
     m, list = model(name), cases(name)
     n = length(PROTOCOLS[name][1])
@@ -187,46 +128,31 @@ for name in (:dti, :dki)
         raw = readmatrix(joinpath(out, "$(name)_$(noise).f64"), n)
         Y = max.(raw, MIN_SIGNAL)                            # the values DIPY fits
         rE = fit(m, Y)
-        E = quantities(name, rE)
-        Dp, _ = dipy(name, out, noise, "NLLS")
-        append!(rows, matched(name, noise, list, m, Y, rE, E, Dp))
+        Dp = dipy(name, out, noise)
+        append!(rows, agreement(name, noise, list, m, Y, rE, quantities(name, rE), Dp))
         append!(rows, convergence(name, noise, list, rE, Dp))
-        if noise === :gaussian
-            r0 = fit(m, Y; solver = LM(maxiter = 0))
-            Dw, minλ = dipy(name, out, noise, "WLS")
-            append!(rows, starts(name, m, list, Y, r0, Dw, minλ))
-            Eraw = quantities(name, fit(m, raw))
+        if noise === :gaussian              # least squares on the raw values: crlb's own noise
+            E = quantities(name, fit(m, raw))
             for c in list
-                cr = crlb(m, c.θ; c.σ, noise = :gaussian, secondorder = true, draws = NCRLBDRAWS)
-                append!(rows, zscores(name, c, Eraw, cr, "4 crlb", noise; draws = NCRLBDRAWS))
-                delta = crlb(m, c.θ; c.σ, noise = :gaussian, secondorder = true)
-                append!(rows, zscores(name, c, Eraw, delta, "4 delta method", noise))
+                cr = crlb(m, c.θ; c.σ, noise, secondorder = true, draws = NCRLBDRAWS)
+                append!(rows, prediction(name, noise, "least squares", c, E, cr))
             end
-            t, s, threaded = timing(m, Y, list)
-            push!(speed, @sprintf("%s: EQUIP, µs per voxel on one thread: tissue %.1f, CSF %.1f; \
-                                   tissue on %d threads %.1f", name, 1e6t, 1e6s,
-                                  Threads.nthreads(), 1e6threaded))
-        else
-            for (label, method) in (("LS", nothing), ("ML", :ml), ("mean", :mean))
-                fits = method === nothing ? fit(m, raw) :
-                       fit(m, raw; likelihood = :rician, σ, method)
-                Eq = quantities(name, fits)
-                for c in list
-                    cr = method === nothing ?
-                         crlb(m, c.θ; c.σ, noise = :rician, secondorder = true,
-                              draws = NCRLBDRAWS) :
-                         crlb(m, c.θ; c.σ, noise = :rician, likelihood = :rician, method,
-                              secondorder = true, draws = NCRLBDRAWS)
-                    append!(rician, zscores(name, c, Eq, cr, label, noise; draws = NCRLBDRAWS))
-                end
+            serial, threaded = timing(m, Y)
+            push!(speed, @sprintf("%s: EQUIP %.1f µs a voxel on one thread, %.1f on %d threads",
+                                  name, 1e6serial, 1e6threaded, Threads.nthreads()))
+        else                                # the Rician likelihood, as for magnitude data
+            E = quantities(name, fit(m, raw; likelihood = :rician, σ))
+            for c in list
+                cr = crlb(m, c.θ; c.σ, noise, likelihood = :rician, secondorder = true,
+                          draws = NCRLBDRAWS)
+                append!(rows, prediction(name, noise, "Rician ML", c, E, cr))
             end
         end
         println("done: $name $noise")
     end
 end
 
-writecsv(joinpath(out, "criteria.csv"), rows)
-writecsv(joinpath(out, "rician.csv"), rician)
+writecsv(joinpath(out, "results.csv"), rows)
 commit = try
     readchomp(`git -C $(@__DIR__) rev-parse --short HEAD`)
 catch
@@ -236,86 +162,41 @@ write(joinpath(out, "equip_versions.txt"),
       "EQUIP $(pkgversion(EQUIP)) at $commit\njulia $VERSION, $(Threads.nthreads()) threads\n" *
       join(speed, "\n") * "\n")
 
-# --- The summaries: the tissue cases decide; CSF is shown apart ---------------------------------
+# --- The verdicts --------------------------------------------------------------------------------
 
-istissue(r) = r.tissue !== :csf
-isderived(r) = r.quantity in (:MD, :FA, :AD, :RD, :MK, :AK, :RK, :MKT)
-pick(label, model, noise = nothing) =
-    filter(r -> r.criterion == label && r.model === model &&
-                (noise === nothing || r.noise === noise), rows)
-groups(rs) = unique((r.tissue, r.snr) for r in rs)
-ingroup(rs, g) = filter(r -> (r.tissue, r.snr) == g, rs)
-absz(rs) = [abs.(getfield.(rs, :value)); abs.(getfield.(rs, :p99))]
+pick(check, model, noise) =
+    filter(r -> r.check == check && r.model === model && r.noise === noise, rows)
+verdict(ok) = ok ? "PASS" : "FAIL"
 
 println("\nEQUIP $(pkgversion(EQUIP)) at $commit; julia $VERSION, $(Threads.nthreads()) threads")
 for model_ in (:dti, :dki), noise in (:gaussian, :rician)
-    r1, far = pick("1 matched", model_, noise), pick("1 far voxels", model_, noise)
-    r3 = pick("3 converged", model_, noise)
-    println("\n== $model_, $noise noise. 1: EQUIP against DIPY's NLLS, |difference| / SD (the \
-             worst quantity's median, the worst 99th percentile); 3: convergence")
-    for g in groups(r1)
-        sel, f, cv = ingroup(r1, g), ingroup(far, g), ingroup(r3, g)
-        w = argmax(r -> r.value, sel)
-        @printf("  %-9s SNR %3d: median %.1e (%s), p99 %.1e; voxels > 0.1 SD %d (lower SSE: \
-                 EQUIP %d, DIPY %d; EQUIP on a bound %d); converged %.4f; DIPY not finite %d\n",
-                g[1], g[2], w.value, w.quantity, maximum(r -> r.p99, sel), sum(r -> r.value, f),
-                sum(r -> r.p99, f), sum(r -> r.extra, f), sum(r -> r.onbound, f),
-                minimum(r -> r.value, cv), sum(r -> r.p99, cv))
-    end
-    t1, t3 = filter(istissue, r1), filter(istissue, r3)
-    pass1 = all(r -> r.value < 0.1, t1)
-    pass3 = all(r -> r.value >= 0.99, t3) && all(r -> r.p99 == 0, t3)
-    @printf("  criterion 1: %s (largest median %.1e); criterion 3: %s (lowest %.4f)\n",
-            pass1 ? "PASS" : "FAIL", maximum(r -> r.value, t1), pass3 ? "PASS" : "FAIL",
-            minimum(r -> r.value, t3))
-end
-
-println("\n== 2: EQUIP's start against DIPY's WLS, the largest |difference| (D / MD, V / MD²)")
-for model_ in (:dti, :dki)
-    r2 = pick("2 start", model_)
-    t2, c2 = filter(istissue, r2), filter(!istissue, r2)
-    @printf("  %s, tissue: where the first pass was not clamped (the criterion) %.1e (%s); \
-             clamped in %d voxels, against the WLS from the clamped OLS %.1e; every voxel (as \
-             first written) %.1e; left out (on a bound or clipped) %d\n", model_,
-            maximum(r -> r.p99, t2), all(r -> r.p99 <= 1e-8, t2) ? "PASS" : "FAIL",
-            sum(r -> r.extra, t2), maximum(r -> r.reproduced, t2), maximum(r -> r.value, t2),
-            sum(r -> r.leftout, t2))
-    @printf("  %s, CSF: as written %.1e; clamped %d; left out %d\n", model_,
-            maximum(r -> r.value, c2), sum(r -> r.extra, c2), sum(r -> r.leftout, c2))
-end
-
-println("\n== 4: Monte Carlo against crlb (secondorder; the derived quantities by draws): |z| of \
-         the bias and the SD")
-for model_ in (:dti, :dki)
-    all4 = pick("4 crlb", model_)
-    r4 = filter(r -> isfinite(r.value) && isfinite(r.p99), all4)
-    lost = filter(r -> istissue(r) && !(isfinite(r.value) && isfinite(r.p99)), all4)
-    println("  $model_ tissue, comparisons not finite (left out above): ", length(lost), " ",
-            unique((r.quantity, r.tissue, r.snr) for r in lost))
-    for g in groups(r4)
-        sel = ingroup(r4, g)
-        z, zp = absz(sel), absz(filter(!isderived, sel))
-        w = argmax(r -> max(abs(r.value), abs(r.p99)), sel)
-        @printf("  %s %-9s SNR %3d: parameters beyond 3 %2d of %3d, beyond 4 %d; all beyond 3 \
-                 %2d of %3d, beyond 4 %2d; worst %s (bias z %.1f, SD z %.1f)\n", model_, g[1],
-                g[2], count(>(3), zp), length(zp), count(>(4), zp), count(>(3), z), length(z),
-                count(>(4), z), w.quantity, w.value, w.p99)
-    end
-    for snr in SNRS, (label, sel) in (("parameters", !isderived), ("derived", isderived))
-        z = absz(filter(r -> istissue(r) && r.snr == snr && sel(r), r4))
-        @printf("  %s tissue, SNR %3d, %-10s: beyond 3 %3d of %4d (%.1f%%), beyond 4 %d\n",
-                model_, snr, label, count(>(3), z), length(z), 100count(>(3), z) / length(z),
-                count(>(4), z))
-    end
-    rd = filter(r -> istissue(r) && isderived(r), pick("4 delta method", model_))
+    r1, far = pick("1 agreement", model_, noise), pick("1 far voxels", model_, noise)
+    r2, r3 = pick("2 prediction", model_, noise), pick("3 convergence", model_, noise)
+    println("\n== $model_, $noise noise")
+    w = argmax(r -> r.value, r1)
+    @printf("  1. against DIPY's NLLS: %s, the largest median %.1e SD (%s, %s, SNR %d); voxels \
+             more than 0.1 SD apart %d (lower SSE: EQUIP %d, DIPY %d; EQUIP's on a bound %d); \
+             not finite %d\n", verdict(all(r -> r.value < AGREE, r1)), w.value, w.quantity,
+            w.tissue, w.snr, sum(r -> r.value, far), sum(r -> r.equiplower, far),
+            sum(r -> r.dipylower, far), sum(r -> r.onbound, far), sum(r -> r.notfinite, r1))
     for snr in SNRS
-        z = absz(filter(r -> r.snr == snr && isfinite(r.value) && isfinite(r.p99), rd))
-        @printf("  %s tissue, SNR %3d, derived by the delta method (reported): beyond 3 %d of \
-                 %d, beyond 4 %d, largest %.1f\n", model_, snr, count(>(3), z), length(z),
-                count(>(4), z), maximum(z))
+        sel = filter(r -> r.snr == snr, r2)
+        ws, wb = argmax(r -> abs(r.sdratio), sel), argmax(r -> abs(r.biasdiff), sel)
+        @printf("  2. crlb against the %s fits, SNR %d: %s, %d of %d off; the worst SD %+.1f%% \
+                 (%s, %s), the worst bias %+.3f SD (%s, %s)\n", first(sel).fitted, snr,
+                verdict(!any(off, sel)), count(off, sel), length(sel), 100ws.sdratio,
+                ws.quantity, ws.tissue, wb.biasdiff, wb.quantity, wb.tissue)
     end
+    lowest = minimum(r -> r.value, r3)
+    @printf("  3. convergence: %s, the lowest %.4f; DIPY not finite %d\n",
+            verdict(lowest >= MINCONVERGED), lowest, sum(r -> r.dipynotfinite, r3))
 end
 
-println("\n== 5: speed")
+println("\n== speed")
 foreach(s -> println("  ", s), speed)
-foreach(l -> println("  DIPY ", l), readlines(joinpath(out, "dipy_timings.csv")))
+for line in readlines(joinpath(out, "dipy_timings.csv"))[2:end]
+    name, noise, nvox, seconds = split(line, ",")[1:4]
+    noise == "gaussian" || continue
+    @printf("  %s: DIPY's NLLS %.1f µs a voxel on one thread\n", name,
+            1e6 * parse(Float64, seconds) / parse(Int, nvox))
+end

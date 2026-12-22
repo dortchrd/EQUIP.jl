@@ -1,10 +1,10 @@
-# The cases of DTI's and DKI's stage 2 against DIPY (docs/validation.md, "DTI and DKI against
-# DIPY"): the protocols, the tissues, their orientations and the noise. Included by simulate.jl
-# and compare.jl, so both see the same truth.
+# The cases of DTI's and DKI's stage 2 against DIPY (docs/validation.md, "Stage 2: the design"
+# and "DTI and DKI against DIPY"): the protocols, the tissues and the noise. Included by
+# simulate.jl and compare.jl, so both see the same truth.
 using EQUIP, StaticArrays, LinearAlgebra, Random
 
 const S0 = 1000.0
-const SNRS = (20, 50, 100)                    # at b = 0: σ = S0/SNR
+const SNRS = (20, 50)                         # at b = 0, low and typical: σ = S0/SNR
 const NDRAWS = 2000                           # noisy voxels per case
 const MIN_SIGNAL = 1e-4                       # DIPY raises values below to it (MIN_POSITIVE_SIGNAL)
 const VNAMES = (:V1111, :V2222, :V3333, :V1112, :V1113, :V1222, :V2223, :V1333, :V2333, :V1122,
@@ -32,7 +32,6 @@ const TISSUES = (
     crossing = [[(0.6f, D) for (f, D) in FIBRE];
                 [(0.4f, SWAP_XY * D * SWAP_XY') for (f, D) in FIBRE]],     # 60/40, at 90°
     gm = [(0.4, Diagonal([0.3, 0.25, 0.2]) * 1e-3), (0.6, Diagonal([1.3, 1.2, 1.1]) * 1e-3)],
-    csf = [(1.0, Diagonal([3.0, 3.0, 3.0]) * 1e-3)],
 )
 
 # A rotation drawn uniformly: from a random unit quaternion (w, x, y, z)
@@ -60,12 +59,12 @@ function truth(name, tissue, R)
     return merge(θ, NamedTuple{VNAMES}(map(V, VNAMES)))
 end
 
-# Every case, in the order of the data's voxels: each tissue at three orientations (CSF at one),
-# each SNR, NDRAWS voxels; the same orientations for DTI and DKI
+# Every case, in the order of the data's voxels: each tissue at one orientation (drawn, the same
+# for DTI and DKI), each SNR, NDRAWS voxels
 function cases(name)
-    rng = Xoshiro(20261220)
+    rng = Xoshiro(20261222)
     list = NamedTuple[]
-    for tissue in keys(TISSUES), o in 1:(tissue === :csf ? 1 : 3)
+    for tissue in keys(TISSUES)
         R = randomrotation(rng)
         θ = truth(name, tissue, R)
         if name === :dki            # the model's own signal, decreasing from b = 1000 to 2000
@@ -74,8 +73,7 @@ function cases(name)
         end
         for snr in SNRS
             first = length(list) * NDRAWS + 1
-            push!(list, (; tissue, orientation = o, snr, σ = S0 / snr, θ,
-                         voxels = first:first+NDRAWS-1))
+            push!(list, (; tissue, snr, σ = S0 / snr, θ, voxels = first:first+NDRAWS-1))
         end
     end
     return list

@@ -2,12 +2,11 @@
 
     python -I bench/validation/dti_dki/fit_dipy.py OUTDIR
 
-Reads simulate.jl's files in OUTDIR and fits each with DIPY's NLLS (fail_is_nan, so that a
-failure shows) and WLS, its default, on one thread: the tissue voxels and CSF's (the last)
-apart, each timed. Writes dipy_MODEL_NOISE_METHOD.f64
-(Float64, voxels × columns, column-major: S0, the six elements of D in EQUIP's order Dxx, Dyy,
-Dzz, Dxy, Dxz, Dyz, DKI's fifteen of V = MD²·W, MD, FA, AD, RD, DKI's MK, AK, RK and MKT, and
-the smallest eigenvalue), dipy_timings.csv and dipy_versions.txt.
+Reads simulate.jl's files in OUTDIR and fits each with DIPY's NLLS, the same least-squares
+objective as EQUIP's default fit (fail_is_nan, so that a failure shows), on one thread, timed
+(about 1.5 minutes). Writes dipy_MODEL_NOISE.f64 (Float64, voxels × columns, column-major: S0,
+the six elements of D in EQUIP's order Dxx, Dyy, Dzz, Dxy, Dxz, Dyz, DKI's fifteen of V = MD²·W,
+MD, FA, AD, RD, and DKI's MK, AK, RK and MKT), dipy_timings.csv and dipy_versions.txt.
 """
 import os
 
@@ -37,36 +36,26 @@ def columns(name, fit):
     cols += [fit.md, fit.fa, fit.ad, fit.rd]
     if name == "dki":
         cols += [fit.mk(), fit.ak(), fit.rk(), fit.mkt()]  # DIPY's defaults
-    cols.append(fit.evals.min(axis=1))
     return np.column_stack(cols)
 
 
 out = sys.argv[1]
-timings = ["model,noise,method,voxels,seconds,warnings"]
+timings = ["model,noise,voxels,seconds,warnings"]
 for name, Model in (("dti", TensorModel), ("dki", DiffusionKurtosisModel)):
     bvals, bvecs = read_bvals_bvecs(f"{out}/{name}.bval", f"{out}/{name}.bvec")
-    gtab = gradient_table(bvals, bvecs=bvecs)
-    with open(f"{out}/{name}_cases.csv") as f:
-        rows = [line.split(",") for line in f.read().split()[1:]]
-    csf = min(int(r[3]) for r in rows if r[0] == "csf") - 1  # CSF's first voxel, from 0
+    model = Model(gradient_table(bvals, bvecs=bvecs), fit_method="NLLS", return_S0_hat=True,
+                  fail_is_nan=True)
     for noise in ("gaussian", "rician"):
         y = np.fromfile(f"{out}/{name}_{noise}.f64").reshape((len(bvals), -1))
         y = np.ascontiguousarray(y.T)  # voxels × images
-        for method, options in (("NLLS", {"fail_is_nan": True}), ("WLS", {})):
-            model = Model(gtab, fit_method=method, return_S0_hat=True, **options)
-            cols = []
-            for part, voxels in (("tissue", slice(0, csf)), ("csf", slice(csf, None))):
-                with warnings.catch_warnings(record=True) as caught:
-                    warnings.simplefilter("always")
-                    start = time.perf_counter()
-                    fit = model.fit(y[voxels])
-                    seconds = time.perf_counter() - start
-                cols.append(columns(name, fit))
-                n = y[voxels].shape[0]
-                timings.append(f"{name},{noise},{method} {part},{n},{seconds:.3f},{len(caught)}")
-                print(timings[-1], flush=True)
-            cols = np.vstack(cols)
-            np.ascontiguousarray(cols.T).tofile(f"{out}/dipy_{name}_{noise}_{method}.f64")
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            start = time.perf_counter()
+            fit = model.fit(y)
+            seconds = time.perf_counter() - start
+        timings.append(f"{name},{noise},{y.shape[0]},{seconds:.3f},{len(caught)}")
+        print(timings[-1], flush=True)
+        np.ascontiguousarray(columns(name, fit).T).tofile(f"{out}/dipy_{name}_{noise}.f64")
 
 with open(f"{out}/dipy_timings.csv", "w") as f:
     f.write("\n".join(timings) + "\n")
