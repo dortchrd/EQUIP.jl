@@ -9,6 +9,17 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-22, the owner: "merge into main"): `crlb-draws`,
+which holds `validation` (from `main` at 8ffb4bb). Validation's first family, DTI and DKI
+against DIPY (validation.md). crlb's derived quantities by draws (`draws = 2000`) and
+`propagate` from them. `ProtocolDesign` for derived quantities and with data from another model.
+Codex's review of it (7a6c7e0), adopted: among its fixes, searches keep acquisition order, so a
+DTI or DKI protocol no longer comes back with b moved off its direction, as on
+`v0.1.0-alpha.1`. The second-order bias made cheaper (DKI's about 10 times). Checked: CI at
+2d6b327 (EQUIP, MRImages and the command line on Julia 1 and 1.11); locally the crlb, derived
+and design tests and the secondorder, agreement and rician_fits validation files
+(decisions.md, 2026-12-21). Both branches stay; `crlb-draws` is the same as `main` then.
+
 Tagged `v0.1.0-alpha.1` (2026-12-20, by the owner): `main` at 8247a0e, the first prerelease snapshot
 for the lab (CHANGELOG.md). The README's install lines resolve it from a clean depot (EQUIP and
 MRImages 0.1.0-alpha.1, the trees of 8247a0e). A local tag this session made on 2026-12-18, never

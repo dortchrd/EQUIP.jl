@@ -1,4 +1,4 @@
-# Where the work stands (2026-12-21)
+# Where the work stands (2026-12-22)
 
 The page to read first when coming back: the branches, what is open, what is next, and what waits on
 the owner. The code as it is: [architecture.md](architecture.md). The decisions since the audit
@@ -9,7 +9,7 @@ top). What was merged when, with its checks, and what each tier built: [history.
 
 ## Now: `v0.1.0-alpha.1` tagged (2026-12-20); validation, DTI and DKI against DIPY run
 
-Validation's first family (branch `validation`, from `main` at 8ffb4bb; not merged): DTI and DKI
+Validation's first family (branch `validation`, from `main` at 8ffb4bb; merged 2026-12-22): DTI and DKI
 against DIPY 1.12.1 on simulated data, stage 2, the plan and criteria fixed before the run and the
 results recorded (docs/validation.md, "DTI and DKI against DIPY"; the scripts in
 bench/validation/dti_dki/). Met: EQUIP's fits match DIPY's NLLS (medians under 2.5e-3 SD, on
@@ -25,7 +25,7 @@ otherwise (dki.jl, the DKI test, loglinear.jl's on the start) corrected. crlb's 
 quantity (the delta method) documented with its measured limits (crlb's and propagate's
 docstrings, the guide); `ProtocolDesign` scores it by draws now (`crlb-draws`, below).
 
-Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; not merged): the
+Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
 draws = 2000)` and `propagate` from its result, the default unchanged bit for bit (every crlb
 record of the baseline the same; the default's time and allocations the same). Tests: derived.jl
@@ -40,12 +40,12 @@ Monte Carlo does (0.975) and picks its best, where the delta method's pick has 1
 for DTI's FA every way agrees. Searches keep acquisition order where sorting could separate
 b-values from directions or noise levels from observations (Codex's review, 7a6c7e0, adopted;
 v0.1.0-alpha.1 returns DTI and DKI protocols with b moved off its direction, fixed on `main`
-once crlb-draws merges). Tests include design.jl (the derived
+with crlb-draws's merge). Tests include design.jl (the derived
 score against crlb's, data from another model against crlb's at two protocols, the refusals, a
 search). Not searched: how many points go where (b = 0 images, directions per shell): `d(m)`
 compares such splits. The second-order bias rewritten for speed (decisions.md, 2026-12-21): a
 DKI AK evaluation with tissue data 134 → 19 ms, the biases unchanged to 7e-15 SD; the draws are
-now most of what remains. Merging `validation` and `crlb-draws`: the owner's.
+now most of what remains. Both branches merged into `main` (a fast-forward, 2026-12-22; history.md).
 
 The owner tagged `main` at 8247a0e on 2026-12-20: `v0.1.0-alpha.1`, annotated ("EQUIP 0.1.0-alpha.1:
 the first prerelease snapshot for the lab"), CHANGELOG's entry dated the same day. The README's
