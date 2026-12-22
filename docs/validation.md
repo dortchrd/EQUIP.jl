@@ -190,3 +190,30 @@ by draws). Both met the agreement with DIPY and convergence. The first missed th
 as written and the derived quantities by the delta method; the second met everything but two groups
 one comparison over the z-score rule's 1% allowance, which led to this design. In full: this page
 and the scripts at 2eccf01 (`git show 2eccf01:docs/validation.md`).
+
+### SIR qMT against qMRLab: the settings (fixed 2026-12-22, before the run)
+
+The owner: "start sir qmt", then "yes, build the scripts" to these settings.
+
+- qMRLab's `qmt_sirfse` (v3.0.0), the same closed form (Li et al. 2010): its signal is EQUIP's to
+  7e-16 for the same parameters (qMRLab's F, kr, Sr and "R1r = R1f" are EQUIP's PSR, kmf, Sm and the
+  R1m tie). The official run in MATLAB (the Optimization Toolbox's `lsqcurvefit`) on the owner's
+  machine; a dry run here in Octave 8.4 (the optim package's `lsqcurvefit`).
+- Tissues: Dortch et al. 2018's Table 1, mean white matter (`SIR_WM_II`), grey matter (`SIR_GM`) and
+  an MS lesion (`SIR_lesion`): PSR 0.12, 0.08 and 0.05, R1f 1.0, 0.7 and 0.5 s⁻¹, kmf 10, 15 and 20
+  s⁻¹, Sf = −1, Sm = 0.83, M0f = 1.
+- Noise at SNR 100 and 200 at equilibrium (σ = M0f/SNR; 200 is Dortch et al.'s), 2000 voxels a case:
+  Gaussian, and Rician (the 16-point scheme samples the null, where the signal is 3–17σ).
+- Two fits. **sir4**: the lab's 4-point scheme (`SIR_4POINT`, Dortch et al. 2018, Table 2), PSR,
+  R1f, Sf and M0f free, kmf fixed at 12.5 s⁻¹, as the scheme was designed; its data have kmf = 12.5,
+  so that they come from the model fitted. **sir16**: 15 TIs from 10 ms to 2 s, log-spaced, and 10
+  s, TD 2.5 s (`SIR_16POINT`), kmf free too, the data with each tissue's kmf. Both with Sm = 0.83
+  and R1m = R1f; EQUIP fits both `QMTSIR` and `QMTSIREqualR1`.
+- qMRLab's settings matched to EQUIP's: R1r = R1f and Sr fixed (its defaults, Sr at 0.83), kr fixed
+  at 12.5 or free, Sf's lower bound −1.2 (qMRLab's, −1, is the truth here). Its other bounds differ
+  only far from the truth (F and kr at least 1e-4, kr at most 100, M0f at most twice the largest
+  value). Each tool starts from its own values (qMRLab's kr from 30).
+- Question 1 on both noises, the least-squares fits; question 2, EQUIP's least squares against crlb
+  on the Gaussian data and its Rician fit against crlb's on the Rician data, `secondorder = true`,
+  MPF by `draws = 2000`. Compared: the free parameters and MPF.
+- The scripts: bench/validation/sir/ (simulate.jl, fit_qmrlab.m, compare.jl).
