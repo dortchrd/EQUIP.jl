@@ -142,8 +142,28 @@ same objective on the same values); the bias and SD, from the truth, of the leas
 `:ml` and of `:mean`, for each quantity and SNR, beside crlb's predictions (`noise = :rician` for
 least squares, `likelihood = :rician` for the Rician fits).
 
+**Amended 2026-12-22, after the first run and before the second** (the owner, approving the
+proposal: "Merge and rerun validation"). Two criteria are changed for what the first run showed; the
+first run's results stay recorded as they were judged under the criteria as first written (below).
+
+- Criterion 2: in every voxel where EQUIP's start is not on a bound and its first pass (OLS) was not
+  clamped to D's bounds, D's elements within 1e-8·MD of DIPY's `WLS` and V's within 1e-8·MD². Where
+  the first pass was clamped, EQUIP's start against the WLS weighted by the clamped OLS, what EQUIP
+  computes (reported). Why: EQUIP clamps each pass before the next and DIPY does not, a step the
+  criterion as first written did not allow for (the first run, criterion 2).
+- Criterion 4, for the derived quantities only: crlb's bias and SD from `crlb(...; secondorder =
+  true, draws = 2000)` in place of the delta method, the z-scores in the fits' and the draws'
+  standard errors combined (2000 each: the draws' own sampling error is as large as the fits'). The
+  parameters' comparison and the rule (none beyond 4, at most 1% beyond 3, a miss that shrinks with
+  the SNR and is gone at 100 the limit of crlb's range) unchanged; the delta method's numbers
+  reported beside them. Why: the first run found the parameters distributed as crlb says and the
+  delta method's first-order SD short for AK and RK (22% at SNR 100); draws are how EQUIP now
+  predicts a derived quantity's error, and how a protocol design scores it (decisions.md, 2026-12-20
+  and 2026-12-21).
+- In the Rician report, crlb's derived quantities by draws too.
+
 The scripts: bench/validation/dti_dki/ (its README says how to run them): simulate.jl, fit_dipy.py
-(with its requirements.txt), compare.jl. The results: below.
+(with its requirements.txt), compare.jl. The results of both runs: below.
 
 ### DTI and DKI against DIPY: the results (run 2026-12-20)
 

@@ -11,7 +11,7 @@ using EQUIP: LM, onbound, init, fit!, jacobian
 const DERIVED = (dti = (:MD, :FA, :AD, :RD), dki = (:MD, :FA, :AD, :RD, :MK, :AK, :RK, :MKT))
 const DNAMES = (:Dxx, :Dyy, :Dzz, :Dxy, :Dxz, :Dyz)
 const CONVERGED = (EQUIP.ConvergedX, EQUIP.ConvergedF, EQUIP.ConvergedG)
-const NGAUSSIAN = 20_000              # draws from crlb's Gaussian, mapped through derived
+const NCRLBDRAWS = 2000               # crlb's draws for the derived quantities (criterion 4)
 pnames(name) = keys(parameters(model(name)))
 qnames(name) = (pnames(name)..., DERIVED[name]...)
 
@@ -129,42 +129,21 @@ function convergence(name, noise, list, rE, Dp)
 end
 
 # 4. The Monte Carlo bias and SD of each quantity over a case's fits, against a crlb's, as
-# z-scores in Monte Carlo standard errors
-function zscores(name, c, E, cr, label, noise)
+# z-scores in Monte Carlo standard errors. A crlb by draws (`draws`, their number) has its own
+# sampling error in its derived quantities, of the same size as the fits' at 2000: their
+# standard errors combined there.
+function zscores(name, c, E, cr, label, noise; draws = nothing)
     t, rows = truevalues(name, c.θ), NamedTuple[]
     for q in qnames(name)
         e = filter(isfinite, E[q][c.voxels])
         n, sd = length(e), std(e)
         bias = mean(e) - t[q]
-        zb = (bias - cr.bias[q]) / (sd / sqrt(n))
-        zs = (sd - cr.sd[q]) / (sd / sqrt(2(n - 1)))
+        nd = (draws === nothing || !(q in DERIVED[name])) ? Inf : draws
+        zb = (bias - cr.bias[q]) / sqrt(sd^2 / n + cr.sd[q]^2 / nd)
+        zs = (sd - cr.sd[q]) / sqrt(sd^2 / (2(n - 1)) + cr.sd[q]^2 / (2(nd - 1)))
         push!(rows, (; criterion = label, model = name, noise, c.tissue, c.orientation, c.snr,
                      quantity = q, value = zb, p99 = zs, extra = NDRAWS - n, bias, sd,
                      crlbbias = cr.bias[q], crlbsd = cr.sd[q], truth = t[q]))
-    end
-    return rows
-end
-
-# 4, explained: the parameters drawn from crlb's own Gaussian (centred on the truth plus crlb's
-# bias, with its covariance) and mapped through `derived`, against the fits: z-scores of the
-# bias and SD in their combined Monte Carlo standard errors. Agreement means the fits'
-# parameters are distributed as crlb says, and a miss of crlb's derived SD is the derived
-# quantity's own nonlinearity, which crlb's first-order SD leaves out.
-function throughderived(name, m, c, E, cr, rng)
-    P = pnames(name)
-    μ = [c.θ[q] + cr.bias[q] for q in P]
-    L = cholesky(Symmetric(Matrix(cr.cov))).L
-    draws = [derived(m, NamedTuple{P}(Tuple(μ .+ L * randn(rng, length(P)))))
-             for _ in 1:NGAUSSIAN]
-    t, rows = truevalues(name, c.θ), NamedTuple[]
-    for q in DERIVED[name]
-        e, g = filter(isfinite, E[q][c.voxels]), filter(isfinite, getfield.(draws, q))
-        n, sd, sdg = length(e), std(e), std(g)
-        zb = (mean(e) - mean(g)) / sqrt(sd^2 / n + sdg^2 / length(g))
-        zs = (sd - sdg) / (sd * sqrt(1 / (2(n - 1)) + 1 / (2length(g))))
-        push!(rows, (; criterion = "4 through derived", model = name, noise = :gaussian,
-                     c.tissue, c.orientation, c.snr, quantity = q, value = zb, p99 = zs,
-                     extra = 0, sd, crlbsd = cr.sd[q], gaussiansd = sdg))
     end
     return rows
 end
@@ -217,11 +196,11 @@ for name in (:dti, :dki)
             Dw, minλ = dipy(name, out, noise, "WLS")
             append!(rows, starts(name, m, list, Y, r0, Dw, minλ))
             Eraw = quantities(name, fit(m, raw))
-            rng = Xoshiro(3)
             for c in list
-                cr = crlb(m, c.θ; c.σ, noise = :gaussian, secondorder = true)
-                append!(rows, zscores(name, c, Eraw, cr, "4 crlb", noise))
-                c.tissue === :csf || append!(rows, throughderived(name, m, c, Eraw, cr, rng))
+                cr = crlb(m, c.θ; c.σ, noise = :gaussian, secondorder = true, draws = NCRLBDRAWS)
+                append!(rows, zscores(name, c, Eraw, cr, "4 crlb", noise; draws = NCRLBDRAWS))
+                delta = crlb(m, c.θ; c.σ, noise = :gaussian, secondorder = true)
+                append!(rows, zscores(name, c, Eraw, delta, "4 delta method", noise))
             end
             t, s, threaded = timing(m, Y, list)
             push!(speed, @sprintf("%s: EQUIP, µs per voxel on one thread: tissue %.1f, CSF %.1f; \
@@ -234,10 +213,11 @@ for name in (:dti, :dki)
                 Eq = quantities(name, fits)
                 for c in list
                     cr = method === nothing ?
-                         crlb(m, c.θ; c.σ, noise = :rician, secondorder = true) :
+                         crlb(m, c.θ; c.σ, noise = :rician, secondorder = true,
+                              draws = NCRLBDRAWS) :
                          crlb(m, c.θ; c.σ, noise = :rician, likelihood = :rician, method,
-                              secondorder = true)
-                    append!(rician, zscores(name, c, Eq, cr, label, noise))
+                              secondorder = true, draws = NCRLBDRAWS)
+                    append!(rician, zscores(name, c, Eq, cr, label, noise; draws = NCRLBDRAWS))
                 end
             end
         end
@@ -294,19 +274,24 @@ println("\n== 2: EQUIP's start against DIPY's WLS, the largest |difference| (D /
 for model_ in (:dti, :dki)
     r2 = pick("2 start", model_)
     t2, c2 = filter(istissue, r2), filter(!istissue, r2)
-    @printf("  %s, tissue: as written %.1e (%s); first pass clamped in %d voxels; the others \
-             %.1e (%s); the clamped against the WLS from the clamped OLS %.1e; left out (on a \
-             bound or clipped) %d\n", model_, maximum(r -> r.value, t2),
-            all(r -> r.value <= 1e-8, t2) ? "PASS" : "FAIL", sum(r -> r.extra, t2),
+    @printf("  %s, tissue: where the first pass was not clamped (the criterion) %.1e (%s); \
+             clamped in %d voxels, against the WLS from the clamped OLS %.1e; every voxel (as \
+             first written) %.1e; left out (on a bound or clipped) %d\n", model_,
             maximum(r -> r.p99, t2), all(r -> r.p99 <= 1e-8, t2) ? "PASS" : "FAIL",
-            maximum(r -> r.reproduced, t2), sum(r -> r.leftout, t2))
+            sum(r -> r.extra, t2), maximum(r -> r.reproduced, t2), maximum(r -> r.value, t2),
+            sum(r -> r.leftout, t2))
     @printf("  %s, CSF: as written %.1e; clamped %d; left out %d\n", model_,
             maximum(r -> r.value, c2), sum(r -> r.extra, c2), sum(r -> r.leftout, c2))
 end
 
-println("\n== 4: Monte Carlo against crlb (secondorder): |z| of the bias and the SD")
+println("\n== 4: Monte Carlo against crlb (secondorder; the derived quantities by draws): |z| of \
+         the bias and the SD")
 for model_ in (:dti, :dki)
-    r4 = filter(r -> isfinite(r.value) && isfinite(r.p99), pick("4 crlb", model_))
+    all4 = pick("4 crlb", model_)
+    r4 = filter(r -> isfinite(r.value) && isfinite(r.p99), all4)
+    lost = filter(r -> istissue(r) && !(isfinite(r.value) && isfinite(r.p99)), all4)
+    println("  $model_ tissue, comparisons not finite (left out above): ", length(lost), " ",
+            unique((r.quantity, r.tissue, r.snr) for r in lost))
     for g in groups(r4)
         sel = ingroup(r4, g)
         z, zp = absz(sel), absz(filter(!isderived, sel))
@@ -322,11 +307,11 @@ for model_ in (:dti, :dki)
                 model_, snr, label, count(>(3), z), length(z), 100count(>(3), z) / length(z),
                 count(>(4), z))
     end
-    rg = pick("4 through derived", model_)
+    rd = filter(r -> istissue(r) && isderived(r), pick("4 delta method", model_))
     for snr in SNRS
-        z = absz(filter(r -> r.snr == snr, rg))
-        @printf("  %s tissue, SNR %3d, derived from crlb's Gaussian against the fits: beyond 3 \
-                 %d of %d, beyond 4 %d, largest %.1f\n", model_, snr, count(>(3), z), length(z),
+        z = absz(filter(r -> r.snr == snr && isfinite(r.value) && isfinite(r.p99), rd))
+        @printf("  %s tissue, SNR %3d, derived by the delta method (reported): beyond 3 %d of \
+                 %d, beyond 4 %d, largest %.1f\n", model_, snr, count(>(3), z), length(z),
                 count(>(4), z), maximum(z))
     end
 end
