@@ -20,9 +20,9 @@ fit, where the noisy fits center), `truth` (g at the true values), `bias` (with 
 `secondorder = true`, the noise's own too, kept apart in `noisebias`), `sd`, `rmse`,
 `relbias`, `relsd`, `relrmse` (divided by |truth|), and `cov`, the covariance between the
 quantities. Each a number when `g` returns a number, a named tuple by name when it returns a
-named tuple (`r.sd.R1`); `crlb` is the result it was propagated from.
-With draws, each covariance uses the draws finite for both quantities. If the sets differ,
-the resulting matrix need not be positive semidefinite.
+named tuple (`r.sd.R1`); `crlb` is the result it was propagated from. From a crlb with
+`draws`, each covariance is over the draws where both quantities are finite: where those
+differ between quantities, the matrix need not be positive semidefinite.
 
 ```julia
 m = T1MFA(FA = [2, 5, 10, 15, 20, 30], TR = 0.015)
@@ -56,7 +56,7 @@ By the delta method, from `c`'s covariance, as for a model's own [`derived`](@re
 (the same numbers for those): SD √(∇g C ∇gᵀ), the bias g(θ̂) − g(truth) (what a fixed value
 assumed wrong does to g), and with `crlb(...; secondorder = true)` the noise's own,
 ∇g·b + ½ tr(∇²g C); `cov` holds the covariance between several. First order otherwise, as crlb:
-how far off that can be, DKI's AK, 28% short in a crossing at SNR 100, where the parameters' SDs
+how far off that can be, DKI's AK, 22% short in a crossing at SNR 100, where the parameters' SDs
 hold (docs/validation.md, DTI and DKI against DIPY). When `c` was computed with `draws = n`, g
 is computed at its n draws of the parameters instead, as its derived quantities are: the bias
 and SD of g itself under crlb's Gaussian, its curvature included. [`montecarlo`](@ref) is the

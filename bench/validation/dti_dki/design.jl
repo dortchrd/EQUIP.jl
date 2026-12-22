@@ -101,14 +101,16 @@ function main()
                        weights = NamedTuple{(Q,)}((1,)),
                        simulate_with = [dataof(t, grid[1][2]) for t in TNAMES])
 
-    t0 = time()
-    rows = map(grid) do (label, enc)
+    # Each protocol's scores in each tissue, the worst tissue's by each way, and the design's
+    function scored(label, enc)
         s = Dict(t => scores(enc, t; n = nmc, seed = 1) for t in TNAMES)
         worst = NamedTuple{(WAYS..., :mc)}(Tuple(maximum(getfield(s[t], k) for t in TNAMES)
                                                 for k in (WAYS..., :mc)))
         return (; label, enc, s, worst..., design = d(FITTED(; enc...)),
                 conv = minimum(s[t].conv for t in TNAMES))
     end
+    t0 = time()
+    rows = [scored(label, enc) for (label, enc) in grid]
     @printf("%d protocols in %.0f s\n", length(rows), time() - t0)
     open(joinpath(OUT, "grid.csv"), "w") do io
         println(io, "protocol,", join(("$(k)_$t" for k in (WAYS..., :mc) for t in TNAMES), ","))

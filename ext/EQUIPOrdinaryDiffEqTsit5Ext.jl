@@ -18,6 +18,7 @@ using EQUIP
 using SciMLBase: ODEProblem, solve
 using OrdinaryDiffEqTsit5: Tsit5
 
+# The state after `duration` seconds from V0 (the header), its end only
 function EQUIP._odesolve(f, V0, duration, tstops, tol)
     duration <= 0 && return V0
     prob = ODEProblem(f, V0, (zero(duration), duration))

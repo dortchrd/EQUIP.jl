@@ -189,7 +189,9 @@ _noisebiascell(c::CRLBResult, p) = c.noisebias === nothing ? (;) : (noisebias = 
 # minus its bias.
 _truthcell(θt, p, fromresult) = haskey(θt, p) ? Float64(θt[p]) : fromresult
 
-# --- Display: the settings' columns, then the numbers; a setting's values on its first row only
+# --- Display -------------------------------------------------------------------------------------
+
+# The settings' columns, then the numbers; a setting's values on its first row only.
 
 # A setting's value in a table cell: a fit setting by its name (`free`, not `:free`), a value
 # as it is written (a tie keeps its colon: `:R1f`).

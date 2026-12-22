@@ -333,7 +333,8 @@ end
     @test occursin("2000 draws", sprint(show, MIME"text/plain"(), b))
     @test occursin("2000 draws", sprint(show, MIME"text/plain"(), rl))
 
-    # Undefined at the noise-free fit alone. All the draws and the truth are finite.
+    # A quantity undefined (NaN) at the noise-free fit alone, finite at every draw and at the
+    # truth: its bias the draws' mean less the truth, as a quantity's defined everywhere
     decay = T2Decay(TE = collect(0.01:0.01:0.32))
     t = (S0 = 1000.0, T2 = 0.08)
     c = crlb(decay, t; snr = 50, draws = 2000, simulate_with = decay => (S0 = 800.0, T2 = 0.08))
@@ -370,7 +371,7 @@ end
     # Mistakes
     @test occursin("at least 2", msg(() -> crlb(md, θd; snr = 20, draws = 1)))
     @test occursin("at least 2", msg(() -> crlb(md, θd; snr = 20, draws = 2.5)))
-    @test occursin("not yet", msg(() -> crlb(m, θ; snr = 100, B1 = 1.05, uncertain = (B1 = 0.03,),
+    @test occursin("`uncertain`", msg(() -> crlb(m, θ; snr = 100, B1 = 1.05, uncertain = (B1 = 0.03,),
                                              draws = 100)))
 end
 

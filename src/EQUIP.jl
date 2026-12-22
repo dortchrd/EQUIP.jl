@@ -22,7 +22,7 @@ Main entry points:
 """
 module EQUIP
 
-# --- Dependencies -------------------------------------------------------------------------------
+# --- Dependencies --------------------------------------------------------------------------------
 # `using X` makes X's exported names available here. `import X: f` lets us *add methods* to a
 # function that another package owns. We do that for a few standard function names, so that our
 # `fit` IS StatsBase's `fit` (and our `init` is SciML's `init`): loading those packages together
@@ -53,7 +53,7 @@ import MRImages                            # data files: NIfTI with BIDS sidecar
 using MRImages: MRImage, readimage, writeimage, readvalues, readbvec, samegeometry, filestem,
                 sidecarpath, writesidecar, writemat
 
-# --- What users see -----------------------------------------------------------------------------
+# --- What users see ------------------------------------------------------------------------------
 # `export`: the names for ordinary work, which `using EQUIP` brings into scope. `public`: tools
 # needed now and then, documented and supported, called as `EQUIP.name` or brought in by name
 # (`using EQUIP: stick, zeppelin`). Every other name is internal and may change; `?EQUIP.name`
@@ -119,7 +119,7 @@ export diffusionencoding                                  # .bval + .bvec: b, g 
 export readimage, writeimage                              # (from MRImages)
 public DataInfo, MRImage, readvalues, readbvec
 
-# --- Source files, in layers ----------------------------------------------------------------
+# --- Source files, in layers ---------------------------------------------------------------------
 # Each layer only uses the layers above it: numerics ← models ← fit, sim ← errors ← design (fit
 # and sim each use models alone); io (data in, maps out) uses fit.
 

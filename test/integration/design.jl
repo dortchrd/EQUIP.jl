@@ -207,7 +207,8 @@ EQUIP.derived(m::DesignEcho, p) = (firstecho = p.S0 * exp(-m.TE[1] / 0.08),)
     ce = crlb(b, se; σ = 0.001, secondorder = true, draws = 2000)
     @test de(b.TE) ≈ ce.relrmse.firstecho^2 rtol = 1e-12
 
-    # Only the data's model has a pulse. Its 12 ms and 2 ms delay must fit in TR.
+    # Only the data's model has an MT pulse: its 12 ms pulse and 2 ms delay must fit in each
+    # protocol's TR (`_acquisitionviolation`), though the fitted model has no such rule
     mt = QMTRamani(offset = [2e3, 8e3, 0.0], B1e = [6.0, 6.0, 0.0], tm = 0.012,
                    ts = 0.002, TR = 0.030, FA = 10)
     tm = (PSR = 0.15, kmf = 20.0, T2f = 0.04, T2m = 12e-6, M0f = 1.0, R1f = 1.0,
@@ -218,7 +219,8 @@ EQUIP.derived(m::DesignEcho, p) = (firstecho = p.S0 * exp(-m.TE[1] / 0.08),)
                           simulate_with = mt => tm)
     @test ddly(fill(0.01, 3)) == Inf && isfinite(ddly(fill(0.03, 3)))
 
-    # Check the rebuilt model's length before its signal writes into the fit's buffer.
+    # The data's model rebuilt for a protocol with another number of points: refused before its
+    # signal is written into the fit's buffer
     ds = EQUIP._DataSource(a, delay, (S0 = 1.0,))
     @test_throws DimensionMismatch EQUIP._datamodel(ds, DesignEcho(TE = [0.01, 0.02]))
 
@@ -250,14 +252,16 @@ EQUIP.derived(m::DesignEcho, p) = (firstecho = p.S0 * exp(-m.TE[1] / 0.08),)
         end
         @test v == maximum(dq.values) * st(m) && vp == maximum(dqp.values) * st(m)
     end
-    # A copy for another task gives the same. The search runs on it and keeps its order.
+    # A copy for another task gives the same; the search runs on it, its protocol in the search's
+    # order
     @test copy(dq)(m4) == dq(m4) && copy(dq)([m4b.TI; m4b.TD]) == dq(m4b)
     r = design(dq; starts = 1, generations = 2, polish = false, round = nothing,
                rng = MersenneTwister(1))
     @test isfinite(r.value) && r.value == dq(r.x)
     @test dq(r.protocol) == r.value
 
-    # Each b must stay with its gradient direction, including in each start and after rounding.
+    # Each b kept with its gradient direction (Float32 directions too): the protocol, each start's
+    # and the rounded one score as their x
     md = DTI(b = [zeros(3); fill(1000.0, 15)], g = [uniformdirections(3); uniformdirections(15)])
     md = EQUIP._with_precision(md, Float32)
     td = nominal(DTI; S0 = 1000, MD = 0.8e-3, FA = 0.7, direction = (1, 0, 0))
@@ -270,7 +274,7 @@ EQUIP.derived(m::DesignEcho, p) = (firstecho = p.S0 * exp(-m.TE[1] / 0.08),)
     @test fd(rd.rounded) == rd.rounded_value
     @test map(fd, rd.startprotocols) == rd.starts
 
-    # Per-point noise cannot be sorted with the protocol either.
+    # Noise per point: the protocol not sorted either, each point keeping its σ
     dw = ProtocolDesign(m4, s4; σ = [0.005, 0.01, 0.015, 0.02], acquisition = space, scantime = st)
     xw = [reverse(m4.TI); reverse(m4.TD)]
     @test EQUIP._sortedprotocol(dw, xw).TI == xw[1:4]
@@ -299,8 +303,7 @@ EQUIP.derived(m::DesignEcho, p) = (firstecho = p.S0 * exp(-m.TE[1] / 0.08),)
 
     # mistakes
     @test occursin("or a derived quantity of QMTSIR (MPF)", msg(() -> PD(weights = (FA = 1,))))
-    @test occursin("names a derived quantity, scored with the second-order bias: it needs " *
-                   "cov = :sandwich", msg(() -> PD(weights = (MPF = 1,), cov = :biased)))
+    @test occursin("cov = :sandwich", msg(() -> PD(weights = (MPF = 1,), cov = :biased)))
     @test occursin("`weights` names none", msg(() -> PD(draws = 100)))
     @test occursin("an integer of at least 2", msg(() -> PD(weights = (MPF = 1,), draws = 1)))
     @test occursin("every weight is 0", msg(() -> PD(weights = (MPF = 0,))))

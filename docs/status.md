@@ -17,7 +17,7 @@ Gaussian and Rician noise), every tissue voxel converges, crlb holds for the par
 11× (DTI) and 1.8× (DKI) faster than DIPY's NLLS on one thread. Missed as written, each explained:
 criterion 2, EQUIP's start differs from DIPY's WLS in 179 voxels at SNR 20, where EQUIP's first
 pass is clamped to the bounds; criterion 4, crlb's first-order SD of DKI's AK and RK is short (up
-to 28% at SNR 100; through crlb's own Gaussian the derived quantities match the fits). Waiting on
+to 22% at SNR 100; through crlb's own Gaussian the derived quantities match the fits). Waiting on
 the owner: how to record the two (amend each with its reason, or keep it as a miss), and whether
 DTI and DKI's stage 2 is ✓. Found and left as it is: DKI's MK near equal eigenvalues (EQUIP up to
 2.4e-4 off, DIPY 1.2e-3; DIPY's 2.5% threshold, which EQUIP copies); the comments that said
@@ -47,9 +47,12 @@ compares such splits. The second-order bias rewritten for speed (decisions.md, 2
 DKI AK evaluation with tissue data 134 → 19 ms, the biases unchanged to 7e-15 SD; the draws are
 now most of what remains. Both branches merged into `main` (a fast-forward, 2026-12-22; history.md).
 Codex's review of e4edcf5 (2026-12-22): one fix, the second-order bias when two parameters'
-derivatives nearly align (decisions.md, 2026-12-22), merged into `main` (history.md). Next:
-validation again, on the current `main`; the owner's decisions on DTI and DKI's criteria 2 and
-4 (above) to be settled before that run.
+derivatives nearly align (decisions.md, 2026-12-22), merged into `main` (history.md). A sweep of
+the code against CONTRIBUTING.md (branch `code-sweep`, from `main` at 736795e): comments, layout
+and names, one wrong figure in the docs (AK's 28% short is 22%), results bit for bit the same
+(decisions.md, 2026-12-22); to merge when the owner says. Next: validation again, on the
+current `main`; the owner's decisions on DTI and DKI's criteria 2 and 4 (above) to be settled
+before that run.
 
 The owner tagged `main` at 8247a0e on 2026-12-20: `v0.1.0-alpha.1`, annotated ("EQUIP 0.1.0-alpha.1:
 the first prerelease snapshot for the lab"), CHANGELOG's entry dated the same day. The README's

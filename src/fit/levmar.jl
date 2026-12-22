@@ -334,7 +334,7 @@ one `Dual{FitTag,T,P}` per observation. Does not allocate.
 """
 function levmar(prob::VoxelProblem, θ0::SVector{P,T}, lo::SVector{P,T}, hi::SVector{P,T},
                 opts::SolverOptions{T}, buf) where {P,T}
-    # --- start: project into the box and evaluate -----------------------------------------------
+    # --- start: project into the box and evaluate ------------------------------------------------
     θ = clamp.(θ0, lo, hi)
     sse, A, g = normal_equations(prob, θ, buf)
     if !(isfinite(sse) && _allfinite(g) && _allfinite(diag(A)))
@@ -353,7 +353,7 @@ function levmar(prob::VoxelProblem, θ0::SVector{P,T}, lo::SVector{P,T}, hi::SVe
     while iter < opts.maxiter
         iter += Int32(1)
 
-        # --- solve the damped normal equations for the movable parameters ---------------------
+        # --- solve the damped normal equations for the movable parameters ------------------------
         # `fm` is 1 for movable, 0 for frozen parameters. Masking rows/columns of the matrix
         # and putting 1 on the frozen diagonal gives step 0 for frozen parameters.
         fm = map(b -> ifelse(b, one(T), zero(T)), _movable(θ, g, lo, hi))
@@ -373,7 +373,7 @@ function levmar(prob::VoxelProblem, θ0::SVector{P,T}, lo::SVector{P,T}, hi::SVe
             break
         end
 
-        # --- evaluate the trial point and compare actual vs predicted SSE decrease ------------
+        # --- evaluate the trial point and compare actual vs predicted SSE decrease ---------------
         ssen, An, gn = normal_equations(prob, θn, buf)
         pred = -(2 * inner(g, s) + inner(s, A * s))   # decrease predicted by the linear model
         actual = sse - ssen

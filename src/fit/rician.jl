@@ -61,6 +61,7 @@ struct _RicianLikelihood{M<:MRIModel} <: MRIModel
     model::M
 end
 
+# The model's own observations
 nobs(w::Union{_RicianMeanSignal,_RicianLikelihood}) = nobs(w.model)
 
 # The model's magnitude |S| with the ordinary least-squares sums: what crlb's prediction of the
@@ -69,6 +70,7 @@ struct _Magnitude{M<:MRIModel} <: MRIModel
     model::M
 end
 
+# The model's own observations, start, labels and derived quantities; its signal's magnitude
 nobs(w::_Magnitude) = nobs(w.model)
 datastart(w::_Magnitude, y, p) = datastart(w.model, y, p)
 relabel(w::_Magnitude, θ) = relabel(w.model, θ)

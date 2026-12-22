@@ -203,7 +203,7 @@ all finite (its `NLLS` warned in 66 of DKI's Gaussian CSF voxels).
 The parameters meet the criterion in both models at every SNR. DTI's derived quantities miss only
 in grey matter at SNR 20 (FA, AD and RD near isotropy; FA's SD z −13.8), and not at 50 and 100: the
 limit of crlb's range, met under the rule. DKI's derived quantities miss, and at SNR 100 too: AK's
-SD in all three crossing orientations (z about 14; Monte Carlo 0.0329, crlb 0.0257, 28% short) and
+SD in all three crossing orientations (z about 14; Monte Carlo 0.0329, crlb 0.0257, 22% short) and
 RK's (z about 6). The fits are not the cause. Drawing the parameters from crlb's own Gaussian (its
 bias and covariance, 20,000 draws) and computing the derived quantities from the draws gives the
 fits' distribution: 2, 1 and 0 of 144 comparisons beyond 3 at SNR 20, 50 and 100, none beyond 4

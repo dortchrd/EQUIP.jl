@@ -11,6 +11,33 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-22
 
+**A sweep of the code against CONTRIBUTING.md, after the changes since the alpha** (the owner: "do a
+quick audit check of all the new code changes we've made recently, especially those from Codex",
+then "a full sweep of all the code"). Every file of src/, ext/, the command line and MRImages
+scanned for what a script can check (line length, a comment above each function, section headings,
+mixed or nested conditions, nested anonymous functions, `dot` for `inner`, history and timings in
+comments), and the code changed since v0.1.0-alpha.1 read by hand. Changed (branch `code-sweep`):
+Codex's comments and docstring sentences reworded in the documents' style (`_sortedprotocol`,
+`_dataviolation`, `_derivedweights`, `_bydraws`, `ProtocolDesign`'s `simulate_with`, `budget` and
+`cov`, `design`'s `protocol`, `propagate`'s covariance by draws, six test comments); `_thirdterm`'s
+nested anonymous derivatives as named local functions; a `draws` check nested in an `if` moved
+before it; `_derivedvalue`'s `w`, two weights under one name, split; a stale comment (`_static`) and
+timing (crlb's second order for DKI, about 3 ms; the docstring's 8 ms predated the speed-up)
+corrected; eight section headings dashed to 99; the ML step's `dot` now `inner`. Found by the
+record: `_groupvalues!`'s `C<:CRLBCache`, which looked redundant, keeps its two methods unambiguous:
+now said in a line. One figure was wrong in six places: DKI's AK in the crossing at SNR 100 had
+crlb's SD "28% short", but Monte Carlo's 0.0329 is 28% above crlb's 0.0257, so crlb's is 22% short,
+as the other figures (46% at SNR 50, FA's 15% long) are computed; now 22% everywhere (validation.md,
+the guide, status.md, crlb's and propagate's docstrings, this file's 2026-12-20 entry). DKI's
+variances span 16.6 orders (S0's to V1233's), so the two comments that gave 16 and 18 now both say
+some 17. Results unchanged bit for bit over 25 records (crlb with `secondorder` by least squares,
+Rician mean and ML; `draws`; `propagate`; design scores with parameters, derived quantities, noise
+per point and another model's data; sorted protocols; a search), and the design, derived and crlb
+tests pass. Left as they are: the nested Clenshaw closures in numerics/tables.jl (a two- and
+three-dimensional Chebyshev sum in a fit's inner loop, which would need a speed measurement),
+`_datamodel`'s check of the rebuilt model's length (adopted with Codex's review, 2026-12-21), and
+the validation scripts' long blocks.
+
 **The second-order bias when two parameters' derivatives nearly align** (found by Codex's review of
 e4edcf5). `_noisebias` took its C from the kernel's sandwich and `_mlnoisebias` built it with
 inv(H): explicit inverses, accurate entry by entry (the SDs), but the bias's terms need C Jᵀ, which
@@ -122,7 +149,7 @@ DKI at SNR 20 has 13 of 72 biases beyond 4 (6 before, other draws, the same advi
 
 **Derived quantities' SD: draws as an option; no second-order variance.** The validation (DTI and
 DKI against DIPY) found crlb's first-order SD of a derived quantity right for MD and anisotropic FA,
-but not for AK and RK (28% and 10% short in a crossing at SNR 100) or FA near isotropy (up to 15%
+but not for AK and RK (22% and 10% short in a crossing at SNR 100) or FA near isotropy (up to 15%
 long), and its bias blind to a quantity's own curvature (FA's +0.045 near isotropy at SNR 20). Two
 remedies were measured against the validation's fits. The second-order variance, ∇gᵀC∇g +
 ½ tr((HC)²), fixed the crossing's AK but overshot near isotropy (DKI at SNR 100: 11 of 72

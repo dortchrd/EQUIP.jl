@@ -164,11 +164,11 @@ SD from the derivatives at that fit's answer, first order in the noise.
   and σ known, least squares is the maximum-likelihood fit, and the two are the same. For
   `:mean`, Box's on the Rician mean; not yet for `:wmean`. Added to `bias` (and so to the RMSE),
   and kept apart in `c.noisebias`; for the derived quantities, ∇q·b + ½ tr(∇²q C). Computed with
-  nested dual
-  numbers, allocating: under 1 ms a call for DTI, 8 ms for DKI (a Rician fit's about 10 ms more
-  for each 100 images, its moments by quadrature), and the first call compiles (9 s for DTI,
-  94 s for DKI). With the sandwich only. Near a bound or at very low SNR the expansion fails:
-  [`montecarlo`](@ref) is the reference there.
+  nested dual numbers, allocating: under 1 ms a call for DTI, about 3 ms for DKI (4 ms with
+  data from another model; a Rician fit's about 10 ms more for each 100 images, its moments by
+  quadrature), and the first call compiles (9 s for DTI, 94 s for DKI). With the sandwich only.
+  Near a bound or at very low SNR the expansion fails: [`montecarlo`](@ref) is the reference
+  there.
 - `cov`: the covariance, `:sandwich` (default) or `:biased`. The sandwich is the covariance of
   the least-squares fit itself (what EQUIP's fit achieves; the misspecified CRB); `:biased` is
   Eq. 3 of Dortch et al., MRM 2018, a bound for any estimator with the same bias gradient. Both
@@ -196,7 +196,7 @@ SD from the derivatives at that fit's answer, first order in the noise.
   covariance and ∇g from dual numbers through `derived`. First order in the noise, as the
   parameters'; with `secondorder = true`, the noise's own bias of a nonlinear g too (FA's at
   low SNR, above). That SD can be far off where the parameters' holds: for a quantity that
-  follows D's principal eigenvector (DKI's AK, 28% short in a crossing at SNR 100) or one near
+  follows D's principal eigenvector (DKI's AK, 22% short in a crossing at SNR 100) or one near
   isotropy (FA, up to 15% long in grey matter at SNR 50); `draws` (below) and
   [`montecarlo`](@ref) measure them (docs/validation.md, DTI and DKI against DIPY). Where
   `derived` has no derivative, NaN: DTI's
@@ -208,7 +208,7 @@ SD from the derivatives at that fit's answer, first order in the noise.
   noise-free fit (plus the noise's bias with `secondorder`), with crlb's covariance; each
   quantity's bias the draws' mean less its true value, its SD theirs. Not first order in the
   quantity: its curvature is in its bias (FA's rise near isotropy, which the first order leaves
-  out: the example below) and its spread is its own (DKI's AK in a crossing, 21% short by the
+  out: the example below) and its spread is its own (DKI's AK in a crossing, 22% short by the
   delta method at SNR 100). Against the fits of the validation's DTI and DKI cases, within 4
   standard errors but for one SD of 72 at SNR 20, where the delta method is up to 58% off
   (docs/guide.md, "Derived quantities by draws"). At low SNR, with `secondorder = true` (the
@@ -332,7 +332,7 @@ end
 # of the parameters alone leave out.
 function _checkdraws(draws, withinputs::Bool)
     draws === nothing && return nothing
-    draws isa Integer && draws >= 2 || throw(ArgumentError("`draws`: how many draws of the " *
+    (draws isa Integer && draws >= 2) || throw(ArgumentError("`draws`: how many draws of the " *
         "parameters from crlb's Gaussian the derived quantities are computed from, an integer " *
         "of at least 2 (2000 gives their SDs to about 1.6%), got $(repr(draws))"))
     withinputs && throw(ArgumentError("`draws` with `uncertain`: not yet"))
@@ -750,7 +750,7 @@ function _mlpseudotruth(c::CRLBCache{F,P,T}, k, Σn) where {F,P,T}
         HU = Symmetric(hessian[U, U])
         isposdef(-HU) || break
         δ = -(HU \ score[U])
-        settled = -dot(δ, HU * δ) <= _ML_DONE
+        settled = -inner(δ, HU * δ) <= _ML_DONE
         settled && break
         θ[U] = clamp.(θ[U] .+ δ, c.lower[U], c.upper[U])
         score, hessian, K, J = expected(θ)
@@ -909,14 +909,13 @@ const _DRAWSEED = 1
 
 # n draws of the free parameters from crlb's Gaussian, N(θc, C), each through g (a function of
 # the free values that returns a named tuple of numbers): the quantities' mean and covariance over
-# the draws. Not first order in g, as the delta method is: each quantity's own curvature is in its
-# mean (FA's rise near isotropy) and its spread is g's at the draws (DKI's AK in a crossing, which
-# the delta method has 28% short; docs/validation.md), each draw θc + Lz with z standard normal
-# and LLᵀ = C (`_drawfactor`, below). A quantity not finite at a draw (MK where a draw's tensor is
-# not positive) is left out there; not finite at more than 1% of the draws, NaN (the Gaussian is
-# a poor guide there: montecarlo). The same z every call (one seed), so the same answer twice, the
-# same for `propagate` as for crlb, and nearby answers at nearby protocols, which a design
-# compares.
+# the draws, each draw θc + Lz with z standard normal and LLᵀ = C (`_drawfactor`, below). Not
+# first order in g, as the delta method is: each quantity's own curvature is in its mean (FA's
+# rise near isotropy) and its spread is g's at the draws (DKI's AK in a crossing). A quantity not
+# finite at a draw (MK where a draw's tensor is not positive) is left out there; not finite at
+# more than 1% of the draws, NaN (the Gaussian is a poor guide there: montecarlo). The same z
+# every call (one seed), so the same answer twice, the same for `propagate` as for crlb, and
+# nearby answers at nearby protocols, which a design compares.
 function _drawn(g, θc::SVector{P,Float64}, C, n::Int) where {P}
     L = _drawfactor(C, Val(P))
     rng = Xoshiro(_DRAWSEED)
@@ -932,13 +931,12 @@ end
 
 # L with LLᵀ = C, for the draws: L = S·Lr, Lr the Cholesky factor of the correlation matrix
 # S⁻¹CS⁻¹ (S the SDs) over the parameters with SD > 0. The correlations, not C itself: C's
-# entries span 18 orders in DKI (S0's variance against the kurtosis terms'), and a factor of C
-# is accurate only to its largest; the correlations' to 1. Cholesky, not the eigenvectors: it is
+# variances span some 17 orders in DKI (S0's against the kurtosis terms'), and a factor of C is
+# accurate only to its largest; the correlations' to 1. Cholesky, not the eigenvectors: it is
 # continuous in C, so the same z give nearby draws at nearby protocols, where the eigenvectors
-# can swap or change sign between them (a DTI design scored by 2000 draws ranked its protocols
-# as 20,000 did this way, and worse the other: docs/decisions.md). Where the correlations are
-# not positive definite but for rounding (|ρ| near 1), the eigenvalues, the negative ones as 0.
-# A parameter held on a bound (SD 0) has L's row 0: it stays at its value.
+# can swap or change sign between them. Where the correlations are not positive definite but
+# for rounding (|ρ| near 1), the eigenvalues, the negative ones as 0. A parameter held on a bound
+# (SD 0) has L's row 0: it stays at its value.
 function _drawfactor(C, ::Val{P}) where {P}
     sd = sqrt.(max.(diag(C), 0))
     kept = [j for j in 1:P if sd[j] > 0]
@@ -969,8 +967,8 @@ function _keptcov(Q, a, b)
 end
 
 # The draws' numbers as the delta method's are given (crlb's derived quantities and `propagate`):
-# their SDs and means by name and their covariance. Compute total bias from the mean directly.
-# The quantity can be undefined at the noise-free fit and finite at every draw.
+# their SDs and means by name, and their covariance. The bias is then the mean less the truth,
+# not taken from ĝ: a quantity can be undefined at the noise-free fit and finite at every draw.
 function _bydraws(g, ĝ::NamedTuple{G}, θc, C, n) where {G}
     μ, Cq = _drawn(g, θc, C, n)
     sd = NamedTuple{G}(Tuple(sqrt.(max.(diag(Cq), 0))))
@@ -1073,13 +1071,20 @@ end
 # Σᵢ aᵢ tr(C∇²gᵢ) = tr(C∇²φ) with φ = Σᵢ aᵢgᵢ, and with C = LLᵀ, tr(C∇²φ) = Σₘ Lₘᵀ∇²φ Lₘ, each
 # φ's second derivative along L's column m: τ is the gradient of those Q second derivatives,
 # rather than of all N × P² second derivatives. L is the draws' factor, which keeps the
-# smallest scales (DKI's kurtosis terms, 16 orders below S0's variance); C's eigenvectors lose them.
+# smallest scales (DKI's kurtosis terms, some 17 orders below S0's variance); C's eigenvectors
+# lose them.
 function _thirdterm(gsig, a, C, U, θ0, ::Val{P}) where {P}
     Cf = zeros(P, P)
     Cf[U, U] = C
     L = _drawfactor(Cf, Val(P))
     φ(θ) = inner(a, gsig(θ))
-    along(θ, u) = ForwardDiff.derivative(s -> ForwardDiff.derivative(t -> φ(θ + t * u), s), 0.0)
+
+    # φ's second derivative along u at θ: d²/dt² φ(θ + tu) at t = 0
+    function along(θ, u)
+        online(t) = φ(θ + t * u)
+        slope(t) = ForwardDiff.derivative(online, t)
+        return ForwardDiff.derivative(slope, 0.0)
+    end
     trCφ(θ) = sum(along(θ, L[:, m]) for m in 1:P if !iszero(L[:, m]); init = zero(eltype(θ)))
     return Vector(ForwardDiff.gradient(trCφ, SVector{P,Float64}(θ0)))[U]
 end
@@ -1142,8 +1147,7 @@ function _mlnoisebias(c::CRLBCache{F,P,T}, k, σ, moments = _ricianmoments) wher
     HJ = H \ J'                                              # column i: H⁻¹Jᵢ
     C = _sym(HJ * Diagonal(Vu) * HJ')                        # H⁻¹KH⁻¹, K = Jᵀ diag(Var u) J
 
-    # E[b]'s terms, each a sum over the observations (tr(C∇²Aᵢ) as inner(C, ∇²Aᵢ): both
-    # symmetric)
+    # E[b]'s terms, each a sum over the observations (tr(C∇²Aᵢ) as inner(C, ∇²Aᵢ): both symmetric)
     CJ = C * J'                                              # column i: CJᵢ
     EVa = -sum(Cvu[i] * inner(J[i, :], HJ[:, i]) * J[i, :] + Vu[i] * (Hs[i] * HJ[:, i])
                for i in 1:N)

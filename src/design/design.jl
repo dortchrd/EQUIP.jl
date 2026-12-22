@@ -108,18 +108,19 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
   `m2`'s fields named as the protocol's (DKI's `b` and `g`) are each protocol's; the others
   stay. A tissue's own signal rather than DKI's expansion, whose signal past its minimum rises
   with b, so a design sees DKI's bias at high b: `simulate_with = Tissue(b = m.b, g = m.g) =>
-  (S0 = 1000.0,)` (a model of your own, `@mrimodel`). The sandwich only (`cov`).
-  Every shared name must have the same meaning and units, including flags. The positional
-  constructor must accept the fields in order, including static vectors. Compute quantities
-  that depend on the protocol in the signal or rebuild them in that constructor.
+  (S0 = 1000.0,)` (a model of your own, `@mrimodel`). The sandwich only (`cov`). A name the
+  two models share means the same in both, in the same units (a flag too); `m2` is rebuilt for
+  each protocol by its positional constructor, its fields in order (the per-point ones as
+  static vectors), so what it computes from the protocol is computed in its signal or in that
+  constructor.
 - `budget`: `nothing` (default, × T: precision per unit time, Eq. 5), or a scan time B (s):
-  for parameters alone, Σⱼ Wⱼ(bⱼ² + σⱼ²·T/B)/θⱼ². With derived quantities weighted, the
-  noise variance is scaled by T/B before the second-order bias and the draws. Averaging
-  changes the noise bias too. The noise-free fit stays the same.
+  for parameters alone, Σⱼ Wⱼ(bⱼ² + σⱼ²·T/B)/θⱼ²; with derived quantities weighted, the noise
+  variance times T/B before the second-order bias and the draws, so that averaging shrinks the
+  noise's bias too (the noise-free fit's stays).
 - `aggregate`: how the scenarios are combined, a function of the vector of their values:
   `maximum` (default, minimax), `mean`, `v -> quantile(v, 0.9)`, ...
-- `cov`: `:sandwich` (default) or `:biased` (Eq. 3), as for `crlb`. Derived quantities in
-  `weights` require `:sandwich` because their scores use the second-order bias.
+- `cov`: `:sandwich` (default) or `:biased` (Eq. 3), as for `crlb`; with a derived quantity in
+  `weights`, the sandwich only (its score has the second-order bias).
 
 Not thread-safe (the caches' buffers): [`design`](@ref) gives each start a copy.
 
@@ -237,7 +238,7 @@ end
 _perpoint(x, N) = x isa AbstractVector{<:Real} && !(x isa AbstractVector{Bool}) && length(x) == N
 
 # A field of the model as every protocol holds it: one value per point as a static vector;
-# anything else (a flag, a scalar) as it is.
+# anything else (a flag, a scalar, the directions) as it is, its numbers in Float64.
 _static(x, ::Val{N}) where {N} = _perpoint(x, N) ? SVector{N,Float64}(x) : _to_precision(x, Float64)
 
 # Each scenario's data: `nothing` (the fitted model's own), or where they come from
@@ -303,19 +304,20 @@ function _scenariogroups(m, ss, snr, σ, averages, weights, cov, data, draws)
     # The names: free parameters, then the model's derived quantities (parameters first)
     free = unique(n for s in ss for (n, r) in pairs(s.roles) if r isa Free)
     quantities = _derivednames(m, first(ss))
+    orderived = isempty(quantities) ? "" :
+                " or a derived quantity of $(nameof(typeof(m))) ($(join(quantities, ", ")))"
     for n in keys(weights)
         known = n in free || n in quantities
         known || throw(ArgumentError("`weights`: `$n` is not a free parameter of the " *
-            "scenarios' fits ($(join(free, ", ")))" * (isempty(quantities) ? "" :
-            " or a derived quantity of $(nameof(typeof(m))) ($(join(quantities, ", ")))")))
+            "scenarios' fits ($(join(free, ", ")))" * orderived))
         weights[n] >= 0 || throw(ArgumentError("`weights`: `$n` must be ≥ 0"))
     end
 
     # With a derived quantity named, the free parameters not named weigh 0 (1 otherwise: Eq. 5)
     G = Tuple(n for n in keys(weights) if !(n in free))
+    isempty(G) && draws !== nothing && throw(ArgumentError("`draws`: how many draws the " *
+        "derived quantities in `weights` are scored by; `weights` names none"))
     if isempty(G)
-        draws === nothing || throw(ArgumentError("`draws`: how many draws the derived " *
-            "quantities in `weights` are scored by; `weights` names none"))
         derived, unnamed = nothing, 1.0
     else
         derived = (NamedTuple{G}(map(n -> Float64(weights[n]), G)), _designdraws(draws))
@@ -413,8 +415,9 @@ _designnoise(m, s, ::Nothing; snr, σ, averages) = noisecovariance(m, s.truth; s
 _designnoise(m, s, ds::_DataSource; snr, σ, averages) =
     noisecovariance(_datamodel(ds, m), ds.given; snr, σ, averages)
 
-# A quantity's true value can depend on the protocol (Sm on the inversion pulse). Check the
-# template here and use each candidate's own truth in its score.
+# The derived quantities' weights, each checked at every truth: one weighted must not be 0 there
+# (its relative error undefined). At the template's protocol: a quantity's true value can depend
+# on the protocol (Sm, on the inversion pulse), so each protocol's score takes its own.
 function _derivedweights(m, truths, w, draws)
     for t in truths
         q = derived(m, map(float, _resolve_ties(t)))
@@ -505,7 +508,8 @@ _negpart(g) = sum(_negpart, g; init = 0.0)
 # adds a method; without one the search can return a protocol the model refuses.
 _acquisitionviolation(::MRIModel) = 0.0
 
-# The data must be playable too, even when the fitted model omits the pulse.
+# The data's model's own timing rules under protocol p (its MT pulse, which the fitted model may
+# not have): 0 where it keeps them, as `_acquisitionviolation`.
 _dataviolation(::Nothing, p) = 0.0
 _dataviolation(data, p) = maximum(ds -> _acquisitionviolation(_datamodel(ds, p)), data)
 
@@ -519,8 +523,9 @@ _dataviolation(data, p) = maximum(ds -> _acquisitionviolation(_datamodel(ds, p))
 end
 
 # The free parameters' terms, from the kernel alone (no derived quantity weighted): allocation-free.
+# (C's bound, the struct's own, is needed: without it this method and the next are ambiguous.)
 @inline function _groupvalues!(v, g::_Group{C,TT,P,S,D,Nothing}, p,
-                              τ) where {C<:CRLBCache,TT,P,S,D}
+                               τ) where {C<:CRLBCache,TT,P,S,D}
     # a parameter of weight 0 adds nothing, even where its truth is 0 (0/0 otherwise)
     term(w, b, s, θ) = iszero(w) ? 0.0 : w * (b^2 + τ * s) / θ^2
     @inbounds for i in eachindex(g.truths)
@@ -564,22 +569,23 @@ function _derivedvalue(g::_Group{<:CRLBCache{F,P}}, i, p, τ) where {F,P}
     σ2 = τ * g.σ2[i]
     k = _kernelat(g, i, p, σ2)
     (all(isfinite, k.cov) && !any(k.pinned)) || return Inf
-    b2 = _noisebias(c, k, Diagonal(σ2 isa Real ? fill(σ2, length(c.y)) : σ2), p)
+    Σk = Diagonal(σ2 isa Real ? fill(σ2, length(c.y)) : σ2)      # the image noise's covariance
+    b2 = _noisebias(c, k, Σk, p)
 
     μ, Cq = _drawnquantities(dq, p, c, SVector{P,Float64}(k.fit + b2), k.cov)
     q = derived(p, map(float, _resolve_ties(g.truths[i])))
-    w = values(dq.weights)
+    wq = values(dq.weights)
     qt = map(Float64, values(NamedTuple{keys(dq.weights)}(q)))
     e = 0.0
-    for j in eachindex(w)
-        iszero(w[j]) || (e += w[j] * ((μ[j] - qt[j])^2 + Cq[j, j]) / qt[j]^2)
+    for j in eachindex(wq)
+        iszero(wq[j]) || (e += wq[j] * ((μ[j] - qt[j])^2 + Cq[j, j]) / qt[j]^2)
     end
 
     # the free parameters named too, with the same noise bias
     bias = k.bias + b2
     for j in 1:P
-        w = g.weights[j]
-        iszero(w) || (e += w * (bias[j]^2 + k.cov[j, j]) / k.truth[j]^2)
+        wθ = g.weights[j]
+        iszero(wθ) || (e += wθ * (bias[j]^2 + k.cov[j, j]) / k.truth[j]^2)
     end
     return isfinite(e) ? e : Inf
 end
@@ -596,8 +602,8 @@ end
 
 # A copy with buffers of its own (the caches and the values), for another task.
 function Base.copy(d::ProtocolDesign{N,V,W,M,X,O,H,G,S,C,A}) where {N,V,W,M,X,O,H,G,S,C,A}
-    groups = map(g -> _Group(_copy(g.cache), g.truths, g.σ2, g.weights, g.index, g.data,
-                             g.derived), d.groups)
+    copied(g) = _Group(_copy(g.cache), g.truths, g.σ2, g.weights, g.index, g.data, g.derived)
+    groups = map(copied, d.groups)
     return ProtocolDesign{N,V,W,M,X,O,H,G,S,C,A}(d.model, d.fields, d.lower, d.upper, d.offsets,
         d.shared, groups, d.scenarios, zeros(length(d.values)), d.scantime, d.constraints,
         d.aggregate, d.budget, d.cov)
@@ -626,16 +632,17 @@ function _points(d::ProtocolDesign{N}) where {N}
     return N, [d.offsets[k] for k in eachindex(d.offsets) if !d.shared[k]]
 end
 
-# Sort for display only when the observations are interchangeable. A direction, fit weight
-# or noise level belongs to a particular row. A data source can have its own per-row fields,
-# and a derived quantity can depend on the order of the observations.
+# The result's protocol at x, with plain vectors: its points in order of the first varied field
+# where they are interchangeable (the CRLB does not depend on their order), else in the search's
+# order, where a point has something of its own: a gradient direction or a flag, a fit weight or
+# a noise level, a data source's own fields, or a derived quantity that can depend on the order.
 function _sortedprotocol(d::ProtocolDesign{N,V,W}, x) where {N,V,W}
     p = _protocol(d, x)
-    byrow(g) = g.cache.w !== nothing || first(g.σ2) isa AbstractVector ||
-               g.data !== nothing || g.derived !== nothing
-    other(v) = v isa AbstractVector && length(v) == N && !_perpoint(v, N)
-    keep = any(byrow, d.groups) || any(other, _fields(p))
-    o = keep ? (1:N) : sortperm(collect(getfield(p, V[1])))
+    ownpoints(g) = g.cache.w !== nothing || first(g.σ2) isa AbstractVector ||
+                   g.data !== nothing || g.derived !== nothing
+    pointwise(v) = v isa AbstractVector && length(v) == N && !_perpoint(v, N)   # not numbers
+    inorder = any(ownpoints, d.groups) || any(pointwise, _fields(p))
+    o = inorder ? (1:N) : sortperm(collect(getfield(p, V[1])))
     sorted(v) = _perpoint(v, N) ? Vector{Float64}(v[o]) : v
     return W(map(sorted, _fields(p))...)
 end

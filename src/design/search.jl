@@ -29,10 +29,11 @@
 
 What [`design`](@ref) returns:
 
-- `protocol`, the best protocol found, and `value`, its objective. The model's points are
-  sorted by the first varied field, except with directions, flags, fit weights, per-point
-  noise, a separate data source or derived quantities in the objective. Those keep the
-  search order. For `design(f, lower, upper)` the protocol is the values x.
+- `protocol`: the best protocol found, a model, its points sorted by the first varied field
+  (in the search's order where a point has something of its own: a gradient direction or a
+  flag, a fit weight or a noise level, data from another model, a derived quantity weighted);
+  for an objective of your own, `design(f, lower, upper)`, the values x. `value`: the
+  objective there
 - `rounded` and `rounded_value`: the same rounded (to the ms by default for a fit's errors,
   `ProtocolDesign`; as `round` says for an objective of your own) and its objective: of the
   ways to round each value down or up, the best, since rounding each to the nearest step can
