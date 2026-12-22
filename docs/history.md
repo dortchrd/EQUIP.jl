@@ -9,6 +9,14 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-22, the owner: "fast forward it to main"):
+`secondorder-review` (from `main` at e4edcf5). Codex's review of e4edcf5 found one fix, the
+second-order bias when two parameters' derivatives nearly align (7f0942d, Codex's), with its
+cause measured and its comments and decision to match (9f3b0ce; decisions.md, 2026-12-22).
+Checked: the crlb, rician, derived and design tests and the secondorder, agreement and
+rician_fits validation files locally; CI at 9f3b0ce (EQUIP, MRImages and the command line on
+Julia 1 and 1.11). The branch stays, the same as `main` then.
+
 Merged into `main` (a fast-forward, 2026-12-22, the owner: "merge into main"): `crlb-draws`,
 which holds `validation` (from `main` at 8ffb4bb). Validation's first family, DTI and DKI
 against DIPY (validation.md). crlb's derived quantities by draws (`draws = 2000`) and
