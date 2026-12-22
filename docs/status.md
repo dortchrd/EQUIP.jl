@@ -16,16 +16,16 @@ established tool's on the same data (median |difference| under 0.1 SD), and do c
 match the fits' (SD within 10%, bias within 0.2 SD; derived quantities by draws), with convergence
 and speed beside them. Three scripts per family in bench/validation/FAMILY/ (simulate.jl,
 fit_TOOL.py or .m, compare.jl), so the reference tool can run on another machine. DTI and DKI, the
-first family, passed (branch `validation-2`, from `main` at 625b47a; validation.md, "DTI and DKI
-against DIPY"): every check on Gaussian and Rician noise, crlb's SD within 8.8% and bias within 0.08
-SD, EQUIP 10× (DTI) and 1.7× (DKI) faster than DIPY's NLLS on one thread; the run about 4.5 minutes.
-Its two earlier runs (2026-12-20 and 2026-12-22, under the first plan's z-score rule) are condensed
-there, in full at 2eccf01. Waiting on the owner: merging `validation-2`; the GitHub issue's comment
-that DTI and DKI moved up a stage. Next: the next family on the template (SIR qMT suggested: the
-lab's main use, its reference the lab's MATLAB or qMRLab, run on the owner's machine); tag
-0.1.0-alpha.2 (the owner's). Later, apart from validation (the owner: "the goal here is accuracy"):
-a thread-scaling benchmark (DTI and DKI, whole-brain size, 1, 2, 4 threads here and 8+ on the owner's
-machine), recorded in architecture.md's speed table.
+first family, passed (branch `validation-2`, from `main` at 625b47a, merged 2026-12-22;
+validation.md, "DTI and DKI against DIPY"): every check on Gaussian and Rician noise, crlb's SD
+within 8.8% and bias within 0.08 SD, EQUIP 10× (DTI) and 1.7× (DKI) faster than DIPY's NLLS on one
+thread; the run about 4.5 minutes. Its two earlier runs (2026-12-20 and 2026-12-22, under the first
+plan's z-score rule) are condensed there, in full at 2eccf01. Waiting on the owner: the GitHub
+issue's comment that DTI and DKI moved up a stage. Next: the next family on the template (SIR qMT
+suggested: the lab's main use, its reference the lab's MATLAB or qMRLab, run on the owner's
+machine); tag 0.1.0-alpha.2 (the owner's). Later, apart from validation (the owner: "the goal here
+is accuracy"): a thread-scaling benchmark (DTI and DKI, whole-brain size, 1, 2, 4 threads here and
+8+ on the owner's machine), recorded in architecture.md's speed table.
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;

@@ -9,6 +9,14 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-22, the owner: "Yes" to merging it): `validation-2`
+(from `main` at 625b47a). Validation's stage 2 designed as two questions per family (EQUIP's fit
+against an established tool's; crlb's bias and SD against the fits', within tolerances), three
+scripts a family; DTI and DKI's scripts trimmed to it and run, every check passed (validation.md,
+"Stage 2: the design" and "DTI and DKI against DIPY"; decisions.md, 2026-12-22). Before that, on the
+same branch, the second run under the first plan with criteria 2 and 4 amended (in full at 2eccf01).
+No package code changed (bench/validation/dti_dki/ and the documents only).
+
 Merged into `main` (a fast-forward, 2026-12-22, the owner: "Merge and rerun validation"):
 `code-sweep` (from `main` at 736795e). A sweep of the code against CONTRIBUTING.md after the changes
 since v0.1.0-alpha.1: wording, layout and names, and one wrong figure in the docs (DKI's AK in the
