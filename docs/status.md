@@ -23,7 +23,9 @@ Its two earlier runs (2026-12-20 and 2026-12-22, under the first plan's z-score 
 there, in full at 2eccf01. Waiting on the owner: merging `validation-2`; the GitHub issue's comment
 that DTI and DKI moved up a stage. Next: the next family on the template (SIR qMT suggested: the
 lab's main use, its reference the lab's MATLAB or qMRLab, run on the owner's machine); tag
-0.1.0-alpha.2 (the owner's).
+0.1.0-alpha.2 (the owner's). Later, apart from validation (the owner: "the goal here is accuracy"):
+a thread-scaling benchmark (DTI and DKI, whole-brain size, 1, 2, 4 threads here and 8+ on the owner's
+machine), recorded in architecture.md's speed table.
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
