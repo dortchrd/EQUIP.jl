@@ -50,7 +50,7 @@ Codex's review of e4edcf5 (2026-12-22): one fix, the second-order bias when two 
 derivatives nearly align (decisions.md, 2026-12-22), merged into `main` (history.md). A sweep of
 the code against CONTRIBUTING.md (branch `code-sweep`, from `main` at 736795e): comments, layout
 and names, one wrong figure in the docs (AK's 28% short is 22%), results bit for bit the same
-(decisions.md, 2026-12-22); to merge when the owner says. Next: validation again, on the
+(decisions.md, 2026-12-22); merged into `main` (history.md). Next: validation again, on the
 current `main`; the owner's decisions on DTI and DKI's criteria 2 and 4 (above) to be settled
 before that run.
 

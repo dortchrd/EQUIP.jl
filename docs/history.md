@@ -9,6 +9,14 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-22, the owner: "Merge and rerun validation"):
+`code-sweep` (from `main` at 736795e). A sweep of the code against CONTRIBUTING.md after the changes
+since v0.1.0-alpha.1: wording, layout and names, and one wrong figure in the docs (DKI's AK in the
+crossing, crlb's SD 22% short, not 28%) (decisions.md, 2026-12-22). Checked: 25 records bit for bit
+the same as `main`'s (crlb's second order, draws, propagate, design scores, sorted protocols, a
+search), the design, derived and crlb tests locally, and CI at bcae4ff (EQUIP, MRImages and the
+command line on Julia 1 and 1.11, the full suite as Pkg.test runs it).
+
 Merged into `main` (a fast-forward, 2026-12-22, the owner: "fast forward it to main"):
 `secondorder-review` (from `main` at e4edcf5). Codex's review of e4edcf5 found one fix, the
 second-order bias when two parameters' derivatives nearly align (7f0942d, Codex's), with its
