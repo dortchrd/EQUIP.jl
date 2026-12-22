@@ -2,7 +2,7 @@
 
 Stage 2 of DTI's and DKI's validation, on the template that every family follows: the design and
 the results are in [docs/validation.md](../../../docs/validation.md), "Stage 2: the design" and "DTI
-and DKI against DIPY". From the repository's root, with OUTDIR a folder for the data (about 20 MB):
+and DKI against DIPY". From the repository's root, with OUTDIR a folder for the data (about 30 MB):
 
 ```bash
 julia --project=bench bench/validation/dti_dki/simulate.jl OUTDIR
