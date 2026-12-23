@@ -31,15 +31,15 @@ with the names and meanings of [`CRLBResult`](@ref)'s so the two line up:
   the bulk of the fits, which a few far-out fits barely move (equal to the SD for Gaussian
   estimates)
 - `far`: the fraction of the fits far out, more than 4 robust SDs from their median: about 6 in
-  100 000 for Gaussian estimates, whatever their SD
+  100 000 for Gaussian estimates. Both `far` and `robustsd` are NaN for an undefined median.
 - `onbound`: the fraction of the fits that ended on one of the parameter's bounds (NaN for a
   derived quantity, which has none)
 - `verdict`: whether crlb's prediction holds, judged against these fits ([`montecarlo`](@ref),
   "Does crlb hold?"): `:holds`, `:options` (holds with crlb's options, those in `remedy`),
   `:bias`, `:tails`, `:spread`, `:inconclusive` (too few copies fitted, or converged), or `:none`
-  (no finite SD to judge)
+  (no finite comparison of SD and bias, or the fits do not vary)
 
-and `converged` (the fraction of the `n` fits that converged), `n`, `noise` (`:rician` or
+and `converged` (the fraction of all `n` copies that converged), `n`, `noise` (`:rician` or
 `:gaussian`), `σ` (the noise SD of each observation, σ/√NEX with averages), `averages` and
 `averaging` (`nothing`, or as given), `crlb` (the [`crlb`](@ref) prediction at the same truth,
 noise and fit), `remedy` (`nothing`, or where crlb fails, crlb again with the options that can
@@ -118,7 +118,8 @@ its fit, and measure each fitted parameter's bias, SD and RMSE, with standard er
   `-t auto`).
 - `noise`: `:rician` (magnitude images) or `:gaussian` (real-valued data), always given: the
   distribution follows from how the images were reconstructed, which the model does not know.
-  crlb assumes Gaussian noise.
+  The initial prediction assumes Gaussian noise for least squares and Rician noise for a
+  Rician likelihood fit (`likelihood = :rician` with `method = :ml`, `:mean` or `:wmean`).
 - `averages`, `averaging`: as for `simulate`, the number of averages of each observation (with
   `snr` or `σ` for one average: σ/√NEX), and, with Rician noise, how they were combined
   (`:complex` or `:magnitude`). crlb alongside takes the averages (σ/√NEX); the floor that
@@ -149,42 +150,37 @@ its fit, and measure each fitted parameter's bias, SD and RMSE, with standard er
   `m2`'s scale parameter, and `vary` changes `θ2`.
 
 Statistics use every fitted copy, converged or not, as [`compare`](@ref) does; `mc.converged`
-says how many converged, and `mc.result` holds every estimate and status. The model's derived
-quantities ([`derived`](@ref), e.g. DTI's FA) are computed from each copy's fit
+is the fraction of all `n` copies that converged. `mc.result` holds every estimate and status.
+Derived quantities ([`derived`](@ref), e.g. DTI's FA) are computed from each copy's fit
 (`derived(mc.result)`) and judged against their values at the truth, after the parameters, so
 that the noise's own bias of a nonlinear quantity (FA's at low SNR), which crlb's first order
 leaves out, is measured. A principal direction (DTI's V1) is folded into one hemisphere in each
 fit, so for fibers near the fold (z = 0, in the x–y plane) its components' statistics are those
-of the folded vectors, not crlb's.
+of the folded vectors. At isotropy a direction is arbitrary even if draws predict the spread
+of its components.
 
 Does crlb hold? Each result judges crlb's prediction against its fits, quantity by quantity, as
 docs/validation.md judges it: crlb's SD within 10% of the fits' SD, its bias within 0.2 of their
-SD. It judges only from 500 fitted copies or more, enough to show a difference of 10% in an SD (3
-standard errors of an SD from 500 copies: 9.5%), and only where 99% or more of them converged.
+SD. A verdict requires at least 500 fitted copies and convergence of at least 99% of all copies.
 `mc.verdict` holds the verdicts, and the printout says what each means:
 
 - `:holds`: crlb can stand in for the fits, for this protocol, truth and noise.
 - `:options`: crlb holds with options it has, which the printout names: `draws = 2000` (a
   derived quantity's SD and bias), `noise = :rician` (a least-squares fit of magnitude data: the
-  noise floor). `mc.remedy` is that crlb, computed only where crlb as given fails, with only the
-  options that apply and are needed.
-- `:bias`: crlb's SD holds, but not its bias. Where crlb is first order, the printout points to
-  second order, the noise's own bias: run `montecarlo` again with `secondorder = true` to check
-  it. It is not tried here, because compiling it can take a minute or more (85 s for QMTMAMT,
-  through its matrix exponentials; 12 s for DKI). A bias it does not mend comes from fits crlb
-  cannot see (far out, or on a bound, in this or a correlated quantity): trust the fits' bias.
-- `:tails`: crlb's SD is off, but the bulk of the fits spreads about as crlb predicts (their
-  robust SD within 15% of crlb's: fits far out pull the robust SD up a little too, by up to 10%
-  in the lesion at SNR 100): the excess comes from fits far from it (`far`: the fraction beyond
-  4 robust SDs). crlb sees only the misfit's curvature at the truth, and where the misfit has a
-  long, shallow valley the noise sometimes carries a fit along it. Trust the fits' SD, or raise
-  the SNR.
-- `:spread`: crlb's SD is off, and so is the bulk's (the robust SD more than 15% from crlb's),
-  with tails or without: the model is too nonlinear in its parameters for crlb at this SNR, fits
-  stop on a bound, or the noise is not what crlb assumes. Trust the fits.
-- `:inconclusive`: fewer than 500 copies were fitted, or fewer than 99% converged: a fit that
-  stopped short of the misfit's minimum is not the estimate crlb describes. Run more copies, or
-  raise the solver's iterations (`solver = LM(maxiter = 500)`) or check the starts.
+  noise floor). `mc.remedy` is that crlb. Draws can give a finite SD where the delta method
+  has none. Neither option is tried with `uncertain`, and Rician noise needs independent
+  observations. The numerical columns show the initial prediction. The verdict and robust SD
+  ratio use the options named on that row, even when the prediction still misses.
+- `:bias`: the SD agrees but the bias differs by more than 0.2 SD. For first-order predictions
+  that support it, try `montecarlo(...; secondorder = true)` to include the noise's own bias.
+- `:tails`: the fits' SD is larger than predicted and their robust SD is within 15% of the
+  prediction. A few fits far out could explain the excess. Check `far` and the estimates.
+- `:spread`: the fits' SD is smaller than predicted or their robust SD differs by more than 15%
+  when the SD is off. A bound can narrow the SD even where the robust SD agrees.
+- `:none`: the fits do not vary, or there is no finite comparison of SD and bias.
+- `:inconclusive`: fewer than 500 copies were fitted, or fewer than 99% of all
+  copies converged. No remedy is computed. Check the data and starts or increase the solver's
+  iterations (`solver = LM(maxiter = 500)`).
 
 `onbound` stands beside the verdicts: crlb knows nothing of bounds, and fits that stop on one
 spread less (or, far from the truth, more) than crlb predicts; so may the quantities correlated
@@ -327,11 +323,12 @@ function _montecarlo(m, s, truth, snr, σ, Σ, n, options, noise, averages, aver
     converged = count(isconverged, res.status) / n
     judged = k >= _MINFITS && converged >= _MINCONVERGED
     agree = NamedTuple{F}(map(p -> _agrees(c, p, sd, bias), F))
+    # Keep the data and fit for the second prediction, changing only how crlb models the noise.
     rerun(; secondorder, draws, rician) =
         crlb!(cache, truth; snr, σ, Σ, averages, simulate_with, uncertain = unc,
               noise = rician ? :rician : cnoise, averaging = rf || rician ? averaging : nothing,
               secondorder, draws)
-    remedy = judged ? _remedy(rerun, c, agree, length(res.params), noise, Σ) : nothing
+    remedy = judged ? _remedy(rerun, c, agree, sd, length(res.params), noise, Σ) : nothing
     verdict = NamedTuple{F}(map(p -> _verdict(c, remedy, agree[p], sd, bias, robustsd, judged, p),
                                 F))
 
@@ -344,7 +341,10 @@ end
 # The robust SD of estimates x, 1.4826 × their median absolute deviation from the median (the SD,
 # for Gaussian estimates), and the fraction of x far out, more than 4 of it from the median.
 function _robust(x)
-    d = abs.(x .- median(x))
+    # An undefined derived value makes the median deviation and the cutoff undefined too.
+    center = median(x)
+    isfinite(center) || return (NaN, NaN)
+    d = abs.(x .- center)
     rsd = 1.4826 * median(d)
     return (rsd, count(>(4 * rsd), d) / length(x))
 end
@@ -353,16 +353,11 @@ end
 #
 # Whether crlb's prediction holds, quantity by quantity, judged as the validation judges it
 # (docs/validation.md): crlb's SD within 10% of the fits', its bias within 0.2 of their SD. Only
-# from 500 fitted copies or more, so that the fits' own error cannot hide a difference of 10% (3
-# standard errors of an SD from 500 copies: 9.5%; of a mean: 0.13 SD), and only where 99% or more
-# of them converged (crlb describes the misfit's minimum; a fit stopped short of it does not).
-# Where crlb fails, the options it has may mend it (`_remedy`); where they do not, the bulk of
-# the fits says whether the SD is off through tails (their robust SD within 15% of crlb's: the
-# misfit's valley, shaped as crlb assumes near the truth, stays shallow farther out) or
-# throughout. The bulk's tolerance is wider than the SD's because the fits far out pull the
-# robust SD up a little too (by up to 10% where the SD is twice crlb's). (The fits far out,
-# beyond 4 robust SDs of the median, are shown but do not decide: a few of them can move the SD
-# by 25%, and the bulk can be off as well as the tails.)
+# from 500 fitted copies or more (3 standard errors of a Gaussian SD are then under 10%) and
+# only where at least 99% of all copies converged. Fits at a bound can narrow the SD even
+# where the robust SD agrees, so only a wider SD suggests tails. Fits far out can raise the
+# robust SD a little too, hence its wider tolerance. Their fraction alone says little about
+# how much they move the SD.
 
 const _SDTOL, _BIASTOL, _BULKTOL = 0.10, 0.2, 0.15
 const _MINFITS, _MINCONVERGED = 500, 0.99
@@ -376,40 +371,41 @@ _agrees(cr, p, sd, bias) = (abs(cr.sd[p] / sd[p] - 1) <= _SDTOL,
 # each where it applies and something it mends is off: draws for the derived quantities (one of
 # them off, which follow the P free parameters; not with uncertain inputs) and, for a
 # least-squares fit of magnitude data, their Rician mean (anything off; independent noise, no
-# uncertain inputs). Second order is kept as given, not added: compiling it can take over a
-# minute (QMTMAMT's, through its matrix exponentials: 85 s), so a bias it might mend is pointed
-# out instead (`_verdicttext`). `nothing` when crlb holds or no option applies.
-function _remedy(rerun, c, agree, P, datanoise, Σ)
-    off = [p for p in keys(agree) if !all(agree[p])]
+# uncertain inputs). Second order stays as given to avoid compiling it for
+# every model. A bias it might mend is pointed out instead (`_verdicttext`).
+function _remedy(rerun, c, agree, sd, P, datanoise, Σ)
+    # No comparison where the fits have no spread or :wmean cannot predict the fit at all.
+    c.rician === :wmean && all(isnan, c.sd) && return nothing
+    off = [p for p in keys(agree) if isfinite(sd[p]) && sd[p] > 0 && !all(agree[p])]
     isempty(off) && return nothing
     derivedoff = any(in(off), keys(agree)[P+1:end])
     draws = derivedoff && c.uncertain === nothing ? 2000 : nothing
+    # crlb accepts a diagonal covariance just as it accepts one σ per observation.
+    independent = Σ === nothing || isdiag(Σ)
     rician = datanoise === :rician && c.noise === :gaussian && c.uncertain === nothing &&
-             Σ === nothing
+             independent
     (draws !== nothing || rician) || return nothing
     return rerun(; secondorder = c.noisebias !== nothing, draws, rician)
 end
 
-# The verdict on quantity p: :none where crlb or the fits give no finite SD to judge;
-# :inconclusive where too few copies were fitted or converged (`judged` false); else :holds (crlb
-# as given agrees), :options (crlb with the remedy's options agrees), :bias (the SD agrees, the
-# bias not), :tails (the SD does not, but the bulk's robust SD is within 15%) or :spread. After
-# crlb as given fails, its SD is the remedy's, where there is one.
+# A derived quantity can have a finite prediction by draws even where the delta method has
+# none (FA at isotropy). Check the prediction actually being judged before comparing spreads.
 function _verdict(c, remedy, agree, sd, bias, robustsd, judged, p)
-    (isfinite(c.sd[p]) && isfinite(sd[p]) && sd[p] > 0) || return :none
+    (isfinite(sd[p]) && sd[p] > 0 && isfinite(bias[p])) || return :none
+    r = remedy === nothing || all(agree) ? c : remedy
+    (isfinite(r.sd[p]) && isfinite(r.bias[p])) || return :none
     judged || return :inconclusive
     all(agree) && return :holds
-    r = remedy === nothing ? c : remedy
     sdok, biasok = _agrees(r, p, sd, bias)
     sdok && biasok && return :options
     sdok && return :bias
-    return abs(robustsd[p] / r.sd[p] - 1) <= _BULKTOL ? :tails : :spread
+    wider = sd[p] > r.sd[p]
+    bulkagrees = abs(robustsd[p] / r.sd[p] - 1) <= _BULKTOL
+    return wider && bulkagrees ? :tails : :spread
 end
 
-# The crlb a quantity's verdict rests on: the remedy, where one was computed and crlb as given
-# failed; else crlb as given.
-_judgedcrlb(mc, p) = mc.remedy !== nothing && mc.verdict[p] in (:options, :bias, :tails, :spread) ?
-                     mc.remedy : mc.crlb
+# The robust SD ratio must use the same prediction as the verdict.
+_judgedcrlb(mc, p) = mc.remedy === nothing || mc.verdict[p] === :holds ? mc.crlb : mc.remedy
 
 # The copies fitted (those not left out: outside a mask, or invalid data).
 _fitted(mc) = count(s -> s != NotFitted && s != InvalidData, mc.result.status)
@@ -479,10 +475,7 @@ function Base.show(io::IO, ::MIME"text/plain", mc::MonteCarloResult)
     _print_fixed(io, mc.fixed, resolve(mc.model, mc.truth))
     _print_uncertain(io, c.uncertain)
     c.weights === nothing || print(io, "\nweighted fit: ", _weightstext(c.weights))
-    print(io, "\nmeasured (± standard error) and predicted by crlb (",
-          c.rician === :none ? "sandwich, Gaussian noise" :
-          "the fit with likelihood = :rician, method = :$(c.rician), first order",
-          c.noisebias === nothing ? "" : "; its bias with the noise's own, to second order", ")")
+    print(io, "\nmeasured (± standard error) and predicted by crlb (", _prediction(c), ")")
 
     header = ("parameter", "true", "mean", "rel bias", "crlb", "SD", "crlb", "SD/crlb",
               "rel RMSE", "crlb")
@@ -502,14 +495,20 @@ function Base.show(io::IO, ::MIME"text/plain", mc::MonteCarloResult)
     _print_verdicts(io, mc)
 end
 
-# crlb's verdict on each quantity, with what it weighs (the robust SD against the crlb judged,
-# the fits far out, those on a bound), then what each verdict given means, once.
+# The prediction in the numerical columns, for one result or a sweep of different fits.
+function _prediction(c)
+    fit = c.rician === :none ? "sandwich, Gaussian noise" :
+          "likelihood = :rician, method = :$(c.rician)"
+    return c.noisebias === nothing ? fit : "$fit, bias to second order"
+end
+
+# Show the spread of the bulk beside the prediction used to judge it, then explain each verdict.
 function _print_verdicts(io::IO, mc::MonteCarloResult)
     f(x) = isfinite(x) ? string(round(x; sigdigits = 3)) : ""
     pct(x) = isfinite(x) ? string(round(100 * x; sigdigits = 2), "%") : ""
     P = length(_freenames(mc))
     print(io, "\ndoes crlb hold? (its SD within 10% of the fits', its bias within 0.2 of ",
-          "their SD;\n  judged from 500 fitted copies or more, 99% of them converged)")
+          "their SD;\n  at least 500 fitted and 99% of all copies converged)")
     header = ("parameter", "crlb", "robust SD/crlb", "far out", "on bound")
     rows = [(string(p), _verdicttext(mc, p, i > P), f(mc.robustsd[p] / _judgedcrlb(mc, p).sd[p]),
              pct(mc.far[p]), pct(mc.onbound[p])) for (i, p) in enumerate(keys(mc.sd))]
@@ -523,27 +522,25 @@ function _print_meanings(io::IO, results)
     given = Set(v for r in results for v in values(r.verdict))
     several = length(results) > 1
     :options in given && print(io, "\nholds with: crlb given these options agrees with the fits")
-    :bias in given && print(io, "\nbias off: crlb's SD holds, but not its bias. Second order ",
-        "(secondorder = true) predicts the noise's\n  own bias: where it is not on, try it. A ",
-        "bias it does not mend comes from fits crlb cannot see (far\n  out, or on a bound, in ",
-        "this or a correlated quantity): trust the fits' bias")
-    :tails in given && print(io, "\ntails: the bulk of the fits spreads about as crlb predicts ",
-        "(their robust SD within 15% of crlb's),\n  but some land far from it, along a shallow ",
-        "valley of the misfit that crlb, which sees only its\n  curvature at the truth, cannot ",
-        "see: trust the fits' SD, or raise the SNR")
-    :spread in given && print(io, "\nspread: the bulk of the fits spreads differently too ",
-        "(their robust SD more than 15% from crlb's):\n  the model is too nonlinear for crlb at ",
-        "this SNR, fits stop on a bound, or the noise is not what\n  crlb assumes: trust the fits")
+    :none in given && print(io, "\n-: no finite comparison of SD and bias, or no variation ",
+        "among the fits")
+    :bias in given && print(io, "\nbias off: crlb's SD agrees but its bias differs by more ",
+        "than 0.2 SD. Use the fits' bias")
+    :tails in given && print(io, "\ntails: the fits' SD is larger than predicted, with robust ",
+        "SD within 15% of crlb's. Check for\n  fits far out along a shallow valley of the misfit")
+    :spread in given && print(io, "\nspread: the fits' SD is smaller than predicted or their ",
+        "robust SD differs by more than 15%.\n  Check bounds, nonlinearity and the noise model")
     if :inconclusive in given
-        k, conv = minimum(_fitted, results), minimum(r -> r.converged, results)
+        k = minimum(_fitted, results)
         k < _MINFITS && print(io, "\ninconclusive: ", k, " copies fitted",
-            several ? " (the fewest of the settings)" : "", "; crlb is judged from ", _MINFITS,
-            " or more,\n  enough to show a difference of 10% in an SD")
-        conv < _MINCONVERGED && print(io, "\ninconclusive: ", round(100 * conv; sigdigits = 3),
-            "% of the fits converged", several ? " (the fewest of the settings)" : "",
-            "; crlb is judged where ", round(Int, 100 * _MINCONVERGED), "% or more did:\n  the ",
-            "others stopped short of the misfit's minimum, which crlb describes. Raise the ",
-            "solver's\n  iterations, or check the starts")
+            several ? " (the fewest of the settings)" : "", ". Run at least ", _MINFITS, " fits")
+        conv = minimum(r -> r.converged, results)
+        # Rounding up to 99% would contradict the verdict.
+        pct = round(100 * conv, RoundDown; digits = 2)
+        conv < _MINCONVERGED && print(io, "\ninconclusive: ", pct,
+            "% of all copies converged", several ? " (the lowest of the settings)" : "",
+            ". For a verdict at least ", round(Int, 100 * _MINCONVERGED), "% must converge.",
+            "\n  Check invalid data, starts and the solver's iteration limit")
     end
     worst = Dict{Symbol,Float64}()             # each quantity's largest fraction on a bound
     for r in results, (p, x) in pairs(r.onbound)
@@ -563,14 +560,17 @@ function _verdicttext(mc::MonteCarloResult, p, isderived::Bool)
     v === :none && return "-"
     v === :inconclusive && return "inconclusive"
     v === :holds && return "holds"
-    v === :tails && return "off: tails"
-    v === :spread && return "off: spread"
-    v === :bias && return c.noisebias === nothing && c.rician !== :wmean ?
-                          "bias off: try secondorder = true" : "bias off"
+    # A failed remedy can change the SD too. Name it even if the two still disagree.
     options = String[]
-    isderived && r.draws !== nothing && push!(options, "draws = $(r.draws)")
-    r.noise === :rician && c.noise === :gaussian && push!(options, "noise = :rician")
-    return "holds with " * join(options, ", ")
+    if r !== nothing
+        isderived && r.draws !== nothing && push!(options, "draws = $(r.draws)")
+        r.noise === :rician && c.noise === :gaussian && push!(options, "noise = :rician")
+    end
+    with = isempty(options) ? "" : " with " * join(options, ", ")
+    v === :options && return "holds" * with
+    v === :bias || return "off: $v" * with
+    suggest = c.noisebias === nothing && c.rician !== :wmean
+    return "bias off" * with * (suggest ? ": try secondorder = true" : "")
 end
 
 # On one line: the model, the quantities and the number of copies.

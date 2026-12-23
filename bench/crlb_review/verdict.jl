@@ -5,43 +5,25 @@
 # (beyond 4 robust SDs of the median), and the same two differences for the remedy crlb where it
 # was computed; then the time of the run and of the verdict's parts.
 #
-#   julia -t 4 --project=test bench/crlb_review/verdict.jl     (about 3 minutes: mostly compiling)
-#
-# Measured 2026-12-23 on the crlb-verdict branch, 4 threads, 2000 fits a case (Gaussian noise,
-# the model's starts):
-#   16-point SIR, lesion, kmf fitted, SNR 100: crlb's SD 16–49% below the fits' for PSR, R1f, Sf,
-#     kmf, MPF; the robust SD within 9% of crlb's; 0.85–2.75% of the fits far out: tails. M0f
-#     holds. The fits far out are all at fast exchange (kmf above about 60 s⁻¹, PSR near 0.095,
-#     against 20 and 0.05; scratch check, not printed here).
-#   the same at SNR 200: SDs within 6%; PSR's bias 0.204 SD off at first order ("bias off: try
-#     secondorder = true"), 0.03 with second order (montecarlo with it: holds); 0–0.15% far out.
-#   VFA T1 (6 angles) at SNR 100: holds at first order (T1's 2.6% bias is 0.11 SD).
-#   DTI, grey matter, SNR 20: the tensor holds; FA's SD 33% too large and its bias 0.95 SD off by
-#     the delta method; with draws (`mc.remedy`) it holds.
-#   T2 decay, least squares on magnitude data, SNR 20: T2's bias 1.3 SD off with crlb for Gaussian
-#     noise, 0.03 SD with noise = :rician.
-# The robust SD alone does not tell whether crlb holds: a few percent of fits far out move it by
-# 5–10% (MPF's, at SNR 100, 11% from the draws' SD). Once the SD is off it tells tails from
-# spread, with a tolerance of 15% (bench/crlb_review/verdict_checks.jl).
-# Cost at 10 000 fits: the run, verdict and remedy included, 36–69 ms; of it the robust SDs
-# 0.5–0.8 ms, `onbound` 0.06 ms (4 ms before it checked each map whole). Second order is pointed
-# to, not tried: in the validation group (test/runtests.jl validation) its one QMTMAMT remedy took
-# 85 s to compile, DKI's 12 s, and the group 598 s against main's 452 s; without it, 447 s.
+# Run with Julia on four threads in the test environment. Use the same noise seed at each SNR
+# so the comparison measures how the fits change as the noise falls.
 # =================================================================================================
 
 using EQUIP, Random, Statistics
 
+# Put both predictions beside the measured spread to show what the extra options change.
 function report(label, mc)
     println("\n== ", label, ": ", mc.n, " fits, ", round(100 * mc.converged; digits = 2),
             "% converged")
-    println(rpad("quantity", 9), lpad("crlb/SD-1", 10), lpad("bias off", 10), lpad("robust", 9),
+    println(rpad("quantity", 9), lpad("crlb/SD-1", 10), lpad("bias off", 10), lpad("rob/CR", 9),
             lpad("far", 8), lpad("bound", 8), lpad("remedy: SD, bias", 20), "  verdict")
     c, r = mc.crlb, mc.remedy
     for p in keys(mc.sd)
+        # Express both differences relative to the fits' SD, as in the agreement test.
         sdoff(x) = round(x.sd[p] / mc.sd[p] - 1; digits = 3)
         biasoff(x) = round((x.bias[p] - mc.bias[p]) / mc.sd[p]; digits = 3)
         println(rpad(string(p), 9), lpad(sdoff(c), 10), lpad(biasoff(c), 10),
-                lpad(round(c.sd[p] / mc.robustsd[p] - 1; digits = 3), 9),
+                lpad(round(mc.robustsd[p] / EQUIP._judgedcrlb(mc, p).sd[p]; digits = 3), 9),
                 lpad(round(100 * mc.far[p]; digits = 2), 8),
                 lpad(round(100 * mc.onbound[p]; digits = 2), 8),
                 lpad(r === nothing ? "-" : string(sdoff(r), ", ", biasoff(r)), 20), "  ",

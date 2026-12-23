@@ -352,8 +352,12 @@ end
     @test all(isfinite, values(crlb(mf, θo; σ = 0.05, likelihood = :rician, method = :wmean,
                                     C = 0.1).sd))
     mcw = montecarlo(mq, θq; snr = 200, noise = :rician, likelihood = :rician, method = :wmean,
-                     kmf = 12.5, n = 400, rng = MersenneTwister(3))
+                     kmf = 12.5, n = 600, rng = MersenneTwister(3))
     @test isnan(mcw.crlb.bias.PSR) && mcw.bias.PSR < -0.05
+    # Draws cannot restore the missing prediction, including for derived MPF.
+    @test all(==(:none), mcw.verdict) && mcw.remedy === nothing
+    @test occursin(r"\n-: .*SD", sprint(show, MIME"text/plain"(), mcw))
+    @test !occursin("first order", sprint(show, MIME"text/plain"(), mco))
     # 4. The second-order bias (`secondorder = true`). :ml is Cox and Snell's (J R Stat Soc B 1968),
     #    written here from its closed form with the model right, every piece from the signal or
     #    the moments: b = I⁻¹ Σᵢ Jᵢ [(Cov(vᵢ,uᵢ) + ½E[wᵢ])·JᵢᵀI⁻¹Jᵢ − ½(Rᵢ/σ²)·tr(I⁻¹∇²Aᵢ)]

@@ -24,9 +24,10 @@ What [`crlb`](@ref) and [`montecarlo`](@ref) return for several settings (`snr =
 - `settings`: one named tuple per setting, e.g. `(snr = 100, kmf = 5.0)`
 - `results`: the [`CRLBResult`](@ref) or [`MonteCarloResult`](@ref) of each, in the same order;
   `s[i]` is `s.results[i]`, `length(s)` the number of settings, and `for r in s` loops over them
-- `rows`: the table, one named tuple per setting and free parameter: the setting's values, then
+- `rows`: one named tuple per setting and quantity, including derived quantities. Each has
   `parameter`, `truth` and the numbers (crlb: `noisefree`, the noise-free fit's value, `bias`,
-  ...; montecarlo: measured, then `crlb_...` predicted), e.g. `DataFrame(s.rows)` with
+  ...; montecarlo: measured, then `crlb_...` as initially predicted, `robustsd`, `far`,
+  `onbound` and `verdict`), e.g. `DataFrame(s.rows)` with
   DataFrames.jl. With scenarios side by side, the setting's `fit` column holds the scenario's
   name.
 
@@ -256,7 +257,9 @@ function Base.show(io::IO, ::MIME"text/plain", s::Sweep{<:MonteCarloResult})
           r1.n, " noisy copies each, ", r1.noise, " noise",
           r1.averaging === nothing ? "" : ", $(r1.averaging) averaging", noise)
     _print_sweep_fixed(io, s)                # the fit's assumptions (the truth varies)
-    print(io, "\nmeasured (± standard error) and predicted by crlb (sandwich, Gaussian noise)")
+    predictions = unique(_prediction(r.crlb) for r in s.results)
+    print(io, "\nmeasured (± standard error) and predicted by crlb (",
+          join(predictions, " / "), ")")
 
     names = collect(keys(s.settings[1]))
     header = (string.(names)..., "parameter", "rel bias", "crlb", "SD/crlb", "rel RMSE", "crlb",

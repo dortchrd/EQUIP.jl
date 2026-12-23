@@ -120,8 +120,8 @@ SD from the derivatives at that fit's answer, first order in the noise.
   `σ` given for one average: σⱼ = σ/√NEXⱼ, as [`simulate`](@ref) makes the data. With Gaussian
   noise that holds however the averages were combined; with Rician noise it matters how
   (`averaging`, below).
-- `noise = :rician`: magnitude data, with Rician noise (Gaussian by default); `snr` or `σ` only
-  (independent noise). A least-squares fit of it is biased by the noise floor: crlb fits the
+- `noise = :rician`: magnitude data, with Rician noise (Gaussian by default); independent noise
+  (`snr`, `σ` or a diagonal `Σ`). The noise floor biases a least-squares fit. crlb fits the
   data's mean, the Rician mean of the signal ([`RicianMean`](@ref)), and the SD is the sandwich
   with the Rician variance. With `averages`, `averaging` as for [`simulate`](@ref): `:complex`
   (the scanner's; Rician with σ/√NEX, the floor falls) or `:magnitude` (the mean of NEX
@@ -1345,7 +1345,7 @@ function _noisetext(σ, Σ, averages = nothing)
     averages === nothing ||
         return "σ = $(span(σ .* sqrt.(averages), f)) per average, " * _averagestext(averages)
     range = all(==(σ[1]), σ) ? "σ = $(f(σ[1]))" : "σ = $(f(minimum(σ))) to $(f(maximum(σ)))"
-    return Σ === nothing ? range : "$range, correlated (Σ given)"
+    return Σ === nothing || isdiag(Σ) ? range : "$range, correlated (Σ given)"
 end
 
 # The averages, in words: "4 averages", "1 to 8 averages".

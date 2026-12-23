@@ -11,6 +11,17 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-23
 
+**Review of the verdict.** Reserve `:tails` for an excess SD with the robust SD within 15%
+of the prediction. In SMTFreeWater (the case in verdict_checks.jl with viso 0.10 at SNR 150),
+the robust SD agreed (0.949 times predicted) but the fitted SD was only 0.663 times predicted.
+Of 2000 fits, 25.6% hit the bound and none were far out. A narrower SD now gives `:spread`.
+In the guide's SIR example 22 of 46 far-out PSR fits had kmf below 3 and 24 above 60 s⁻¹,
+correcting the earlier interpretation below. Judge whichever prediction is used for the row.
+At isotropy FA's delta-method SD is NaN but draws agree (SD ratio 0.998, bias within 0.046
+fitted SD). A diagonal Σ permits the same Rician remedy as σ. Skip comparisons without
+variation or finite statistics and skip draws for an unpredicted weighted mean. The two
+sample thresholds use fitted copies for the count and all copies for convergence.
+
 **montecarlo's verdict, checked: judged only from enough converged fits; tails told from spread
 by the bulk** (the owner's seven questions on the verdict, below, before it is merged). Measured
 on fits drawn from known distributions and on montecarlo runs where crlb is known to hold or fail
@@ -64,8 +75,8 @@ Gaussian estimates of any SD) tell tails from a
 spread off throughout. The robust SD itself was tried for this and dropped: a few percent of fits
 far out move it 5–10%, and MPF in the lesion at SNR 100 flipped between the two on it. On five
 cases (bench/crlb_review/verdict.jl) the verdicts are those found by hand: tails in the SIR
-lesion at SNR 100 (PSR's SD twice crlb's, 2.3% of its fits far out, all at fast exchange: kmf
-above about 60 s⁻¹, PSR near 0.095 against 20 and 0.05), at 200 the SDs hold and PSR's
+lesion at SNR 100 (PSR's SD twice crlb's, 2.3% of its fits far out, at both ends of the valley
+as corrected above), at 200 the SDs hold and PSR's
 bias with second order, VFA holds at first order, DTI's FA holds with draws, and T2 from
 magnitude data with `noise = :rician`. Every other number of `montecarlo` is unchanged bit for
 bit; the verdict adds a few ms (the robust SDs 0.5–1.4 ms, `onbound` 0.06 ms, the remedy crlb 0–3

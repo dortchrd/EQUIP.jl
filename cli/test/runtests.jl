@@ -422,9 +422,14 @@ end
         mc = montecarlo(m4, nominal(m4, :SIR_WM_I); snr = 200, kmf = 12.5, noise = :rician, n = 500, rng = Xoshiro(7))
         @test r.code == 0 && occursin("montecarlo for QMTSIR", r.out)
         @test parse(Float64, table(tsv)[1]["sd"]) == mc.sd.PSR && parse(Float64, table(tsv)[1]["crlb_sd"]) == mc.crlb.sd.PSR
+        row = first(table(tsv))
+        @test row["verdict"] == string(mc.verdict.PSR) && occursin("does crlb hold?", r.out)
+        @test all(k -> parse(Float64, row[string(k)]) == getproperty(mc, k).PSR,
+                  (:robustsd, :far, :onbound))
         @test run("montecarlo", sir..., "--tissue", "SIR_WM_I,SIR_lesion", "--noise", "rician", "--n", "100",
                   "--seed", "1", "--starts", "model", "--out", tsv).code == 0
         @test length(table(tsv)) == 2 * 5
+        @test all(row -> row["verdict"] == "inconclusive", table(tsv))
         # uncertain inputs: a B1 map 5% high whose values have an SD of 0.03, crlb's and
         # montecarlo's numbers (the same seed); the display names it
         mfa = ("T1MFA", "--FA", "2,5,10,15,20,30", "--TR", "0.015", "--truth", "M0=1000,T1=1", "--B1", "1.05",

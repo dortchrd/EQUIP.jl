@@ -1495,15 +1495,14 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
 
 ### Does crlb hold for my protocol?
 
-crlb is fast enough to design protocols with, but it is a local, first-order prediction: it
-holds at high SNR, and at some point below it stops holding. Each `montecarlo` result says
-whether it holds, quantity by quantity, for that protocol, truth and noise, and if not, why. A
-sweep over the SNR shows where it starts to hold:
+crlb predicts how a fit will behave from the shape of the misfit near its minimum. A sweep
+over SNR shows where the prediction agrees with repeated fits for this protocol and tissue.
 
 ```julia
+using Random
 m = QMTSIR(; SIR_16POINT...)                  # 16 points, kmf fitted, in a lesion
 s = montecarlo(m, nominal(m, :SIR_lesion); noise = :gaussian, snr = [100, 200], n = 2000,
-               kmf = Free(), starts = :model)
+               kmf = Free(), starts = :model, rng = MersenneTwister(1))
 s[1]                                          # SNR 100, with what each verdict means
 s[1].verdict.PSR                              # :tails
 ```
@@ -1518,44 +1517,38 @@ s[1].verdict.PSR                              # :tails
        ...
 ```
 
-The judgement is the validation's (docs/validation.md): crlb's SD within 10% of the fits' SD,
-and its bias within 0.2 of their SD. It is made from 500 fitted copies or more, enough for a
-difference of 10% in an SD to show (with 100 copies, a crlb 20% off would pass 80% of the time),
-and only where 99% or more of the fits converged. The verdicts:
+The tolerances match the validation's (docs/validation.md). The predicted SD must be within
+10% of the fitted SD, and the predicted bias within 0.2 fitted SD of the measured bias.
+The numerical columns show the initial prediction. The verdict and the single result's
+`robust SD/crlb` ratio use the options named on that row, even if the prediction still misses.
 
-- **holds**: crlb can stand in for the fits here, in a design too.
-- **holds with ...**: crlb given those options agrees: `draws = 2000` (a derived quantity: FA
-  near isotropy, whose bias and SD the delta method misses), `noise = :rician` (a least-squares
-  fit of magnitude data: the noise floor's bias). That crlb is `mc.remedy`; it is computed only
-  where crlb fails, with only the options that apply and are needed.
-- **off: tails**: crlb's SD is too small because some fits land far out, while the bulk of the
-  fits spreads about as crlb predicts: their robust SD (1.4826 × the median absolute deviation,
-  which a few fits far out barely move) within 15% of crlb's. `far` is the share beyond 4 robust
-  SDs of the median, where Gaussian estimates put 6 in 100 000. crlb sees only the curvature of
-  the misfit at the truth. Where the misfit has a long, shallow valley, the noise
-  sometimes carries a fit along it. In the lesion it runs toward fast exchange: once kmf is high
-  enough that the fast recovery is over by the first inversion times, a larger kmf with a larger
-  PSR fits the data about as well (the fits far out at SNR 100: kmf above about 60 s⁻¹ and PSR
-  near 0.095, against 20 and 0.05; none at the slow end). PSR's robust SD here is within 10% of
-  crlb's, its SD twice crlb's. (The tolerance is 15% because fits far out pull the robust SD up a
-  little too.) Trust the fits' SD, or raise the SNR: at 200 the valley's ends are out of the
-  noise's reach.
-- **off: spread**: the bulk of the fits is off too, wider or narrower, with tails or without: at
-  SNR 50 in the lesion, PSR's robust SD is 1.6 times crlb's, and kmf's 0.8 with 16% of its fits on
-  the bound at 1. The model is too nonlinear for crlb at this SNR, fits stop on a bound, or the
-  noise is not what crlb assumes.
-- **bias off**: the SD holds, but not the bias. Where crlb is first order, the printout says to
-  try second order (the noise's own bias, a few percent at moderate SNR: PSR's at SNR 200 above):
-  run `montecarlo` again with `secondorder = true`, and the verdict says whether it then holds
-  (here it does). It is not tried automatically: compiling it can take a minute or more for a
-  model built on matrix exponentials (85 s for QMTMAMT). A bias second order does not mend comes
-  from fits crlb cannot see, far out or on a bound, in this quantity or a correlated one: in IVIM
-  at SNR 30, S0's bias (-0.32 SD, beside f, D and D* off) becomes +0.27; trust the fits' bias.
-- **inconclusive**: fewer than 500 copies fitted, or fewer than 99% converged. A fit stopped
-  short of the minimum is not the estimate crlb describes, and its spread can look right by
-  chance: fits of one iteration from the truth "held" for PSR in the lesion, where the converged
-  fits' SD is twice crlb's. Run more copies, raise the solver's iterations
-  (`solver = LM(maxiter = 500)`), or check the starts.
+- **holds** means both comparisons pass for this quantity, protocol, truth and noise.
+- **holds with ...** means the second prediction (`mc.remedy`) passes. Where a derived
+  quantity misses, `draws = 2000` can predict its bias and SD even where the derivative is
+  undefined, as for FA at isotropy. A principal direction at isotropy remains arbitrary even
+  if the spread of its components is predictable. For least squares on magnitude data,
+  `noise = :rician` accounts for the noise floor with independent observations (`snr`, `σ`
+  or diagonal `Σ`). Neither option is tried with `uncertain`.
+- **off: tails** means the fitted SD is larger than predicted and the robust SD is within 15%
+  of the prediction. The robust SD is 1.4826 times the median absolute deviation from the
+  median. A few distant fits can raise it a little, hence the wider tolerance. Check `far`,
+  the fraction beyond four robust SDs, and the estimates themselves. Here the fitted PSR SD
+  is nearly twice the prediction. Of 46 far-out PSR fits, 22 have kmf below 3 s⁻¹ and 24
+  above 60 s⁻¹. Noise can carry a fit toward either end of the shallow valley. At SNR 200
+  the predicted and fitted SDs agree.
+- **off: spread** means the fitted SD is smaller than predicted, or the SD is off and the
+  robust SD also differs by more than 15%. Check bounds, nonlinearity and the noise model.
+  A bound can narrow the SD even when the robust SD agrees.
+- **bias off** means the SD agrees and the bias misses. Where the first-order prediction
+  supports it, try `montecarlo(...; secondorder = true)`. This accounts for the noise's own
+  bias and brings PSR into agreement at SNR 200 here. It can be expensive to compile and
+  is never turned on automatically. It is unavailable for `method = :wmean`.
+- **inconclusive** means fewer than 500 copies were fitted or fewer than 99% of **all**
+  copies converged. No remedy is computed. Check invalid inputs, starts and the solver's
+  iteration limit. Statistics include unconverged fits and exclude unfitted and invalid copies.
+- **–** (`:none`) means the fits did not vary or no finite comparison of SD and bias was
+  available. For example, `:wmean` with a nonzero residual at the noise-free fit has no
+  prediction.
 
 Beside the verdicts, the share of each free parameter's fits on a bound, and the printout names
 those above 1%. crlb knows nothing of bounds: fits stopped on one spread less than crlb predicts
