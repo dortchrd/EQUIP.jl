@@ -11,6 +11,42 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-23
 
+**montecarlo's verdict, checked: judged only from enough converged fits; tails told from spread
+by the bulk** (the owner's seven questions on the verdict, below, before it is merged). Measured
+on fits drawn from known distributions and on montecarlo runs where crlb is known to hold or fail
+(bench/crlb_review/verdict_checks.jl). (1) Too few copies: the 3-standard-error allowance let crlb
+"hold" when the fits could not tell: a crlb SD 20% off held 81% of the time with 100 copies, 35%
+with 200, 0.9% with 500; a bias 0.3 SD off, 50% with 100. From 500 copies the allowance (9.5% of
+an SD, 0.13 SD of a mean) is inside the tolerances and never binds, so it is dropped, and below
+500 fitted copies the verdict is `:inconclusive` and no remedy is computed. (6) Unconverged fits:
+one iteration from the truth (0% converged) gave PSR, M0f and MPF "holds" in the lesion at SNR
+100, where the converged fits' PSR SD is twice crlb's; below 99% converged the verdict is
+`:inconclusive` too (realistic runs converge at 99.78–100%). (2) Tails against spread: more than
+0.5% of the fits beyond 4 robust SDs called tails even where the bulk was off as well (the lesion
+at SNR 50: robust SD/crlb 1.58 for PSR, 0.83 for kmf with 16% of its fits on the bound at 1; free
+water near zero: viso's a tenth, 47% of its fits on the bound at 0), and spread where a few fits
+far out (0.1–0.25%, the lesion at SNR 150) moved the SD by 5–25% with the bulk in agreement. Now
+the bulk decides: tails where its robust SD is within 15% of crlb's (the remedy's, where one was
+computed), spread otherwise; the fraction far out is shown, not used. The tolerance is 15%, not
+10%, because fits far out pull the robust SD up a little: in the lesion at SNR 100 over 12 runs
+PSR's ranged 1.06–1.11 × crlb's and MPF's 1.07–1.13 × the draws' (at 10%, 5 of 12 called MPF
+spread); spread cases sit far beyond it (1.5–1.6, 0.5, 0.1, 0.3). This reverses the paragraph
+below on the robust SD: alone it cannot tell tails from spread when crlb's SD agrees, but once the
+SD is off it can, and the fraction far out cannot (both can be off together). (3) Bounds: no
+verdict of their own (they shrink or widen the spread of the quantity and of those correlated with
+it, which spread covers: Dax beside viso, its own fits off the bound); the printout names each
+quantity with over 1% of its fits on a bound. (4) Bias: second order stays suggested wherever crlb
+is first order. It mends the noise's bias in the lesion at SNR 200 (PSR 0.204 to 0.020 SD, and
+the same with the data from Sm = 0.75 against 0.83 assumed) and at SNR 150 beside kmf's tails
+(PSR -0.21 to -0.28 SD to -0.05 to +0.01, 4 seeds); suggesting it only where no quantity was off
+was tried and dropped, as it withheld the advice there. Where it does not mend a bias (IVIM at SNR
+30: S0's -0.32 SD beside f, D and D* off, +0.27 with it) the run with it says so, without the
+suggestion. A bias from unconverged fits is now inconclusive instead. (5) Remedies, unchanged: they keep the model, truth, noise
+level, data model and uncertain inputs, change only `draws` and `noise`, and are named per
+quantity (DTI at SNR 10 on magnitude data: the tensor with `noise = :rician`, FA with both). (7)
+No new option, names kept, `:inconclusive` added. Every other number of `montecarlo` is unchanged
+bit for bit on nine cases.
+
 **`montecarlo` judges crlb: a verdict on each quantity, and why** (the owner: "a function that
 checks whether the Cramér–Rao bounds are accurate for a given protocol ... so the user knows ...
 can I use it, or does it break down, and why"; "Yes" to putting it in `montecarlo`, which already

@@ -25,11 +25,14 @@ a snapshot, installed by its tag (README.md, "Install and test").
 - **Does crlb hold? `montecarlo` says, quantity by quantity**: its result judges crlb's
   prediction against the fits as the validation does (SD within 10%, bias within 0.2 SD) and
   gives a verdict (`mc.verdict`): holds; holds with options crlb has (`draws = 2000`,
-  `noise = :rician`, computed only where needed: `mc.remedy`); off through tails (some fits far
-  out, along a shallow valley of the misfit that crlb cannot see); off throughout; or bias off
-  (pointing to `secondorder = true` where crlb is first order). New fields `robustsd`, `far`, `onbound` show what the verdict weighs; the printout
-  and a sweep's table say it in words (docs/guide.md, "Does crlb hold for my protocol?";
-  docs/decisions.md, 2026-12-23). The other numbers are unchanged bit for bit.
+  `noise = :rician`, computed only where needed: `mc.remedy`); off through tails (the bulk of the
+  fits as crlb predicts, some far out, along a shallow valley of the misfit that crlb cannot
+  see); off through spread (the bulk off too); bias off (pointing to `secondorder = true` where
+  crlb is first order); or inconclusive (fewer than 500 copies fitted, or
+  fewer than 99% converged). New fields `robustsd`, `far`, `onbound` show what the verdict
+  weighs; the printout and a sweep's table say it in words, and name the quantities with fits on
+  a bound (docs/guide.md, "Does crlb hold for my protocol?"; docs/decisions.md, 2026-12-23). The
+  other numbers are unchanged bit for bit.
 
 ### Fixed
 

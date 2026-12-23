@@ -1519,36 +1519,51 @@ s[1].verdict.PSR                              # :tails
 ```
 
 The judgement is the validation's (docs/validation.md): crlb's SD within 10% of the fits' SD,
-and its bias within 0.2 of their SD of theirs (a difference within 3 standard errors of the
-fits' own numbers counts as agreement, so that a few hundred copies cannot fail crlb by chance).
-The verdicts:
+and its bias within 0.2 of their SD. It is made from 500 fitted copies or more, enough for a
+difference of 10% in an SD to show (with 100 copies, a crlb 20% off would pass 80% of the time),
+and only where 99% or more of the fits converged. The verdicts:
 
 - **holds**: crlb can stand in for the fits here, in a design too.
 - **holds with ...**: crlb given those options agrees: `draws = 2000` (a derived quantity: FA
   near isotropy, whose bias and SD the delta method misses), `noise = :rician` (a least-squares
   fit of magnitude data: the noise floor's bias). That crlb is `mc.remedy`; it is computed only
   where crlb fails, with only the options that apply and are needed.
-- **off: tails**: crlb's SD is too small because some fits land far out: more than 0.5% of them
-  beyond 4 robust SDs of the median, where Gaussian estimates put 6 in 100 000. crlb sees only the
-  curvature of the misfit at the truth. Where the misfit has a long, shallow valley, the noise
+- **off: tails**: crlb's SD is too small because some fits land far out, while the bulk of the
+  fits spreads about as crlb predicts: their robust SD (1.4826 × the median absolute deviation,
+  which a few fits far out barely move) within 15% of crlb's. `far` is the share beyond 4 robust
+  SDs of the median, where Gaussian estimates put 6 in 100 000. crlb sees only the curvature of
+  the misfit at the truth. Where the misfit has a long, shallow valley, the noise
   sometimes carries a fit along it. In the lesion it runs toward fast exchange: once kmf is high
   enough that the fast recovery is over by the first inversion times, a larger kmf with a larger
   PSR fits the data about as well (the fits far out at SNR 100: kmf above about 60 s⁻¹ and PSR
-  near 0.095, against 20 and 0.05; none at the slow end). The bulk of the fits still spreads as crlb
-  predicts (the robust SD, 1.4826 × the median absolute deviation: within 10% for PSR here, its
-  SD twice crlb's). Trust the fits' SD, or raise the SNR: at 200 the valley's ends are out of the
+  near 0.095, against 20 and 0.05; none at the slow end). PSR's robust SD here is within 10% of
+  crlb's, its SD twice crlb's. (The tolerance is 15% because fits far out pull the robust SD up a
+  little too.) Trust the fits' SD, or raise the SNR: at 200 the valley's ends are out of the
   noise's reach.
-- **off: spread**: crlb's SD is off without tails: the fits spread more or less throughout, as
-  when the model is too nonlinear for crlb at this SNR, or the noise is not what crlb assumes.
+- **off: spread**: the bulk of the fits is off too, wider or narrower, with tails or without: at
+  SNR 50 in the lesion, PSR's robust SD is 1.6 times crlb's, and kmf's 0.8 with 16% of its fits on
+  the bound at 1. The model is too nonlinear for crlb at this SNR, fits stop on a bound, or the
+  noise is not what crlb assumes.
 - **bias off**: the SD holds, but not the bias. Where crlb is first order, the printout says to
   try second order (the noise's own bias, a few percent at moderate SNR: PSR's at SNR 200 above):
   run `montecarlo` again with `secondorder = true`, and the verdict says whether it then holds
   (here it does). It is not tried automatically: compiling it can take a minute or more for a
-  model built on matrix exponentials (85 s for QMTMAMT).
+  model built on matrix exponentials (85 s for QMTMAMT). A bias second order does not mend comes
+  from fits crlb cannot see, far out or on a bound, in this quantity or a correlated one: in IVIM
+  at SNR 30, S0's bias (-0.32 SD, beside f, D and D* off) becomes +0.27; trust the fits' bias.
+- **inconclusive**: fewer than 500 copies fitted, or fewer than 99% converged. A fit stopped
+  short of the minimum is not the estimate crlb describes, and its spread can look right by
+  chance: fits of one iteration from the truth "held" for PSR in the lesion, where the converged
+  fits' SD is twice crlb's. Run more copies, raise the solver's iterations
+  (`solver = LM(maxiter = 500)`), or check the starts.
 
-Beside the verdicts, the share of fits on a bound (crlb knows nothing of bounds) and of fits that
-converged. Let the fits start as `fit` starts them (`starts = :model`) to judge crlb for real
-data: starting at the truth can hide local minima. A rule of thumb from the cases so far: where
+Beside the verdicts, the share of each free parameter's fits on a bound, and the printout names
+those above 1%. crlb knows nothing of bounds: fits stopped on one spread less than crlb predicts
+(or, far from the truth, more), and so may the quantities correlated with them. With free water
+near zero in white matter (SMT, viso 0.02, SNR 100), 47% of viso's fits sit on its bound at 0,
+and both viso's spread and Dax's are narrower than crlb's: spread, with the bound named. Let the
+fits start as `fit` starts them (`starts = :model`) to judge crlb for real data: starting at the
+truth can hide local minima. A rule of thumb from the cases so far: where
 crlb's relative SD is above about 20% (PSR's was 21% in the lesion at SNR 100), check it this
 way before designing with it.
 

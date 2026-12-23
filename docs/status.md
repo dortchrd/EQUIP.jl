@@ -40,10 +40,14 @@ owner asked for "a function that checks whether the Cramér–Rao bounds are acc
 protocol ... and why", after SIR's lesion showed crlb off at SNR 100. Each `montecarlo` result now
 judges crlb quantity by quantity as the validation does, with crlb again under the options that can
 mend it where it fails (draws, the Rician mean; second order only pointed to, its compile too
-slow to try unasked), and tells tails (fits far out) from a spread off throughout (decisions.md,
-2026-12-23; guide.md, "Does crlb hold for my protocol?"; bench/crlb_review/verdict.jl). Every
-other number unchanged bit for bit; `onbound` 60× faster; the validation group as fast as on
-`main`. Waiting on the owner: merging it into `main`.
+slow to try unasked), and tells tails (the bulk as crlb predicts, some fits far out) from a
+spread off in the bulk too. Checked on the owner's seven questions: verdicts only from 500 fitted
+copies and 99% converged (else `:inconclusive`), the bulk's robust SD deciding tails, the
+quantities on a bound named (decisions.md,
+2026-12-23, both paragraphs; guide.md, "Does crlb hold for my protocol?";
+bench/crlb_review/verdict.jl and verdict_checks.jl). Every other number unchanged bit for bit;
+`onbound` 60× faster; the validation group as fast as on `main`. Waiting on the owner: merging it
+into `main`.
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;

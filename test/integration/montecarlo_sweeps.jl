@@ -202,19 +202,27 @@ end
 end
 
 @testset "does crlb hold? its verdict against the fits" begin
-    # The rules, on made-up numbers (crlb's SD 1, bias 0; 2000 fits): crlb's SD within 10% of the
-    # fits', its bias within 0.2 of their SD; off, through tails (more than 0.5% of the fits far
-    # out) or throughout; with few fits, within 3 standard errors
+    # The rules, on made-up numbers (crlb's SD 1, bias 0): crlb's SD within 10% of the fits', its
+    # bias within 0.2 of their SD; off, through tails (the bulk's robust SD within 15% of crlb's)
+    # or throughout (the bulk off too, wider or narrower); judged only from enough fitted and
+    # converged copies (`judged`)
     cr = (sd = (x = 1.0,), bias = (x = 0.0,))
-    function verdict(sd, bias, far; k = 2000, remedy = nothing)
-        agree = EQUIP._agrees(cr, :x, (x = sd,), (x = bias,), k)
-        return EQUIP._verdict(cr, remedy, agree, (x = sd,), (x = bias,), (x = far,), k, :x)
+    function verdict(sd, bias, robust; judged = true, remedy = nothing)
+        agree = EQUIP._agrees(cr, :x, (x = sd,), (x = bias,))
+        return EQUIP._verdict(cr, remedy, agree, (x = sd,), (x = bias,), (x = robust,), judged, :x)
     end
-    @test verdict(1.05, 0.15, 0.0) === :holds && verdict(0.95, -0.15, 0.0) === :holds
-    @test verdict(1.5, 0.0, 0.0) === :spread && verdict(1.5, 0.0, 0.02) === :tails
-    @test verdict(1.0, 0.3, 0.0) === :bias && verdict(NaN, 0.0, 0.0) === :none
-    @test verdict(1.3, 0.3, 0.0; k = 20) === :holds        # 3 standard errors: 49% and 0.67 SD
-    @test verdict(1.0, 0.3, 0.0; remedy = (sd = (x = 1.0,), bias = (x = 0.25,))) === :options
+    @test verdict(1.05, 0.15, 1.0) === :holds && verdict(0.95, -0.15, 1.0) === :holds
+    @test verdict(1.5, 0.0, 1.5) === :spread && verdict(1.5, 0.0, 1.1) === :tails
+    @test verdict(1.8, 0.0, 1.3) === :spread               # tails, and the bulk off as well
+    @test verdict(0.6, 0.0, 0.3) === :spread               # narrower: fits piled on a bound
+    @test verdict(1.0, 0.3, 1.0) === :bias && verdict(NaN, 0.0, 1.0) === :none
+    @test verdict(1.0, 0.0, 1.0; judged = false) === :inconclusive
+    @test verdict(1.0, 0.3, 1.0; remedy = (sd = (x = 1.0,), bias = (x = 0.25,))) === :options
+    # after crlb as given fails, the bulk is judged against the remedy's SD (T2 at SNR 5, Rician)
+    @test verdict(3.0, 0.0, 2.4; remedy = (sd = (x = 2.5,), bias = (x = 0.0,))) === :tails
+    # Few copies cannot show a 10% difference: at 100, the current rule's 3 standard errors let a
+    # crlb 20% off hold 80% of the time (bench/crlb_review/verdict_checks.jl)
+    @test EQUIP._MINFITS == 500 && 3 / sqrt(2 * (EQUIP._MINFITS - 1)) < EQUIP._SDTOL
 
     # The 16-point scheme with kmf fitted, in a lesion (docs/validation.md, "SIR qMT against
     # qMRLab"): at SNR 100 some fits run along the misfit's shallow valley toward fast exchange
@@ -238,7 +246,8 @@ end
     # the printouts: each verdict, what it means, the options that mend crlb
     t = sprint(show, MIME"text/plain"(), lo)
     @test occursin(r"\n  PSR +off: tails +1\.\d+ +\d\.\d+%", t)
-    @test occursin("\ntails: some fits land far out", t) && !occursin("\nspread:", t)
+    @test occursin("\ntails: the bulk of the fits spreads about as crlb predicts", t) &&
+          !occursin("\nspread:", t)
     th = sprint(show, MIME"text/plain"(), hi)
     @test occursin(r"\n  PSR +bias off: try secondorder = true +0\.9", th) && occursin("\nbias off: ", th)
     @test occursin(r"does crlb hold\?\n  100 +PSR .* off: tails\n", sprint(show, MIME"text/plain"(), s))
@@ -262,4 +271,59 @@ end
     @test rd.verdict.FA === :options && rd.remedy.draws == 2000 && rd.remedy.noisebias === nothing
     @test all(p -> rd.verdict[p] === :holds, keys(θd))
     @test occursin(r"\n  FA +holds with draws = 2000 ", sprint(show, MIME"text/plain"(), rd))
+    # the same at SNR 10 from magnitude data, fitted by least squares: each quantity names the
+    # options that mend it, the noise floor for a tensor element, both for FA
+    rr = montecarlo(md, θd; noise = :rician, snr = 10, n = 2000, rng = MersenneTwister(1))
+    tr = sprint(show, MIME"text/plain"(), rr)
+    @test rr.verdict.FA === :options && rr.remedy.noise === :rician && rr.remedy.draws == 2000
+    @test occursin(r"\n  FA +holds with draws = 2000, noise = :rician ", tr)
+    @test all(p -> rr.verdict[p] in (:holds, :options), keys(rr.verdict))
+    @test !occursin(r"\n  D[xyz]{2} +holds with draws", tr)
+end
+
+@testset "does crlb hold? not judged, bulk off, bounds, the bias's advice" begin
+    m16 = QMTSIR(; SIR_16POINT...)
+    θl = nominal(m16, :SIR_lesion)
+    mc(; kw...) = montecarlo(m16, θl; noise = :gaussian, kmf = Free(), rng = MersenneTwister(1), kw...)
+    # Too few copies to show a difference of 10%: inconclusive, and no remedy computed (crlb is
+    # 16–49% off here, which 200 copies could let pass)
+    few = mc(; snr = 100, n = 200, starts = :model)
+    @test all(==(:inconclusive), few.verdict) && few.remedy === nothing
+    @test occursin("\ninconclusive: 200 copies fitted; crlb is judged from 500 or more",
+                   sprint(show, MIME"text/plain"(), few))
+    # Fits stopped short of the misfit's minimum (one iteration from the truth) are not the
+    # estimates crlb describes; their spread can look like crlb's (PSR, M0f) where the converged
+    # fits' does not
+    stopped = mc(; snr = 100, n = 600, solver = EQUIP.LM(maxiter = 1))
+    @test stopped.converged == 0 && all(==(:inconclusive), stopped.verdict)
+    @test occursin("\ninconclusive: 0.0% of the fits converged", sprint(show, MIME"text/plain"(), stopped))
+    # At SNR 50 the bulk is off too, wider (PSR's robust SD 1.6 × crlb's, MPF's 1.5) or narrower
+    # (kmf's 0.8, 16% of its fits on the bound at 1): spread, not tails
+    lo = mc(; snr = 50, n = 2000, starts = :model)
+    @test all(p -> lo.verdict[p] === :spread, (:PSR, :MPF, :kmf)) && lo.verdict.M0f === :holds
+    @test lo.robustsd.PSR > 1.3 * lo.crlb.sd.PSR && lo.robustsd.kmf < 0.9 * lo.crlb.sd.kmf
+    tl = sprint(show, MIME"text/plain"(), lo)
+    @test occursin("\non bound: kmf 16.0%", tl) && occursin("\nspread: the bulk of the fits", tl)
+
+    # Free water near zero in white matter: half the fits of viso stop on its bound at 0, which
+    # narrows them (robust SD a tenth of crlb's) and Dax's with them (half crlb's, though Dax's
+    # own fits are not on a bound): spread, with the bound named
+    ms = SMTFreeWater(b = [0, 500, 1000, 2000, 3000, 4500])
+    sw = montecarlo(ms, (S0 = 1000.0, vax = 0.6, Dax = 2.2e-3, viso = 0.02, Diso = 3.0e-3);
+                    noise = :gaussian, snr = 100, n = 2000, rng = MersenneTwister(1))
+    @test sw.verdict.viso === :spread && sw.onbound.viso > 0.3 && sw.verdict.Dax === :spread
+    @test sw.onbound.Dax < 0.01
+    @test occursin(r"\non bound: viso 4\d\.\d% of the fits\n", sprint(show, MIME"text/plain"(), sw))
+
+    # IVIM at SNR 30: S0's bias is off beside f, D and D* off with tails and spread, whose fits
+    # far out move it too. Second order is suggested, and given, does not mend it (-0.32 SD at
+    # first order, +0.27 at second): the verdict stays, the suggestion goes
+    mi = IVIM(b = [0, 10, 20, 50, 100, 200, 400, 600, 800, 1000])
+    θi = (S0 = 1000.0, f = 0.05, Dstar = 10e-3, D = 0.8e-3)
+    iv(; kw...) = montecarlo(mi, θi; noise = :gaussian, snr = 30, n = 2000, rng = MersenneTwister(1),
+                             kw...)
+    i1, i2 = iv(), iv(; secondorder = true)
+    @test i1.verdict.S0 === :bias && i1.verdict.Dstar === :spread && i2.verdict.S0 === :bias
+    @test occursin(r"\n  S0 +bias off: try secondorder = true +0\.9", sprint(show, MIME"text/plain"(), i1))
+    @test occursin(r"\n  S0 +bias off +0\.9", sprint(show, MIME"text/plain"(), i2))
 end

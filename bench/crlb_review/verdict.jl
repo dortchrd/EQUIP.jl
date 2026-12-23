@@ -20,9 +20,9 @@
 #     the delta method; with draws (`mc.remedy`) it holds.
 #   T2 decay, least squares on magnitude data, SNR 20: T2's bias 1.3 SD off with crlb for Gaussian
 #     noise, 0.03 SD with noise = :rician.
-# The robust SD alone does not tell tails from spread: a few percent of fits far out move it by
-# 5–10% (MPF's, at SNR 100, 11% from the draws' SD), against the SD's tolerance of 10%. The
-# fraction far out does not depend on the SD's size (6 in 100 000 for Gaussian estimates).
+# The robust SD alone does not tell whether crlb holds: a few percent of fits far out move it by
+# 5–10% (MPF's, at SNR 100, 11% from the draws' SD). Once the SD is off it tells tails from
+# spread, with a tolerance of 15% (bench/crlb_review/verdict_checks.jl).
 # Cost at 10 000 fits: the run, verdict and remedy included, 36–69 ms; of it the robust SDs
 # 0.5–0.8 ms, `onbound` 0.06 ms (4 ms before it checked each map whole). Second order is pointed
 # to, not tried: in the validation group (test/runtests.jl validation) its one QMTMAMT remedy took
