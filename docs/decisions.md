@@ -9,6 +9,27 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-23
+
+**`montecarlo` judges crlb: a verdict on each quantity, and why** (the owner: "a function that
+checks whether the Cramér–Rao bounds are accurate for a given protocol ... so the user knows ...
+can I use it, or does it break down, and why"; "Yes" to putting it in `montecarlo`, which already
+runs both halves, rather than a second function that would repeat its options). The judgement is
+the validation's (crlb's SD within 10% of the fits', its bias within 0.2 of their SD), a
+difference within 3 standard errors counting as agreement so that a few hundred copies cannot
+fail crlb by chance. Where crlb fails, crlb is computed again with the options that can mend it,
+each only where it applies and something it mends is off: second order for a bias, draws for a
+derived quantity, the Rician mean for a least-squares fit of magnitude data. Only then, because
+second order costs 20 s to compile for DKI. Where they do not mend it, the fits far out (more than
+4 robust SDs from the median, 6 in 100 000 for Gaussian estimates of any SD) tell tails from a
+spread off throughout. The robust SD itself was tried for this and dropped: a few percent of fits
+far out move it 5–10%, and MPF in the lesion at SNR 100 flipped between the two on it. On five
+cases (bench/crlb_review/verdict.jl) the verdicts are those found by hand: tails in the SIR
+lesion at SNR 100 (PSR's SD twice crlb's, 2.7% of fits far out), holds at 200 with second order
+for PSR's bias, VFA holds at first order, DTI's FA holds with draws, and T2 from magnitude data
+with `noise = :rician`. Every other number of `montecarlo` is unchanged bit for bit; the verdict
+adds 1–5 ms to a run of 48–86 ms at 10 000 fits, after `onbound` was made 60 times faster for it.
+
 ## 2026-12-22
 
 **`QMTSIR` and `QMTSIREqualR1`: kmf, when estimated, held ≥ 1 s⁻¹, not ≥ 0** (the owner, "Yes" to

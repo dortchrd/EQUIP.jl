@@ -170,7 +170,7 @@ _settingrows(st::NamedTuple, c::CRLBResult, θt) =
               relbias = c.relbias[p], sd = c.sd[p], relsd = c.relsd[p], rmse = c.rmse[p],
               relrmse = c.relrmse[p]), keys(c.fit))
 
-# ... and montecarlo's, measured, then crlb's prediction.
+# ... and montecarlo's, measured, then crlb's prediction and its verdict.
 _settingrows(st::NamedTuple, r::MonteCarloResult, θt) =
     map(p -> (; st..., parameter = p, truth = _truthcell(θt, p, r.mean[p] - r.bias[p]),
               mean = r.mean[p], bias = r.bias[p], relbias = r.relbias[p], sd = r.sd[p],
@@ -179,7 +179,8 @@ _settingrows(st::NamedTuple, r::MonteCarloResult, θt) =
               crlb_fit = r.crlb.fit[p],
               crlb_bias = r.crlb.bias[p], crlb_relbias = r.crlb.relbias[p],
               crlb_sd = r.crlb.sd[p], crlb_relsd = r.crlb.relsd[p],
-              crlb_relrmse = r.crlb.relrmse[p]), keys(r.sd))
+              crlb_relrmse = r.crlb.relrmse[p], robustsd = r.robustsd[p], far = r.far[p],
+              onbound = r.onbound[p], verdict = r.verdict[p]), keys(r.sd))
 
 # With `secondorder = true`, the table's column of the noise's own bias (in `bias` too).
 _noisebiascell(c::CRLBResult, p) = c.noisebias === nothing ? (;) : (noisebias = c.noisebias[p],)
@@ -259,14 +260,16 @@ function Base.show(io::IO, ::MIME"text/plain", s::Sweep{<:MonteCarloResult})
 
     names = collect(keys(s.settings[1]))
     header = (string.(names)..., "parameter", "rel bias", "crlb", "SD/crlb", "rel RMSE", "crlb",
-              "converged")
+              "converged", "does crlb hold?")
     rows = [(_settingcells(names, st, k == 1)..., string(p), pct(r.relbias[p]),
              pct(r.crlb.relbias[p]),
              f(r.sd[p] / r.crlb.sd[p]) * " ± " * f2(r.se_sd[p] / r.crlb.sd[p]),
              pct(r.relrmse[p]), pct(r.crlb.relrmse[p]),
-             k == 1 ? string(round(100 * r.converged; sigdigits = 4), "%") : "")
+             k == 1 ? string(round(100 * r.converged; sigdigits = 4), "%") : "",
+             _verdicttext(r, p, k > length(_freenames(r))))   # (derived after the free)
             for (st, r) in zip(s.settings, s.results) for (k, p) in enumerate(keys(r.sd))]
     _print_table(io, header, rows)
+    _print_meanings(io, s.results)
 end
 
 # On one line: how many results, of what, over which settings.

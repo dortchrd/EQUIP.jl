@@ -22,6 +22,14 @@ a snapshot, installed by its tag (README.md, "Install and test").
 - **`ProtocolDesign(...; simulate_with = m2 => θ2)`**: data from another model in a design, as in
   crlb (a tissue's own signal, a fit's assumptions judged by their bias), m2's fields named as the
   protocol's taken from each protocol. Acquisition timing rules apply to both models.
+- **Does crlb hold? `montecarlo` says, quantity by quantity**: its result judges crlb's
+  prediction against the fits as the validation does (SD within 10%, bias within 0.2 SD) and
+  gives a verdict (`mc.verdict`): holds; holds with options crlb has (`secondorder = true`,
+  `draws = 2000`, `noise = :rician`, computed only where needed: `mc.remedy`); off through tails
+  (some fits far out, along a shallow valley of the misfit that crlb cannot see); off throughout;
+  or bias off. New fields `robustsd`, `far`, `onbound` show what the verdict weighs; the printout
+  and a sweep's table say it in words (docs/guide.md, "Does crlb hold for my protocol?";
+  docs/decisions.md, 2026-12-23). The other numbers are unchanged bit for bit.
 
 ### Fixed
 
@@ -31,6 +39,8 @@ a snapshot, installed by its tag (README.md, "Install and test").
   16-point scheme. Fits with kmf fixed (the default, the 4-point scheme) are unchanged bit for bit;
   with kmf estimated, fits that reach 1 s⁻¹ are flagged (`onbound`) (docs/decisions.md, 2026-12-22;
   docs/validation.md, "SIR qMT against qMRLab").
+- `onbound` of a dataset's fit is 60 times faster (4 ms to 0.06 ms for 10 000 voxels), the same
+  result: each parameter's map is checked as a whole rather than voxel by voxel through a name.
 - Protocol searches keep observations in acquisition order when sorting could separate a
   b-value from its gradient direction, or a measurement from its noise level or fit weight.
   Float32 directions are promoted consistently when scoring a protocol or its b-values.

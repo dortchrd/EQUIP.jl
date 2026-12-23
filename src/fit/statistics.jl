@@ -194,9 +194,12 @@ function onbound(r::FitResult)
     end
 
     _onevoxel(r) && return NamedTuple{F}(ntuple(j -> at(1, j), P))
-    onemap(j) = reshape(BitVector(at(v, j) for v in 1:length(r.sse)), size(r.sse))
-    return NamedTuple{F}(ntuple(onemap, P))
+    return NamedTuple{F}(ntuple(j -> _onboundmap(r.params[F[j]], lo[j], hi[j]), P))
 end
+
+# One parameter's map on its bounds, voxel by voxel (a function of its own, so that the loop
+# knows the map's type: looked up by a name known only at run time, each voxel cost a lookup)
+_onboundmap(x, lo, hi) = _near.(x, lo) .| _near.(x, hi)
 
 # One docstring for the three functions (`?vcov`, `?stderror` and `?cor` show it): stderror and
 # cor are StatsAPI's and Statistics' functions, each with its own generic docstring

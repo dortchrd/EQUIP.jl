@@ -1,6 +1,6 @@
 # =================================================================================================
 # test/integration/montecarlo_sweeps.jl: montecarlo, with crlb alongside; sweeps over noise and true values; scenarios side by
-# side and data from another model.
+# side and data from another model; crlb's verdict against the fits.
 #
 # Part of EQUIP's tests (test/runtests.jl runs it, after test/setup.jl). Alone, from the repository:
 #     julia -t auto --project=test test/runtests.jl montecarlo_sweeps
@@ -138,7 +138,7 @@ end
     sm = sprint(show, MIME"text/plain"(), v)
     @test startswith(sm, "montecarlo sweep for QMTSIR, 4 observations: 2 settings of kmf, " *
                          "2000 noisy copies each, gaussian noise")
-    @test occursin(r"\n  kmf +parameter +rel bias +crlb +SD/crlb +rel RMSE +crlb +converged\n", sm)
+    @test occursin(r"\n  kmf +parameter +rel bias +crlb +SD/crlb +rel RMSE +crlb +converged +does crlb hold\?\n", sm)
     @test repr(s) == "Sweep(7 crlb results: kmf)" && repr(a) == "Sweep(2 montecarlo results: snr)"
     # mistakes
     @test occursin("not a parameter", msg(() -> crlb(m4, θ; snr = 200, vary = (kab = [1.0],))))
@@ -199,4 +199,62 @@ end
     allocs(p, a, b) = @allocated EQUIP._crlb!(p, mt, a, 100.0, mb, b)
     allocs(plan, tr, tb)
     @test_noalloc allocs(plan, tr, tb) == 0
+end
+
+@testset "does crlb hold? its verdict against the fits" begin
+    # The rules, on made-up numbers (crlb's SD 1, bias 0; 2000 fits): crlb's SD within 10% of the
+    # fits', its bias within 0.2 of their SD; off, through tails (more than 0.5% of the fits far
+    # out) or throughout; with few fits, within 3 standard errors
+    cr = (sd = (x = 1.0,), bias = (x = 0.0,))
+    function verdict(sd, bias, far; k = 2000, remedy = nothing)
+        agree = EQUIP._agrees(cr, :x, (x = sd,), (x = bias,), k)
+        return EQUIP._verdict(cr, remedy, agree, (x = sd,), (x = bias,), (x = far,), k, :x)
+    end
+    @test verdict(1.05, 0.15, 0.0) === :holds && verdict(0.95, -0.15, 0.0) === :holds
+    @test verdict(1.5, 0.0, 0.0) === :spread && verdict(1.5, 0.0, 0.02) === :tails
+    @test verdict(1.0, 0.3, 0.0) === :bias && verdict(NaN, 0.0, 0.0) === :none
+    @test verdict(1.3, 0.3, 0.0; k = 20) === :holds        # 3 standard errors: 49% and 0.67 SD
+    @test verdict(1.0, 0.3, 0.0; remedy = (sd = (x = 1.0,), bias = (x = 0.25,))) === :options
+
+    # The 16-point scheme with kmf fitted, in a lesion (docs/validation.md, "SIR qMT against
+    # qMRLab"): at SNR 100 some fits run along the misfit's shallow valley in kmf and PSR, and
+    # crlb's SD is off through tails, the bulk of the fits as crlb predicts; at SNR 200 crlb holds,
+    # PSR's bias with second order
+    m16 = QMTSIR(; SIR_16POINT...)
+    s = montecarlo(m16, nominal(m16, :SIR_lesion); noise = :gaussian, snr = [100, 200], n = 2000,
+                   kmf = Free(), starts = :model, rng = MersenneTwister(1))
+    lo, hi = s[1], s[2]
+    @test all(p -> lo.verdict[p] === :tails, (:PSR, :R1f, :Sf, :kmf, :MPF)) && lo.verdict.M0f === :holds
+    @test lo.sd.PSR > 1.5 * lo.crlb.sd.PSR && abs(lo.robustsd.PSR / lo.crlb.sd.PSR - 1) < 0.15
+    @test lo.far.PSR > 0.01 && hi.far.PSR < 0.005
+    @test hi.verdict.PSR === :options && hi.remedy.noisebias !== nothing && hi.remedy.draws === nothing
+    @test all(p -> hi.verdict[p] === :holds, (:R1f, :Sf, :M0f, :kmf, :MPF))
+    @test lo.onbound.kmf == count(EQUIP.onbound(lo.result).kmf) / 2000 && isnan(lo.onbound.MPF)
+    @test [r.verdict for r in s.rows if r.parameter === :PSR] == [:tails, :options]
+    # the printouts: each verdict, what it means, the options that mend crlb
+    t = sprint(show, MIME"text/plain"(), lo)
+    @test occursin(r"\n  PSR +off: tails +1\.\d+ +\d\.\d+%", t)
+    @test occursin("\ntails: some fits land far out", t) && !occursin("\nspread:", t)
+    @test occursin(r"\n  PSR +holds with secondorder = true +0\.9", sprint(show, MIME"text/plain"(), hi))
+    @test occursin(r"does crlb hold\?\n  100 +PSR .* off: tails\n", sprint(show, MIME"text/plain"(), s))
+
+    # A least-squares fit of magnitude data at SNR 20: the noise floor biases T2, which crlb's
+    # prediction for Gaussian noise leaves out and the Rician mean (noise = :rician) predicts
+    mt = T2Decay(TE = collect(0.01:0.01:0.32))
+    θt = (S0 = 1.0, T2 = 0.08)
+    r = montecarlo(mt, θt; noise = :rician, snr = 20, n = 2000, rng = MersenneTwister(1))
+    @test r.verdict.T2 === :options && r.crlb.noise === :gaussian && r.remedy.noise === :rician
+    @test occursin("noise = :rician", sprint(show, MIME"text/plain"(), r))
+    # crlb holding as it is: no remedy computed
+    rg = montecarlo(mt, θt; noise = :gaussian, snr = 200, n = 2000, rng = MersenneTwister(1))
+    @test all(==(:holds), rg.verdict) && rg.remedy === nothing
+
+    # DTI's FA in grey matter at SNR 20: the delta method misses its rise near isotropy and its
+    # SD; draws (with second order) catch both; the tensor's elements hold as crlb has them
+    md = DTI(b = [zeros(6); fill(1000.0, 30)], g = uniformdirections(36))
+    θd = (S0 = 1000.0, Dxx = 0.9e-3, Dyy = 0.82e-3, Dzz = 0.74e-3, Dxy = 0.0, Dxz = 0.0, Dyz = 0.0)
+    rd = montecarlo(md, θd; noise = :gaussian, snr = 20, n = 2000, rng = MersenneTwister(1))
+    @test rd.verdict.FA === :options && rd.remedy.draws == 2000
+    @test all(p -> rd.verdict[p] === :holds, keys(θd))
+    @test occursin(r"\n  FA +holds with secondorder = true, draws = 2000", sprint(show, MIME"text/plain"(), rd))
 end

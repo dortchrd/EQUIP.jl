@@ -1493,6 +1493,60 @@ fixed in the fit: kmf = 12.5 (true 5.0), R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, M
 - Not modelled by crlb: bounds reached by noisy fits, nonlinearity at low SNR. That is what
   montecarlo is for.
 
+### Does crlb hold for my protocol?
+
+crlb is fast enough to design protocols with, but it is a local, first-order prediction: it
+holds at high SNR, and at some point below it stops holding. Each `montecarlo` result says
+whether it holds, quantity by quantity, for that protocol, truth and noise, and if not, why. A
+sweep over the SNR shows where it starts to hold:
+
+```julia
+m = QMTSIR(; SIR_16POINT...)                  # 16 points, kmf fitted, in a lesion
+s = montecarlo(m, nominal(m, :SIR_lesion); noise = :gaussian, snr = [100, 200], n = 2000,
+               kmf = Free(), starts = :model)
+s[1]                                          # SNR 100, with what each verdict means
+s[1].verdict.PSR                              # :tails
+```
+```
+  snr  parameter  rel bias  crlb  SD/crlb         rel RMSE  crlb    converged  does crlb hold?
+  100  PSR        14.2%     0.0%  1.965 ± 0.031   43.4%     20.9%   99.85%     off: tails
+       R1f        -0.386%   0.0%  1.187 ± 0.019   2.25%     1.87%              off: tails
+       ...
+       M0f        0.0503%   0.0%  0.9846 ± 0.016  1.05%     1.06%              holds
+  200  PSR        2.16%     0.0%  1.013 ± 0.016   10.8%     10.4%   100.0%     holds with secondorder = true
+       R1f        -0.07%    0.0%  1.006 ± 0.016   0.943%    0.934%             holds
+       ...
+```
+
+The judgement is the validation's (docs/validation.md): crlb's SD within 10% of the fits' SD,
+and its bias within 0.2 of their SD of theirs (a difference within 3 standard errors of the
+fits' own numbers counts as agreement, so that a few hundred copies cannot fail crlb by chance).
+The verdicts:
+
+- **holds**: crlb can stand in for the fits here, in a design too.
+- **holds with ...**: crlb given those options agrees: `secondorder = true` (the noise's own
+  bias, a few percent at moderate SNR), `draws = 2000` (a derived quantity: FA near isotropy,
+  whose bias and SD the delta method misses), `noise = :rician` (a least-squares fit of magnitude
+  data: the noise floor's bias). That crlb is `mc.remedy`; it is computed only where crlb fails,
+  with only the options that apply and are needed.
+- **off: tails**: crlb's SD is too small because some fits land far out: more than 0.5% of them
+  beyond 4 robust SDs of the median, where Gaussian estimates put 6 in 100 000. crlb sees only the
+  curvature of the misfit at the truth. Where the misfit has a long, shallow valley (in the
+  lesion, between a slow exchange that looks like R1f and a fast one finished before the first
+  TI), the noise sometimes carries a fit along it. The bulk of the fits still spreads as crlb
+  predicts (the robust SD, 1.4826 × the median absolute deviation: within 10% for PSR here, its
+  SD twice crlb's). Trust the fits' SD, or raise the SNR: at 200 the valley's ends are out of the
+  noise's reach.
+- **off: spread**: crlb's SD is off without tails: the fits spread more or less throughout, as
+  when the model is too nonlinear for crlb at this SNR, or the noise is not what crlb assumes.
+- **bias off**: the SD holds, but not the bias, even with the options that apply.
+
+Beside the verdicts, the share of fits on a bound (crlb knows nothing of bounds) and of fits that
+converged. Let the fits start as `fit` starts them (`starts = :model`) to judge crlb for real
+data: starting at the truth can hide local minima. A rule of thumb from the cases so far: where
+crlb's relative SD is above about 20% (PSR's was 21% in the lesion at SNR 100), check it this
+way before designing with it.
+
 ## Protocol design
 
 The protocol that minimizes the predicted error over tissues, Eq. 5 of Dortch et al., MRM

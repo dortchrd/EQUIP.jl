@@ -35,6 +35,15 @@ validation (the owner: "the goal here is accuracy"): a thread-scaling benchmark 
 whole-brain size, 1, 2, 4 threads here and 8+ on the owner's machine), recorded in architecture.md's
 speed table.
 
+crlb's verdict in `montecarlo` (branch `crlb-verdict`, from `main` at 86ce422; not merged): the
+owner asked for "a function that checks whether the Cramér–Rao bounds are accurate for a given
+protocol ... and why", after SIR's lesion showed crlb off at SNR 100. Each `montecarlo` result now
+judges crlb quantity by quantity as the validation does, with crlb again under the options that can
+mend it where it fails, and tells tails (fits far out) from a spread off throughout
+(decisions.md, 2026-12-23; guide.md, "Does crlb hold for my protocol?"; bench/crlb_review/
+verdict.jl). Every other number unchanged bit for bit; `onbound` 60× faster. Waiting on the
+owner: merging it into `main`.
+
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
 draws = 2000)` and `propagate` from its result, the default unchanged bit for bit (every crlb
