@@ -36,23 +36,26 @@ whole-brain size, 1, 2, 4 threads here and 8+ on the owner's machine), recorded 
 speed table.
 
 crlb's verdict in `montecarlo` (branch `crlb-verdict`, from `main` at 86ce422; merged 2026-12-23;
-history.md): the
-owner asked for "a function that checks whether the Cramér–Rao bounds are accurate for a given
-protocol ... and why", after SIR's lesion showed crlb off at SNR 100. Each `montecarlo` result now
-judges crlb quantity by quantity as the validation does, with crlb again under the options that can
-mend it where it fails (draws, the Rician mean; second order only pointed to, its compile too
-slow to try unasked). The review (Codex's `crlb-verdict-review`, 6f021e2, taken into
-`crlb-verdict` with the bench records restored) distinguishes excess spread with a robust
-SD within 15% of the prediction (`:tails`) from narrowing at bounds (`:spread`). It checks the
-SD used for each verdict, including draws at isotropy and independent noise given as a diagonal
-covariance. At least 500 fitted copies and convergence of 99% of all copies are required.
-See decisions.md, 2026-12-23, guide.md, "Does crlb hold for my protocol?" and
-bench/crlb_review/verdict.jl and verdict_checks.jl. Every other number unchanged bit for bit;
-`onbound` 60× faster; the validation group as fast as on `main`. Branches to delete (the owner's:
-a session cannot): `crlb-verdict`, `crlb-verdict-review`, `validation-sir`. Next, proposed and
-waiting on the owner: one validation script over every model, centred on `montecarlo`'s verdict,
-with figures. Being explored, in scratch, no API yet: the owner's hybrid protocol search (crlb,
-a noise-free profile of the misfit, Monte Carlo polishing), on SIR's PSR in a lesion first.
+history.md): the owner asked for "a function that checks whether the Cramér–Rao bounds are accurate
+for a given protocol ... and why", after SIR's lesion showed crlb off at SNR 100. Each `montecarlo`
+result now judges crlb quantity by quantity as the validation does, with crlb again under the
+options that can mend it where it fails (draws, the Rician mean; second order only pointed to, its
+compile too slow to try unasked). The review (Codex's `crlb-verdict-review`, 6f021e2, taken into
+`crlb-verdict` with the bench records restored) distinguishes excess spread with a robust SD within
+15% of the prediction (`:tails`) from narrowing at bounds (`:spread`). It checks the SD used for
+each verdict, including draws at isotropy and independent noise given as a diagonal covariance. At
+least 500 fitted copies and convergence of 99% of all copies are required. See decisions.md,
+2026-12-23, guide.md, "Does crlb hold for my protocol?" and bench/crlb_review/verdict.jl and
+verdict_checks.jl. Every other number unchanged bit for bit; `onbound` 60× faster; the validation
+group as fast as on `main`. Branches to delete (the owner's: a session cannot): `crlb-verdict`,
+`crlb-verdict-review`, `validation-sir`. Next, proposed and waiting on the owner: one validation
+script over every model, centred on `montecarlo`'s verdict, with figures. The owner's hybrid
+protocol search (crlb, a noise-free profile of the misfit, Monte Carlo polishing), explored on SIR's
+PSR in a lesion with kmf free (branch `design-profile-proto`, bench/design/profile/, no package code
+changed; decisions.md, 2026-12-23): crlb's own search gives protocols 16–60 times worse in Monte
+Carlo than the published schemes; a profile condition in the search gives protocols that beat them,
+the best at half their error × time. Open: the condition's threshold, a second problem, and whether
+and how it enters `ProtocolDesign`.
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
@@ -689,6 +692,7 @@ owner's computer is still blocked (no Remote Control folder).
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
 | `alpha-review-2` | The re-review's fixes and the last review's (made from `main` at 24d87b9, 2026-12-19 and 20); merged into `main` (2026-12-20), the same as `main` then |
 | `alpha-final` | The final check's fix, a `RicianMean` in another refused (made from `main` at d20076e, 2026-12-20); merged into `main` by that session, the same as `main` then |
+| `design-profile-proto` | The hybrid protocol search's experiments (made from `main` at 75b2c0c, 2026-12-23): bench/design/profile/ and these notes only; not merged |
 | `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-20 (`alpha-final`). Every merge, with its checks: history.md |
 | `tables-packages-2` | its benchmark and records copied into `main` (2026-12-04: bench/tables_packages_fits.jl, design.md item 30, this page); nothing else on it; to delete |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) and bench/voxelfit (2026-12-18) |

@@ -11,6 +11,22 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-23
 
+**Protocol search with kmf free: crlb alone misleads; a profile condition corrects it** (prototype
+on `design-profile-proto`, bench/design/profile/; the owner's hybrid proposal, explored before any
+API). For SIR's PSR in a lesion at SNR 100, crlb's own search finds protocols it scores 0.67–0.69
+whose Monte Carlo score is 117–435. The 16-point and 5-point schemes, which crlb scores 2.7 and 1.3,
+score 7.3 and 7.2. The search crowds the points into about three settings, and crlb credits the
+small differences between near-twins with information the fits do not get at that SNR: unrounded,
+points 1e-5 s apart; rounded to 1 ms, crlb Inf. The noise-free profile of PSR shows it: D below 1
+out to 10 SDs, against z². Searching on the second-order score helps but not enough (Monte Carlo
+44–60): it is a local expansion too. Requiring D ≥ 4.5 at ±3 crlb SDs (the misfit rising at least
+half as steeply as crlb's quadratic) does: 12 searches, Monte Carlo 3.7–7.6, all converged, 11 of
+them below the schemes. The best on one seed scored 3.6 on independent noise, half the schemes'
+error × time. Monte Carlo polishing pays among candidates that pass the profile (four 5-point optima
+that crlb scores 1.18–1.21 range 4.0–7.6), not before it. Not in the package: the threshold is one
+choice, tried on one problem. No published example is affected: the guide's and README's designs
+keep kmf fixed.
+
 **The verdict after review: tails only where the fits' SD is wider; each verdict judged against the
 prediction it uses** (Codex's review of 350f0bf, 6f021e2, accepted with its bench records restored).
 Reserve `:tails` for an excess SD with the robust SD within 15% of the prediction. In SMTFreeWater
