@@ -217,9 +217,10 @@ end
     @test verdict(1.0, 0.3, 0.0; remedy = (sd = (x = 1.0,), bias = (x = 0.25,))) === :options
 
     # The 16-point scheme with kmf fitted, in a lesion (docs/validation.md, "SIR qMT against
-    # qMRLab"): at SNR 100 some fits run along the misfit's shallow valley in kmf and PSR, and
-    # crlb's SD is off through tails, the bulk of the fits as crlb predicts; at SNR 200 crlb holds,
-    # PSR's bias with second order
+    # qMRLab"): at SNR 100 some fits run along the misfit's shallow valley toward fast exchange
+    # (kmf and PSR larger together), and
+    # crlb's SD is off through tails, the bulk of the fits as crlb predicts; at SNR 200 the SDs
+    # hold, PSR's bias with second order (pointed to, not tried: then given, it holds)
     m16 = QMTSIR(; SIR_16POINT...)
     s = montecarlo(m16, nominal(m16, :SIR_lesion); noise = :gaussian, snr = [100, 200], n = 2000,
                    kmf = Free(), starts = :model, rng = MersenneTwister(1))
@@ -227,15 +228,19 @@ end
     @test all(p -> lo.verdict[p] === :tails, (:PSR, :R1f, :Sf, :kmf, :MPF)) && lo.verdict.M0f === :holds
     @test lo.sd.PSR > 1.5 * lo.crlb.sd.PSR && abs(lo.robustsd.PSR / lo.crlb.sd.PSR - 1) < 0.15
     @test lo.far.PSR > 0.01 && hi.far.PSR < 0.005
-    @test hi.verdict.PSR === :options && hi.remedy.noisebias !== nothing && hi.remedy.draws === nothing
+    @test hi.verdict.PSR === :bias && hi.remedy === nothing
     @test all(p -> hi.verdict[p] === :holds, (:R1f, :Sf, :M0f, :kmf, :MPF))
+    h2 = montecarlo(m16, nominal(m16, :SIR_lesion); noise = :gaussian, snr = 200, n = 2000,
+                    kmf = Free(), starts = :model, rng = MersenneTwister(1), secondorder = true)
+    @test all(==(:holds), h2.verdict) && h2.sd == hi.sd
     @test lo.onbound.kmf == count(EQUIP.onbound(lo.result).kmf) / 2000 && isnan(lo.onbound.MPF)
-    @test [r.verdict for r in s.rows if r.parameter === :PSR] == [:tails, :options]
+    @test [r.verdict for r in s.rows if r.parameter === :PSR] == [:tails, :bias]
     # the printouts: each verdict, what it means, the options that mend crlb
     t = sprint(show, MIME"text/plain"(), lo)
     @test occursin(r"\n  PSR +off: tails +1\.\d+ +\d\.\d+%", t)
     @test occursin("\ntails: some fits land far out", t) && !occursin("\nspread:", t)
-    @test occursin(r"\n  PSR +holds with secondorder = true +0\.9", sprint(show, MIME"text/plain"(), hi))
+    th = sprint(show, MIME"text/plain"(), hi)
+    @test occursin(r"\n  PSR +bias off: try secondorder = true +0\.9", th) && occursin("\nbias off: ", th)
     @test occursin(r"does crlb hold\?\n  100 +PSR .* off: tails\n", sprint(show, MIME"text/plain"(), s))
 
     # A least-squares fit of magnitude data at SNR 20: the noise floor biases T2, which crlb's
@@ -244,17 +249,17 @@ end
     θt = (S0 = 1.0, T2 = 0.08)
     r = montecarlo(mt, θt; noise = :rician, snr = 20, n = 2000, rng = MersenneTwister(1))
     @test r.verdict.T2 === :options && r.crlb.noise === :gaussian && r.remedy.noise === :rician
-    @test occursin("noise = :rician", sprint(show, MIME"text/plain"(), r))
+    @test occursin(r"\n  T2 +holds with noise = :rician ", sprint(show, MIME"text/plain"(), r))
     # crlb holding as it is: no remedy computed
     rg = montecarlo(mt, θt; noise = :gaussian, snr = 200, n = 2000, rng = MersenneTwister(1))
     @test all(==(:holds), rg.verdict) && rg.remedy === nothing
 
     # DTI's FA in grey matter at SNR 20: the delta method misses its rise near isotropy and its
-    # SD; draws (with second order) catch both; the tensor's elements hold as crlb has them
+    # SD; draws catch both; the tensor's elements hold as crlb has them
     md = DTI(b = [zeros(6); fill(1000.0, 30)], g = uniformdirections(36))
     θd = (S0 = 1000.0, Dxx = 0.9e-3, Dyy = 0.82e-3, Dzz = 0.74e-3, Dxy = 0.0, Dxz = 0.0, Dyz = 0.0)
     rd = montecarlo(md, θd; noise = :gaussian, snr = 20, n = 2000, rng = MersenneTwister(1))
-    @test rd.verdict.FA === :options && rd.remedy.draws == 2000
+    @test rd.verdict.FA === :options && rd.remedy.draws == 2000 && rd.remedy.noisebias === nothing
     @test all(p -> rd.verdict[p] === :holds, keys(θd))
-    @test occursin(r"\n  FA +holds with secondorder = true, draws = 2000", sprint(show, MIME"text/plain"(), rd))
+    @test occursin(r"\n  FA +holds with draws = 2000 ", sprint(show, MIME"text/plain"(), rd))
 end

@@ -42,7 +42,7 @@ and `converged` (the fraction of the `n` fits that converged), `n`, `noise` (`:r
 `:gaussian`), `σ` (the noise SD of each observation, σ/√NEX with averages), `averages` and
 `averaging` (`nothing`, or as given), `crlb` (the [`crlb`](@ref) prediction at the same truth,
 noise and fit), `remedy` (`nothing`, or where crlb fails, crlb again with the options that can
-mend it: `secondorder`, `draws`, `noise = :rician`), `result` (the [`FitResult`](@ref) of the
+mend it: `draws`, `noise = :rician`), `result` (the [`FitResult`](@ref) of the
 noisy copies: the estimates themselves, e.g. `mc.result.params.PSR` for a histogram), `truth`,
 `fixed` (the fit's fixed values), `model` and `data` (`nothing`, or the `model => truth` the data
 came from, with `simulate_with`).
@@ -163,11 +163,10 @@ so that a few hundred copies cannot fail crlb by chance. `mc.verdict` holds the 
 printout says what each means:
 
 - `:holds`: crlb can stand in for the fits, for this protocol, truth and noise.
-- `:options`: crlb holds with options it has, which the printout names: `secondorder = true`
-  (the noise's own bias), `draws = 2000` (a derived quantity's SD and bias), `noise = :rician`
-  (a least-squares fit of magnitude data: the noise floor). `mc.remedy` is that crlb, computed
-  only where crlb as given fails, with only the options that apply and are needed (compiling
-  second order the first time: about 20 s for DKI).
+- `:options`: crlb holds with options it has, which the printout names: `draws = 2000` (a
+  derived quantity's SD and bias), `noise = :rician` (a least-squares fit of magnitude data: the
+  noise floor). `mc.remedy` is that crlb, computed only where crlb as given fails, with only the
+  options that apply and are needed.
 - `:tails`: crlb's SD is off, and more than 0.5% of the fits land far out (`far`), which
   Gaussian estimates almost never do: crlb sees only the misfit's curvature at the truth, and
   where the misfit has a long, shallow valley the noise sometimes carries a fit along it. The
@@ -176,7 +175,10 @@ printout says what each means:
 - `:spread`: crlb's SD is off without tails: the fits spread more (or less) throughout, as when
   the model is too nonlinear in its parameters for crlb at this SNR, or the noise is not what
   crlb assumes. Trust the fits.
-- `:bias`: crlb's SD holds, but not its bias, even with the options that apply.
+- `:bias`: crlb's SD holds, but not its bias. Where crlb is first order, the printout points to
+  second order, the noise's own bias: run `montecarlo` again with `secondorder = true` to check
+  it. It is not tried here, because compiling it can take a minute or more (85 s for QMTMAMT,
+  through its matrix exponentials; 12 s for DKI).
 
 `onbound` and `converged` stand beside the verdicts: crlb knows nothing of bounds (a pile of fits
 on one cuts their spread) or of fits that fail. To judge crlb for real data, let the fits start as
@@ -191,10 +193,11 @@ m = QMTSIR(; SIR_4POINT...)
 mc = montecarlo(m, θ; noise = :rician, snr = 200, kmf = 12.5)   # the fit assumes kmf = 12.5
 mc.bias.PSR, mc.sd.PSR, mc.sd.PSR / mc.crlb.sd.PSR          # measured, and against the CRLB
 # Does crlb hold for the 16-point scheme with kmf fitted, in a lesion? Tails at SNR 100 (PSR's
-# SD twice crlb's; the bulk of the fits as crlb predicts), holds at SNR 200 (bias: second order)
+# SD twice crlb's; the bulk of the fits as crlb predicts); at SNR 200 the SDs hold, and PSR's
+# bias with second order
 m16 = QMTSIR(; SIR_16POINT...)
 montecarlo(m16, nominal(m16, :SIR_lesion); noise = :gaussian, snr = [100, 200], n = 2000,
-           kmf = Free(), starts = :model)
+           kmf = Free(), starts = :model, secondorder = true)
 # the fit's own starts, as `fit` starts a real fit
 montecarlo(m, θ; noise = :rician, snr = 200, starts = :model, rng = MersenneTwister(1))
 # Fig. 2B: the true kmf varied, the fit assuming 12.5
@@ -310,8 +313,8 @@ function _montecarlo(m, s, truth, snr, σ, Σ, n, options, noise, averages, aver
     ob = onbound(res)
     bounded = NamedTuple{F}(map(p -> haskey(ob, p) ? count(ob[p][used]) / k : NaN, F))
 
-    # crlb's verdict on each quantity; where it fails, crlb again with the options that can mend
-    # it (each only where it applies and is needed: `_remedy`)
+    # crlb's verdict on each quantity; where it fails, crlb again with the cheap options that can
+    # mend it (each only where it applies and is needed: `_remedy`)
     agree = NamedTuple{F}(map(p -> _agrees(c, p, sd, bias, k), F))
     rerun(; secondorder, draws, rician) =
         crlb!(cache, truth; snr, σ, Σ, averages, simulate_with, uncertain = unc,
@@ -357,22 +360,22 @@ function _agrees(cr, p, sd, bias, k)
     return (sdok, biasok)
 end
 
-# Where crlb fails, crlb again (`rerun`) with the options that can mend it, each where it
-# applies and something it mends is off: the noise's own bias to second order (a bias off; not
-# for method = :wmean), draws for the derived quantities (one of them off, which follow the P
-# free parameters; not with uncertain inputs) and, for a least-squares fit of magnitude data,
-# their Rician mean (anything off; independent noise, no uncertain inputs). `nothing` when crlb
-# holds or no option applies.
+# Where crlb fails, crlb again (`rerun`) with the options that can mend it and cost little,
+# each where it applies and something it mends is off: draws for the derived quantities (one of
+# them off, which follow the P free parameters; not with uncertain inputs) and, for a
+# least-squares fit of magnitude data, their Rician mean (anything off; independent noise, no
+# uncertain inputs). Second order is kept as given, not added: compiling it can take over a
+# minute (QMTMAMT's, through its matrix exponentials: 85 s), so a bias it might mend is pointed
+# out instead (`_verdicttext`). `nothing` when crlb holds or no option applies.
 function _remedy(rerun, c, agree, P, datanoise, Σ)
     off = [p for p in keys(agree) if !all(agree[p])]
     isempty(off) && return nothing
-    so = any(p -> !agree[p][2], off) && c.noisebias === nothing && c.rician !== :wmean
     derivedoff = any(in(off), keys(agree)[P+1:end])
     draws = derivedoff && c.uncertain === nothing ? 2000 : nothing
     rician = datanoise === :rician && c.noise === :gaussian && c.uncertain === nothing &&
              Σ === nothing
-    (so || draws !== nothing || rician) || return nothing
-    return rerun(; secondorder = so || c.noisebias !== nothing, draws, rician)
+    (draws !== nothing || rician) || return nothing
+    return rerun(; secondorder = c.noisebias !== nothing, draws, rician)
 end
 
 # The verdict on quantity p: :holds (crlb as given agrees), :options (crlb with the remedy's
@@ -502,8 +505,9 @@ function _print_meanings(io::IO, results)
     :spread in given && print(io, "\nspread: the fits spread differently throughout: at this ",
         "SNR the model is too nonlinear for crlb,\n  or the noise is not what crlb assumes: ",
         "trust the fits")
-    :bias in given && print(io, "\nbias off: crlb's SD holds, but not its bias, even with the ",
-        "options that apply: trust the fits' bias")
+    :bias in given && print(io, "\nbias off: crlb's SD holds, but not its bias; second order ",
+        "(secondorder = true, here or in crlb) predicts the noise's\n  own bias, where it is not ",
+        "on already: try it; else trust the fits' bias")
     bounded = any(r -> any(x -> x > 0.01, filter(isfinite, collect(r.onbound))), results)
     bounded && print(io, "\non bound: over 1% of the fits; crlb knows nothing of bounds, and a ",
         "pile of fits on one cuts their spread there")
@@ -514,17 +518,16 @@ function _print_meanings(io::IO, results)
 end
 
 # A quantity's verdict in words; `holds with` names the remedy's options that bear on it (draws
-# only on a derived quantity).
+# only on a derived quantity); a bias off points to second order where it is not on already.
 function _verdicttext(mc::MonteCarloResult, p, isderived::Bool)
-    v = mc.verdict[p]
+    v, c, r = mc.verdict[p], mc.crlb, mc.remedy
     v === :none && return "-"
     v === :holds && return "holds"
     v === :tails && return "off: tails"
     v === :spread && return "off: spread"
-    v === :bias && return "bias off"
-    c, r = mc.crlb, mc.remedy
+    v === :bias && return c.noisebias === nothing && c.rician !== :wmean ?
+                          "bias off: try secondorder = true" : "bias off"
     options = String[]
-    r.noisebias !== nothing && c.noisebias === nothing && push!(options, "secondorder = true")
     isderived && r.draws !== nothing && push!(options, "draws = $(r.draws)")
     r.noise === :rician && c.noise === :gaussian && push!(options, "noise = :rician")
     return "holds with " * join(options, ", ")

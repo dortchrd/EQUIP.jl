@@ -1513,7 +1513,7 @@ s[1].verdict.PSR                              # :tails
        R1f        -0.386%   0.0%  1.187 ± 0.019   2.25%     1.87%              off: tails
        ...
        M0f        0.0503%   0.0%  0.9846 ± 0.016  1.05%     1.06%              holds
-  200  PSR        2.16%     0.0%  1.013 ± 0.016   10.8%     10.4%   100.0%     holds with secondorder = true
+  200  PSR        2.16%     0.0%  1.013 ± 0.016   10.8%     10.4%   100.0%     bias off: try secondorder = true
        R1f        -0.07%    0.0%  1.006 ± 0.016   0.943%    0.934%             holds
        ...
 ```
@@ -1524,22 +1524,27 @@ fits' own numbers counts as agreement, so that a few hundred copies cannot fail 
 The verdicts:
 
 - **holds**: crlb can stand in for the fits here, in a design too.
-- **holds with ...**: crlb given those options agrees: `secondorder = true` (the noise's own
-  bias, a few percent at moderate SNR), `draws = 2000` (a derived quantity: FA near isotropy,
-  whose bias and SD the delta method misses), `noise = :rician` (a least-squares fit of magnitude
-  data: the noise floor's bias). That crlb is `mc.remedy`; it is computed only where crlb fails,
-  with only the options that apply and are needed.
+- **holds with ...**: crlb given those options agrees: `draws = 2000` (a derived quantity: FA
+  near isotropy, whose bias and SD the delta method misses), `noise = :rician` (a least-squares
+  fit of magnitude data: the noise floor's bias). That crlb is `mc.remedy`; it is computed only
+  where crlb fails, with only the options that apply and are needed.
 - **off: tails**: crlb's SD is too small because some fits land far out: more than 0.5% of them
   beyond 4 robust SDs of the median, where Gaussian estimates put 6 in 100 000. crlb sees only the
-  curvature of the misfit at the truth. Where the misfit has a long, shallow valley (in the
-  lesion, between a slow exchange that looks like R1f and a fast one finished before the first
-  TI), the noise sometimes carries a fit along it. The bulk of the fits still spreads as crlb
+  curvature of the misfit at the truth. Where the misfit has a long, shallow valley, the noise
+  sometimes carries a fit along it. In the lesion it runs toward fast exchange: once kmf is high
+  enough that the fast recovery is over by the first inversion times, a larger kmf with a larger
+  PSR fits the data about as well (the fits far out at SNR 100: kmf above about 60 s⁻¹ and PSR
+  near 0.095, against 20 and 0.05; none at the slow end). The bulk of the fits still spreads as crlb
   predicts (the robust SD, 1.4826 × the median absolute deviation: within 10% for PSR here, its
   SD twice crlb's). Trust the fits' SD, or raise the SNR: at 200 the valley's ends are out of the
   noise's reach.
 - **off: spread**: crlb's SD is off without tails: the fits spread more or less throughout, as
   when the model is too nonlinear for crlb at this SNR, or the noise is not what crlb assumes.
-- **bias off**: the SD holds, but not the bias, even with the options that apply.
+- **bias off**: the SD holds, but not the bias. Where crlb is first order, the printout says to
+  try second order (the noise's own bias, a few percent at moderate SNR: PSR's at SNR 200 above):
+  run `montecarlo` again with `secondorder = true`, and the verdict says whether it then holds
+  (here it does). It is not tried automatically: compiling it can take a minute or more for a
+  model built on matrix exponentials (85 s for QMTMAMT).
 
 Beside the verdicts, the share of fits on a bound (crlb knows nothing of bounds) and of fits that
 converged. Let the fits start as `fit` starts them (`starts = :model`) to judge crlb for real
