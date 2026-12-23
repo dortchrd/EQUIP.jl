@@ -361,6 +361,30 @@ end
     @test dp.groups[1].profile.best == [kmf] && dp.groups[1].profile.values == [KS]
     @test dp.groups[1].profile.held == [findfirst(==(:PSR), EQUIP._crlbnames(dp.groups[1].cache))]
 
+    # A BestOf computed from the acquisition must see the protocol being scored.
+    # Only the candidate supplies the starts that find the valley.
+    alt = QMTSIR(TI = m5.TI .* 2, TD = m5.TD, magnitude = false)
+    grid(p) = minimum(p.TI) < 1.5 * minimum(m5.TI) ? BestOf(KS) : BestOf([θ.kmf])
+    varying = Scenario(QMTSIR, θ; kmf = Free(start = grid))
+    dv = mk(alt, varying; profile = 0.5)
+    @test dv([m5.TI; m5.TD]) == Inf
+    @test dv.shortfalls == dp.shortfalls
+    @test EQUIP._profilefailures(mk(alt, varying), m5, 0.5) == [(1, :PSR)]
+
+    # The template has valid starts, but at this candidate the whole grid is out of bounds.
+    badgrid(p) = minimum(p.TI) < 1.5 * minimum(m5.TI) ? BestOf([0.1]) : BestOf(KS)
+    badstart = Scenario(QMTSIR, θ; kmf = Free(start = badgrid))
+    @test EQUIP._rank(mk(alt, badstart; profile = 0.5), m5) == (1.0, Inf)
+
+    # Only the first scenario sets up the cache. Later members must obey the same
+    # BestOf rules, including the bounds on kmf.
+    both = Scenario(QMTSIR, θ; PSR = Free(start = BestOf([θ.PSR])), kmf = Free(start = BestOf(KS)))
+    outside = Scenario(QMTSIR, θ; kmf = Free(start = BestOf([0.0, 0.1])))
+    mixed = Scenario(QMTSIR, θ; kmf = Free(start = BestOf([0.1; KS])))
+    @test occursin("BestOf", msg(() -> mk(m5, [sb, both]; profile = 0.5)))
+    @test occursin("kmf", msg(() -> mk(m5, [sb, outside]; profile = 0.5)))
+    @test mk(m5, [sb, mixed]; profile = 0.5).groups[1].profile.values == [KS, KS]
+
     # Past a bound, the side is checked at the bound: at SNR 10, PSR − 3 SDs is below 0, and the
     # cost at PSR = 0 is quadratic (ρ 1.04), so only a fraction above that falls short there
     d10 = ProtocolDesign(m5, sb; snr = 10, acquisition = space, scantime = st, weights = w,
@@ -381,7 +405,7 @@ end
     # at 1.2 (not a fraction `profile` takes) both fall short: the bound's side is checked
     pr = EQUIP._Profile(g.cache, d10.scenarios, g.index, g.weights, 1.0)
     @test EQUIP._heldshortfall(pr, g.cache, 1, p5, k, 1.0, j) ≈ (1 - ρ3) rtol = 1e-12
-    pr12 = EQUIP._Profile{Float64}(1.2, pr.held, pr.best, pr.values, pr.opts)
+    pr12 = EQUIP._Profile(1.2, pr.held, pr.best, pr.values, pr.opts)
     @test EQUIP._heldshortfall(pr12, g.cache, 1, p5, k, 1.0, j) ≈ (1.2 - ρ0) + (1.2 - ρ3) rtol = 1e-12
 
     # With the data's model another's (a mono-exponential fit to bi-exponential data: the fit
@@ -421,11 +445,34 @@ end
     @test_noalloc allocs(d16, x16) == 0
     @test endswith(sprint(show, d16), "; 1 scenario; profile 0.5)")
 
+    # The inversion recovery starts track the candidate's TIs, as in a fit, without
+    # allocating a new vector at every evaluation.
+    ti = [0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.2]
+    ir = T1IR(TI = ti)
+    sir = Scenario(ir, (M0 = 1.0, Sf = -0.9, T1 = 0.9); starts = :model)
+    di = ProtocolDesign(ir, [sir, Scenario(ir, sir.truth)]; snr = 100, acquisition = (TI = (0.01, 4.0),),
+                        scantime = p -> 1.0, profile = 0.5)
+    gi = first(di.groups)
+    other = T1IR(TI = ti ./ 2)
+    @test EQUIP._profilevalues(gi.profile, gi.cache, 1, other) == parameters(other).T1.start.values
+    @inferred di(ti)
+    allocs(di, ti)
+    @test_noalloc allocs(di, ti) == 0
+
     # design's check of a result found without the condition: a warning naming the parameter and
     # scenario, none where the protocol keeps it, none when the search ran with the condition
     @test_logs (:warn, r"`PSR` in scenario 1 rises") EQUIP._checkprofile(mk(m5), p5)
     @test_logs EQUIP._checkprofile(mk(m16), EQUIP._with_precision(m16, Float64))
     @test_logs EQUIP._checkprofile(dp, p5)
+
+    # No feasible result: the check must not call scantime outside its domain.
+    limit = sum(te) + 1
+    gap(p) = sum(p.TE) - limit
+    impossible = ProtocolDesign(mt, Scenario(mt, (S0 = 1.0, T2 = 0.08)); snr = 100,
+        acquisition = (TE = (0.005, 0.1),), constraints = gap, scantime = p -> sqrt(gap(p)))
+    r = design(impossible; starts = 1, popsize = 4, generations = 0, polish = false,
+               round = nothing, rng = Xoshiro(1))
+    @test r.value == Inf
 
     # Refused: a fraction outside (0, 1], and derived quantities weighted
     for bad in (0, 1.5, :yes)

@@ -11,6 +11,14 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-23
 
+**Profile review** (`design-profile-review`). A `BestOf` supplied as a function was skipped.
+With the same five kmf starts as the guide, SIR_5POINT in the lesion then passed with zero
+shortfall instead of failing by 0.228. Resolve the grid for each candidate and use the fit's
+setup for each scenario, since the shared cache checks only its first member. A trial with
+no grid value in bounds takes the full shortfall. The inversion recovery starts use their
+usual log grid in a static vector so that scoring stays allocation-free. Skip the final
+warning check when neither protocol scored, since even the scan time can be undefined there.
+
 **`ProtocolDesign(...; profile = 0.5)`: the profile condition in the search, Monte Carlo
 choosing among its starts** (branch `design-profile`; bench/design/profilecondition.jl and
 profilefar.jl; the owner chose the guide's recipe over a Monte Carlo step inside `design`). The

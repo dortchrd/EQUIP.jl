@@ -1643,9 +1643,11 @@ r.rounded, r.rounded_value      # to the ms: 0.243304
   of the noise-free fit, the others refitted, and the cost must rise at both points at least
   half as much as crlb's quadratic says (a half measured best, in the lesion and in white
   matter: docs/decisions.md, 2026-12-23). A side past a bound is checked at the bound. Give the
-  scenario a `BestOf` start for the parameter the valley runs along: the profile's fits start
-  from its values as well as from the noise-free fit, and without them a fit can stay on the
-  near side of the valley and the check pass.
+  scenario a `BestOf` start for the parameter the valley runs along. Without it a fit can
+  stay on the near side of the valley and the check pass. As in `fit`, one parameter per
+  scenario can use `BestOf`. The profile tries the noise-free fit and each in-bounds value
+  of that parameter unless it is itself held. A grid computed from the acquisition follows
+  each trial protocol. With `profile` on, a trial that leaves no grid value in bounds fails.
 
   The check looks 3 SDs out, and a search presses against it: of the lesion's 5-point
   protocols that keep it, some rise again farther out and some stay flat to 20 SDs, and only
@@ -1671,10 +1673,11 @@ r.rounded, r.rounded_value      # to the ms: 0.243304
 
   The best is scored again on new noise, so that its score is not the luck of the noise that
   chose it. The search's own pick, the lowest crlb, was the worst here. Without `profile`,
-  `design` checks the protocol it returns and warns, naming the scenario and parameter, when it
-  fails at a half: search again with `profile = 0.5`, or check that protocol with `montecarlo`.
-  Slower: one evaluation took 183 µs here against 1 µs (in white matter 56 µs), two fits per side
-  for each start, held parameter and scenario. For free parameters, not derived quantities.
+  `design` checks the rounded protocol if it scores, otherwise the unrounded one if it scores.
+  If it fails at a half, the warning names the scenario and parameter. Search again with
+  `profile = 0.5` or check that protocol with `montecarlo`. One evaluation took 183 µs here
+  against 1 µs (in white matter 56 µs). Each start costs one fit per side, six per side here.
+  The condition applies only to free parameters.
 - **What is not searched**: how many points go where. `design` varies the values of a fixed
   number of points (each b, TI, ...), not how many b = 0 images or directions a shell has; to
   compare such splits, evaluate each with `d(m)` (as many points as the design's model), as

@@ -160,7 +160,12 @@ function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 8,
     startvalues = [_objective(r.score) for r in results]
     startprotocols = [_sortedprotocol(d, r.x) for r in results]
     evaluations = sum(r.evaluations for r in results) + nr
-    _checkprofile(d, isfinite(_objective(sr)) ? pr : p)
+    # A rejected protocol may not even have a scan time or a playable acquisition.
+    if isfinite(_objective(sr))
+        _checkprofile(d, pr)
+    elseif isfinite(_objective(best.score))
+        _checkprofile(d, p)
+    end
     return DesignResult(p, _objective(best.score), pr, _objective(sr), x, startvalues,
                         startprotocols, x0 !== nothing, evaluations, time() - t0, d)
 end

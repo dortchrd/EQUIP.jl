@@ -34,11 +34,11 @@ const _PROFILE_Z = 3.0
 # weighted free parameters (their places among the fit's), each member's BestOf parameter (its
 # place, 0 for none) and values, and the solver's settings for the profile's fits (the fit's
 # defaults: a fraction of a cost needs no more digits).
-struct _Profile{T}
+struct _Profile{T,V}
     fraction::Float64
     held::Vector{Int}
     best::Vector{Int}
-    values::Vector{Vector{T}}
+    values::Vector{V}
     opts::SolverOptions{T}
 end
 
@@ -47,15 +47,43 @@ end
 function _Profile(c::CRLBCache{F,P,T}, ss, idx, weights, fraction) where {F,P,T}
     held = [j for j in 1:P if weights[j] > 0]
     best = zeros(Int, length(idx))
-    values = [T[] for _ in idx]
-    for (n, i) in enumerate(idx)
-        roles = ss[i].roles
-        b = findfirst(f -> roles[f].start isa BestOf, F)
-        b === nothing && continue
+    # The cache checked only the first member's starts. Each fit must have at most one
+    # BestOf, with a value inside the bounds, even when the cache is shared.
+    function grid(n)
+        s = ss[idx[n]]
+        roles = map(r -> _at_acquisition(r, c.mT), s.roles)
+        spec = _spec(c.mT, roles, T, s.weights)
+        b = spec.candindex
         best[n] = b
-        values[n] = T[v for v in roles[F[b]].start.values if c.lower[b] <= v <= c.upper[b]]
+        b == 0 && return spec.candidates
+        start = s.roles[F[b]].start
+        return start isa Function ? _profilegrid(start) : spec.candidates
     end
-    return _Profile{T}(Float64(fraction), held, best, values, SolverOptions{T}(LM()))
+    return _Profile(Float64(fraction), held, best, map(grid, eachindex(idx)),
+                    SolverOptions{T}(LM()))
+end
+
+# A start that depends on the acquisition follows each candidate protocol. For the built-in
+# inversion recovery starts, keep the same grid on the stack instead of building a BestOf.
+function _profilegrid(start::F) where {F}
+    times(p) = exp.(SVector{30}(_logt1grid(p.TI)))
+    if start === parameters(T1IR).T1.start || start === parameters(T1IRTD).T1.start
+        return times
+    elseif start === parameters(R1IR).R1.start || start === parameters(R1IRTD).R1.start
+        return p -> 1 ./ times(p)
+    end
+    return p -> (start(p)::BestOf).values
+end
+
+# A candidate can move the whole grid outside the fit's bounds. Then there is no start
+# the fit could use, even if the template had one.
+function _profilevalues(pr::_Profile{T}, c, n, p) where {T}
+    grid = pr.values[n]
+    grid isa Function || return grid::Vector{T}
+    values = grid(p)
+    b = pr.best[n]
+    inside(v) = c.lower[b] <= v <= c.upper[b]
+    return any(inside, values) ? values : nothing
 end
 
 # How far a scenario can fall short: the whole fraction on both sides of every parameter.
@@ -69,9 +97,11 @@ _worst(pr::_Profile) = 2 * pr.fraction * length(pr.held)
 _shortfall(::Nothing, g, n, p, k, τ, ok) = 0.0
 @noinline function _shortfall(pr::_Profile, g, n, p, k, τ, ok)
     ok || return _worst(pr)
+    values = _profilevalues(pr, g.cache, n, p)
+    values === nothing && return _worst(pr)
     s = 0.0
     for j in pr.held
-        s += _heldshortfall(pr, g.cache, n, p, k, τ, j)
+        s += _heldshortfall(pr, g.cache, n, p, k, τ, j, values)
     end
     return s
 end
@@ -79,7 +109,8 @@ end
 # The shortfall of parameter j (both sides), as `_shortfall`. (H⁻¹)ⱼⱼ from the Cholesky factor
 # of H (positive definite where crlb scored the scenario); a side with no room (an SD of 0)
 # keeps the condition.
-function _heldshortfall(pr::_Profile, c::CRLBCache{F,P,T}, n, p, k, τ, j) where {F,P,T}
+function _heldshortfall(pr::_Profile, c::CRLBCache{F,P,T}, n, p, k, τ, j,
+                        values = _profilevalues(pr, c, n, p)) where {F,P,T}
     L, ok = _cholesky(k.H)
     ok || return 2 * pr.fraction
     ej = SVector{P,T}(ntuple(i -> T(i == j), Val(P)))
@@ -90,7 +121,7 @@ function _heldshortfall(pr::_Profile, c::CRLBCache{F,P,T}, n, p, k, τ, j) where
         ψ = clamp(k.fit[j] + side * _PROFILE_Z * sd, c.lower[j], c.upper[j])
         δ = ψ - k.fit[j]
         iszero(δ) && continue
-        ρ = (_profilesse(pr, c, n, p, k.fit, j, ψ) - k.sse) * hjj / δ^2
+        ρ = (_profilesse(pr, c, n, p, k.fit, j, ψ, values) - k.sse) * hjj / δ^2
         s += isfinite(ρ) ? clamp(pr.fraction - ρ, 0.0, pr.fraction) : pr.fraction
     end
     return s
@@ -99,7 +130,8 @@ end
 # The least Σwᵢrᵢ² with θⱼ held at ψ: the scenario's fit to the noise-free data in the cache
 # (its kernel's), θⱼ's bounds both ψ, from θ̂ and from each BestOf value of scenario n. The
 # best of the starts whose fits end with a finite sum (Inf if none does).
-function _profilesse(pr::_Profile, c::CRLBCache{F,P,T}, n, p, θ̂, j, ψ) where {F,P,T}
+function _profilesse(pr::_Profile, c::CRLBCache{F,P,T}, n, p, θ̂, j, ψ,
+                     values = _profilevalues(pr, c, n, p)) where {F,P,T}
     prob = VoxelProblem{F}(p, c.y, c.fixed, c.w)
     lo, hi = Base.setindex(c.lower, ψ, j), Base.setindex(c.upper, ψ, j)
     θ0 = Base.setindex(θ̂, ψ, j)
@@ -107,7 +139,8 @@ function _profilesse(pr::_Profile, c::CRLBCache{F,P,T}, n, p, θ̂, j, ψ) where
     sse = best(T(Inf), θ0)
     b = pr.best[n]
     if b != 0 && b != j                          # (BestOf on θⱼ itself: it is held)
-        for v in pr.values[n]
+        for v in values
+            lo[b] <= v <= hi[b] || continue
             sse = best(sse, Base.setindex(θ0, v, b))
         end
     end
@@ -132,8 +165,10 @@ function _profilefailures(d::ProtocolDesign, p, fraction)
             k = _kernelat(g, n, p, g.σ2[n])
             scored = all(j -> isfinite(k.cov[j, j]), 1:length(k.fit)) && !any(k.pinned)
             scored || continue
+            values = _profilevalues(pr, g.cache, n, p)
+            values === nothing && continue
             for j in pr.held
-                _heldshortfall(pr, g.cache, n, p, k, τ, j) > 0 &&
+                _heldshortfall(pr, g.cache, n, p, k, τ, j, values) > 0 &&
                     push!(failures, (g.index[n], _crlbnames(g.cache)[j]))
             end
         end

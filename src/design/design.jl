@@ -135,7 +135,9 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
   The profile's fits start at the noise-free fit and from each value of a free parameter the
   scenario starts from `BestOf`: give one for the parameter the valley runs along (`kmf =
   Free(start = BestOf([2, 5, 12, 30, 80]))`), or the check can miss the valley. A side past a
-  bound is checked at the bound. For the free parameters weighted, not derived quantities.
+  bound is checked at the bound. One parameter per scenario can use `BestOf`. A grid given
+  as a function follows each trial protocol, which fails if every value lies outside the
+  bounds. The check applies only to weighted free parameters.
   Slower: for SIR in a lesion with PSR weighted, 183 µs an evaluation against 1 µs.
 
 Not thread-safe (the caches' buffers): [`design`](@ref) gives each start a copy.
@@ -309,8 +311,11 @@ end
 function _scenariogroups(m, ss, snr, σ, averages, weights, cov, data, draws, profile)
     # a scenario's fit: its roles (free, their bounds, the fixed values), kind of truth, weights,
     # and kind of data
+    # A profile calls acquisition-dependent grids at every trial. Keep their types together
+    # so mixing a grid function and a fixed list of starts does not allocate per evaluation.
+    gridtype(r) = r isa Free && r.start isa Function ? typeof(r.start) : nothing
     fitof(i) = (map(_fitkey, ss[i].roles), typeof(_crlb_truth(m, ss[i].truth)), ss[i].weights,
-                typeof(data[i]))
+                typeof(data[i]), profile === nothing ? nothing : map(gridtype, ss[i].roles))
     fits = Any[]
     members = Vector{Int}[]
     for i in eachindex(ss)

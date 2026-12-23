@@ -93,17 +93,20 @@ const _DMAX = 4e-3
 # reads as its equation; each has its own `parameters` (names, bounds, starts) and docstring
 # (docs/decisions.md).
 
-# n values from a to b, evenly spaced on a log scale (for grids of starting values).
-_loggrid(a, b, n) = exp.(range(log(a), log(b); length = n))
-
-# A grid of T1 values for starting values, spanning the inversion (or delay) times t: from a
-# fifth of the shortest positive time to five times the longest, 30 values.
-function _t1grid(t)
-    tmin = minimum(float, filter(>(0), t); init = Inf)    # the shortest positive time
+# The log T1 grid for the inversion recovery starts: a fifth of the shortest positive
+# time to five times the longest. The profile uses the same range in a static vector.
+function _logt1grid(t)
+    tmin = Inf
+    for x in t
+        x > 0 && (tmin = min(tmin, float(x)))
+    end
     tmax = float(maximum(t))
     isfinite(tmin) || (tmin = tmax / 100)                  # all times 0: a nominal range
-    return _loggrid(tmin / 5, 5 * tmax, 30)
+    return range(log(tmin / 5), log(5 * tmax); length = 30)
 end
+
+# The fit's starting times, in seconds.
+_t1grid(t) = exp.(_logt1grid(t))
 
 # The models, by area, one file per model (or per family of closely related models). Names put
 # the quantity first, then the method: T1IR, T1MFA, T2Decay, QMTSIR, ...

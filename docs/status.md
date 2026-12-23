@@ -66,7 +66,8 @@ the worst. A continuous search pushes ρ at 3 SDs to exactly a half, and the val
 flat past 3 SDs, where the check does not look (the prototype's 10 ms grid hid it). The owner
 chose (2026-12-23): the 3-SD rule kept, Monte Carlo choosing among the starts as a recipe in the
 guide, not a step in `design`. Documented (guide, decisions.md, architecture.md, CHANGELOG);
-waiting on the owner to merge.
+waiting on the owner to merge. Review fixes on `design-profile-review` cover acquisition-dependent
+and shared-cache starts and the check after an infeasible search (decisions.md, 2026-12-23).
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
