@@ -51,11 +51,13 @@ group as fast as on `main`. Branches to delete (the owner's: a session cannot): 
 `crlb-verdict-review`, `validation-sir`. Next, proposed and waiting on the owner: one validation
 script over every model, centred on `montecarlo`'s verdict, with figures. The owner's hybrid
 protocol search (crlb, a noise-free profile of the misfit, Monte Carlo polishing), explored on SIR's
-PSR in a lesion with kmf free (branch `design-profile-proto`, bench/design/profile/, no package code
-changed; decisions.md, 2026-12-23): crlb's own search gives protocols 16–60 times worse in Monte
-Carlo than the published schemes; a profile condition in the search gives protocols that beat them,
-the best at half their error × time. Open: the condition's threshold, a second problem, and whether
-and how it enters `ProtocolDesign`.
+PSR with kmf free (branch `design-profile-proto`, bench/design/profile/, no package code changed;
+decisions.md, 2026-12-23): crlb's own search gives protocols 16–60 times worse in Monte Carlo than
+the published schemes in a lesion, about as bad as them in white matter; requiring the profile
+within 3 SDs to rise at least half as steeply as crlb's quadratic gives protocols that beat the
+schemes, by half in the lesion and 12–19 times in white matter; a half was the best of three
+thresholds in both. Open: whether and how it enters `ProtocolDesign` (its exemption below PSR 0.002
+is a loophole when crlb's SD is large), and other models.
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;

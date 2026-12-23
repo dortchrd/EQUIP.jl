@@ -23,9 +23,15 @@ out to 10 SDs, against z². Searching on the second-order score helps but not en
 half as steeply as crlb's quadratic) does: 12 searches, Monte Carlo 3.7–7.6, all converged, 11 of
 them below the schemes. The best on one seed scored 3.6 on independent noise, half the schemes'
 error × time. Monte Carlo polishing pays among candidates that pass the profile (four 5-point optima
-that crlb scores 1.18–1.21 range 4.0–7.6), not before it. Not in the package: the threshold is one
-choice, tried on one problem. No published example is affected: the guide's and README's designs
-keep kmf fixed.
+that crlb scores 1.18–1.21 range 4.0–7.6), not before it. Of a quarter, a half and the full
+quadratic, a half is best in the lesion and in white matter (SIR_WM_I, slow exchange: Monte Carlo
+0.34–0.43 against the schemes' 5.1 and 6.6, and 4.5–21 for crlb alone). A quarter lets long flat
+valleys through (lesion 16–30; bench/design/profile/valleys.jl). The full quadratic costs precision
+(white matter 0.63–0.84) or, in the lesion, drives crlb's SD so high that the low side goes
+unchecked (7.7–33). Tried and not kept: the profile weighted by exp(−D/2) over PSR's range, as a
+score without a threshold, ordered the protocols within each search (rank correlation with Monte
+Carlo 0.51 over 46, crlb −0.18) but its scale was off 0.7–12 times. Not in the package yet. No
+published example is affected: the guide's and README's designs keep kmf fixed.
 
 **The verdict after review: tails only where the fits' SD is wider; each verdict judged against the
 prediction it uses** (Codex's review of 350f0bf, 6f021e2, accepted with its bench records restored).

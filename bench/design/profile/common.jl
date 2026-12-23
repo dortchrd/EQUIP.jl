@@ -1,5 +1,5 @@
 # =================================================================================================
-# Shared by the scripts in bench/design/profile/: the problem (SIR in a lesion, kmf free, PSR's
+# Shared by the scripts in bench/design/profile/: the problem (SIR in a tissue, kmf free, PSR's
 # relative MSE × scan time at SNR 100, TI + TD ≥ 0.5 s) and the three ways a protocol is scored
 # there: crlb, the noise-free profile of PSR, and Monte Carlo.
 #
@@ -11,9 +11,13 @@
 using EQUIP, Random, Statistics, Printf
 using EQUIP: init, fit!
 
-const θ = nominal(QMTSIR, :SIR_lesion)
+# The tissue, the scripts' first argument: lesion (the default) or wm (Dortch 2018's white
+# matter I, slow exchange)
+const TISSUE = isempty(ARGS) ? "lesion" : ARGS[1]
+TISSUE in ("lesion", "wm") || error("the tissue is lesion or wm, not $TISSUE")
+const θ = nominal(QMTSIR, TISSUE == "wm" ? :SIR_WM_I : :SIR_lesion)
 const SNR = 100
-const σ = 0.01                                   # M0f / SNR: one σ for every observation
+const σ = θ.M0f / SNR                            # one σ for every observation
 
 # SIR-FSE's scan time: TI + TD + the readout (0.3 s) for each point
 scantime(m) = sum(m.TI .+ m.TD .+ 0.3)
