@@ -53,7 +53,7 @@ default.
   B1 map, an Sm map, and its error in crlb and montecarlo
 - free by default: `PSR` (pool size ratio M0m/M0f), `R1f` (1/s), `Sf` (free-pool inversion
   efficiency, -1 = perfect inversion), `M0f`
-- fixed by default: `kmf = 12.5` 1/s (exchange rate m→f; estimate it with `kmf = Free()`, ≥ 0),
+- fixed by default: `kmf = 12.5` 1/s (exchange rate m→f; estimate it with `kmf = Free()`, ≥ 1),
   `R1m` tied to `R1f`, `Sm = 0.83` (macromolecular saturation for a 1-ms inversion pulse),
   `Mzf_td0 = Mzm_td0 = 0`
 
@@ -61,7 +61,8 @@ default.
 two recovery rates are equal, so the closed-form solution divides by zero and the signal is NaN.
 To simulate no exchange, use a tiny value such as `kmf = 1e-12`: it gives single-pool inversion
 recovery (accurate down to at least `kmf = 1e-100`), or use [`QMTSIREqualR1`](@ref), which is
-defined at `kmf = 0`.
+defined at `kmf = 0`. Estimated, `kmf` is held ≥ 1 s⁻¹: towards 0 PSR stops mattering, and a fit
+can stall there with a poor fit reported converged; a fit that ends at 1 is flagged (`onbound`).
 
 ```julia
 m = QMTSIR(TI = [0.010, 0.050, 0.056, 0.277, 0.843], TD = [3.270, 4.489, 1.652, 2.922, 0.010])
@@ -81,13 +82,17 @@ m = QMTSIR(TI = [0.010, 0.050, 0.277, 1.0], TD = 2.5)        # one TD for all
     end
 end
 
-# The parameters, their defaults and bounds: Sm fixed at the 1-ms block's value (no pulse given)
+# The parameters, their defaults and bounds: Sm fixed at the 1-ms block's value (no pulse given).
+# kmf, when estimated, is held ≥ 1 s⁻¹, an order of magnitude below tissue values (Dortch et al.
+# 2018, Table 1: 5–20 s⁻¹). Towards 0 the exchange vanishes, PSR stops mattering and the closed
+# form divides by zero: a fit there stalls, its residuals many times the noise's, and still
+# reports convergence. At the bound it is flagged instead (`onbound`).
 parameters(::Type{<:QMTSIR}) = (
     PSR = Free(start = 0.1, lower = 0, upper = 1),
     R1f = Free(start = 1.0, lower = 0.05, upper = 10),
     Sf = Free(start = -0.95, lower = -1.2, upper = 0),
     M0f = Free(start = :scale, lower = 0),
-    kmf = Fixed(12.5; lower = 0),       # an exchange rate: ≥ 0 when estimated (kmf = Free())
+    kmf = Fixed(12.5; lower = 1),       # s⁻¹: ≥ 1 when estimated (kmf = Free()), above
     R1m = Fixed(:R1f),                  # tie: R1m equals R1f
     Sm = Fixed(0.83),
     Mzf_td0 = Fixed(0.0),               # each pool's Mz at the start of TD, as a fraction of its
@@ -108,7 +113,7 @@ parameters(::Type{<:QMTSIR{<:AbstractVector,<:AbstractVector,RFPulse}}) = (
     R1f = Free(start = 1.0, lower = 0.05, upper = 10),
     Sf = Free(start = -0.95, lower = -1.2, upper = 0),
     M0f = Free(start = :scale, lower = 0),
-    kmf = Fixed(12.5; lower = 0),
+    kmf = Fixed(12.5; lower = 1),
     R1m = Fixed(:R1f),
     T2m = Fixed(15e-6; lower = 0),      # s: the macromolecular pool's T2, for Sm
     B1 = Fixed(1.0; lower = 0),         # relative: scales the inversion pulse (Sm)
@@ -219,7 +224,7 @@ R1f, Mz left by the readout): `QMTSIR`.
   `B1` and `B0` take its place
 - free by default: `PSR` (pool size ratio M0m/M0f), `R1f` (1/s), `Sf` (free-pool inversion
   efficiency, -1 = perfect inversion), `M0f`
-- fixed by default: `kmf = 12.5` 1/s (exchange rate m→f; estimate it with `kmf = Free()`, ≥ 0),
+- fixed by default: `kmf = 12.5` 1/s (exchange rate m→f; estimate it with `kmf = Free()`, ≥ 1),
   `Sm = 0.83` (macromolecular saturation for a 1-ms inversion pulse), as `QMTSIR`
 
 ```julia
@@ -246,7 +251,7 @@ parameters(::Type{<:QMTSIREqualR1}) = (
     R1f = Free(start = 1.0, lower = 0.05, upper = 10),
     Sf = Free(start = -0.95, lower = -1.2, upper = 0),
     M0f = Free(start = :scale, lower = 0),
-    kmf = Fixed(12.5; lower = 0),       # ≥ 0 when estimated, as QMTSIR's
+    kmf = Fixed(12.5; lower = 1),       # ≥ 1 when estimated, as QMTSIR's
     Sm = Fixed(0.83),
 )
 
@@ -256,7 +261,7 @@ parameters(::Type{<:QMTSIREqualR1{<:AbstractVector,<:AbstractVector,RFPulse}}) =
     R1f = Free(start = 1.0, lower = 0.05, upper = 10),
     Sf = Free(start = -0.95, lower = -1.2, upper = 0),
     M0f = Free(start = :scale, lower = 0),
-    kmf = Fixed(12.5; lower = 0),
+    kmf = Fixed(12.5; lower = 1),
     T2m = Fixed(15e-6; lower = 0),
     B1 = Fixed(1.0; lower = 0),
     B0 = Fixed(0.0),

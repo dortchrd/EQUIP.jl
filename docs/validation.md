@@ -53,7 +53,7 @@ on 2026-12-22 (below): DTI and DKI have passed it, against DIPY; the other famil
 | Multi-compartment | `StickZeppelin`, `StickZeppelinBall`, `BallStick` | ✓ | ◐ | the compartments against quadrature and closed forms; an `@mrimodel` copy. Simulated fits against crlb | – | – |
 | NODDI | `WatsonNODDI`, `BinghamNODDI` (each `extraneurite = tensoraverage` or `zeppelin`) | ✓ | ◐ | the Watson series against quadrature; the powder limit (ODI = 1); Bingham at β = 0 equal to Watson's; Tariq et al. 2016's indices against their Table 1. Simulated fits against crlb. To do: AMICO and the NODDI toolbox | – | – |
 | IVIM | `IVIM` | ◐ | ◐ | the segmented start; noise-free recovery. To do: a written-out check; DIPY's IVIM | – | – |
-| SIR qMT | `QMTSIR`, `QMTSIREqualR1` | ✓ | ◐ | the matrix form (Dortch et al. 2018, Eq. 1), an RK4 of Li's Eq. 2; the one-line form against the matrix form. Dortch 2018's Fig. 1 and Table 2 (Monte Carlo against crlb; the design). To do: the lab's MATLAB and qMRLab's `qmt_sirfse` on simulated data | – | – |
+| SIR qMT | `QMTSIR`, `QMTSIREqualR1` | ✓ | ◐ | the matrix form (Dortch et al. 2018, Eq. 1), an RK4 of Li's Eq. 2; the one-line form against the matrix form. Dortch 2018's Fig. 1 and Table 2 (Monte Carlo against crlb; the design). Stage 2 against qMRLab's `qmt_sirfse` in Octave (below, 2026-12-22): the fits agree, crlb's bias and SD match the fits' at SNR 200 and in white and grey matter at SNR 100, not in a lesion at SNR 100 with kmf free (the 16-point scheme's range). To do: the run in MATLAB; the lab's MATLAB | – | – |
 | CW qMT | `QMTCW` | ✓ | ◐ | Henkelman's closed form against the two-pool linear system; the free pool alone against Bloch's CW steady state. Noise-free recovery | – | – |
 | Pulsed qMT (SPGR) | `QMTYarnykh`, `QMTRamani` | ✓ | ◐ | Yarnykh's against the lab's MATLAB (7e-15) and the sequence played TR by TR; Ramani's against Henkelman's at the CW power equivalent. Bias studies in bench/magnetizationtransfer/ (Ramani's against Yarnykh's; B1, B0 and R1 errors). To do: qMRLab's `qmt_spgr`; against MAMT, the ODE solvers and the generalized Bloch model | – | – |
 | Pulsed qMT, exact | `QMTMAMT` | ✓ | ◐ | an RK4 of Portnoy & Stanisz's Eqs. 1a–1d (3.6e-10; a shaped pulse with a negative lobe, 3.2e-10); the CW limit (Henkelman's, 2e-13); Yarnykh's far from resonance (second order in ω1/Δω). Against SciML's Vern9 (bench/magnetizationtransfer/mamt_ode.jl, 2026-11-28): 3.8e-13 and 7.3e-14, a smooth pulse's segments needed, 37–870× faster than Tsit5. The excitation played (`excitation`, the default) and two RF solvers (`solver`: segments, or SciML's ODE solvers): each against RK4 played the same way (2.2e-10), against each other (1.7e-11 a block excitation; 9.9e-8 the default sinc, held samples against interpolated; their pulse maps 2e-9), Graham's rate's CW and Parseval limits, the Ernst equation as the excitation shortens; speed, the segments' length and the excitation's effect on fits (bench/magnetizationtransfer/mamt_excitation.jl: PSR −2.5% when the excitation is taken as instant). To do: MRIgeneralizedBloch.jl (where the bound pool's rate approximation holds); fits on simulated data against crlb | – | – |
@@ -217,3 +217,59 @@ The owner: "start sir qmt", then "yes, build the scripts" to these settings.
   on the Gaussian data and its Rician fit against crlb's on the Rician data, `secondorder = true`,
   MPF by `draws = 2000`. Compared: the free parameters and MPF.
 - The scripts: bench/validation/sir/ (simulate.jl, fit_qmrlab.m, compare.jl).
+
+**Amended after the first run, before the second** (2026-12-22; the owner, "Yes"): kmf, when
+estimated, held ≥ 1 s⁻¹ in EQUIP's models (it was ≥ 0), and qMRLab's kr given the same lower bound
+(its own is 1e-4); everything else as above (decisions.md, 2026-12-22; why below).
+
+**Results** (EQUIP at COMMIT, the scripts as committed there; Julia 1.13.3 on 4 threads; qMRLab
+v3.0.0 in Octave 8.4.0, optim 1.6.2; one cloud container; 12,000 voxels a fit; about 18 minutes,
+qMRLab's 16 of them). On both noises; `QMTSIR` and `QMTSIREqualR1` the same to the digits shown:
+
+| | sir4 (kmf fixed) | sir16 (kmf free) |
+|---|---|---|
+| 1. EQUIP against qMRLab | passed: the largest median 9.8e-7 SD | passed: the largest median 2.9e-4 SD (kmf, lesion, SNR 100) |
+| 2. crlb against the fits | passed: SD within 3.8%, bias within 0.05 SD | SNR 200 passed: SD within 7.2%, bias within 0.04 SD. SNR 100: failed in the lesion (below) |
+| 3. convergence | every voxel | at least 99.65% |
+| speed, one thread (run 1) | 2.3 µs a voxel (`QMTSIREqualR1` 1.7); qMRLab in Octave 12,400 | 13.4 µs (10.2); qMRLab in Octave 20,000 |
+
+Question 2 at SNR 100 in the lesion (kmf 20, PSR 0.05): crlb's SD short of the fits' for PSR (−50.5%
+Gaussian, −44.0% Rician), MPF (−47%, −41%), kmf (−28%), Sf (−26%) and R1f (−19%, −15%); M0f within
+0.3%; every bias within 0.15 SD. White and grey matter pass at both SNRs. This is the scheme's
+range, not the fit: crlb's own SD for kmf there is 51% of kmf, beyond where a linear prediction
+describes the fits' spread (in run 1 the fits' robust SDs matched crlb's; their tails carry the
+difference). At SNR 200 (kmf's SD 25%) every check passes. The speeds are run 1's: run 2 was timed
+while the test suite used the same cores; the official timing of qMRLab is MATLAB's.
+
+In question 1, 1101 (Gaussian) and 1167 (Rician) of sir16's 12,000 voxels are more than 0.1 SD
+apart: EQUIP's residuals lower in 1096 and 1160, Octave's `lsqcurvefit` stopping short of the
+minimum EQUIP finds (MATLAB's may not: the official run will say). qMRLab's residuals are lower in 5
+and 7, all in the lesion at SNR 100. Of the 5 Gaussian ones, EQUIP ends 3 on kmf's bound (flagged by
+`onbound`) where qMRLab, starting kmf at 30, finds kmf 20–30 and residuals 3–7 times smaller; 1 (kmf
+1.5, residuals 3.4 times qMRLab's) the bound made worse without a flag; and qMRLab's fifth is at its
+kr bound of 100, 8% lower.
+
+**Found on the way** (the first run, kmf ≥ 0 when estimated):
+
+- With the 16-point scheme in the lesion, EQUIP's fit sometimes stalled at kmf ≈ 1e-7, where the
+  exchange vanishes, PSR stops mattering and the closed form divides by zero: reported converged,
+  its residuals 20 to 160 times the same fit's started at the truth. 23 of 2000 voxels at SNR 100, 2
+  at SNR 200; none in white or grey matter. The 2 alone took M0f's SD 18.4% short of crlb's at SNR
+  200 (Gaussian; 10.4% Rician), the run's one failure there. qMRLab's fit, its kr from 30, had the
+  lower residuals in 17 of them.
+- Remedies tried on the lesion, counting fits worse than the truth-started one (and, of them, on
+  kmf's bound): kmf ≥ 0 (as run) 23 at SNR 100 and 2 at SNR 200; ≥ 0.1 s⁻¹ 12 (2) and 0; ≥ 1 s⁻¹ 25
+  (19) and 0, the SNR-200 case then within 7.2% of crlb; a start of 30 for kmf 14 and 1. Adopted: ≥
+  1 s⁻¹, an order of magnitude below tissue values, its poor fits flagged. Best of two starts
+  (EQUIP's and the truth) also left SNR 100's PSR tail (−77%): that tail is the noise's.
+- The change on run 1's data: fits with kmf fixed, and crlb, the same bit for bit. With kmf free
+  (16-point), white matter unchanged, grey matter moved under 0.001 SD, the lesion's 2 stalls at SNR
+  200 fixed and none worse; at SNR 100, 14 fits better (3 by 20–50 times in residual) and 22 worse:
+  17 now on the bound and flagged, 3 by 1.1–3.4 times unflagged, 2 by rounding.
+
+Run 1's verdicts, for the record: sir4 passed everything as now; sir16's question 1 passed (1257
+voxels apart, qMRLab's residuals lower in 17), question 2 failed at SNR 100 (6 of 18 off, PSR's SD
+−80.5%) and at SNR 200 (1 of 18, M0f −18.4%), convergence at least 99.8%.
+
+**Still to run**: fit_qmrlab.m in MATLAB on the owner's machine, the official reference; then the
+lab's own MATLAB fit as a second (fit_lab.m, once the owner shows how it is called).

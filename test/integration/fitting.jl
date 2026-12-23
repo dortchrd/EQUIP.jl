@@ -66,7 +66,16 @@ end
     Yv = simulate(m, merge(θv, (R1m = θv.R1f,)); snr = 30, noise = :gaussian, rng = MersenneTwister(2))
     @test count(<(0), fit(m, Yv; kmf = Free(lower = -Inf)).params.kmf) > 0
     rv = fit(m, Yv; kmf = Free())
-    @test all(>=(0), rv.params.kmf) && all(isconverged, rv.status)
+    @test all(>=(1), rv.params.kmf) && all(isconverged, rv.status)
+    # ... and ≥ 1, not 0: towards 0 PSR stops mattering. With the bound at 0, this voxel (the
+    # 16-point scheme, a lesion, SNR 200; docs/validation.md, "SIR qMT against qMRLab") stalled
+    # at kmf ≈ 1e-7 and was reported converged, its residuals 159 times the fit's at kmf ≈ 12
+    y16 = [0.68296, 0.680351, 0.676266, 0.654335, 0.646002, 0.61213, 0.584575, 0.534209, 0.488054,
+           0.413564, 0.322659, 0.201434, 0.034761, 0.158942, 0.391393, 0.995577]
+    m16 = QMTSIR(; SIR_16POINT...)
+    r0, r1 = fit(m16, permutedims(y16); kmf = Free(lower = 0)), fit(m16, permutedims(y16); kmf = Free())
+    @test r0.params.kmf[1] < 1e-3 && isconverged(r0.status[1])
+    @test 11 < r1.params.kmf[1] < 13 && EQUIP.rss(r1)[1] < EQUIP.rss(r0)[1] / 100
     # QMTSIREqualR1 is QMTSIR with its defaults built in: the same maps from noisy data, kmf
     # fixed and estimated, to the solver's tolerance (the two signals agree to rounding)
     ms = QMTSIREqualR1(TI = TI5, TD = TD5)

@@ -11,6 +11,20 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-22
 
+**`QMTSIR` and `QMTSIREqualR1`: kmf, when estimated, held ≥ 1 s⁻¹, not ≥ 0** (the owner, "Yes" to
+the proposal, after SIR's first validation run). With the 16-point scheme and kmf free, a lesion's
+fit (kmf 20, PSR 0.05) sometimes stalled at kmf ≈ 1e-7: there the exchange vanishes, PSR stops
+mattering and the closed form divides by zero. Such a fit reported convergence with residuals 20 to
+160 times the same fit's started at the truth: 23 of 2000 voxels at SNR 100, 2 at SNR 200 (white and
+grey matter none), and the 2 at SNR 200 alone took M0f's SD 18% below crlb's. Of four remedies tried
+on run 1's lesion data (validation.md, "SIR qMT against qMRLab"), a bound of 1 s⁻¹, an order of
+magnitude below tissue values (5–20 s⁻¹), removed every stall at SNR 200 and left the case within 7%
+of crlb; at SNR 100, 25 fits still ended worse than the truth-started one, 19 of them on the bound
+and so flagged (`onbound`): data too noisy to tell kmf. A bound of 0.1 s⁻¹ left 12 there, only 2
+flagged; a start of 30 left 14, and 1 at SNR 200. Fits with kmf fixed, and crlb at any tissue, are
+unchanged bit for bit; with kmf free, 4916 of 12,000 16-point fits moved, all but 36 by less than
+0.001 SD. qMRLab is given the same bound in the comparison (its own is 1e-4).
+
 **Stage 2 of the validation redesigned: two questions, tolerances, three scripts a family** (the
 owner: "what is the goal of this validation at this stage. i am starting to think we are doing too
 much. maybe the first goal is to just test that our fitting matches establihsed tools ... maybe we

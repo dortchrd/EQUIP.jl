@@ -25,6 +25,12 @@ a snapshot, installed by its tag (README.md, "Install and test").
 
 ### Fixed
 
+- **`QMTSIR` and `QMTSIREqualR1` with kmf estimated (`kmf = Free()`) keep kmf ≥ 1 s⁻¹**, not ≥ 0.
+  Towards 0 PSR stops mattering, and a fit could stall there, its residuals 20 to 160 times the
+  noise's, reported converged: 23 of 2000 lesion voxels at SNR 100 and 2 at SNR 200 with the
+  16-point scheme. Fits with kmf fixed (the default, the 4-point scheme) are unchanged bit for bit;
+  with kmf estimated, fits that reach 1 s⁻¹ are flagged (`onbound`) (docs/decisions.md, 2026-12-22;
+  docs/validation.md, "SIR qMT against qMRLab").
 - Protocol searches keep observations in acquisition order when sorting could separate a
   b-value from its gradient direction, or a measurement from its noise level or fit weight.
   Float32 directions are promoted consistently when scoring a protocol or its b-values.

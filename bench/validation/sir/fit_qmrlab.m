@@ -25,19 +25,22 @@ for name = {'sir4', 'sir16'}
     name = name{1};
     prot = dlmread(fullfile(outdir, [name '_protocol.csv']), ',', 1, 0);    % TI, TD (s)
     s = dlmread(fullfile(outdir, [name '_settings.csv']), ',', 1, 0);
-    kmffree = s(1); kmf = s(2); Sm = s(3); Sflower = s(4);
+    kmffree = s(1); kmf = s(2); kmflower = s(3); Sm = s(4); Sflower = s(5);
 
     % EQUIP's settings. R1r = R1f, Sr fixed: qMRLab's defaults, Sr at EQUIP's Sm. kr fixed at
-    % EQUIP's kmf or estimated (from qMRLab's own start). Sf's lower bound EQUIP's: qMRLab's, -1,
-    % is the truth here, and half the fits would end on it. The other bounds differ only far
-    % from the truth (qMRLab's F and kr at least 1e-4, kr at most 100, M0f at most twice the
-    % largest value).
+    % EQUIP's kmf or estimated (from qMRLab's own start) with EQUIP's lower bound: towards
+    % qMRLab's, 1e-4, PSR stops mattering and a fit can stall there. Sf's lower bound EQUIP's:
+    % qMRLab's, -1, is the truth here, and half the fits would end on it. The other bounds
+    % differ only far from the truth (qMRLab's F at least 1e-4, kr at most 100, M0f at most
+    % twice the largest value).
     Model.Prot.MTdata.Mat = prot;
     assert(Model.options.fittingconstraints_FixR1rR1f);
     Model.st(6) = Sm;
     Model.fx(6) = true;
     Model.fx(2) = ~kmffree;
-    if ~kmffree
+    if kmffree
+        Model.lb(2) = kmflower;
+    else
         Model.st(2) = kmf;
     end
     Model.lb(5) = Sflower;

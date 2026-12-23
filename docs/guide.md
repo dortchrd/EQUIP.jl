@@ -95,7 +95,7 @@ parameters(::Type{<:QMTSIR}) = (
     R1f = Free(start = 1.0, lower = 0.05, upper = 10),
     Sf  = Free(start = -0.95, lower = -1.2, upper = 0),
     M0f = Free(start = :scale, lower = 0),
-    kmf = Fixed(12.5; lower = 0),      # if freed (kmf = Free()): ≥ 0
+    kmf = Fixed(12.5; lower = 1),      # if freed (kmf = Free()): ≥ 1
     R1m = Fixed(:R1f),           # a tie: always equal to R1f
     Sm  = Fixed(0.83),
     Mzf_td0 = Fixed(0.0),        # Mz at the start of TD, as a fraction of equilibrium
@@ -137,10 +137,11 @@ parameters(::Type{<:QMTSIR}) = (
   `Fixed(p -> 0.8 * p.R1f)`. A tie can't refer to another tie. `defaults(m)` gives the fixed
   values as a named tuple, e.g. `(kmf = 12.5, R1m = :R1f, Sm = 0.83, Mzf_td0 = 0.0, Mzm_td0 = 0.0)`.
   Optional `lower` and `upper`: the bounds it gets if a fit estimates it and gives none.
-  `kmf = Fixed(12.5; lower = 0)` makes `kmf = Free()` start at 12.5 and stay ≥ 0, an exchange
-  rate (without it, 10 to 80 voxels in 10,000 ended at a negative one, reported converged);
-  `Free(lower = -Inf)` removes it. QMTSIR's and QMTSIREqualR1's kmf, T1MFA's B1 (≥ 0) and
-  SMTFreeWater's Diso (0 to 4e-3 mm²/s) declare them.
+  `kmf = Fixed(12.5; lower = 1)` makes `kmf = Free()` start at 12.5 and stay ≥ 1 s⁻¹, an order
+  of magnitude below tissue values (with no bound, 10 to 80 voxels in 10,000 ended at a negative
+  exchange rate; with the bound at 0, about 1% of a lesion's voxels at SNR 100 stalled near 0, where
+  PSR stops mattering; both reported converged); `Free(lower = -Inf)` removes it. QMTSIR's and
+  QMTSIREqualR1's kmf, T1MFA's B1 (≥ 0) and SMTFreeWater's Diso (0 to 4e-3 mm²/s) declare them.
 
 Any fit can change a role with a keyword named after the parameter, in `fit` and `init`. A
 value fixes the parameter; `Free(...)` estimates it, and whatever it leaves out (start, bounds)
@@ -154,7 +155,7 @@ using EQUIP: BestOf
 fit(m, data; kmf = 15.0)                         # change a fixed value
 fit(m, data; Sm = sm_map)                        # a per-voxel map
 fit(m, data; PSR = 0.1)                          # fix a parameter that is free by default
-fit(m, data; kmf = Free())                       # estimate kmf (starts at 12.5, kmf ≥ 0)
+fit(m, data; kmf = Free())                       # estimate kmf (starts at 12.5, kmf ≥ 1)
 fit(m, data; kmf = Free(lower = 1, upper = 50))  # ... within bounds
 fit(m, data; R1f = Free(start = r1_map))         # another start: a number or a map
 fit(m, data; R1f = Free(start = BestOf([0.5, 1.0, 2.0])))   # try three, start from the best
@@ -350,8 +351,8 @@ start. It costs about 1 µs per voxel; giving T1 (or R1) a start, `T1 = Free(sta
 | | `SMT(b = ...)` | the spherical mean technique, two compartments (Kaden et al., NeuroImage 2016; as in Devan et al., Magn Reson Imaging 2020): one value per shell, the mean over its directions (`sphericalmean(data, b)`); sticks and a zeppelin with the tortuosity limit, D⊥,ex = (1 − v_ax)·D_ax; protocols `SMT_PROTOCOLS` (Devan Table 2), tissues `SMT_NWM`, `SMT_NAWM`, `SMT_T2lesion`, `SMT_cBH` (Table 1) | S0, vax, Dax (mm²/s) | |
 | | `SMTFreeWater(b = ...)` | `SMT` with free water, isotropic (Devan 2020's main confound): S0·[(1 − viso)·SMT + viso·exp(−b·Diso)] | S0, vax, Dax, viso | Diso = 3e-3 mm²/s (0 to 4e-3 when estimated) |
 | | `SMTT2(b = ..., TE = ...)` | `SMT` with a T2 per compartment, shells at several echo times (Veraart et al., NeuroImage 2018; McKinnon & Jensen, MRM 2019): vax the volume fraction, not SMT's T2-weighted one | S0, vax, Dax, T2ax, T2ex | |
-| qMT | `QMTSIR(TI = ..., TD = ..., magnitude = true)` | selective inversion recovery, two-pool qMT (Li et al., MRM 2010; Dortch et al., MRM 2018); TD one number or one per TI | PSR, R1f, Sf, M0f | kmf = 12.5 (≥ 0 when estimated), R1m = R1f, Sm = 0.83, Mzf_td0 = Mzm_td0 = 0 (both pools saturated at the start of TD) |
-| | `QMTSIREqualR1(TI = ..., TD = ..., magnitude = true)` | `QMTSIR` with its two assumptions built in (R1m = R1f, both pools saturated at the start of TD), so the signal is one line: M0f·{1 + E_i·[(1 − E_d)·(a + b·E_k) − 1]}, with E_i = e^(−R1f·TI), E_d = e^(−R1f·TD), E_k = e^(−k·TI), k = kmf·(1 + PSR), a = (Sf + PSR·Sm)/(1 + PSR), b = PSR·(Sf − Sm)/(1 + PSR). Inversion recovery whose inversion efficiency, a + b·E_k, relaxes during TI from Sf toward the pools' weighted mean a at the exchange rate k; TD carries no exchange. The same fits as `QMTSIR`'s defaults in 0.6–0.75 of the time; defined at kmf = 0; the SIR protocols apply | PSR, R1f, Sf, M0f | kmf = 12.5 (≥ 0 when estimated), Sm = 0.83 |
+| qMT | `QMTSIR(TI = ..., TD = ..., magnitude = true)` | selective inversion recovery, two-pool qMT (Li et al., MRM 2010; Dortch et al., MRM 2018); TD one number or one per TI | PSR, R1f, Sf, M0f | kmf = 12.5 (≥ 1 when estimated), R1m = R1f, Sm = 0.83, Mzf_td0 = Mzm_td0 = 0 (both pools saturated at the start of TD) |
+| | `QMTSIREqualR1(TI = ..., TD = ..., magnitude = true)` | `QMTSIR` with its two assumptions built in (R1m = R1f, both pools saturated at the start of TD), so the signal is one line: M0f·{1 + E_i·[(1 − E_d)·(a + b·E_k) − 1]}, with E_i = e^(−R1f·TI), E_d = e^(−R1f·TD), E_k = e^(−k·TI), k = kmf·(1 + PSR), a = (Sf + PSR·Sm)/(1 + PSR), b = PSR·(Sf − Sm)/(1 + PSR). Inversion recovery whose inversion efficiency, a + b·E_k, relaxes during TI from Sf toward the pools' weighted mean a at the exchange rate k; TD carries no exchange. The same fits as `QMTSIR`'s defaults in 0.6–0.75 of the time; defined at kmf = 0; the SIR protocols apply | PSR, R1f, Sf, M0f | kmf = 12.5 (≥ 1 when estimated), Sm = 0.83 |
 | | `QMTCW(offset = ..., B1cw = ...)` | two-pool qMT under continuous-wave off-resonance irradiation at its steady state (Henkelman et al., MRM 1993): S = M0f·Mzf, Henkelman's closed form (the free pool's Lorentzian in full); `B1cw` the irradiation's amplitude (µT), 0 for the reference image. The two-pool model under saturation, which the pulsed models below approximate: its parameters are theirs | PSR, kmf, T2f, T2m, M0f | R1m = 1, R1f tied to R1obs = 1.0, B1 = 1, B0 = 0 |
 | | `QMTYarnykh(offset = ..., B1e = ..., tm = ..., ts = ..., TR = ..., FA = ...)`, or the MT pulse as `mtpulse = RFPulse(...)`, `mtflip = ...` | pulsed MT with a spoiled gradient echo, Yarnykh's two-pool model (MRM 2002; Yarnykh & Yuan, NeuroImage 2004): each TR an excitation (FA, degrees; the free pool only), free recovery, then an off-resonance MT pulse (`offset`, Hz) of power-equivalent amplitude `B1e` (µT) over `tm`, saturating each pool at π·ω1²·g (the free pool's Lorentzian; the macromolecular pool's `lineshape`, `superlorentzian` by default), `ts` before the next excitation; the steady state in closed form; S = M0f·sin α·Mzf. Include an image without the MT pulse (`B1e = 0`): it is fitted with the others, not divided into them. R1f by default from an observed R1 map, `R1obs = r1map`, so the pools' slower recovery rate is R1obs (or `R1f = Free(start = 1.0)` with images at several flip angles); `B1` scales the excitation and the MT pulse, `B0` (Hz) moves every offset | as `QMTCW` | as `QMTCW` |
 | | `QMTRamani(...)`, the same keywords as `QMTYarnykh` | pulsed MT with SPGR, Ramani et al.'s approximation (MRI 2002): the MT pulse replaced by continuous-wave saturation of its power averaged over TR (ω1² = (tm/TR)·(γ·B1·B1e)²), the excitations neglected, so Henkelman's CW steady state, S = M0f·Mzf: a 2×2 solve an image, 3× faster than `QMTYarnykh`; `ts` and `FA` taken and unused, the images at one flip angle and TR (no VFA images in the same fit). Biased on data the pulsed model describes: PSR −29% at 10°, −8% at 5° (white matter; bench/magnetizationtransfer/ramani.jl). For now also the model for a train of MT pulses before the readout ("Pulsed MT with SPGR", below) | as `QMTCW` | as `QMTCW` |
