@@ -11,76 +11,75 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-23
 
-**Review of the verdict.** Reserve `:tails` for an excess SD with the robust SD within 15%
-of the prediction. In SMTFreeWater (the case in verdict_checks.jl with viso 0.10 at SNR 150),
-the robust SD agreed (0.949 times predicted) but the fitted SD was only 0.663 times predicted.
-Of 2000 fits, 25.6% hit the bound and none were far out. A narrower SD now gives `:spread`.
-In the guide's SIR example 22 of 46 far-out PSR fits had kmf below 3 and 24 above 60 s⁻¹,
-correcting the earlier interpretation below. Judge whichever prediction is used for the row.
-At isotropy FA's delta-method SD is NaN but draws agree (SD ratio 0.998, bias within 0.046
-fitted SD). A diagonal Σ permits the same Rician remedy as σ. Skip comparisons without
-variation or finite statistics and skip draws for an unpredicted weighted mean. The two
-sample thresholds use fitted copies for the count and all copies for convergence.
+**The verdict after review: tails only where the fits' SD is wider; each verdict judged against the
+prediction it uses** (Codex's review of 350f0bf, 6f021e2, accepted with its bench records restored).
+Reserve `:tails` for an excess SD with the robust SD within 15% of the prediction. In SMTFreeWater
+(the case in verdict_checks.jl with viso 0.10 at SNR 150), the robust SD agreed (0.949 times
+predicted) but the fitted SD was only 0.663 times predicted. Of 2000 fits, 25.6% hit the bound and
+none were far out. A narrower SD now gives `:spread`. In the guide's SIR example 22 of 46 far-out
+PSR fits had kmf below 3 and 24 above 60 s⁻¹, correcting the earlier interpretation below. Judge
+whichever prediction is used for the row. At isotropy FA's delta-method SD is NaN but draws agree
+(SD ratio 0.998, bias within 0.046 fitted SD). A diagonal Σ permits the same Rician remedy as σ.
+Skip comparisons without variation or finite statistics and skip draws for an unpredicted weighted
+mean. The two sample thresholds use fitted copies for the count and all copies for convergence.
 
-**montecarlo's verdict, checked: judged only from enough converged fits; tails told from spread
-by the bulk** (the owner's seven questions on the verdict, below, before it is merged). Measured
-on fits drawn from known distributions and on montecarlo runs where crlb is known to hold or fail
+**montecarlo's verdict, checked: judged only from enough converged fits; tails told from spread by
+the bulk** (the owner's seven questions on the verdict, below, before it is merged). Measured on
+fits drawn from known distributions and on montecarlo runs where crlb is known to hold or fail
 (bench/crlb_review/verdict_checks.jl). (1) Too few copies: the 3-standard-error allowance let crlb
 "hold" when the fits could not tell: a crlb SD 20% off held 81% of the time with 100 copies, 35%
-with 200, 0.9% with 500; a bias 0.3 SD off, 50% with 100. From 500 copies the allowance (9.5% of
-an SD, 0.13 SD of a mean) is inside the tolerances and never binds, so it is dropped, and below
-500 fitted copies the verdict is `:inconclusive` and no remedy is computed. (6) Unconverged fits:
-one iteration from the truth (0% converged) gave PSR, M0f and MPF "holds" in the lesion at SNR
-100, where the converged fits' PSR SD is twice crlb's; below 99% converged the verdict is
-`:inconclusive` too (realistic runs converge at 99.78–100%). (2) Tails against spread: more than
-0.5% of the fits beyond 4 robust SDs called tails even where the bulk was off as well (the lesion
-at SNR 50: robust SD/crlb 1.58 for PSR, 0.83 for kmf with 16% of its fits on the bound at 1; free
-water near zero: viso's a tenth, 47% of its fits on the bound at 0), and spread where a few fits
-far out (0.1–0.25%, the lesion at SNR 150) moved the SD by 5–25% with the bulk in agreement. Now
-the bulk decides: tails where its robust SD is within 15% of crlb's (the remedy's, where one was
-computed), spread otherwise; the fraction far out is shown, not used. The tolerance is 15%, not
-10%, because fits far out pull the robust SD up a little: in the lesion at SNR 100 over 12 runs
-PSR's ranged 1.06–1.11 × crlb's and MPF's 1.07–1.13 × the draws' (at 10%, 5 of 12 called MPF
-spread); spread cases sit far beyond it (1.5–1.6, 0.5, 0.1, 0.3). This reverses the paragraph
-below on the robust SD: alone it cannot tell tails from spread when crlb's SD agrees, but once the
-SD is off it can, and the fraction far out cannot (both can be off together). (3) Bounds: no
-verdict of their own (they shrink or widen the spread of the quantity and of those correlated with
-it, which spread covers: Dax beside viso, its own fits off the bound); the printout names each
-quantity with over 1% of its fits on a bound. (4) Bias: second order stays suggested wherever crlb
-is first order. It mends the noise's bias in the lesion at SNR 200 (PSR 0.204 to 0.020 SD, and
-the same with the data from Sm = 0.75 against 0.83 assumed) and at SNR 150 beside kmf's tails
-(PSR -0.21 to -0.28 SD to -0.05 to +0.01, 4 seeds); suggesting it only where no quantity was off
-was tried and dropped, as it withheld the advice there. Where it does not mend a bias (IVIM at SNR
-30: S0's -0.32 SD beside f, D and D* off, +0.27 with it) the run with it says so, without the
-suggestion. A bias from unconverged fits is now inconclusive instead. (5) Remedies, unchanged: they keep the model, truth, noise
-level, data model and uncertain inputs, change only `draws` and `noise`, and are named per
-quantity (DTI at SNR 10 on magnitude data: the tensor with `noise = :rician`, FA with both). (7)
-No new option, names kept, `:inconclusive` added. Every other number of `montecarlo` is unchanged
-bit for bit on nine cases.
+with 200, 0.9% with 500; a bias 0.3 SD off, 50% with 100. From 500 copies the allowance (9.5% of an
+SD, 0.13 SD of a mean) is inside the tolerances and never binds, so it is dropped, and below 500
+fitted copies the verdict is `:inconclusive` and no remedy is computed. (6) Unconverged fits: one
+iteration from the truth (0% converged) gave PSR, M0f and MPF "holds" in the lesion at SNR 100,
+where the converged fits' PSR SD is twice crlb's; below 99% converged the verdict is `:inconclusive`
+too (realistic runs converge at 99.78–100%). (2) Tails against spread: more than 0.5% of the fits
+beyond 4 robust SDs called tails even where the bulk was off as well (the lesion at SNR 50: robust
+SD/crlb 1.58 for PSR, 0.83 for kmf with 16% of its fits on the bound at 1; free water near zero:
+viso's a tenth, 47% of its fits on the bound at 0), and spread where a few fits far out (0.1–0.25%,
+the lesion at SNR 150) moved the SD by 5–25% with the bulk in agreement. Now the bulk decides: tails
+where its robust SD is within 15% of crlb's (the remedy's, where one was computed), spread
+otherwise; the fraction far out is shown, not used. The tolerance is 15%, not 10%, because fits far
+out pull the robust SD up a little: in the lesion at SNR 100 over 12 runs PSR's ranged 1.06–1.11 ×
+crlb's and MPF's 1.07–1.13 × the draws' (at 10%, 5 of 12 called MPF spread); spread cases sit far
+beyond it (1.5–1.6, 0.5, 0.1, 0.3). This reverses the paragraph below on the robust SD: alone it
+cannot tell tails from spread when crlb's SD agrees, but once the SD is off it can, and the fraction
+far out cannot (both can be off together). (3) Bounds: no verdict of their own (they shrink or widen
+the spread of the quantity and of those correlated with it, which spread covers: Dax beside viso,
+its own fits off the bound); the printout names each quantity with over 1% of its fits on a bound.
+(4) Bias: second order stays suggested wherever crlb is first order. It mends the noise's bias in
+the lesion at SNR 200 (PSR 0.204 to 0.020 SD, and the same with the data from Sm = 0.75 against 0.83
+assumed) and at SNR 150 beside kmf's tails (PSR -0.21 to -0.28 SD to -0.05 to +0.01, 4 seeds);
+suggesting it only where no quantity was off was tried and dropped, as it withheld the advice there.
+Where it does not mend a bias (IVIM at SNR 30: S0's -0.32 SD beside f, D and D* off, +0.27 with it)
+the run with it says so, without the suggestion. A bias from unconverged fits is now inconclusive
+instead. (5) Remedies, unchanged: they keep the model, truth, noise level, data model and uncertain
+inputs, change only `draws` and `noise`, and are named per quantity (DTI at SNR 10 on magnitude
+data: the tensor with `noise = :rician`, FA with both). (7) No new option, names kept,
+`:inconclusive` added. Every other number of `montecarlo` is unchanged bit for bit on nine cases.
 
 **`montecarlo` judges crlb: a verdict on each quantity, and why** (the owner: "a function that
-checks whether the Cramér–Rao bounds are accurate for a given protocol ... so the user knows ...
-can I use it, or does it break down, and why"; "Yes" to putting it in `montecarlo`, which already
-runs both halves, rather than a second function that would repeat its options). The judgement is
-the validation's (crlb's SD within 10% of the fits', its bias within 0.2 of their SD), a
-difference within 3 standard errors counting as agreement so that a few hundred copies cannot
-fail crlb by chance. Where crlb fails, crlb is computed again with the cheap options that can
-mend it, each only where it applies and something it mends is off: draws for a derived quantity,
-the Rician mean for a least-squares fit of magnitude data. Second order was among them at first
-and was dropped: in the validation group its one QMTMAMT remedy took 85 s to compile (DKI's 12 s),
-and the group 598 s against main's 452 (447 without it); a bias it might mend is pointed out
-instead ("try secondorder = true"), for `montecarlo(...; secondorder = true)` to check. Where
-they do not mend it, the fits far out (more than 4 robust SDs from the median, 6 in 100 000 for
-Gaussian estimates of any SD) tell tails from a
-spread off throughout. The robust SD itself was tried for this and dropped: a few percent of fits
-far out move it 5–10%, and MPF in the lesion at SNR 100 flipped between the two on it. On five
-cases (bench/crlb_review/verdict.jl) the verdicts are those found by hand: tails in the SIR
-lesion at SNR 100 (PSR's SD twice crlb's, 2.3% of its fits far out, at both ends of the valley
-as corrected above), at 200 the SDs hold and PSR's
-bias with second order, VFA holds at first order, DTI's FA holds with draws, and T2 from
-magnitude data with `noise = :rician`. Every other number of `montecarlo` is unchanged bit for
-bit; the verdict adds a few ms (the robust SDs 0.5–1.4 ms, `onbound` 0.06 ms, the remedy crlb 0–3
-ms) to a run of 36–86 ms at 10 000 fits, after `onbound` was made 60 times faster for it.
+checks whether the Cramér–Rao bounds are accurate for a given protocol ... so the user knows ... can
+I use it, or does it break down, and why"; "Yes" to putting it in `montecarlo`, which already runs
+both halves, rather than a second function that would repeat its options). The judgement is the
+validation's (crlb's SD within 10% of the fits', its bias within 0.2 of their SD), a difference
+within 3 standard errors counting as agreement so that a few hundred copies cannot fail crlb by
+chance. Where crlb fails, crlb is computed again with the cheap options that can mend it, each only
+where it applies and something it mends is off: draws for a derived quantity, the Rician mean for a
+least-squares fit of magnitude data. Second order was among them at first and was dropped: in the
+validation group its one QMTMAMT remedy took 85 s to compile (DKI's 12 s), and the group 598 s
+against main's 452 (447 without it); a bias it might mend is pointed out instead ("try secondorder =
+true"), for `montecarlo(...; secondorder = true)` to check. Where they do not mend it, the fits far
+out (more than 4 robust SDs from the median, 6 in 100 000 for Gaussian estimates of any SD) tell
+tails from a spread off throughout. The robust SD itself was tried for this and dropped: a few
+percent of fits far out move it 5–10%, and MPF in the lesion at SNR 100 flipped between the two on
+it. On five cases (bench/crlb_review/verdict.jl) the verdicts are those found by hand: tails in the
+SIR lesion at SNR 100 (PSR's SD twice crlb's, 2.3% of its fits far out, at both ends of the valley
+as corrected above), at 200 the SDs hold and PSR's bias with second order, VFA holds at first order,
+DTI's FA holds with draws, and T2 from magnitude data with `noise = :rician`. Every other number of
+`montecarlo` is unchanged bit for bit; the verdict adds a few ms (the robust SDs 0.5–1.4 ms,
+`onbound` 0.06 ms, the remedy crlb 0–3 ms) to a run of 36–86 ms at 10 000 fits, after `onbound` was
+made 60 times faster for it.
 
 ## 2026-12-22
 

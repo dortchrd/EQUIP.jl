@@ -371,8 +371,9 @@ _agrees(cr, p, sd, bias) = (abs(cr.sd[p] / sd[p] - 1) <= _SDTOL,
 # each where it applies and something it mends is off: draws for the derived quantities (one of
 # them off, which follow the P free parameters; not with uncertain inputs) and, for a
 # least-squares fit of magnitude data, their Rician mean (anything off; independent noise, no
-# uncertain inputs). Second order stays as given to avoid compiling it for
-# every model. A bias it might mend is pointed out instead (`_verdicttext`).
+# uncertain inputs). `nothing` where nothing is off or no option applies. Second order stays as
+# given, to avoid compiling it for every model; a bias it might mend is pointed out instead
+# (`_verdicttext`).
 function _remedy(rerun, c, agree, sd, P, datanoise, Σ)
     # No comparison where the fits have no spread or :wmean cannot predict the fit at all.
     c.rician === :wmean && all(isnan, c.sd) && return nothing
@@ -388,10 +389,15 @@ function _remedy(rerun, c, agree, sd, P, datanoise, Σ)
     return rerun(; secondorder = c.noisebias !== nothing, draws, rician)
 end
 
-# A derived quantity can have a finite prediction by draws even where the delta method has
-# none (FA at isotropy). Check the prediction actually being judged before comparing spreads.
+# Quantity p's verdict: :none where the fits do not vary or the prediction judged has no finite
+# SD and bias; :inconclusive where too few copies were fitted or converged (`judged` false); else
+# :holds (crlb as given agrees), :options (the remedy agrees), :bias (the SD agrees, the bias
+# not), :tails (a wider SD, the bulk's robust SD within 15%) or :spread. After crlb as given
+# fails, the prediction judged is the remedy, where there is one: draws can predict a derived
+# quantity where the delta method has no SD (FA at isotropy).
 function _verdict(c, remedy, agree, sd, bias, robustsd, judged, p)
-    (isfinite(sd[p]) && sd[p] > 0 && isfinite(bias[p])) || return :none
+    varies = isfinite(sd[p]) && sd[p] > 0 && isfinite(bias[p])
+    varies || return :none
     r = remedy === nothing || all(agree) ? c : remedy
     (isfinite(r.sd[p]) && isfinite(r.bias[p])) || return :none
     judged || return :inconclusive
@@ -404,7 +410,8 @@ function _verdict(c, remedy, agree, sd, bias, robustsd, judged, p)
     return wider && bulkagrees ? :tails : :spread
 end
 
-# The robust SD ratio must use the same prediction as the verdict.
+# The crlb a quantity's verdict was judged against (`_verdict`), for its robust SD ratio: crlb as
+# given where it holds or there is no remedy, else the remedy.
 _judgedcrlb(mc, p) = mc.remedy === nothing || mc.verdict[p] === :holds ? mc.crlb : mc.remedy
 
 # The copies fitted (those not left out: outside a mask, or invalid data).
@@ -502,7 +509,8 @@ function _prediction(c)
     return c.noisebias === nothing ? fit : "$fit, bias to second order"
 end
 
-# Show the spread of the bulk beside the prediction used to judge it, then explain each verdict.
+# The verdicts' table (each quantity's verdict, its robust SD against the crlb judged, its fits
+# far out and on a bound), then what the verdicts given mean.
 function _print_verdicts(io::IO, mc::MonteCarloResult)
     f(x) = isfinite(x) ? string(round(x; sigdigits = 3)) : ""
     pct(x) = isfinite(x) ? string(round(100 * x; sigdigits = 2), "%") : ""

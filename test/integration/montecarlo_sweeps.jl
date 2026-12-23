@@ -220,8 +220,8 @@ end
     @test verdict(1.0, 0.3, 1.0; remedy = (sd = (x = 1.0,), bias = (x = 0.25,))) === :options
     # after crlb as given fails, the bulk is judged against the remedy's SD (T2 at SNR 5, Rician)
     @test verdict(3.0, 0.0, 2.4; remedy = (sd = (x = 2.5,), bias = (x = 0.0,))) === :tails
-    # Either threshold can fail independently. The bias and SD use the fits' scale,
-    # while the robust SD uses the judged prediction's.
+    # Either threshold can fail independently. The bias and SD use the fits' scale, while the
+    # robust SD uses the judged prediction's.
     @test verdict(1.11, 0.22, 1.0) === :holds
     @test verdict(1.11, 0.23, 1.0) === :bias
     @test verdict(1.12, 0.0, 1.149) === :tails && verdict(1.12, 0.0, 1.151) === :spread
@@ -234,10 +234,10 @@ end
     @test EQUIP._MINFITS == 500 && EQUIP._MINCONVERGED == 0.99
 
     # The 16-point scheme with kmf fitted, in a lesion (docs/validation.md, "SIR qMT against
-    # qMRLab"): at SNR 100 some fits run along the misfit's shallow valley
-    # toward either slow or fast exchange, and
-    # crlb's SD is off through tails, the bulk of the fits as crlb predicts; at SNR 200 the SDs
-    # hold, PSR's bias with second order (pointed to, not tried: then given, it holds)
+    # qMRLab"): at SNR 100 some fits run along the misfit's shallow valley toward either slow or
+    # fast exchange, and crlb's SD is off through tails, the bulk of the fits as crlb predicts; at
+    # SNR 200 the SDs hold, PSR's bias with second order (pointed to, not tried: then given, it
+    # holds)
     m16 = QMTSIR(; SIR_16POINT...)
     s = montecarlo(m16, nominal(m16, :SIR_lesion); noise = :gaussian, snr = [100, 200], n = 2000,
                    kmf = Free(), starts = :model, rng = MersenneTwister(1))
@@ -272,8 +272,8 @@ end
     @test r.verdict.T2 === :options && r.crlb.noise === :gaussian && r.remedy.noise === :rician
     @test occursin(r"\n  T2 +holds with noise = :rician ", sprint(show, MIME"text/plain"(), r))
     @test occursin("\nholds with:", sprint(show, MIME"text/plain"(), r))
-    # Independent observations, even when given as a covariance. A full covariance
-    # with off-diagonal entries rules out the Rician prediction.
+    # Independent observations, even when given as a covariance. A full covariance with
+    # off-diagonal entries rules out the Rician prediction.
     Σ = Matrix((θt.S0 / 20)^2 * I, 32, 32)
     bycov(C) = montecarlo(mt, θt; noise = :rician, Σ = C, n = 2000, rng = MersenneTwister(1))
     diagmc, corr = bycov(Σ), bycov(Σ .+ 0.01^2)

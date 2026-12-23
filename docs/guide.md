@@ -1550,15 +1550,14 @@ The numerical columns show the initial prediction. The verdict and the single re
   available. For example, `:wmean` with a nonzero residual at the noise-free fit has no
   prediction.
 
-Beside the verdicts, the share of each free parameter's fits on a bound, and the printout names
-those above 1%. crlb knows nothing of bounds: fits stopped on one spread less than crlb predicts
-(or, far from the truth, more), and so may the quantities correlated with them. With free water
-near zero in white matter (SMT, viso 0.02, SNR 100), 47% of viso's fits sit on its bound at 0,
-and both viso's spread and Dax's are narrower than crlb's: spread, with the bound named. Let the
-fits start as `fit` starts them (`starts = :model`) to judge crlb for real data: starting at the
-truth can hide local minima. A rule of thumb from the cases so far: where
-crlb's relative SD is above about 20% (PSR's was 21% in the lesion at SNR 100), check it this
-way before designing with it.
+Beside the verdicts, `mc.onbound` gives the share of each free parameter's fits on a bound, and
+the printout names those above 1%. crlb knows nothing of bounds: fits stopped on one spread less than crlb predicts
+(or, far from the truth, more), and so may the quantities correlated with them. With free water near
+zero in white matter (SMT, viso 0.02, SNR 100), 47% of viso's fits sit on its bound at 0, and both
+viso's spread and Dax's are narrower than crlb's: spread, with the bound named. Let the fits start
+as `fit` starts them (`starts = :model`) to judge crlb for real data: starting at the truth can hide
+local minima. A rule of thumb from the cases so far: where crlb's relative SD is above about 20%
+(PSR's was 21% in the lesion at SNR 100), check it this way before designing with it.
 
 ## Protocol design
 
