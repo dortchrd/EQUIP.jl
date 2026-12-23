@@ -22,18 +22,18 @@ within 8.8% and bias within 0.08 SD, EQUIP 10× (DTI) and 1.7× (DKI) faster tha
 thread; the run about 4.5 minutes. Its two earlier runs (2026-12-20 and 2026-12-22, under the first
 plan's z-score rule) are condensed there, in full at 2eccf01. Waiting on the owner: the GitHub
 issue's comment that DTI and DKI moved up a stage. SIR qMT, the second family (branch
-`validation-sir`, from `main` at f1edc02; validation.md, "SIR qMT against qMRLab"): qMRLab's
-`qmt_sirfse` v3.0.0 in Octave here, the 4-point scheme (kmf fixed) and a 16-point one (kmf free),
-three tissues, SNR 100 and 200. The first run found the 16-point fit stalling at kmf ≈ 0 in a
-lesion, reported converged; kmf, when estimated, is now held ≥ 1 s⁻¹ (the owner, "Yes";
+`validation-sir`, from `main` at f1edc02, merged 2026-12-23; validation.md, "SIR qMT against
+qMRLab"): qMRLab's `qmt_sirfse` v3.0.0 in Octave here, the 4-point scheme (kmf fixed) and a 16-point
+one (kmf free), three tissues, SNR 100 and 200. The first run found the 16-point fit stalling at kmf
+≈ 0 in a lesion, reported converged; kmf, when estimated, is now held ≥ 1 s⁻¹ (the owner, "Yes";
 decisions.md, 2026-12-22; fits with kmf fixed unchanged bit for bit). The second run: every check
 passes but crlb's SD in the lesion at SNR 100 with kmf free (PSR −50%), the 16-point scheme's range
 (crlb's kmf SD 51% there). Next for SIR: fit_qmrlab.m in MATLAB on the owner's machine (README in
 bench/validation/sir/), the official reference; the lab's MATLAB fit as a second once the owner
-shows how it is called; merge `validation-sir` into `main` when the owner says. Then the next
-family; tag 0.1.0-alpha.2 (the owner's). Later, apart from validation (the owner: "the goal here is
-accuracy"): a thread-scaling benchmark (DTI and DKI, whole-brain size, 1, 2, 4 threads here and 8+
-on the owner's machine), recorded in architecture.md's speed table.
+shows how it is called; Then the next family; tag 0.1.0-alpha.2 (the owner's). Later, apart from
+validation (the owner: "the goal here is accuracy"): a thread-scaling benchmark (DTI and DKI,
+whole-brain size, 1, 2, 4 threads here and 8+ on the owner's machine), recorded in architecture.md's
+speed table.
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
