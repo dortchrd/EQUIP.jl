@@ -9,6 +9,16 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-23, the owner: "merge into main once CI passes"; CI
+passed on 7fa20d3, all six jobs): `validation-sir` (from `main` at f1edc02). SIR qMT's stage 2
+against qMRLab's `qmt_sirfse` v3.0.0, run in Octave here (bench/validation/sir/; validation.md, "SIR
+qMT against qMRLab"). Its first run found the 16-point fit with kmf free stalling at kmf ≈ 0 in a
+lesion, reported converged; `QMTSIR` and `QMTSIREqualR1` now hold an estimated kmf ≥ 1 s⁻¹
+(decisions.md, 2026-12-22; fits with kmf fixed and crlb unchanged bit for bit; a regression test in
+test/integration/fitting.jl). The second run passed every check but crlb's SD in a lesion at SNR 100
+with kmf free, the scheme's range. Checked before merging: the unit and integration groups and the
+command line's tests locally, CI on Julia 1 and 1.11.
+
 Merged into `main` (a fast-forward, 2026-12-22, the owner: "Yes" to merging it): `validation-2`
 (from `main` at 625b47a). Validation's stage 2 designed as two questions per family (EQUIP's fit
 against an established tool's; crlb's bias and SD against the fits', within tolerances), three
