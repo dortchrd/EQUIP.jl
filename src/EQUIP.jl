@@ -169,6 +169,7 @@ include("errors/sweep.jl")             # Sweep: crlb or montecarlo over noise le
 
 # design: protocols chosen by their predicted errors (uses errors)
 include("design/design.jl")            # ProtocolDesign: the objective (Eq. 5), made once
+include("design/profile.jl")           # its profile condition: crlb's quadratic checked
 include("design/objective.jl")         # design(f, lower, upper): an objective of your own
 include("design/search.jl")            # design: the search (differential evolution, Nelder–Mead)
 

@@ -160,8 +160,28 @@ function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 8,
     startvalues = [_objective(r.score) for r in results]
     startprotocols = [_sortedprotocol(d, r.x) for r in results]
     evaluations = sum(r.evaluations for r in results) + nr
+    _checkprofile(d, isfinite(_objective(sr)) ? pr : p)
     return DesignResult(p, _objective(best.score), pr, _objective(sr), x, startvalues,
                         startprotocols, x0 !== nothing, evaluations, time() - t0, d)
+end
+
+# A search without the profile condition: its result checked once at a half (the fraction
+# measured, profile.jl), and a warning where crlb's SD may understate the fits' spread, which
+# the search cannot see. The rounded protocol, or the protocol found where rounding leaves crlb
+# nothing to score (near-twin points merged: just where crlb alone misleads). Nothing to check
+# for an objective of your own, or where the search ran with the condition.
+_checkprofile(d, p) = nothing
+function _checkprofile(d::ProtocolDesign, p)
+    d.profile === nothing || return nothing
+    failures = _profilefailures(d, p, 0.5)
+    isempty(failures) && return nothing
+    where = join(("`$n` in scenario $i" for (i, n) in failures), ", ")
+    @warn "design: under the protocol found, the fit's cost along $where rises, 3 " *
+          "of crlb's SDs from its minimum, less than half as much as crlb's quadratic: " *
+          "another tissue fits nearly as well there, and the noisy fits can spread much " *
+          "wider than crlb says. Search with `profile = 0.5` to keep to protocols without " *
+          "such a valley, or check this one with `montecarlo`."
+    return nothing
 end
 
 # In one call: the objective (ProtocolDesign's keywords), then the search (its own).

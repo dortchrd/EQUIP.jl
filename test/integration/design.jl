@@ -2,7 +2,7 @@
 # test/integration/design.jl: Protocol design: ProtocolDesign's objective (Eq. 5) at Dortch et al., MRM 2018, Table 2,
 # and design's search (named optimize_protocol until 2026-11-09); a model's own acquisition rule
 # kept by the search (pulsed MT's TR ≥ tm + ts); derived quantities weighted (by draws), and data
-# from another model (`simulate_with`).
+# from another model (`simulate_with`); the profile condition (`profile`) and design's check.
 #
 # Part of EQUIP's tests (test/runtests.jl runs it, after test/setup.jl). Alone, from the repository:
 #     julia -t auto --project=test test/runtests.jl design
@@ -317,6 +317,125 @@ EQUIP.derived(m::DesignEcho, p) = (firstecho = p.S0 * exp(-m.TE[1] / 0.08),)
     @test occursin("one for each of the 1", msg(() -> ProtocolDesign(mt, sm; snr = 100,
         acquisition = (TE = (0.005, 0.5),), scantime = m -> 1.0,
         simulate_with = [T2BiexpDecay(TE = te) => θb, nothing])))
+end
+
+@testset "ProtocolDesign's profile condition: SIR in a lesion with kmf free" begin
+    msg(f) = try f(); "" catch e; sprint(showerror, e) end
+    # PSR alone weighted, SNR 100, kmf free and started from BestOf in the profile's fits
+    # (bench/design/profilecondition.jl: the searches with it, scored by Monte Carlo)
+    KS = [2.0, 5.0, 12.0, 30.0, 80.0]
+    θ = nominal(QMTSIR, :SIR_lesion)
+    σ = θ.M0f / 100
+    st(m) = sum(m.TI .+ m.TD .+ 0.3)
+    space = (TI = (0.01, 10.0), TD = (0.01, 10.0))
+    w = (PSR = 1, R1f = 0, Sf = 0, M0f = 0, kmf = 0)
+    sb = Scenario(QMTSIR, θ; kmf = Free(start = EQUIP.BestOf(KS)))
+    mk(m, s = sb; kw...) = ProtocolDesign(m, s; snr = 100, acquisition = space, scantime = st,
+                                          constraints = m -> m.TI .+ m.TD .- 0.5, weights = w, kw...)
+    m5 = QMTSIR(; SIR_5POINT..., magnitude = false)
+    m16 = QMTSIR(; SIR_16POINT..., magnitude = false)
+
+    # The shortfall against the profile from fits of our own: D = min Σr²/σ² with PSR held at
+    # ±3 crlb SDs, kmf from the truth and each BestOf value; ρ = D/9 (the fit unweighted and
+    # exact, so (H⁻¹)ⱼⱼ = SD²/σ²). The 5-point scheme fails a half, on the high side (ρ 0.27);
+    # the 16-point scheme keeps it (0.54), with the value it has without the condition
+    for (m, fails) in ((m5, true), (m16, false))
+        sd = crlb(m, θ; snr = 100, kmf = Free()).sd.PSR
+        y = signal(m, θ)
+        D(ψ) = minimum(EQUIP.fit!(EQUIP.init(m; PSR = Fixed(ψ), kmf = Free(start = k),
+                                             R1f = Free(start = θ.R1f), Sf = Free(start = θ.Sf),
+                                             M0f = Free(start = θ.M0f)), y).sse
+                       for k in [θ.kmf; KS]) / σ^2
+        short = sum(z -> clamp(0.5 - D(θ.PSR + z * sd) / 9, 0, 0.5), (-3, 3))
+        dp = mk(m; profile = 0.5)
+        v = dp(m)
+        @test dp.shortfalls[1] ≈ short rtol = 1e-9
+        @test (short > 0) == fails && (v == Inf) == fails
+        fails || @test v == mk(m)(m)
+    end
+    # The BestOf starts find the valley: from the truth's kmf alone the 5-point scheme passes
+    d0 = mk(m5, Scenario(QMTSIR, θ; kmf = Free()); profile = 0.5)
+    @test isfinite(d0(m5)) && d0.shortfalls[1] == 0
+    dp = mk(m5; profile = 0.5)
+    kmf = findfirst(==(:kmf), EQUIP._crlbnames(dp.groups[1].cache))
+    @test dp.groups[1].profile.best == [kmf] && dp.groups[1].profile.values == [KS]
+    @test dp.groups[1].profile.held == [findfirst(==(:PSR), EQUIP._crlbnames(dp.groups[1].cache))]
+
+    # Past a bound, the side is checked at the bound: at SNR 10, PSR − 3 SDs is below 0, and the
+    # cost at PSR = 0 is quadratic (ρ 1.04), so only a fraction above that falls short there
+    d10 = ProtocolDesign(m5, sb; snr = 10, acquisition = space, scantime = st, weights = w,
+                         profile = 0.5)
+    p5 = EQUIP._with_precision(m5, Float64)
+    g = d10.groups[1]
+    k = EQUIP._kernelat(g, 1, p5, g.σ2[1])
+    j = g.profile.held[1]
+    @test k.fit[j] - 3 * sqrt(k.cov[j, j]) < 0
+    ρ0 = (EQUIP._profilesse(g.profile, g.cache, 1, p5, k.fit, j, 0.0) - k.sse) *
+         inv(Matrix(k.H))[j, j] / k.fit[j]^2
+    @test 1 < ρ0 < 1.1
+    ψ = k.fit[j] + 3 * sqrt(k.cov[j, j])
+    ρ3 = (EQUIP._profilesse(g.profile, g.cache, 1, p5, k.fit, j, ψ) - k.sse) *
+         inv(Matrix(k.H))[j, j] / (ψ - k.fit[j])^2
+    @test ρ3 < 0.5 && d10(m5) == Inf
+    # at the full quadratic (1) the bound's side keeps the condition (ρ0 > 1), the high side not;
+    # at 1.2 (not a fraction `profile` takes) both fall short: the bound's side is checked
+    pr = EQUIP._Profile(g.cache, d10.scenarios, g.index, g.weights, 1.0)
+    @test EQUIP._heldshortfall(pr, g.cache, 1, p5, k, 1.0, j) ≈ (1 - ρ3) rtol = 1e-12
+    pr12 = EQUIP._Profile{Float64}(1.2, pr.held, pr.best, pr.values, pr.opts)
+    @test EQUIP._heldshortfall(pr12, g.cache, 1, p5, k, 1.0, j) ≈ (1.2 - ρ0) + (1.2 - ρ3) rtol = 1e-12
+
+    # With the data's model another's (a mono-exponential fit to bi-exponential data: the fit
+    # is not exact), ρ → 1 near the minimum: H holds the residual's curvature (J₀ᵀJ₀ alone
+    # gives 0.95–0.97 here)
+    te = collect(0.01:0.01:0.32)
+    mt = T2Decay(TE = te)
+    θb = (S0 = 1000.0, fshort = 0.2, T2short = 0.02, T2long = 0.08)
+    dd = ProtocolDesign(mt, [Scenario(T2Decay, (S0 = 1000.0, T2 = 0.08))]; snr = 100,
+                        acquisition = (TE = (0.005, 0.5),), scantime = m -> 1.0,
+                        simulate_with = T2BiexpDecay(TE = te) => θb, profile = 0.5)
+    gd = dd.groups[1]
+    pt = EQUIP._with_precision(mt, Float64)
+    kd = EQUIP._kernelat(gd, 1, pt, gd.σ2[1])
+    @test kd.sse > 0 && !kd.exact
+    for jd in 1:2
+        δ = 0.001 * sqrt(kd.cov[jd, jd])
+        Δ = EQUIP._profilesse(gd.profile, gd.cache, 1, pt, kd.fit, jd, kd.fit[jd] + δ) - kd.sse
+        @test Δ * inv(Matrix(kd.H))[jd, jd] / δ^2 ≈ 1 atol = 1e-4
+        @test abs(Δ * inv(Matrix(kd.G))[jd, jd] / δ^2 - 1) > 0.02
+    end
+
+    # In the search's order: a broken constraint falls short of the condition by all of it too
+    # (here 2 sides × a half), and a protocol crlb cannot score (4 points, 5 free parameters)
+    # by all of it
+    x5 = [m5.TI; m5.TD]
+    xbad = [m5.TI; fill(0.01, 5)]
+    @test EQUIP._rank(dp, xbad)[1] == EQUIP._rank(mk(m5), xbad)[1] + 1.0
+    m4 = QMTSIR(; SIR_4POINT..., magnitude = false)
+    @test EQUIP._rank(mk(m4; profile = 0.5), m4) == (1.0, Inf)
+    # A copy (design's tasks) gives the same; no allocation; shown
+    x16 = [m16.TI; m16.TD]
+    d16 = mk(m16; profile = 0.5)
+    @test copy(d16)(x16) == d16(x16)
+    allocs(d, x) = @allocated d(x)
+    allocs(d16, x16)
+    @test_noalloc allocs(d16, x16) == 0
+    @test endswith(sprint(show, d16), "; 1 scenario; profile 0.5)")
+
+    # design's check of a result found without the condition: a warning naming the parameter and
+    # scenario, none where the protocol keeps it, none when the search ran with the condition
+    @test_logs (:warn, r"`PSR` in scenario 1 rises") EQUIP._checkprofile(mk(m5), p5)
+    @test_logs EQUIP._checkprofile(mk(m16), EQUIP._with_precision(m16, Float64))
+    @test_logs EQUIP._checkprofile(dp, p5)
+
+    # Refused: a fraction outside (0, 1], and derived quantities weighted
+    for bad in (0, 1.5, :yes)
+        @test occursin("in (0, 1]", msg(() -> mk(m5; profile = bad)))
+    end
+    md = DTI(b = [zeros(3); fill(1000.0, 15)], g = [uniformdirections(3); uniformdirections(15)])
+    td = nominal(DTI; S0 = 1000, MD = 0.8e-3, FA = 0.7, direction = (1, 0, 0))
+    @test occursin("`profile`: for the free parameters weighted", msg(() -> ProtocolDesign(md,
+        Scenario(md, td); snr = 20, acquisition = (b = (0.0, 3000.0),), scantime = m -> 1.0,
+        weights = (FA = 1,), profile = 0.5)))
 end
 
 @testset "design for an objective of your own: known optima, constraints, the start, rounding" begin

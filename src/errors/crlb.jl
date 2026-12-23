@@ -443,12 +443,13 @@ _allnumbers(vary) = all(x -> x isa Real, Iterators.flatten(values(vary)))
 # The kernel. Its pieces (derivatives.jl) are inlined into it at every P, so it compiles to one
 # function; docs/decisions.md has the compile times, DKI's 22 parameters included.
 """
-    _crlb!(c, m, t, σ²[, dm, dt]) -> (; fit, truth, bias, cov, status, pinned, exact, H, G, ∇b)
+    _crlb!(c, m, t, σ²[, dm, dt]) -> (; fit, truth, bias, cov, status, sse, pinned, exact, H, G, ∇b)
 
 The kernel of [`crlb`](@ref), without allocation: the noise-free fit's values θ̂, the true free
 values, the bias, the covariance (an `SMatrix`; `Inf` for parameters the data cannot determine,
-0 for those on a bound), the noise-free fit's status, which parameters are on a bound (held
-there), whether the fit was exact, H and J₀ᵀJ₀ at θ̂, and ∇b (Eq. 3 only; `NaN` otherwise). `m`
+0 for those on a bound), the noise-free fit's status and weighted sum of squares, which
+parameters are on a bound (held there), whether the fit was exact, H and J₀ᵀJ₀ at θ̂, and ∇b
+(Eq. 3 only; `NaN` otherwise). `m`
 may be another protocol than the cache's, with as many observations and Float64 acquisition
 values (static vectors work), as a protocol optimizer needs. `t` from `_crlb_truth`, `σ²` a
 number, a vector (one variance per observation) or a `_FullNoise` (`_kernelnoise`). With `dm`
@@ -477,8 +478,8 @@ function _crlb!(c::CRLBCache{F,P,T}, m::MRIModel, t::NamedTuple, σ2, dm::MRIMod
     rows = exact ? c.jbuf : c.hbuf                   # J₀'s rows: first-order or nested duals
     Hm = (u * u') .* H + Diagonal(one(T) .- u)
     nan = fill(T(NaN), SMatrix{P,P,T})
-    out(C, ∇b) = (fit = θ̂, truth = θt, bias = θ̂ - θt, cov = C, status = r.status, pinned,
-                  exact, H, G, ∇b)
+    out(C, ∇b) = (fit = θ̂, truth = θt, bias = θ̂ - θt, cov = C, status = r.status,
+                  sse = r.sse, pinned, exact, H, G, ∇b)
 
     # ③ Can the data determine the parameters? Fewer observations than parameters to estimate,
     #    nearly dependent columns of J₀ (`_determined`), or H not positive definite: Inf (no

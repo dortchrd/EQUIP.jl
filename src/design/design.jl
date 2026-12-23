@@ -24,7 +24,7 @@
 # The scenarios that share a fit: the cache, and each one's truth, noise and place in the list.
 # One group per fit, kind of truth and kind of data, so the vectors below have concrete element
 # types.
-struct _Group{C<:CRLBCache,TT,P,S,D,Q}
+struct _Group{C<:CRLBCache,TT,P,S,D,Q,R}
     cache::C                       # the fit these scenarios share
     truths::Vector{TT}             # their truths, in the kernel's form (`_crlb_truth`)
     σ2::Vector{S}                  # their noise variances: a number each (one σ for every
@@ -34,6 +34,7 @@ struct _Group{C<:CRLBCache,TT,P,S,D,Q}
     data::D                        # nothing (the fitted model's own data), or each one's
                                    # `_DataSource` (`simulate_with`)
     derived::Q                     # nothing, or the derived quantities weighted (`_Derived`)
+    profile::R                     # nothing, or the profile condition (`_Profile`, profile.jl)
 end
 
 # Where a scenario's data come from when not from the fitted model (`simulate_with = m2 => θ2`):
@@ -55,7 +56,7 @@ end
 
 """
     ProtocolDesign(m, scenarios; snr or σ, averages, acquisition, scantime, constraints, shared,
-                   weights, draws, simulate_with, budget, aggregate, cov)
+                   weights, draws, simulate_with, budget, aggregate, cov, profile)
 
 The objective of a protocol search, made once: called with the varied acquisition values
 `d(x)`, or with a protocol `d(m)`, it gives Eq. 5 of Dortch et al., MRM 2018 (after Li et al.,
@@ -121,6 +122,22 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
   `maximum` (default, minimax), `mean`, `v -> quantile(v, 0.9)`, ...
 - `cov`: `:sandwich` (default) or `:biased` (Eq. 3), as for `crlb`; with a derived quantity in
   `weights`, the sandwich only (its score has the second-order bias).
+- `profile`: `nothing` (default), or a fraction, 0.5 as measured: a protocol also breaks a
+  constraint where, in a scenario, the fit's cost 3 of crlb's SDs from its minimum, along a
+  weighted free parameter (the noise-free data, the other parameters refitted), rises less
+  than that fraction of crlb's quadratic. There another tissue fits nearly as well, the noisy
+  fits fall into its valley and spread many times wider than crlb says, and a search on crlb
+  alone finds just such protocols: for SIR's PSR in a lesion with kmf free, crlb's optima
+  scored 117–435 by Monte Carlo (relative MSE × T) against 0.7 by crlb. With `profile = 0.5`
+  the starts' protocols scored 3.0–20 (bench/design/profilecondition.jl): the check at 3 SDs
+  does not see a valley that stays flat farther out, so score `r.startprotocols` with
+  [`montecarlo`](@ref) and keep the best (3.0–4.9 there, below the published schemes' 7.2–7.3).
+  The profile's fits
+  start at the noise-free fit and from each value of a free parameter the scenario starts from
+  `BestOf`: give one for the parameter the valley runs along (`kmf = Free(start = BestOf([2,
+  5, 12, 30, 80]))`), or the check can miss the valley. A side past a bound is checked at the
+  bound. For the free parameters weighted, not derived quantities. Slower: per scenario and
+  weighted parameter, two fits per start (SIR: about 7 µs each).
 
 Not thread-safe (the caches' buffers): [`design`](@ref) gives each start a copy.
 
@@ -153,6 +170,8 @@ struct ProtocolDesign{N,V,W,M,X,O,H,G<:Tuple,S,C,A}
     aggregate::A
     budget::Union{Nothing,Float64}
     cov::Symbol
+    profile::Union{Nothing,Float64}  # the fraction of crlb's quadratic to keep, or nothing
+    shortfalls::Vector{Float64}    # each scenario's shortfall from it at the last evaluation
 end
 
 # The keywords checked; the protocol space (the varied fields, their bounds, where each sits in
@@ -161,28 +180,30 @@ function ProtocolDesign(m::MRIModel, scenarios; snr = nothing, σ = nothing,
                         averages = nothing, acquisition = nothing, scantime = nothing,
                         constraints = nothing, shared = (), weights = (;), draws = nothing,
                         simulate_with = nothing, budget = nothing, aggregate = maximum,
-                        cov::Symbol = :sandwich)
+                        cov::Symbol = :sandwich, profile = nothing)
     acquisition, weights, ss = _checkeddesign(m, scenarios; snr, σ, acquisition, scantime,
-                                              weights, budget, cov)
+                                              weights, budget, cov, profile)
     data = _designdata(m, ss, simulate_with, cov)
 
     N = nobs(m)
     V, sh, offsets, lower, upper = _protocolspace(m, acquisition, shared)
     fields = NamedTuple{fieldnames(typeof(m))}(map(x -> _static(x, Val(N)), _fields(m)))
-    groups = _scenariogroups(m, ss, snr, σ, averages, weights, cov, data, draws)
+    groups = _scenariogroups(m, ss, snr, σ, averages, weights, cov, data, draws, profile)
 
     W = Base.typename(typeof(m)).wrapper
     d = ProtocolDesign{N,V,W,typeof(m),typeof(fields),typeof(offsets),typeof(sh),typeof(groups),
                        typeof(scantime),typeof(constraints),typeof(aggregate)}(
         m, fields, lower, upper, offsets, sh, groups, ss, zeros(length(ss)), scantime,
-        constraints, aggregate, budget === nothing ? nothing : Float64(budget), cov)
+        constraints, aggregate, budget === nothing ? nothing : Float64(budget), cov,
+        profile === nothing ? nothing : Float64(profile), zeros(length(ss)))
     d(m)                   # once, so a mistake in scantime or constraints shows here
     return d
 end
 
 # The keywords checked, in the order a user meets them: `acquisition` and `weights` by name, the
 # scenarios as a vector, each for the protocol's model.
-function _checkeddesign(m, scenarios; snr, σ, acquisition, scantime, weights, budget, cov)
+function _checkeddesign(m, scenarios; snr, σ, acquisition, scantime, weights, budget, cov,
+                        profile)
     noacq = ArgumentError("give `acquisition`, the fields to optimize with their bounds (s), " *
                           "e.g. `acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0))`")
     acquisition === nothing && throw(noacq)
@@ -202,6 +223,9 @@ function _checkeddesign(m, scenarios; snr, σ, acquisition, scantime, weights, b
     onenoise = (snr === nothing) + (σ === nothing) == 1
     onenoise || throw(ArgumentError("give the noise as `snr` or `σ` (one of them)"))
     budget === nothing || budget > 0 || throw(ArgumentError("`budget` is a scan time (s), > 0"))
+    fraction = profile === nothing || (profile isa Real && 0 < profile <= 1)
+    fraction || throw(ArgumentError("`profile`: the fraction of crlb's quadratic the fit's " *
+        "cost must reach 3 SDs from its minimum, in (0, 1] (e.g. `profile = 0.5`), or nothing"))
     return acquisition, weights, ss
 end
 
@@ -283,7 +307,7 @@ end
 # The scenarios, by fit: one cache for each, shared by the scenarios that differ only in the
 # truth (and the kind of truth and of data, so each group's vectors have one type). The weights
 # checked against the free parameters of all of them and the model's derived quantities.
-function _scenariogroups(m, ss, snr, σ, averages, weights, cov, data, draws)
+function _scenariogroups(m, ss, snr, σ, averages, weights, cov, data, draws, profile)
     # a scenario's fit: its roles (free, their bounds, the fixed values), kind of truth, weights,
     # and kind of data
     fitof(i) = (map(_fitkey, ss[i].roles), typeof(_crlb_truth(m, ss[i].truth)), ss[i].weights,
@@ -317,6 +341,9 @@ function _scenariogroups(m, ss, snr, σ, averages, weights, cov, data, draws)
     G = Tuple(n for n in keys(weights) if !(n in free))
     isempty(G) && draws !== nothing && throw(ArgumentError("`draws`: how many draws the " *
         "derived quantities in `weights` are scored by; `weights` names none"))
+    isempty(G) || profile === nothing || throw(ArgumentError("`profile`: for the free " *
+        "parameters weighted; `weights` names a derived quantity ($(join(G, ", "))), whose " *
+        "profile needs a fit that holds it"))
     if isempty(G)
         derived, unnamed = nothing, 1.0
     else
@@ -326,8 +353,8 @@ function _scenariogroups(m, ss, snr, σ, averages, weights, cov, data, draws)
     allzero = all(n -> get(weights, n, unnamed) == 0, free) && all(n -> weights[n] == 0, G)
     allzero && throw(ArgumentError("`weights`: every weight is 0, so every protocol scores 0; " *
                                    "nothing to optimize"))
-    return Tuple(_group(m, ss, idx, snr, σ, averages, weights, unnamed, cov, data, derived)
-                 for idx in members)
+    return Tuple(_group(m, ss, idx, snr, σ, averages, weights, unnamed, cov, data, derived,
+                        profile) for idx in members)
 end
 
 # The model's derived quantities' names, at a scenario's truth (none: an empty tuple).
@@ -364,19 +391,20 @@ _fitkey(r::Free) = (:free, r.lower, r.upper)
 _fitkey(r::Fixed) = (:fixed, r.value)
 
 # One group: the cache of the first scenario's fit, and every member's truth, noise, weights and
-# data. `unnamed`: the weight of a free parameter `weights` does not name.
-function _group(m, ss, idx, snr, σ, averages, weights, unnamed, cov, data, derived)
+# data, and the profile condition. `unnamed`: the weight of a free parameter `weights` does not
+# name.
+function _group(m, ss, idx, snr, σ, averages, weights, unnamed, cov, data, derived, profile)
     # The Rician fits' crlb sets its noise and weights from each truth's signal, which here would
     # change with every protocol tried: not yet in the design's allocation-free kernel.
     any(i -> ss[i].likelihood === :rician, idx) && throw(ArgumentError("a protocol design for " *
         "fits with likelihood = :rician: not yet (crlb and montecarlo of such fits are)"))
     return _groupof(_CRLBCache(m, ss[idx[1]], cov), m, ss, idx, snr, σ, averages, weights,
-                    unnamed, data, derived)
+                    unnamed, data, derived, profile)
 end
 
 # A separate function so that F and P are known here (a function barrier).
 function _groupof(c::CRLBCache{F,P}, m, ss, idx, snr, σ, averages, weights, unnamed, data,
-                  derived) where {F,P}
+                  derived, profile) where {F,P}
     # A derived quantity's score has the second-order bias, which needs the sandwich (as crlb's)
     derived !== nothing && c.biased && throw(ArgumentError("`weights` names a derived " *
         "quantity, scored with the second-order bias: it needs cov = :sandwich (the default)"))
@@ -406,7 +434,8 @@ function _groupof(c::CRLBCache{F,P}, m, ss, idx, snr, σ, averages, weights, unn
     # in a group) and the derived quantities weighted
     ds = all(i -> data[i] === nothing, idx) ? nothing : [data[i] for i in idx]
     dq = derived === nothing ? nothing : _derivedweights(c.mT, truths, derived...)
-    return _Group(c, truths, σ2, w, collect(idx), ds, dq)
+    pr = profile === nothing ? nothing : _Profile(c, ss, idx, w, profile)
+    return _Group(c, truths, σ2, w, collect(idx), ds, dq, pr)
 end
 
 # A scenario's noise covariance: at its truth, or at its data's (another model's, at the
@@ -480,13 +509,19 @@ _objective(r::Tuple) = r[1] > 0 ? Inf : r[2]
 # in, feasibility first (Deb, Comput Methods Appl Mech Eng 2000;186:311). Tuples compare
 # element by element, so `isless` on them is exactly that rule.
 _rank(d::ProtocolDesign, x::AbstractVector{<:Real}) = _rank(d, _protocol(d, x))
+#
+# With the profile condition (`profile`), its shortfall is a constraint broken too, after the
+# others: a protocol that breaks theirs falls short of it by all of it, so the search keeps to
+# their side first. Without it, every shortfall is 0.
 function _rank(d::ProtocolDesign, p::MRIModel)
     v = _violation(d.constraints, p) + _acquisitionviolation(p)
     v += sum(map(g -> _dataviolation(g.data, p), d.groups))
-    v > 0 && return (v, Inf)
+    v > 0 && return (v + sum(g -> _worst(g.profile) * length(g.truths), d.groups), Inf)
     T = Float64(d.scantime(p))
     τ = d.budget === nothing ? 1.0 : T / d.budget        # the variance's share of the budget
-    _scenariovalues!(d.values, d.groups, p, τ)
+    _scenariovalues!(d.values, d.shortfalls, d.groups, p, τ)
+    u = sum(d.shortfalls)
+    u > 0 && return (u, Inf)
 
     # one scenario that cannot be scored disqualifies the protocol, whatever the aggregate (a
     # median would pass over it)
@@ -516,15 +551,15 @@ _dataviolation(data, p) = maximum(ds -> _acquisitionviolation(_datamodel(ds, p))
 # Each scenario's Σⱼ Wⱼ(bⱼ² + τσⱼ²)/θⱼ², group by group. The groups are a tuple of different
 # types (different fits), so they are taken one at a time by recursion (`first`, `Base.tail`),
 # which the compiler unrolls: each group's loop is compiled for its own types.
-@inline _scenariovalues!(v, ::Tuple{}, p, τ) = nothing
-@inline function _scenariovalues!(v, groups::Tuple, p, τ)
-    _groupvalues!(v, first(groups), p, τ)
-    _scenariovalues!(v, Base.tail(groups), p, τ)
+@inline _scenariovalues!(v, u, ::Tuple{}, p, τ) = nothing
+@inline function _scenariovalues!(v, u, groups::Tuple, p, τ)
+    _groupvalues!(v, u, first(groups), p, τ)
+    _scenariovalues!(v, u, Base.tail(groups), p, τ)
 end
 
 # The free parameters' terms, from the kernel alone (no derived quantity weighted): allocation-free.
 # (C's bound, the struct's own, is needed: without it this method and the next are ambiguous.)
-@inline function _groupvalues!(v, g::_Group{C,TT,P,S,D,Nothing}, p,
+@inline function _groupvalues!(v, u, g::_Group{C,TT,P,S,D,Nothing}, p,
                                τ) where {C<:CRLBCache,TT,P,S,D}
     # a parameter of weight 0 adds nothing, even where its truth is 0 (0/0 otherwise)
     term(w, b, s, θ) = iszero(w) ? 0.0 : w * (b^2 + τ * s) / θ^2
@@ -534,14 +569,17 @@ end
 
         # Inf where the data cannot determine the parameters, and where the noise-free fit leaves
         # one on a bound: held there with SD 0, it would score better than the noisy fits do
-        # (they leave the bound, and the others' SDs grow)
-        v[g.index[i]] = isfinite(e) && !any(k.pinned) ? e : Inf
+        # (they leave the bound, and the others' SDs grow). Then the profile condition, if any.
+        ok = isfinite(e) && !any(k.pinned)
+        v[g.index[i]] = ok ? e : Inf
+        u[g.index[i]] = _shortfall(g.profile, g, i, p, k, τ, ok)
     end
     return nothing
 end
 
-# With derived quantities weighted: each scenario's value by `_derivedvalue` (milliseconds).
-function _groupvalues!(v, g::_Group, p, τ)
+# With derived quantities weighted: each scenario's value by `_derivedvalue` (milliseconds); no
+# profile condition (refused by `_scenariogroups`).
+function _groupvalues!(v, u, g::_Group, p, τ)
     for i in eachindex(g.truths)
         v[g.index[i]] = _derivedvalue(g, i, p, τ)
     end
@@ -602,11 +640,12 @@ end
 
 # A copy with buffers of its own (the caches and the values), for another task.
 function Base.copy(d::ProtocolDesign{N,V,W,M,X,O,H,G,S,C,A}) where {N,V,W,M,X,O,H,G,S,C,A}
-    copied(g) = _Group(_copy(g.cache), g.truths, g.σ2, g.weights, g.index, g.data, g.derived)
+    copied(g) = _Group(_copy(g.cache), g.truths, g.σ2, g.weights, g.index, g.data, g.derived,
+                       g.profile)
     groups = map(copied, d.groups)
     return ProtocolDesign{N,V,W,M,X,O,H,G,S,C,A}(d.model, d.fields, d.lower, d.upper, d.offsets,
         d.shared, groups, d.scenarios, zeros(length(d.values)), d.scantime, d.constraints,
-        d.aggregate, d.budget, d.cov)
+        d.aggregate, d.budget, d.cov, d.profile, zeros(length(d.shortfalls)))
 end
 
 # A cache with buffers of its own; what is only read (the weights too) the copies share.
@@ -661,5 +700,6 @@ function Base.show(io::IO, d::ProtocolDesign{N,V}) where {N,V}
     n = length(d.scenarios)
     print(io, "ProtocolDesign(", nameof(typeof(d.model)), ", ", N, " points: ",
           join((bounds(j, f) for (j, f) in enumerate(V)), ", "), "; ", n,
-          " scenario", n == 1 ? "" : "s", ")")
+          " scenario", n == 1 ? "" : "s", d.profile === nothing ? "" : "; profile $(d.profile)",
+          ")")
 end
