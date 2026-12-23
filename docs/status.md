@@ -40,7 +40,8 @@ owner asked for "a function that checks whether the Cramér–Rao bounds are acc
 protocol ... and why", after SIR's lesion showed crlb off at SNR 100. Each `montecarlo` result now
 judges crlb quantity by quantity as the validation does, with crlb again under the options that can
 mend it where it fails (draws, the Rician mean; second order only pointed to, its compile too
-slow to try unasked). Review on `crlb-verdict-review` distinguishes excess spread with a robust
+slow to try unasked). The review (Codex's `crlb-verdict-review`, 6f021e2, taken into
+`crlb-verdict` with the bench records restored) distinguishes excess spread with a robust
 SD within 15% of the prediction (`:tails`) from narrowing at bounds (`:spread`). It checks the
 SD used for each verdict, including draws at isotropy and independent noise given as a diagonal
 covariance. At least 500 fitted copies and convergence of 99% of all copies are required.

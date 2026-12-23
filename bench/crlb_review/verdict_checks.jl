@@ -3,8 +3,42 @@
 # differ from spread, and what bounds, unconverged fits and second order's advice do to the
 # verdict. Part 1 draws fits from known distributions against crlb's SD = 1, bias = 0; part 2
 # runs montecarlo on cases where crlb is known to hold or fail and prints what the verdict weighs.
-#
 # Use the same seeds for all settings of a comparison to isolate the effect of each change.
+#
+#   julia -t 4 --project=test bench/crlb_review/verdict_checks.jl     (about 1 minute)
+#
+# Measured 2026-12-23 on crlb-verdict after the review (6f021e2), 4 threads:
+# Few copies. Under the first rule (a difference counted only beyond 3 standard errors too), a
+#   crlb SD 20% off held with 100 fitted copies 81% of the time, with 200 35%, with 300 12%, with
+#   500 0.9%; 30% off held 39% of the time with 100; a bias 0.3 SD off held 50% with 100. From
+#   500 copies the 3 standard errors (9.5% of an SD, 0.13 SD of a mean) are inside the tolerances
+#   and never bind: hence verdicts from 500 fitted copies, none below.
+# Tails against spread. The first rule called tails wherever more than 0.5% of the fits lay
+#   beyond 4 robust SDs: the lesion at SNR 50 too, where the bulk is off as well (robust SD/crlb:
+#   PSR 1.58, MPF 1.55, R1f 1.18; kmf 0.83, 16% of its fits on the bound at 1), and free water
+#   near zero (viso's robust SD a tenth of crlb's, 47% of its fits on the bound at 0). Synthetic:
+#   a Gaussian of SD 1.3 or 0.8 has a robust SD of 1.3 or 0.8 (spread); 2% or 0.5% of the fits
+#   at +7 SD move it to 1.023 or 1.003 (tails); both together (bulk SD 1.3, 2% at +9) to 1.335
+#   (spread). Fits far out pull the robust SD up a little: in the lesion at SNR 100 (SD 1.2–2.0 ×
+#   crlb's) PSR's ranged 1.06–1.11 × crlb's over 12 runs, MPF's 1.07–1.13 × the draws' SD, so
+#   the bulk's tolerance is 15%, not the SD's 10% (at 10%, 5 of 12 runs called MPF spread).
+#   Fits far out can only widen the SD, so tails needs a wider SD as well (the review): with free
+#   water 0.1 at SNR 150 viso's SD is 0.66 × crlb's, its robust SD 0.95 ×, 26% of its fits on
+#   the bound at 0 and none far out: spread (tails under the second rule).
+# Unconverged fits. One iteration from the truth (0% converged) gave PSR, M0f and MPF "holds" in
+#   the lesion at SNR 100, where the converged fits' PSR SD is twice crlb's: verdicts need 99% of
+#   all copies converged. Fits from realistic runs converge at 99.78–100%.
+# Second order's advice, given wherever crlb is first order. In the lesion at SNR 200 PSR's bias
+#   is 0.204 SD off at first order and 0.020 with second order (with the data from Sm = 0.75
+#   against the 0.83 assumed, 0.206, mended the same way); at SNR 150, beside kmf's tails, -0.21
+#   to -0.28 SD and -0.05 to +0.01 with it (4 seeds, not printed here). In IVIM at SNR 30 S0's
+#   bias (-0.32 SD, beside f, D and D* off) turns to +0.27 SD: the run with second order says
+#   "bias off" without the suggestion.
+# Remedies. DTI at SNR 20 (FA, AD, RD within 3% with draws); at exact isotropy FA has no
+#   delta-method SD, and the draws' SD is within 0.2% of the fits', their bias within 0.05 SD
+#   (holds with draws; "-" before the review); DTI at SNR 10, least squares on magnitude data
+#   (the tensor holds with noise = :rician, FA with draws and noise = :rician); DKI crossing at
+#   SNR 100 (AK's bias -0.22 SD by the delta method, +0.05 with draws).
 # =================================================================================================
 
 using EQUIP, Random, Statistics, Printf
@@ -70,6 +104,16 @@ ms = SMTFreeWater(b = [0, 500, 1000, 2000, 3000, 4500])
 report("SMT with free water near zero, SNR 100",
        montecarlo(ms, (S0 = 1000.0, vax = 0.6, Dax = 2.2e-3, viso = 0.02, Diso = 3.0e-3);
                   noise = :gaussian, snr = 100, n = 2000, rng = MersenneTwister(1)))
+# A bound narrows the SD while the bulk still spreads as predicted: not tails
+report("SMT with free water 0.1, SNR 150",
+       montecarlo(ms, (S0 = 1000.0, vax = 0.6, Dax = 2.2e-3, viso = 0.1, Diso = 3.0e-3);
+                  noise = :gaussian, snr = 150, n = 2000, rng = MersenneTwister(1)))
+# At exact isotropy the delta method has no SD for FA; the draws predict it
+md = DTI(b = [zeros(6); fill(1000.0, 30)], g = uniformdirections(36))
+report("DTI, isotropic, SNR 20",
+       montecarlo(md, (S0 = 1000.0, Dxx = 0.82e-3, Dyy = 0.82e-3, Dzz = 0.82e-3, Dxy = 0.0,
+                       Dxz = 0.0, Dyz = 0.0); noise = :gaussian, snr = 20, n = 2000,
+                  rng = MersenneTwister(1)))
 mi = IVIM(b = [0, 10, 20, 50, 100, 200, 400, 600, 800, 1000])
 θi = (S0 = 1000.0, f = 0.05, Dstar = 10e-3, D = 0.8e-3)
 report("IVIM, SNR 30", montecarlo(mi, θi; noise = :gaussian, snr = 30, n = 2000,

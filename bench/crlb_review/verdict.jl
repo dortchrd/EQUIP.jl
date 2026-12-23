@@ -5,8 +5,28 @@
 # (beyond 4 robust SDs of the median), and the same two differences for the remedy crlb where it
 # was computed; then the time of the run and of the verdict's parts.
 #
-# Run with Julia on four threads in the test environment. Use the same noise seed at each SNR
-# so the comparison measures how the fits change as the noise falls.
+# Use the same noise seed at each SNR so the comparison measures how the fits change as the
+# noise falls.
+#
+#   julia -t 4 --project=test bench/crlb_review/verdict.jl     (about 1 minute: mostly compiling)
+#
+# Measured 2026-12-23 on crlb-verdict after the review (6f021e2), 4 threads, 2000 fits a case
+# (Gaussian noise unless said, the model's starts):
+#   16-point SIR, lesion, kmf fitted, SNR 100: crlb's SD 16–49% below the fits' for PSR, R1f, Sf,
+#     kmf, MPF; their robust SD within 11% of the crlb judged; 0.85–2.75% of the fits far out:
+#     tails. M0f holds. The fits far out in PSR lie at both ends of the misfit's valley (22 of 46
+#     with kmf below 3 s⁻¹, 24 above 60, against a true 20); those far out in kmf all above 60
+#     (55; scratch check, not printed here).
+#   the same at SNR 200: SDs within 6%; PSR's bias 0.204 SD off at first order ("bias off: try
+#     secondorder = true"), 0.026 with second order (montecarlo with it: holds).
+#   VFA T1 (6 angles) at SNR 100: holds at first order (T1's 2.6% bias is 0.11 SD).
+#   DTI, grey matter, SNR 20: the tensor holds; FA's SD 33% too large and its bias 0.95 SD off by
+#     the delta method; with draws (`mc.remedy`) within 1%: holds with draws.
+#   T2 decay, least squares on magnitude data, SNR 20: T2's bias 1.3 SD off with crlb for Gaussian
+#     noise, 0.03 SD with noise = :rician.
+# Cost at 10 000 fits: runs of 61–110 ms; of it `onbound` 0.07–0.1 ms, the parameters' robust SDs
+# 0.7–1.0 ms. Second order is pointed to, not tried: in the validation group its one QMTMAMT
+# remedy took 85 s to compile (DKI's 12 s).
 # =================================================================================================
 
 using EQUIP, Random, Statistics
