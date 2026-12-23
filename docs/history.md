@@ -9,6 +9,18 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-23, the owner: "make sure it is consistent with our
+formatting ... and merge"; CI passed on a5d83c7, all six jobs): `crlb-verdict` (from `main` at
+86ce422). `montecarlo` judges crlb quantity by quantity (`mc.verdict`, `mc.remedy`, `robustsd`,
+`far`, `onbound`; decisions.md, 2026-12-23; guide.md, "Does crlb hold for my protocol?"), then
+Codex's review of 350f0bf (`crlb-verdict-review`, 6f021e2: tails only where the fits' SD is wider,
+each verdict judged against the prediction it uses, a diagonal Σ taken as independent noise),
+accepted with the bench records it had removed restored (71721db) and the comments brought to
+CONTRIBUTING.md (a5d83c7). Checked: every other number of `montecarlo` bit for bit the same on nine
+cases; locally, the full suite before the review (4265) and the montecarlo and Rician test files
+after it (349), both bench scripts; Codex's runs of the review (4299 package tests, 220 of the
+command line); CI on Julia 1 and 1.11 (EQUIP, MRImages, the command line).
+
 Merged into `main` (a fast-forward, 2026-12-23, the owner: "merge into main once CI passes"; CI
 passed on 7fa20d3, all six jobs): `validation-sir` (from `main` at f1edc02). SIR qMT's stage 2
 against qMRLab's `qmt_sirfse` v3.0.0, run in Octave here (bench/validation/sir/; validation.md, "SIR

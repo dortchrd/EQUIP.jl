@@ -35,7 +35,8 @@ validation (the owner: "the goal here is accuracy"): a thread-scaling benchmark 
 whole-brain size, 1, 2, 4 threads here and 8+ on the owner's machine), recorded in architecture.md's
 speed table.
 
-crlb's verdict in `montecarlo` (branch `crlb-verdict`, from `main` at 86ce422; not merged): the
+crlb's verdict in `montecarlo` (branch `crlb-verdict`, from `main` at 86ce422; merged 2026-12-23;
+history.md): the
 owner asked for "a function that checks whether the Cramér–Rao bounds are accurate for a given
 protocol ... and why", after SIR's lesion showed crlb off at SNR 100. Each `montecarlo` result now
 judges crlb quantity by quantity as the validation does, with crlb again under the options that can
@@ -47,8 +48,11 @@ SD used for each verdict, including draws at isotropy and independent noise give
 covariance. At least 500 fitted copies and convergence of 99% of all copies are required.
 See decisions.md, 2026-12-23, guide.md, "Does crlb hold for my protocol?" and
 bench/crlb_review/verdict.jl and verdict_checks.jl. Every other number unchanged bit for bit;
-`onbound` 60× faster; the validation group as fast as on `main`. Waiting on the owner: merging it
-into `main`.
+`onbound` 60× faster; the validation group as fast as on `main`. Branches to delete (the owner's:
+a session cannot): `crlb-verdict`, `crlb-verdict-review`, `validation-sir`. Next, proposed and
+waiting on the owner: one validation script over every model, centred on `montecarlo`'s verdict,
+with figures. Being explored, in scratch, no API yet: the owner's hybrid protocol search (crlb,
+a noise-free profile of the misfit, Monte Carlo polishing), on SIR's PSR in a lesion first.
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
