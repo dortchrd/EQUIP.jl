@@ -1600,7 +1600,7 @@ r.rounded, r.rounded_value      # to the ms: 0.243304
 - Options: `weights` per parameter or derived quantity (next), `budget` (a fixed scan time
   instead of × T), `aggregate` (`maximum` by default, Vmax; `mean`, a quantile,
   `v -> sum(w .* v)` with tissue weights), `shared = (:TD,)` (one TD for every point), `cov`,
-  `simulate_with` (next but one).
+  `simulate_with` and `profile` (below).
 - **For a derived quantity**: `weights = (FA = 1,)` names it (DTI's FA or MD, DKI's AK, MK, ...,
   the qMT models' MPF: what `derived` reports). Its bias and SD come from 2000 draws of the
   parameters (`draws`), centred on the noise-free fit plus its second-order noise bias, as
@@ -1632,6 +1632,49 @@ r.rounded, r.rounded_value      # to the ms: 0.243304
   a vector of pairs (`nothing` for a scenario whose data are the fitted model's own). The sandwich
   covariance only. DKI's AK over the grid above needs it: with the data from DKI's own signal,
   which past its minimum rises with b, the best second b looked like 2750, an artefact.
+- **Valleys crlb does not see (`profile`)**: crlb takes the fit's cost near the truth as a
+  bowl, its quadratic. Where another tissue fits the data nearly as well, the cost along the
+  line between them is a long shallow valley instead, the noisy fits fall into it, and they
+  spread many times wider than crlb says. A search on crlb alone finds just such protocols,
+  since they are where crlb looks best: for SIR's PSR in a lesion with kmf free (SNR 100),
+  crlb's optima scored 117–435 by Monte Carlo (relative MSE × T) against 0.7 by crlb, where the
+  published 5- and 16-point schemes score 7.2 and 7.3. `profile = 0.5` makes the valley a
+  constraint: in each scenario, each weighted free parameter is held 3 of crlb's SDs either side
+  of the noise-free fit, the others refitted, and the cost must rise at both points at least
+  half as much as crlb's quadratic says (a half measured best, in the lesion and in white
+  matter: docs/decisions.md, 2026-12-23). A side past a bound is checked at the bound. Give the
+  scenario a `BestOf` start for the parameter the valley runs along: the profile's fits start
+  from its values as well as from the noise-free fit, and without them a fit can stay on the
+  near side of the valley and the check pass.
+
+  The check looks 3 SDs out, and a search presses against it: of the lesion's 5-point
+  protocols that keep it, some rise again farther out and some stay flat to 20 SDs, and only
+  Monte Carlo tells them apart (bench/design/profilefar.jl). So score each start's protocol with
+  `montecarlo`, its fits starting as the real fits will, and keep the best:
+
+  ```julia
+  using Random
+  θ = nominal(QMTSIR, :SIR_lesion)
+  s = Scenario(QMTSIR, θ; kmf = Free(start = EQUIP.BestOf([2, 5, 12, 30, 80])), starts = :model)
+  st(m) = sum(m.TI .+ m.TD .+ 0.3)
+  m5 = QMTSIR(TI = collect(range(0.02, 2.0, 5)), TD = fill(1.0, 5), magnitude = false)
+  d = ProtocolDesign(m5, s; snr = 100, acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)),
+                     scantime = st, constraints = m -> m.TI .+ m.TD .- 0.5,
+                     weights = (PSR = 1, R1f = 0, Sf = 0, M0f = 0, kmf = 0), profile = 0.5)
+  r = design(d; starts = 4, rng = Xoshiro(5))           # 22 s on 4 threads
+  score(p; seed = 1) = montecarlo(p, s; noise = :gaussian, snr = 100, n = 10_000,
+                                  rng = Xoshiro(seed)).relrmse.PSR^2 * st(p)
+  scores = score.(r.startprotocols)                     # 15.6, 9.4, 6.4, 4.3, in 16 s
+  best = r.startprotocols[argmin(scores)]
+  score(best; seed = 2)                                 # 3.95; r.protocol's: 18.4
+  ```
+
+  The best is scored again on new noise, so that its score is not the luck of the noise that
+  chose it. The search's own pick, the lowest crlb, was the worst here. Without `profile`,
+  `design` checks the protocol it returns and warns, naming the scenario and parameter, when it
+  fails at a half: search again with `profile = 0.5`, or check that protocol with `montecarlo`.
+  Slower: one evaluation took 183 µs here against 1 µs (in white matter 56 µs), two fits per side
+  for each start, held parameter and scenario. For free parameters, not derived quantities.
 - **What is not searched**: how many points go where. `design` varies the values of a fixed
   number of points (each b, TI, ...), not how many b = 0 images or directions a shell has; to
   compare such splits, evaluate each with `d(m)` (as many points as the design's model), as

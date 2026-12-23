@@ -11,6 +11,53 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-23
 
+**`ProtocolDesign(...; profile = 0.5)`: the profile condition in the search, Monte Carlo
+choosing among its starts** (branch `design-profile`; bench/design/profilecondition.jl and
+profilefar.jl; the owner chose the guide's recipe over a Monte Carlo step inside `design`). The
+prototype's condition (next paragraph) is a constraint in the search's ranking: per scenario and
+weighted free parameter, the fit's cost with that parameter held at ±3 of crlb's SDs, the others
+refitted to the noise-free data, must rise at least half as much as crlb's quadratic (ρ =
+Δ·(H⁻¹)ⱼⱼ/δ² ≥ 0.5: the prototype's D/9 when there are no weights and no misfit). Each held fit is
+the scenario's own fit with the held parameter's two bounds at the value held, so nothing
+compiles anew (as DKI needs), starting from the noise-free fit and from each `BestOf` value the
+scenario gives. Off by default, 14 records of 9 designs are unchanged bit for bit, an evaluation
+0.1 µs slower (2–6%). On, it matches the prototype's D to the printed digits on nine protocols,
+and an evaluation costs 183 µs in the lesion (56 in white matter) against 1. The searches
+reproduce the prototype in white matter (Monte Carlo 0.34–0.45) and in the lesion at 6 and 8
+points (3.1–6.5), not at 5: 4.5–26 rounded to 10 ms, 4.1–19.5 unrounded, the search's own pick
+(the lowest crlb) the worst. The continuous search presses ρ at 3 SDs to exactly a half, and
+every protocol the condition admits is flat from 3 to 10 SDs (D 4.5–5.5); the good ones rise
+again by 15–20 SDs (D 8.8–20.7 at 20), the bad stay flat (9.9: D 5.3 at 20) or dip (19.5: D 4.2
+at 15). The prototype's 10 ms grid hid this. A check farther out would catch the dip but not
+the flat valley, at more fits per evaluation, so Monte Carlo on `r.startprotocols` chooses (the
+guide's recipe: 15.6, 9.4, 6.4 and 4.3 in 16 s; the best 3.95 on new noise, `r.protocol` 18.4),
+as the prototype found that Monte Carlo pays among candidates that pass the profile. Without
+`profile`, `design` checks the protocol it returns at a half and warns; the precompile
+workload's short search now includes Table 2's protocol, so it does not warn at installation.
+crlb's kernel now returns the noise-free fit's weighted sum of squares (`sse`).
+
+**Protocol search with kmf free: crlb alone misleads; a profile condition corrects it** (prototype
+on `design-profile-proto`, bench/design/profile/; the owner's hybrid proposal, explored before any
+API). For SIR's PSR in a lesion at SNR 100, crlb's own search finds protocols it scores 0.67–0.69
+whose Monte Carlo score is 117–435. The 16-point and 5-point schemes, which crlb scores 2.7 and 1.3,
+score 7.3 and 7.2. The search crowds the points into about three settings, and crlb credits the
+small differences between near-twins with information the fits do not get at that SNR: unrounded,
+points 1e-5 s apart; rounded to 1 ms, crlb Inf. The noise-free profile of PSR shows it: D below 1
+out to 10 SDs, against z². Searching on the second-order score helps but not enough (Monte Carlo
+44–60): it is a local expansion too. Requiring D ≥ 4.5 at ±3 crlb SDs (the misfit rising at least
+half as steeply as crlb's quadratic) does: 12 searches, Monte Carlo 3.7–7.6, all converged, 11 of
+them below the schemes. The best on one seed scored 3.6 on independent noise, half the schemes'
+error × time. Monte Carlo polishing pays among candidates that pass the profile (four 5-point optima
+that crlb scores 1.18–1.21 range 4.0–7.6), not before it. Of a quarter, a half and the full
+quadratic, a half is best in the lesion and in white matter (SIR_WM_I, slow exchange: Monte Carlo
+0.34–0.43 against the schemes' 5.1 and 6.6, and 4.5–21 for crlb alone). A quarter lets long flat
+valleys through (lesion 16–30; bench/design/profile/valleys.jl). The full quadratic costs precision
+(white matter 0.63–0.84) or, in the lesion, drives crlb's SD so high that the low side goes
+unchecked (7.7–33). Tried and not kept: the profile weighted by exp(−D/2) over PSR's range, as a
+score without a threshold, ordered the protocols within each search (rank correlation with Monte
+Carlo 0.51 over 46, crlb −0.18) but its scale was off 0.7–12 times. In the package as `profile`
+(above). No published example is affected: the guide's and README's designs keep kmf fixed.
+
 **The verdict after review: tails only where the fits' SD is wider; each verdict judged against the
 prediction it uses** (Codex's review of 350f0bf, 6f021e2, accepted with its bench records restored).
 Reserve `:tails` for an excess SD with the robust SD within 15% of the prediction. In SMTFreeWater

@@ -69,6 +69,8 @@ design/   design.jl: ProtocolDesign (Eq. 5; scenarios grouped by fit, each group
           quantities in `weights` adds the second-order bias and draws; data from another model,
           `simulate_with`, rebuilt under each protocol)
           search.jl: design (DE, Optim's Nelder–Mead, rearrangement)
+          profile.jl: `profile`, the cost along each weighted parameter held ±3 crlb SDs out,
+          refitted with the scenario's own fit and cache (its bounds both at the value held)
           objective.jl (unmerged): design(f, lower, upper), a search for an objective of your own
           each objective's methods for the search beside its type (search.jl's header lists them)
   │

@@ -35,6 +35,16 @@ a snapshot, installed by its tag (README.md, "Install and test").
   See docs/guide.md, "Does crlb hold for my protocol?" and docs/decisions.md, 2026-12-23. The
   other numbers are unchanged bit for bit.
 
+- **`ProtocolDesign(...; profile = 0.5)`: valleys crlb does not see**. A protocol also breaks a
+  constraint where the fit's cost, along a weighted free parameter held 3 of crlb's SDs from the
+  noise-free fit, rises less than half as much as crlb's quadratic: there another tissue fits
+  nearly as well and the noisy fits spread far wider than crlb says. For SIR's PSR in a lesion
+  with kmf free, crlb's own optima scored 117–435 by Monte Carlo against 0.7 by crlb; with
+  `profile = 0.5` and the best start kept by Monte Carlo (the guide's recipe), 3.1–4.9, below
+  the published schemes' 7.2–7.3. Without it, `design` warns when the protocol it returns fails
+  the check. Off by default, every design result unchanged (docs/guide.md, "Protocol design";
+  docs/decisions.md, 2026-12-23).
+
 ### Fixed
 
 - **`QMTSIR` and `QMTSIREqualR1` with kmf estimated (`kmf = Free()`) keep kmf ≥ 1 s⁻¹**, not ≥ 0.

@@ -63,10 +63,10 @@ it agrees with the prototype's profile to the printed digits; tests in design.jl
 (bench/design/profilecondition.jl, profilefar.jl): white matter as the prototype (Monte Carlo
 0.34–0.45); the lesion's 6 and 8 points 3.1–6.5; its 5 points 4.1–19.5, the search's own pick
 the worst. A continuous search pushes ρ at 3 SDs to exactly a half, and the valley can stay
-flat past 3 SDs, where the check does not look (the prototype's 10 ms grid hid it). Waiting on
-the owner: keep the 3-SD rule with Monte Carlo choosing among the starts, check farther out,
-or have `design` score its starts by Monte Carlo. Not yet written: guide, decisions.md,
-architecture.md, CHANGELOG.
+flat past 3 SDs, where the check does not look (the prototype's 10 ms grid hid it). The owner
+chose (2026-12-23): the 3-SD rule kept, Monte Carlo choosing among the starts as a recipe in the
+guide, not a step in `design`. Documented (guide, decisions.md, architecture.md, CHANGELOG);
+waiting on the owner to merge.
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
@@ -705,7 +705,7 @@ owner's computer is still blocked (no Remote Control folder).
 | `alpha-final` | The final check's fix, a `RicianMean` in another refused (made from `main` at d20076e, 2026-12-20); merged into `main` by that session, the same as `main` then |
 | `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-20 (`alpha-final`). Every merge, with its checks: history.md |
 | `design-profile-proto` | The hybrid search's prototype (made from `main` at 75b2c0c, 2026-12-23): bench/design/profile/ and a decisions.md paragraph; no package code |
-| `design-profile` | `ProtocolDesign`'s `profile` condition (made from `main` at 75b2c0c, 2026-12-23); not merged, a choice waiting on the owner (above) |
+| `design-profile` | `ProtocolDesign`'s `profile` condition (made from `main` at 75b2c0c, 2026-12-23); documented, not merged (above) |
 | `tables-packages-2` | its benchmark and records copied into `main` (2026-12-04: bench/tables_packages_fits.jl, design.md item 30, this page); nothing else on it; to delete |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) and bench/voxelfit (2026-12-18) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |

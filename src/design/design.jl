@@ -129,15 +129,14 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
   fits fall into its valley and spread many times wider than crlb says, and a search on crlb
   alone finds just such protocols: for SIR's PSR in a lesion with kmf free, crlb's optima
   scored 117–435 by Monte Carlo (relative MSE × T) against 0.7 by crlb. With `profile = 0.5`
-  the starts' protocols scored 3.0–20 (bench/design/profilecondition.jl): the check at 3 SDs
+  the starts' protocols scored 3.1–26 (bench/design/profilecondition.jl): the check at 3 SDs
   does not see a valley that stays flat farther out, so score `r.startprotocols` with
-  [`montecarlo`](@ref) and keep the best (3.0–4.9 there, below the published schemes' 7.2–7.3).
-  The profile's fits
-  start at the noise-free fit and from each value of a free parameter the scenario starts from
-  `BestOf`: give one for the parameter the valley runs along (`kmf = Free(start = BestOf([2,
-  5, 12, 30, 80]))`), or the check can miss the valley. A side past a bound is checked at the
-  bound. For the free parameters weighted, not derived quantities. Slower: per scenario and
-  weighted parameter, two fits per start (SIR: about 7 µs each).
+  [`montecarlo`](@ref) and keep the best (3.1–4.9 there, below the published schemes' 7.2–7.3).
+  The profile's fits start at the noise-free fit and from each value of a free parameter the
+  scenario starts from `BestOf`: give one for the parameter the valley runs along (`kmf =
+  Free(start = BestOf([2, 5, 12, 30, 80]))`), or the check can miss the valley. A side past a
+  bound is checked at the bound. For the free parameters weighted, not derived quantities.
+  Slower: for SIR in a lesion with PSR weighted, 183 µs an evaluation against 1 µs.
 
 Not thread-safe (the caches' buffers): [`design`](@ref) gives each start a copy.
 
