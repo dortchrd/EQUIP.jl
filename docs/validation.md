@@ -222,7 +222,7 @@ The owner: "start sir qmt", then "yes, build the scripts" to these settings.
 estimated, held ≥ 1 s⁻¹ in EQUIP's models (it was ≥ 0), and qMRLab's kr given the same lower bound
 (its own is 1e-4); everything else as above (decisions.md, 2026-12-22; why below).
 
-**Results** (EQUIP at COMMIT, the scripts as committed there; Julia 1.13.3 on 4 threads; qMRLab
+**Results** (EQUIP at 05b1276, the scripts as committed there; Julia 1.13.3 on 4 threads; qMRLab
 v3.0.0 in Octave 8.4.0, optim 1.6.2; one cloud container; 12,000 voxels a fit; about 18 minutes,
 qMRLab's 16 of them). On both noises; `QMTSIR` and `QMTSIREqualR1` the same to the digits shown:
 
