@@ -71,6 +71,17 @@ Codex's review (01c523d) fixed starts computed from the acquisition, starts chec
 scenario sharing a cache, and the check after an infeasible search; the final check (b17dcea)
 dropped its static-vector grid for four inversion recovery models (decisions.md, 2026-12-23).
 
+Then the Monte Carlo step as functions, on `design-montecarlo` (from `main` at b7db9c5, not yet
+merged; the owner, 2026-12-24: "Build both now"): `montecarlo(d, p; noise)`, the design's
+objective by fits, and `montecarlo(r; noise)`, the starts' protocols chosen by it and the best
+rescored on new noise (src/design/montecarlo.jl; guide, "Protocol design"; decisions.md,
+2026-12-24). `d(x)` unchanged bit for bit (164 protocols of four designs); design file 173
+tests. Next, if the owner wants it: **polishing by Monte Carlo** as an experiment, not an API:
+a bench script that polishes the lesion's chosen 5-point protocol (Nelder–Mead on the Monte
+Carlo objective, the noise held fixed), rescores it on new noise over a few seeds, and reports
+its gain over choosing; `polish(r)` only if the gain is well above the scores' noise (more than
+about 10%; the lesion's scores moved up to 25% between seeds at 10 000 copies).
+
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
 draws = 2000)` and `propagate` from its result, the default unchanged bit for bit (every crlb
@@ -707,6 +718,7 @@ owner's computer is still blocked (no Remote Control folder).
 | `alpha-review-2` | The re-review's fixes and the last review's (made from `main` at 24d87b9, 2026-12-19 and 20); merged into `main` (2026-12-20), the same as `main` then |
 | `alpha-final` | The final check's fix, a `RicianMean` in another refused (made from `main` at d20076e, 2026-12-20); merged into `main` by that session, the same as `main` then |
 | `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-24 (`profile-style`). Every merge, with its checks: history.md |
+| `design-montecarlo` | `montecarlo(d, p)` and `montecarlo(r)`: a design's objective by fits, and the starts' protocols chosen by it (made from `main` at b7db9c5, 2026-12-24); not yet merged |
 | `design-profile-proto` | The hybrid search's prototype (made from `main` at 75b2c0c, 2026-12-23): bench/design/profile/ and a decisions.md paragraph; no package code |
 | `design-profile` | `ProtocolDesign`'s `profile` condition (made from `main` at 75b2c0c, 2026-12-23); merged into `main` with `design-profile-review` (2026-12-24); to delete |
 | `design-profile-review` | Codex's review of `design-profile` and the final check (made from 9a495c8, 2026-12-23 and 24); merged into `main` (2026-12-24, a fast-forward), the same as `main` then; to delete |

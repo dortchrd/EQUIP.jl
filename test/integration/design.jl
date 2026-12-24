@@ -1,8 +1,9 @@
 # =================================================================================================
-# test/integration/design.jl: Protocol design: ProtocolDesign's objective (Eq. 5) at Dortch et al., MRM 2018, Table 2,
-# and design's search (named optimize_protocol until 2026-11-09); a model's own acquisition rule
-# kept by the search (pulsed MT's TR ≥ tm + ts); derived quantities weighted (by draws), and data
-# from another model (`simulate_with`); the profile condition (`profile`) and design's check.
+# test/integration/design.jl: Protocol design: ProtocolDesign's objective (Eq. 5) at Dortch et
+# al., MRM 2018, Table 2, and design's search (named optimize_protocol until 2026-11-09); a
+# model's own acquisition rule kept by the search (pulsed MT's TR ≥ tm + ts); derived quantities
+# weighted (by draws), and data from another model (`simulate_with`); the profile condition
+# (`profile`) and design's check; the objective by fits (`montecarlo(d, p)`, `montecarlo(r)`).
 #
 # Part of EQUIP's tests (test/runtests.jl runs it, after test/setup.jl). Alone, from the repository:
 #     julia -t auto --project=test test/runtests.jl design
@@ -488,6 +489,83 @@ end
     @test occursin("`profile`: for the free parameters weighted", msg(() -> ProtocolDesign(md,
         Scenario(md, td); snr = 20, acquisition = (b = (0.0, 3000.0),), scantime = m -> 1.0,
         weights = (FA = 1,), profile = 0.5)))
+end
+
+@testset "montecarlo of a design: the objective by fits; the choice among the starts" begin
+    msg(f) = try f(); "" catch e; sprint(showerror, e) end
+    ss = scenarios(QMTSIR, (:SIR_WM_I, :SIR_lesion); kmf = 12.5)
+    m = QMTSIR(; EQUIP.SIR_4POINT..., magnitude = false)
+    acq = (TI = (0.01, 10.0), TD = (0.01, 10.0))
+    st(m) = sum(m.TI .+ m.TD .+ 0.3)
+    σ0 = 1 / 200                                             # M0f = 1: SNR 200
+    w = (PSR = 1, R1f = 0.5, Sf = 0, M0f = 0)
+    d = ProtocolDesign(m, ss; σ = σ0, acquisition = acq, scantime = st, weights = w)
+    n = 600                                                  # enough for a verdict (500)
+
+    # Each scenario fitted as montecarlo fits it, its noise from one draw of the rng; the value
+    # weighted, the worst taken and multiplied by T, as d(p) does with crlb's
+    c = montecarlo(d, m; noise = :gaussian, n, rng = Xoshiro(1))
+    seeds = rand(Xoshiro(rand(Xoshiro(1), UInt64)), UInt64, 2)
+    mcs = [montecarlo(m, ss[k]; σ = σ0, noise = :gaussian, n, rng = Xoshiro(seeds[k]))
+           for k in 1:2]
+    vk = [mc.relrmse.PSR^2 + 0.5 * mc.relrmse.R1f^2 for mc in mcs]
+    @test c.values == vk
+    @test c.value == maximum(vk) * st(m)
+    @test c.results[2].sd == mcs[2].sd
+    @test montecarlo(d, m; noise = :gaussian, n, rng = Xoshiro(1)).value == c.value
+    # where crlb holds (SNR 200, kmf fixed), the fits agree with d(p) within their noise (a
+    # variance from 600 copies: about 6%)
+    @test c.value ≈ d(m) rtol = 0.15
+    @test all(r -> r.verdict.PSR === :holds, c.results)
+
+    # A budget: the noise scaled by √(T/B), no × T; the aggregate the design's
+    db = ProtocolDesign(m, ss; σ = σ0, acquisition = acq, scantime = st, weights = w,
+                        budget = 2 * st(m), aggregate = sum)
+    cb = montecarlo(db, m; noise = :gaussian, n, rng = Xoshiro(1))
+    mb = montecarlo(m, ss[1]; σ = sqrt(0.5 * σ0^2), noise = :gaussian, n, rng = Xoshiro(seeds[1]))
+    @test cb.values[1] == mb.relrmse.PSR^2 + 0.5 * mb.relrmse.R1f^2
+    @test cb.value == sum(cb.values)
+
+    # A broken constraint: Inf, nothing fitted; the noise always given
+    dc = ProtocolDesign(m, ss; σ = σ0, acquisition = acq, scantime = st, weights = w,
+                        constraints = m -> m.TI .+ m.TD .- 0.5)
+    bad = QMTSIR(TI = [0.01, 0.01, 0.278, 1.007], TD = fill(0.01, 4), magnitude = false)
+    cc = montecarlo(dc, bad; noise = :gaussian, n)
+    @test cc.value == Inf && all(isinf, cc.values) && cc.results === nothing
+    @test occursin("give the noise's distribution", msg(() -> montecarlo(dc, bad)))
+
+    # Data from another model, under the protocol scored
+    s1 = Scenario(m, nominal(QMTSIR, :SIR_WM_I); kmf = 12.5)
+    θ9 = merge(nominal(QMTSIR, :SIR_WM_I), (kmf = 9.0,))
+    dd = ProtocolDesign(m, s1; σ = σ0, acquisition = acq, scantime = st, weights = w,
+                        simulate_with = m => θ9)
+    p2 = QMTSIR(TI = [0.02, 0.05, 0.3, 1.0], TD = fill(1.0, 4), magnitude = false)
+    cd = montecarlo(dd, p2; noise = :gaussian, n, rng = Xoshiro(1))
+    @test cd.results[1].data.first.TI == p2.TI && cd.results[1].data.second == θ9
+    @test isfinite(cd.value)
+
+    # A derived quantity weighted: its relative MSE alone (the free parameters not named weigh 0)
+    md = DTI(b = [zeros(3); fill(1000.0, 15)], g = [uniformdirections(3); uniformdirections(15)])
+    td = nominal(DTI; S0 = 1000, MD = 0.8e-3, FA = 0.7, direction = (1, 0, 0))
+    dq = ProtocolDesign(md, Scenario(md, td); snr = 30, acquisition = (b = (0.0, 3000.0),),
+                        scantime = m -> 1.0, weights = (FA = 1,))
+    cq = montecarlo(dq, md; noise = :gaussian, n, rng = Xoshiro(1))
+    @test cq.value == cq.results[1].relrmse.FA^2
+
+    # The choice among the starts' protocols: each on the same noise, the best on new noise
+    r = design(d; starts = 2, rng = MersenneTwister(1), generations = 20, polish = false)
+    cr = montecarlo(r; noise = :gaussian, n, rng = Xoshiro(3))
+    g = Xoshiro(3)
+    shared, new = rand(g, UInt64), rand(g, UInt64)
+    vals = [montecarlo(d, p; noise = :gaussian, n, rng = Xoshiro(shared)).value
+            for p in r.startprotocols]
+    @test cr.values == vals && cr.index == argmin(vals)
+    @test cr.protocol === r.startprotocols[cr.index]
+    @test cr.value == cr.rescored.value ==
+          montecarlo(d, cr.protocol; noise = :gaussian, n, rng = Xoshiro(new)).value
+    # an objective of your own has no scenarios to fit
+    rv = design(x -> sum(abs2, x), [-1.0], [1.0]; starts = 1, rng = MersenneTwister(1))
+    @test_throws MethodError montecarlo(rv; noise = :gaussian)
 end
 
 @testset "design for an objective of your own: known optima, constraints, the start, rounding" begin

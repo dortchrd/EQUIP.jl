@@ -8,6 +8,13 @@ a snapshot, installed by its tag (README.md, "Install and test").
 
 ### New
 
+- **`montecarlo(d, p; noise)` and `montecarlo(r; noise)`**: a design's objective measured by
+  fits rather than predicted by crlb, for one protocol (each scenario's fits at the design's
+  noise, weights, aggregate and scan time, so the two compare number for number, with crlb's
+  verdict for each scenario), and the protocols of a search's starts chosen by it, the best
+  scored again on new noise. Apart from `design`: n fits per scenario and protocol, seconds
+  where crlb takes microseconds (docs/guide.md, "Protocol design"; docs/decisions.md,
+  2026-12-24).
 - **`crlb(...; draws = 2000)`**: the derived quantities (DTI's FA, DKI's MK, AK, RK, ...) at
   2000 draws of the parameters from crlb's Gaussian, in place of the delta method, and
   `propagate` from that result the same: each quantity's bias the draws' mean less its true value,

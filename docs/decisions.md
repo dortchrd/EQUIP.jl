@@ -9,6 +9,30 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-24
+
+**A design's objective by fits: `montecarlo(d, p)` and `montecarlo(r)`, apart from `design`.**
+The protocols a search finds are chosen by Monte Carlo where crlb can mislead it (a valley:
+2026-12-23), and the same objective had been rebuilt by hand three times (the DKI design bench,
+bench/design/profilecondition.jl, the guide's recipe), each time with a chance to score
+something other than the design: other weights, the mean for the worst, another noise. So the
+scorer reads everything from the design: `montecarlo(d, p; noise)` fits each scenario as
+`montecarlo` does at the design's noise (σ·√(T/B) with a budget) and combines the relative MSEs
+with its weights, aggregate and scan time, so it compares with `d(p)` number for number (SIR in
+four tissues at SNR 200, kmf fixed: 0.248 by fits, 0.243 by crlb). `montecarlo(r; noise)`
+scores every start's protocol on the same noise (a paired comparison) and the best again on new
+noise, its value then not the luck of the noise that chose it (the lesion's: 4.2 choosing, 4.32
+rescored; the search's own pick 16.8). The owner kept both out of `design` (2026-12-24: "It
+makes the computational expense explicit, allows users to inspect the analytical results
+first, and preserves the ability to perform inexpensive protocol searches independently"): n
+fits per scenario and protocol, seconds where crlb takes microseconds. Named `montecarlo`, not
+`select` as first proposed, since DataFrames exports `select` and a script using both would
+need it qualified. The noise is always given, as for `montecarlo`. The result is a named tuple,
+not a type. The constraint check is `_rank`'s first lines split out, `d(x)` unchanged bit for
+bit at 164 protocols of four designs. Polishing a protocol with Monte Carlo as the objective,
+`polish(r)`, waits on an experiment: the objective jumps where fits change minimum, it can
+overfit the noise it is searched on, and its gain over choosing is unknown (docs/status.md).
+
 ## 2026-12-23
 
 **Profile review** (`design-profile-review`). A `BestOf` supplied as a function was skipped.

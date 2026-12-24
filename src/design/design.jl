@@ -130,15 +130,15 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
   alone finds just such protocols: for SIR's PSR in a lesion with kmf free, crlb's optima
   scored 117–435 by Monte Carlo (relative MSE × T) against 0.7 by crlb. With `profile = 0.5`
   the starts' protocols scored 3.1–26: the check at 3 SDs does not see a valley that stays
-  flat farther out, so score `r.startprotocols` with [`montecarlo`](@ref) and keep the best
-  (3.1–4.9 there, below the published schemes' 7.2–7.3). The profile's fits start at the
-  noise-free fit and from each value of a free parameter the scenario starts from `BestOf`:
-  give one for the parameter the valley runs along (`kmf = Free(start = BestOf([2, 5, 12, 30,
-  80]))`), or the check can miss the valley. A side past a bound is checked at the bound. One
-  parameter per scenario can use `BestOf`. A grid given as a function follows each trial
-  protocol, which fails if every value lies outside the bounds. The check applies only to
-  weighted free parameters. Slower: for SIR in a lesion with PSR weighted, 183 µs an
-  evaluation against 1 µs.
+  flat farther out, so choose among `r.startprotocols` by fits with `montecarlo(r; noise)`
+  ([`montecarlo`](@ref); 3.1–4.9 there, below the published schemes' 7.2–7.3). The profile's
+  fits start at the noise-free fit and from each value of a free parameter the scenario starts
+  from `BestOf`: give one for the parameter the valley runs along (`kmf = Free(start =
+  BestOf([2, 5, 12, 30, 80]))`), or the check can miss the valley. A side past a bound is
+  checked at the bound. One parameter per scenario can use `BestOf`. A grid given as a function
+  follows each trial protocol, which fails if every value lies outside the bounds. The check
+  applies only to weighted free parameters. Slower: for SIR in a lesion with PSR weighted,
+  183 µs an evaluation against 1 µs.
 
 Not thread-safe (the caches' buffers): [`design`](@ref) gives each start a copy.
 
@@ -519,8 +519,7 @@ _rank(d::ProtocolDesign, x::AbstractVector{<:Real}) = _rank(d, _protocol(d, x))
 # others: a protocol that breaks theirs falls short of it by all of it, so the search keeps to
 # their side first. Without it, every shortfall is 0.
 function _rank(d::ProtocolDesign, p::MRIModel)
-    v = _violation(d.constraints, p) + _acquisitionviolation(p)
-    v += sum(map(g -> _dataviolation(g.data, p), d.groups))
+    v = _constraintviolation(d, p)
     v > 0 && return (v + sum(g -> _worst(g.profile) * length(g.truths), d.groups), Inf)
     T = Float64(d.scantime(p))
     τ = d.budget === nothing ? 1.0 : T / d.budget        # the variance's share of the budget
@@ -533,6 +532,13 @@ function _rank(d::ProtocolDesign, p::MRIModel)
     any(isinf, d.values) && return (0.0, Inf)
     a = Float64(d.aggregate(d.values))
     return (0.0, d.budget === nothing ? a * T : a)
+end
+
+# How much protocol p breaks the design's constraints: the user's, the acquisition's own (a
+# sequence the model can play) and those of the data's models (`simulate_with`).
+function _constraintviolation(d::ProtocolDesign, p)
+    v = _violation(d.constraints, p) + _acquisitionviolation(p)
+    return v + sum(map(g -> _dataviolation(g.data, p), d.groups))
 end
 
 # How much the constraints are broken: the sum of the negative parts of their values.

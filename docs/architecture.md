@@ -72,6 +72,9 @@ design/   design.jl: ProtocolDesign (Eq. 5; scenarios grouped by fit, each group
           profile.jl: `profile`, the cost along each weighted parameter held ±3 crlb SDs out,
           refitted with the scenario's own fit and cache (its bounds both at the value held)
           objective.jl (unmerged): design(f, lower, upper), a search for an objective of your own
+          montecarlo.jl: montecarlo(d, p), the objective by fits (each scenario through
+          errors/montecarlo.jl at the design's noise and weights), and montecarlo(r), the
+          starts' protocols chosen by it, the best rescored on new noise
           each objective's methods for the search beside its type (search.jl's header lists them)
   │
 io/       encoding.jl: .bval/.bvec      data.jl: readdata, readmap      maps.jl: writemaps      tables.jl

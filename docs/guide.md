@@ -1651,33 +1651,49 @@ r.rounded, r.rounded_value      # to the ms: 0.243304
 
   The check looks 3 SDs out, and a search presses against it: of the lesion's 5-point
   protocols that keep it, some rise again farther out and some stay flat to 20 SDs, and only
-  Monte Carlo tells them apart (bench/design/profilefar.jl). So score each start's protocol with
-  `montecarlo`, its fits starting as the real fits will, and keep the best:
+  Monte Carlo tells them apart (bench/design/profilefar.jl). So choose among the starts'
+  protocols by fits, with `montecarlo(r)` (next item), the scenario's fits starting as the real
+  fits will:
 
   ```julia
   using Random
   θ = nominal(QMTSIR, :SIR_lesion)
   s = Scenario(QMTSIR, θ; kmf = Free(start = EQUIP.BestOf([2, 5, 12, 30, 80])), starts = :model)
-  st(m) = sum(m.TI .+ m.TD .+ 0.3)
   m5 = QMTSIR(TI = collect(range(0.02, 2.0, 5)), TD = fill(1.0, 5), magnitude = false)
   d = ProtocolDesign(m5, s; snr = 100, acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)),
-                     scantime = st, constraints = m -> m.TI .+ m.TD .- 0.5,
+                     scantime = m -> sum(m.TI .+ m.TD .+ 0.3),
+                     constraints = m -> m.TI .+ m.TD .- 0.5,
                      weights = (PSR = 1, R1f = 0, Sf = 0, M0f = 0, kmf = 0), profile = 0.5)
-  r = design(d; starts = 4, rng = Xoshiro(5))           # 22 s on 4 threads
-  score(p; seed = 1) = montecarlo(p, s; noise = :gaussian, snr = 100, n = 10_000,
-                                  rng = Xoshiro(seed)).relrmse.PSR^2 * st(p)
-  scores = score.(r.startprotocols)                     # 15.6, 9.4, 6.4, 4.3, in 16 s
-  best = r.startprotocols[argmin(scores)]
-  score(best; seed = 2)                                 # 3.95; r.protocol's: 18.4
+  r = design(d; starts = 4, rng = Xoshiro(5))           # 14 s on 4 threads
+  c = montecarlo(r; noise = :gaussian, rng = Xoshiro(1))  # 11 s
+  c.values                                              # 19.5, 10.4, 6.7, 4.2
+  c.index, c.value                                      # 4, and 4.32 on new noise
+  montecarlo(d, r.protocol; noise = :gaussian).value    # the search's own pick: 16.8
   ```
 
-  The best is scored again on new noise, so that its score is not the luck of the noise that
-  chose it. The search's own pick, the lowest crlb, was the worst here. Without `profile`,
+  The search's own pick, the lowest crlb, was the worst here. Without `profile`,
   `design` checks the rounded protocol if it scores, otherwise the unrounded one if it scores.
   If it fails at a half, the warning names the scenario and parameter. Search again with
   `profile = 0.5` or check that protocol with `montecarlo`. One evaluation took 183 µs here
   against 1 µs (in white matter 56 µs). Each start costs one fit per side, six per side here.
   The condition applies only to free parameters.
+- **The objective by fits (`montecarlo(d, p)`, `montecarlo(r)`)**: `montecarlo(d, p; noise)`
+  measures what `d(p)` predicts. In each scenario `n` noisy copies (10 000 by default) at the
+  design's noise are fitted with the scenario's fit, starts included, and their relative MSE is
+  weighted, combined and multiplied by the scan time as the design does with crlb's. Where crlb
+  holds the two agree: SIR in four tissues at SNR 200 with kmf fixed scored 0.248 by fits and
+  0.243 by crlb. Where they differ, each scenario's verdict (`results[k].verdict`) says why.
+  `montecarlo(r; noise)` scores every start's protocol on the same noise, keeps the best and
+  scores it again on new noise, so that its value is not the luck of the noise that chose it.
+  It returns the protocol chosen, its value, its place among the starts, every start's value
+  and the rescoring's results. The noise is always given, as for `montecarlo`: `:gaussian` is
+  what the design's crlb assumes, `:rician` adds the floor of magnitude images. The cost is `n`
+  fits per scenario and protocol (10 000 SIR fits took 4 s on 4 threads, where crlb takes
+  microseconds), which is why it stays apart from `design`. In a valley the fits' errors have
+  heavy tails, so the scores are noisy: between two seeds, at 10 000 copies, the lesion's
+  starts moved by up to 25%, though in the same order. Trust a difference between protocols
+  only when it is larger than that, and quote the rescored value. The protocols are as the
+  search left them: score a rounded one with `montecarlo(d, p)`.
 - **What is not searched**: how many points go where. `design` varies the values of a fixed
   number of points (each b, TI, ...), not how many b = 0 images or directions a shell has; to
   compare such splits, evaluate each with `d(m)` (as many points as the design's model), as
