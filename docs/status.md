@@ -71,8 +71,8 @@ Codex's review (01c523d) fixed starts computed from the acquisition, starts chec
 scenario sharing a cache, and the check after an infeasible search; the final check (b17dcea)
 dropped its static-vector grid for four inversion recovery models (decisions.md, 2026-12-23).
 
-Then the Monte Carlo step as functions, on `design-montecarlo` (from `main` at b7db9c5, not yet
-merged; the owner, 2026-12-24: "Build both now"): `montecarlo(d, p; noise)`, the design's
+Then the Monte Carlo step as functions, on `design-montecarlo` (from `main` at b7db9c5; merged
+2026-12-24, history.md; the owner, 2026-12-24: "Build both now"): `montecarlo(d, p; noise)`, the design's
 objective by fits, and `montecarlo(r; noise)`, the starts' protocols chosen by it and the best
 rescored on new noise (src/design/montecarlo.jl; guide, "Protocol design"; decisions.md,
 2026-12-24). `d(x)` unchanged bit for bit (164 protocols of four designs); design file 173
@@ -717,8 +717,8 @@ owner's computer is still blocked (no Remote Control folder).
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
 | `alpha-review-2` | The re-review's fixes and the last review's (made from `main` at 24d87b9, 2026-12-19 and 20); merged into `main` (2026-12-20), the same as `main` then |
 | `alpha-final` | The final check's fix, a `RicianMean` in another refused (made from `main` at d20076e, 2026-12-20); merged into `main` by that session, the same as `main` then |
-| `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-24 (`profile-style`). Every merge, with its checks: history.md |
-| `design-montecarlo` | `montecarlo(d, p)` and `montecarlo(r)`: a design's objective by fits, and the starts' protocols chosen by it (made from `main` at b7db9c5, 2026-12-24); not yet merged |
+| `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-24 (`design-montecarlo`). Every merge, with its checks: history.md |
+| `design-montecarlo` | `montecarlo(d, p)` and `montecarlo(r)`: a design's objective by fits, and the starts' protocols chosen by it (made from `main` at b7db9c5, 2026-12-24); merged into `main` (2026-12-24, a fast-forward), the same as `main` then; to delete |
 | `design-profile-proto` | The hybrid search's prototype (made from `main` at 75b2c0c, 2026-12-23): bench/design/profile/ and a decisions.md paragraph; no package code |
 | `design-profile` | `ProtocolDesign`'s `profile` condition (made from `main` at 75b2c0c, 2026-12-23); merged into `main` with `design-profile-review` (2026-12-24); to delete |
 | `design-profile-review` | Codex's review of `design-profile` and the final check (made from 9a495c8, 2026-12-23 and 24); merged into `main` (2026-12-24, a fast-forward), the same as `main` then; to delete |
@@ -731,7 +731,8 @@ owner's computer is still blocked (no Remote Control folder).
 To delete, the owner's to do (every commit of each in `main`): `sir-sm-map`, `mt-layout`,
 `quadrature`, `mpf-once`, `tables-packages`, `mtsat`, `mtsat-simple`, `mamt-check`,
 `mtr-native`, `saturationrate`, `tables-packages-2`, `crlb-verdict`, `crlb-verdict-review`,
-`validation-sir`, `design-profile`, `design-profile-review`, `profile-style`. A session cannot delete a branch (GitHub refused, 403); naming a
+`validation-sir`, `design-profile`, `design-profile-review`, `profile-style`,
+`design-montecarlo`. A session cannot delete a branch (GitHub refused, 403); naming a
 branch already deleted makes git refuse the whole push, so `git ls-remote --heads origin` first,
 then `git push origin --delete ...`. Deleted earlier: history.md. The owner holds every merge
 (2026-11-27: "Hold all merges until I say so"). The remote moved from dortchrd/voxelfit.jl to

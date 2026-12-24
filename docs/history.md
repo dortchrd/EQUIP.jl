@@ -10,6 +10,13 @@ says what is current.
 ## Branches
 
 Merged into `main` (a fast-forward, 2026-12-24, the owner: "Fast-forward main"; CI passed on
+cddaba5, all six jobs): `design-montecarlo` (cddaba5, from `main` at b7db9c5).
+`montecarlo(d, p; noise)`, a design's objective by fits, and `montecarlo(r; noise)`, the
+starts' protocols chosen by it, the best rescored on new noise (src/design/montecarlo.jl); the
+guide's recipe replaced by it. `d(x)` unchanged bit for bit at 164 protocols of four designs;
+the full suite 4356 tests (17 new, in design.jl).
+
+Merged into `main` (a fast-forward, 2026-12-24, the owner: "Fast-forward main"; CI passed on
 dbac2a3, all six jobs): `profile-style` (63c8338, from `main` at dbac2a3). The profile condition's
 comments, layout and refusal message brought to CONTRIBUTING.md after a rule-by-rule check of
 the merged change, Codex's code included; code otherwise unchanged (the AST check); the design
