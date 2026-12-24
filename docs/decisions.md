@@ -27,7 +27,15 @@ it (four tissues 4.1 against 10.8; 8 points 3.9 against 3.4, another set of star
 The search without the profile never supplied the winner where kmf is free (0 of 5). Monte
 Carlo cost 1–3 s for 16 protocols. So the knowledge belongs in the model (where its fits get
 lost) and in the defaults, not in a new function: nothing adopted yet; the owner decides the
-changes (status.md).
+changes (status.md). Then, whether the profile can be the default (the owner: "run the valley
+check on the other designs"; bench/design/auto/profiledefault.jl): over the optimizer suite's
+other designs it changed nothing where crlb holds (SIR, kmf fixed, 4 and 8 points) at 4–6× the
+search's time. It improved the pick by fits where a valley lies near it (T1 by inversion recovery
+at 4 points 33%, the biexponential T2 40%), and cost 42–418× where no protocol passes (the
+biexponential; pulsed MT, 757 s against 2). Where every candidate fails far from the minimum (T1
+at 6 points, MT), neither it nor the choice by fits helps: crlb was 100× to 200,000× optimistic
+there, which only the fits' scores and verdicts showed. Choosing by fits was never worse than
+crlb's pick and cost 0–8 s.
 
 **A design's objective by fits: `montecarlo(d, p)` and `montecarlo(r)`, apart from `design`.**
 The protocols a search finds are chosen by Monte Carlo where crlb can mislead it (a valley:

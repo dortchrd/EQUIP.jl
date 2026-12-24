@@ -94,7 +94,12 @@ p)` and `montecarlo(r)` start their fits as `fit` does, whatever the scenario sa
 `profile = 0.5` by default where it applies (2–6× the search's time; with kmf fixed the same
 protocol). The search without the profile can go (never the winner). DKI not measured: its
 search over 66 b-values takes hours a start, and its crlb ranked protocols as Monte Carlo did.
-Monte Carlo is cheap for SIR (16 protocols in 1–3 s), so polishing by it is affordable.
+Monte Carlo is cheap for SIR (16 protocols in 1–3 s), so polishing by it is affordable. The
+profile as a default, over the suite's other designs (bench/design/auto/profiledefault.jl): no
+change where crlb holds (4–6× the time), better where a valley is near (T1 at 4 points, the
+biexponential), 42–418× slower where none passes (MT: 757 s); choosing by fits never worse, 0–8
+s. Proposed to the owner: choose by fits by default (`noise` in ProtocolDesign), and search again
+with the profile only where the fits say crlb does not hold for a weighted parameter.
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
