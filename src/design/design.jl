@@ -92,16 +92,20 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
   bound: there crlb holds it, SD 0, which the noisy fits do not). A scenario whose truth is on
   a bound of its fit is refused, a cautious rule: with nothing fixed wrong every protocol would
   score `Inf`; with something wrong the search would choose by whether the bias moves it inside.
-- `weights`: by name, per free parameter (default 1 each, as Eq. 5), `weights = (PSR = 1,
-  R1f = 1, Sf = 0, M0f = 0)`, or per derived quantity of the model ([`derived`](@ref): DTI's
-  FA, DKI's AK), `weights = (AK = 1,)`. A derived quantity's bias and SD come from `draws` draws
-  of the parameters centred on the noise-free fit plus its second-order noise bias, at each
-  protocol, as `crlb(...; secondorder = true, draws)`: the delta method can rank protocols
-  wrongly (it picked a DKI protocol with 14% more error in AK than the draws' choice, which
-  Monte Carlo confirmed best; docs/decisions.md). With a derived quantity named, the free
-  parameters not named weigh 0. Slower: per scenario and protocol about 0.1 ms for QMTSIR's
-  MPF, 2 ms for DTI's FA and 6 ms for DKI's AK with a tissue's data (two thirds of it the
-  draws), against microseconds for the parameters alone.
+- `weights`: by name, per free parameter (default 1 each, as Eq. 5), `weights = (PSR = 1, R1f = 1,
+  Sf = 0, M0f = 0)`, or per derived quantity of the model ([`derived`](@ref): DTI's FA, DKI's AK),
+  `weights = (AK = 1,)`. A weight of 0 leaves a parameter in the fit (estimated, its uncertainty
+  still widening the others' through their correlation) and out of the score: weight what you will
+  map. In a lesion with kmf free (5 points, `profile = 0.5`, the protocol chosen by
+  `montecarlo(r)`), PSR alone gave PSR a relative RMSE of 44% and kmf 108%; every parameter at 1
+  gave 50% and 68%, and R1f, Sf and M0f 1.7–2.8× smaller, at the same scan time. A derived
+  quantity's bias and SD come from `draws` draws of the parameters centred on the noise-free fit
+  plus its second-order noise bias, at each protocol, as `crlb(...; secondorder = true, draws)`:
+  the delta method can rank protocols wrongly (it picked a DKI protocol with 14% more error in AK
+  than the draws' choice, which Monte Carlo confirmed best; docs/decisions.md). With a derived
+  quantity named, the free parameters not named weigh 0. Slower: per scenario and protocol about
+  0.1 ms for QMTSIR's MPF, 2 ms for DTI's FA and 6 ms for DKI's AK with a tissue's data (two thirds
+  of it the draws), against microseconds for the parameters alone.
 - `draws`: with derived quantities in `weights`, how many draws (default 2000, as validated:
   500 ranked the DKI protocols less as Monte Carlo did, docs/decisions.md).
 - `simulate_with`: data from another model, as for `crlb`: `m2 => θ2`, for every scenario, or
