@@ -9,6 +9,12 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-24, the owner: "Fast-forward main"; CI passed on
+dbac2a3, all six jobs): `profile-style` (63c8338, from `main` at dbac2a3). The profile condition's
+comments, layout and refusal message brought to CONTRIBUTING.md after a rule-by-rule check of
+the merged change, Codex's code included; code otherwise unchanged (the AST check); the design
+file's 156 tests.
+
 Merged into `main` (a fast-forward, 2026-12-24, the owner: "If satisfied, merge
 design-profile-review into main"; CI passed on b17dcea, all six jobs): `design-profile-review`
 (from `design-profile` at 9a495c8, itself from `main` at 75b2c0c). `ProtocolDesign(...; profile =
