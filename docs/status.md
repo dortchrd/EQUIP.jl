@@ -82,6 +82,20 @@ Carlo objective, the noise held fixed), rescores it on new noise over a few seed
 its gain over choosing; `polish(r)` only if the gain is well above the scores' noise (more than
 about 10%; the lesion's scores moved up to 25% between seeds at 10 000 copies).
 
+A search that needs no specialist knowledge, measured on `design-auto-proto` (from `main` at
+6affc6e; the owner, 2026-12-24: "measure design prototype above on separate branch"):
+bench/design/auto/measure.jl, decisions.md (2026-12-24), no package code. Monte Carlo choosing
+among the profile search's starts works without the user's knowledge only if kmf's fits start
+from a grid; then it matches or beats the guide's hand recipe in 17–87 s. **Waiting on the
+owner**, which of these to build: (1) QMTSIR's and QMTSIREqualR1's kmf, when freed, starts from
+a grid, as T1IR's T1 does (a start for when a `Fixed` is freed, beside its bounds; kmf-free fits
+then about 5× slower, and their results change where the protocol is poor); (2) `montecarlo(d,
+p)` and `montecarlo(r)` start their fits as `fit` does, whatever the scenario says; (3)
+`profile = 0.5` by default where it applies (2–6× the search's time; with kmf fixed the same
+protocol). The search without the profile can go (never the winner). DKI not measured: its
+search over 66 b-values takes hours a start, and its crlb ranked protocols as Monte Carlo did.
+Monte Carlo is cheap for SIR (16 protocols in 1–3 s), so polishing by it is affordable.
+
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
 draws = 2000)` and `propagate` from its result, the default unchanged bit for bit (every crlb
@@ -716,6 +730,7 @@ owner's computer is still blocked (no Remote Control folder).
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
 | `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-24 (`weights-doc`). Every merge, with its checks: history.md |
 | `design-montecarlo` | `montecarlo(d, p)` and `montecarlo(r)`: a design's objective by fits, and the starts' protocols chosen by it (made from `main` at b7db9c5, 2026-12-24); merged into `main` (2026-12-24, a fast-forward), the same as `main` then; to delete |
+| `design-auto-proto` | The knowledge-free search's prototype (made from `main` at 6affc6e, 2026-12-24): bench/design/auto/measure.jl and a decisions.md paragraph; no package code; kept until the owner decides |
 | `weights-doc` | ProtocolDesign's docstring on what a weight of 0 does, and bench/design/weights.jl (made from `main` at 407df1e, 2026-12-24); merged into `main` (2026-12-24, a fast-forward); to delete |
 | `design-profile-proto` | The hybrid search's prototype (made from `main` at 75b2c0c, 2026-12-23): bench/design/profile/ (its scripts not in `main`) and a decisions.md paragraph; no package code; kept, as a prototype |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) and bench/voxelfit (2026-12-18) |

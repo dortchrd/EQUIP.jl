@@ -11,6 +11,24 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-24
 
+**A protocol search without specialist knowledge, measured (a prototype, `design-auto-proto`).**
+The owner: "Just would like a way to find opt protocol without specific knowledge. Right now
+user won't know this. Even it it takes a long time it's fine." Today's good lesion protocol needs
+the user to know four things beyond their goal: `profile = 0.5`, kmf started from a grid,
+fits started as `fit` starts them (`starts = :model`), and `montecarlo(r)`. The prototype
+(bench/design/auto/measure.jl) searches with and without the profile (8 starts each) and lets
+Monte Carlo choose among every start's protocol. Over six SIR cases (a lesion at 5, 6 and 8
+points, white matter, four tissues with kmf free, four with it fixed), the result decides where
+the knowledge goes. With kmf as a user writes it (`Free()`, starting at 12.5) it scored 1.5–23.5
+by fits against 0.42–4.1 with kmf from a grid. The profile's fits start from a parameter's grid
+only where the scenario gives one, so without it they miss the valley, and Monte Carlo can only
+choose among what the search supplies. With the grid it matched the guide's hand recipe or beat
+it (four tissues 4.1 against 10.8; 8 points 3.9 against 3.4, another set of starts), in 17–87 s.
+The search without the profile never supplied the winner where kmf is free (0 of 5). Monte
+Carlo cost 1–3 s for 16 protocols. So the knowledge belongs in the model (where its fits get
+lost) and in the defaults, not in a new function: nothing adopted yet; the owner decides the
+changes (status.md).
+
 **A design's objective by fits: `montecarlo(d, p)` and `montecarlo(r)`, apart from `design`.**
 The protocols a search finds are chosen by Monte Carlo where crlb can mislead it (a valley:
 2026-12-23), and the same objective had been rebuilt by hand three times (the DKI design bench,
