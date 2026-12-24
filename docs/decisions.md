@@ -35,7 +35,11 @@ at 4 points 33%, the biexponential T2 40%), and cost 42–418× where no protoco
 biexponential; pulsed MT, 757 s against 2). Where every candidate fails far from the minimum (T1
 at 6 points, MT), neither it nor the choice by fits helps: crlb was 100× to 200,000× optimistic
 there, which only the fits' scores and verdicts showed. Choosing by fits was never worse than
-crlb's pick and cost 0–8 s.
+crlb's pick and cost 0–8 s. The owner chose (2026-12-24, "Yes, check on evidence"): by default
+the protocol is chosen by fits among the crlb search's starts, and the search runs again with
+the profile only where the fits say crlb does not hold for a weighted quantity at that choice,
+both sets then chosen by fits. In these twelve cases it gives always-on's picks without its
+4–6× where crlb holds.
 
 **A design's objective by fits: `montecarlo(d, p)` and `montecarlo(r)`, apart from `design`.**
 The protocols a search finds are chosen by Monte Carlo where crlb can mislead it (a valley:
