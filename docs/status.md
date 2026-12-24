@@ -55,7 +55,8 @@ with figures.
 
 The owner's hybrid protocol search (crlb, a noise-free profile of the misfit, Monte Carlo
 polishing): prototyped on `design-profile-proto` (bench/design/profile/, its decisions.md
-paragraph of 2026-12-23), then built on `design-profile` (from `main` at 75b2c0c), not merged:
+paragraph of 2026-12-23), then built on `design-profile` (from `main` at 75b2c0c) and merged into
+`main` with its review (2026-12-24, by `design-profile-review`; history.md):
 `ProtocolDesign(...; profile = 0.5)`, the cost along each weighted free parameter held at ±3 of
 crlb's SDs (src/design/profile.jl), and `design` warning when a result found without it fails
 the check. Off by default: every design result bit for bit (bench records: 14 of 9 designs);
@@ -65,9 +66,10 @@ it agrees with the prototype's profile to the printed digits; tests in design.jl
 the worst. A continuous search pushes ρ at 3 SDs to exactly a half, and the valley can stay
 flat past 3 SDs, where the check does not look (the prototype's 10 ms grid hid it). The owner
 chose (2026-12-23): the 3-SD rule kept, Monte Carlo choosing among the starts as a recipe in the
-guide, not a step in `design`. Documented (guide, decisions.md, architecture.md, CHANGELOG);
-waiting on the owner to merge. Review fixes on `design-profile-review` cover acquisition-dependent
-and shared-cache starts and the check after an infeasible search (decisions.md, 2026-12-23).
+guide, not a step in `design`. Documented (guide, decisions.md, architecture.md, CHANGELOG).
+Codex's review (01c523d) fixed starts computed from the acquisition, starts checked in every
+scenario sharing a cache, and the check after an infeasible search; the final check (b17dcea)
+dropped its static-vector grid for four inversion recovery models (decisions.md, 2026-12-23).
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
@@ -704,9 +706,10 @@ owner's computer is still blocked (no Remote Control folder).
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
 | `alpha-review-2` | The re-review's fixes and the last review's (made from `main` at 24d87b9, 2026-12-19 and 20); merged into `main` (2026-12-20), the same as `main` then |
 | `alpha-final` | The final check's fix, a `RicianMean` in another refused (made from `main` at d20076e, 2026-12-20); merged into `main` by that session, the same as `main` then |
-| `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-20 (`alpha-final`). Every merge, with its checks: history.md |
+| `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-24 (`design-profile-review`). Every merge, with its checks: history.md |
 | `design-profile-proto` | The hybrid search's prototype (made from `main` at 75b2c0c, 2026-12-23): bench/design/profile/ and a decisions.md paragraph; no package code |
-| `design-profile` | `ProtocolDesign`'s `profile` condition (made from `main` at 75b2c0c, 2026-12-23); documented, not merged (above) |
+| `design-profile` | `ProtocolDesign`'s `profile` condition (made from `main` at 75b2c0c, 2026-12-23); merged into `main` with `design-profile-review` (2026-12-24); to delete |
+| `design-profile-review` | Codex's review of `design-profile` and the final check (made from 9a495c8, 2026-12-23 and 24); merged into `main` (2026-12-24, a fast-forward), the same as `main` then; to delete |
 | `tables-packages-2` | its benchmark and records copied into `main` (2026-12-04: bench/tables_packages_fits.jl, design.md item 30, this page); nothing else on it; to delete |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) and bench/voxelfit (2026-12-18) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
@@ -715,7 +718,8 @@ owner's computer is still blocked (no Remote Control folder).
 
 To delete, the owner's to do (every commit of each in `main`): `sir-sm-map`, `mt-layout`,
 `quadrature`, `mpf-once`, `tables-packages`, `mtsat`, `mtsat-simple`, `mamt-check`,
-`mtr-native`, `saturationrate`, `tables-packages-2`. A session cannot delete a branch (GitHub refused, 403); naming a
+`mtr-native`, `saturationrate`, `tables-packages-2`, `crlb-verdict`, `crlb-verdict-review`,
+`validation-sir`, `design-profile`, `design-profile-review`. A session cannot delete a branch (GitHub refused, 403); naming a
 branch already deleted makes git refuse the whole push, so `git ls-remote --heads origin` first,
 then `git push origin --delete ...`. Deleted earlier: history.md. The owner holds every merge
 (2026-11-27: "Hold all merges until I say so"). The remote moved from dortchrd/voxelfit.jl to

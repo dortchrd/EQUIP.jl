@@ -9,6 +9,20 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-24, the owner: "If satisfied, merge
+design-profile-review into main"; CI passed on b17dcea, all six jobs): `design-profile-review`
+(from `design-profile` at 9a495c8, itself from `main` at 75b2c0c). `ProtocolDesign(...; profile =
+0.5)`, the cost along each weighted free parameter held ±3 of crlb's SDs out, and `design`'s
+check of its result (decisions.md, 2026-12-23; guide.md, "Protocol design", "Valleys crlb does
+not see"); the prototype stays on `design-profile-proto` (bench/design/profile/). Then Codex's
+review (01c523d: starts computed from the acquisition, starts checked in every scenario sharing a
+cache, no check after an infeasible search, the guide's count of fits) and the final check
+(b17dcea: the review's static-vector grid for four inversion recovery models dropped, builtin.jl
+as before). Checked: profile off bit for bit (14 records of 9 designs; Codex's 795 entries across
+75b2c0c, 9a495c8 and 01c523d); locally the full suite (4339) and the design file (156) on
+b17dcea; Codex's runs of 01c523d (4339, both design examples, the precompile workload on); CI on
+Julia 1 and 1.11 (EQUIP, MRImages, the command line).
+
 Merged into `main` (a fast-forward, 2026-12-23, the owner: "make sure it is consistent with our
 formatting ... and merge"; CI passed on a5d83c7, all six jobs): `crlb-verdict` (from `main` at
 86ce422). `montecarlo` judges crlb quantity by quantity (`mc.verdict`, `mc.remedy`, `robustsd`,
