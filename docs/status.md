@@ -706,7 +706,7 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
    25 lines of EQUIP's basis gone: the owner's choice, deferred (2026-12-04: "Peak hours for now.
    Just note it."). The Bessel functions' Chebyshev code is apart from that choice.
 
-**Housekeeping, the owner's:** delete `design-montecarlo`, merged (Branches, below). Testing on the
+**Housekeeping, the owner's:** delete `design-montecarlo` and `weights-doc`, merged (Branches, below). Testing on the
 owner's computer is still blocked (no Remote Control folder).
 
 ## Branches
@@ -714,16 +714,17 @@ owner's computer is still blocked (no Remote Control folder).
 | branch | what it is |
 |---|---|
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
-| `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-24 (`design-montecarlo`). Every merge, with its checks: history.md |
+| `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-24 (`weights-doc`). Every merge, with its checks: history.md |
 | `design-montecarlo` | `montecarlo(d, p)` and `montecarlo(r)`: a design's objective by fits, and the starts' protocols chosen by it (made from `main` at b7db9c5, 2026-12-24); merged into `main` (2026-12-24, a fast-forward), the same as `main` then; to delete |
+| `weights-doc` | ProtocolDesign's docstring on what a weight of 0 does, and bench/design/weights.jl (made from `main` at 407df1e, 2026-12-24); merged into `main` (2026-12-24, a fast-forward); to delete |
 | `design-profile-proto` | The hybrid search's prototype (made from `main` at 75b2c0c, 2026-12-23): bench/design/profile/ (its scripts not in `main`) and a decisions.md paragraph; no package code; kept, as a prototype |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) and bench/voxelfit (2026-12-18) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
 | `claude-oneshot` | the first version (VoxelFit, 2026-10-14); in `experiments`; kept (the owner, 2026-11-29) |
 
-To delete, the owner's to do (every commit in `main`): `design-montecarlo`. The others merged
-were deleted by 2026-12-24 (GitHub checked that day: the eight branches above remain), among
+To delete, the owner's to do (every commit in `main`): `design-montecarlo`, `weights-doc`. The others merged
+were deleted by 2026-12-24 (GitHub checked that day: the branches above remain), among
 them `audit-cleanup`, `alpha-review-2`, `alpha-final`, `tables-packages-2`, `crlb-verdict`,
 `crlb-verdict-review`, `validation-sir`, `design-profile`, `design-profile-review` and
 `profile-style`. A session cannot delete a branch (GitHub refused, 403); naming a branch already

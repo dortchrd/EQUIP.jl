@@ -9,6 +9,11 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-24, the owner: "Fast forward"): `weights-doc`
+(5e9037a, from `main` at 407df1e). ProtocolDesign's docstring: a weight of 0 keeps the parameter
+in the fit and out of the score, with what the choice traded in a lesion with kmf free;
+bench/design/weights.jl measures it (reproduced exactly). Docstring only in src (the AST check).
+
 Merged into `main` (a fast-forward, 2026-12-24, the owner: "Fast-forward main"; CI passed on
 cddaba5, all six jobs): `design-montecarlo` (cddaba5, from `main` at b7db9c5).
 `montecarlo(d, p; noise)`, a design's objective by fits, and `montecarlo(r; noise)`, the
