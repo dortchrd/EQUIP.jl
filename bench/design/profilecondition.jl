@@ -29,6 +29,7 @@ const θ = nominal(QMTSIR, TISSUE == "wm" ? :SIR_WM_I : :SIR_lesion)
 const SNR = 100
 const KSTARTS = [2.0, 5.0, 12.0, 30.0, 80.0]
 
+# Scan time (s): each point's TI and TD, and 0.3 s of readout
 scantime(m) = sum(m.TI .+ m.TD .+ 0.3)
 
 # The objective with the condition: PSR alone weighted, kmf free and started from BestOf in the

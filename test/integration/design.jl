@@ -331,14 +331,15 @@ end
     w = (PSR = 1, R1f = 0, Sf = 0, M0f = 0, kmf = 0)
     sb = Scenario(QMTSIR, θ; kmf = Free(start = EQUIP.BestOf(KS)))
     mk(m, s = sb; kw...) = ProtocolDesign(m, s; snr = 100, acquisition = space, scantime = st,
-                                          constraints = m -> m.TI .+ m.TD .- 0.5, weights = w, kw...)
+                                          constraints = m -> m.TI .+ m.TD .- 0.5, weights = w,
+                                          kw...)
     m5 = QMTSIR(; SIR_5POINT..., magnitude = false)
     m16 = QMTSIR(; SIR_16POINT..., magnitude = false)
 
     # The shortfall against the profile from fits of our own: D = min Σr²/σ² with PSR held at
     # ±3 crlb SDs, kmf from the truth and each BestOf value; ρ = D/9 (the fit unweighted and
-    # exact, so (H⁻¹)ⱼⱼ = SD²/σ²). The 5-point scheme fails a half, on the high side (ρ 0.27);
-    # the 16-point scheme keeps it (0.54), with the value it has without the condition
+    # exact, so (H⁻¹)ⱼⱼ = SD²/σ²). The 5-point scheme fails a half, on the high side (ρ
+    # 0.27); the 16-point scheme keeps it (0.54), with the value it has without the condition
     for (m, fails) in ((m5, true), (m16, false))
         sd = crlb(m, θ; snr = 100, kmf = Free()).sd.PSR
         y = signal(m, θ)
@@ -378,7 +379,8 @@ end
 
     # Only the first scenario sets up the cache. Later members must obey the same
     # BestOf rules, including the bounds on kmf.
-    both = Scenario(QMTSIR, θ; PSR = Free(start = BestOf([θ.PSR])), kmf = Free(start = BestOf(KS)))
+    both = Scenario(QMTSIR, θ; PSR = Free(start = BestOf([θ.PSR])),
+                    kmf = Free(start = BestOf(KS)))
     outside = Scenario(QMTSIR, θ; kmf = Free(start = BestOf([0.0, 0.1])))
     mixed = Scenario(QMTSIR, θ; kmf = Free(start = BestOf([0.1; KS])))
     @test occursin("BestOf", msg(() -> mk(m5, [sb, both]; profile = 0.5)))
@@ -406,7 +408,8 @@ end
     pr = EQUIP._Profile(g.cache, d10.scenarios, g.index, g.weights, 1.0)
     @test EQUIP._heldshortfall(pr, g.cache, 1, p5, k, 1.0, j) ≈ (1 - ρ3) rtol = 1e-12
     pr12 = EQUIP._Profile(1.2, pr.held, pr.best, pr.values, pr.opts)
-    @test EQUIP._heldshortfall(pr12, g.cache, 1, p5, k, 1.0, j) ≈ (1.2 - ρ0) + (1.2 - ρ3) rtol = 1e-12
+    s12 = EQUIP._heldshortfall(pr12, g.cache, 1, p5, k, 1.0, j)
+    @test s12 ≈ (1.2 - ρ0) + (1.2 - ρ3) rtol = 1e-12
 
     # With the data's model another's (a mono-exponential fit to bi-exponential data: the fit
     # is not exact), ρ → 1 near the minimum: H holds the residual's curvature (J₀ᵀJ₀ alone
@@ -450,8 +453,8 @@ end
     ti = [0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.2]
     ir = T1IR(TI = ti)
     sir = Scenario(ir, (M0 = 1.0, Sf = -0.9, T1 = 0.9); starts = :model)
-    di = ProtocolDesign(ir, [sir, Scenario(ir, sir.truth)]; snr = 100, acquisition = (TI = (0.01, 4.0),),
-                        scantime = p -> 1.0, profile = 0.5)
+    di = ProtocolDesign(ir, [sir, Scenario(ir, sir.truth)]; snr = 100,
+                        acquisition = (TI = (0.01, 4.0),), scantime = p -> 1.0, profile = 0.5)
     gi = first(di.groups)
     other = T1IR(TI = ti ./ 2)
     @test EQUIP._profilevalues(gi.profile, gi.cache, 1, other) == parameters(other).T1.start.values

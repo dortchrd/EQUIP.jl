@@ -129,16 +129,16 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
   fits fall into its valley and spread many times wider than crlb says, and a search on crlb
   alone finds just such protocols: for SIR's PSR in a lesion with kmf free, crlb's optima
   scored 117–435 by Monte Carlo (relative MSE × T) against 0.7 by crlb. With `profile = 0.5`
-  the starts' protocols scored 3.1–26 (bench/design/profilecondition.jl): the check at 3 SDs
-  does not see a valley that stays flat farther out, so score `r.startprotocols` with
-  [`montecarlo`](@ref) and keep the best (3.1–4.9 there, below the published schemes' 7.2–7.3).
-  The profile's fits start at the noise-free fit and from each value of a free parameter the
-  scenario starts from `BestOf`: give one for the parameter the valley runs along (`kmf =
-  Free(start = BestOf([2, 5, 12, 30, 80]))`), or the check can miss the valley. A side past a
-  bound is checked at the bound. One parameter per scenario can use `BestOf`. A grid given
-  as a function follows each trial protocol, which fails if every value lies outside the
-  bounds. The check applies only to weighted free parameters.
-  Slower: for SIR in a lesion with PSR weighted, 183 µs an evaluation against 1 µs.
+  the starts' protocols scored 3.1–26: the check at 3 SDs does not see a valley that stays
+  flat farther out, so score `r.startprotocols` with [`montecarlo`](@ref) and keep the best
+  (3.1–4.9 there, below the published schemes' 7.2–7.3). The profile's fits start at the
+  noise-free fit and from each value of a free parameter the scenario starts from `BestOf`:
+  give one for the parameter the valley runs along (`kmf = Free(start = BestOf([2, 5, 12, 30,
+  80]))`), or the check can miss the valley. A side past a bound is checked at the bound. One
+  parameter per scenario can use `BestOf`. A grid given as a function follows each trial
+  protocol, which fails if every value lies outside the bounds. The check applies only to
+  weighted free parameters. Slower: for SIR in a lesion with PSR weighted, 183 µs an
+  evaluation against 1 µs.
 
 Not thread-safe (the caches' buffers): [`design`](@ref) gives each start a copy.
 
@@ -226,7 +226,8 @@ function _checkeddesign(m, scenarios; snr, σ, acquisition, scantime, weights, b
     budget === nothing || budget > 0 || throw(ArgumentError("`budget` is a scan time (s), > 0"))
     fraction = profile === nothing || (profile isa Real && 0 < profile <= 1)
     fraction || throw(ArgumentError("`profile`: the fraction of crlb's quadratic the fit's " *
-        "cost must reach 3 SDs from its minimum, in (0, 1] (e.g. `profile = 0.5`), or nothing"))
+        "cost must reach 3 SDs from its minimum, in (0, 1] (e.g. `profile = 0.5`), or " *
+        "nothing; got $(repr(profile))"))
     return acquisition, weights, ss
 end
 
@@ -310,9 +311,9 @@ end
 # checked against the free parameters of all of them and the model's derived quantities.
 function _scenariogroups(m, ss, snr, σ, averages, weights, cov, data, draws, profile)
     # a scenario's fit: its roles (free, their bounds, the fixed values), kind of truth, weights,
-    # and kind of data
-    # A profile calls acquisition-dependent grids at every trial. Keep their types together
-    # so mixing a grid function and a fixed list of starts does not allocate per evaluation.
+    # kind of data and, with the profile condition, the type of each start computed from the
+    # acquisition: the profile calls those at every protocol, and a group mixing them with
+    # lists of starts would hold its grids as an abstract type and allocate at each evaluation
     gridtype(r) = r isa Free && r.start isa Function ? typeof(r.start) : nothing
     fitof(i) = (map(_fitkey, ss[i].roles), typeof(_crlb_truth(m, ss[i].truth)), ss[i].weights,
                 typeof(data[i]), profile === nothing ? nothing : map(gridtype, ss[i].roles))

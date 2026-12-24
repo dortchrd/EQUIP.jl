@@ -449,9 +449,9 @@ The kernel of [`crlb`](@ref), without allocation: the noise-free fit's values θ
 values, the bias, the covariance (an `SMatrix`; `Inf` for parameters the data cannot determine,
 0 for those on a bound), the noise-free fit's status and weighted sum of squares, which
 parameters are on a bound (held there), whether the fit was exact, H and J₀ᵀJ₀ at θ̂, and ∇b
-(Eq. 3 only; `NaN` otherwise). `m`
-may be another protocol than the cache's, with as many observations and Float64 acquisition
-values (static vectors work), as a protocol optimizer needs. `t` from `_crlb_truth`, `σ²` a
+(Eq. 3 only; `NaN` otherwise). `m` may be another protocol than the cache's, with as many
+observations and Float64 acquisition values (static vectors work), as a protocol optimizer
+needs. `t` from `_crlb_truth`, `σ²` a
 number, a vector (one variance per observation) or a `_FullNoise` (`_kernelnoise`). With `dm`
 and `dt` the data come from another model (the sandwich only).
 """

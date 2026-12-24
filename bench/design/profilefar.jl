@@ -37,6 +37,7 @@ using EQUIP: BestOf, _kernelat, _profilesse
 const θ = nominal(QMTSIR, :SIR_lesion)
 KS = [2.0, 5.0, 12.0, 30.0, 80.0]
 σ = θ.M0f / 100
+# A signed SIR protocol from (TI, TD) pairs, as the prototype printed them, or from TI and TD
 P(pairs) = QMTSIR(TI = collect(first.(pairs)), TD = collect(last.(pairs)), magnitude = false)
 S(TI, TD) = QMTSIR(TI = TI, TD = TD, magnitude = false)
 cases = [

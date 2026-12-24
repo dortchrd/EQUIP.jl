@@ -173,8 +173,9 @@ end
 # A search without the profile condition: its result checked once at a half (the fraction
 # measured, profile.jl), and a warning where crlb's SD may understate the fits' spread, which
 # the search cannot see. The rounded protocol, or the protocol found where rounding leaves crlb
-# nothing to score (near-twin points merged: just where crlb alone misleads). Nothing to check
-# for an objective of your own, or where the search ran with the condition.
+# nothing to score (near-twin points merged: just where crlb alone misleads); `design` checks
+# neither where neither scores. Nothing to check for an objective of your own, or where the
+# search ran with the condition.
 _checkprofile(d, p) = nothing
 function _checkprofile(d::ProtocolDesign, p)
     d.profile === nothing || return nothing

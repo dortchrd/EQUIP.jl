@@ -22,7 +22,8 @@
 # Each Δ is the scenario's own fit to the noise-free data its kernel just made, with θⱼ's two
 # bounds both at the value held (the solver projects each step onto its bounds, so θⱼ stays
 # there): no other fit to compile, no other buffers. It starts at θ̂, and from each value of a
-# free parameter that the scenario starts from BestOf: the valley's far end is often far in that
+# free parameter that the scenario starts from BestOf (computed for the protocol scored, when
+# the start is a function of the acquisition): the valley's far end is often far in that
 # parameter (kmf), where a fit started at θ̂ alone stops short of it.
 # =================================================================================================
 
@@ -33,7 +34,9 @@ const _PROFILE_Z = 3.0
 # The condition for one group of scenarios (one fit): the fraction of the quadratic to keep, the
 # weighted free parameters (their places among the fit's), each member's BestOf parameter (its
 # place, 0 for none) and values, and the solver's settings for the profile's fits (the fit's
-# defaults: a fraction of a cost needs no more digits).
+# defaults: a fraction of a cost needs no more digits). V, the type of each member's values: a
+# vector, or the function that computes them from the protocol (`_profilegrid`); one type per
+# group, since `_scenariogroups` keeps the two kinds apart.
 struct _Profile{T,V}
     fraction::Float64
     held::Vector{Int}
@@ -68,8 +71,9 @@ end
 # that protocol: computed at every evaluation, its values allocated each time.
 _profilegrid(start::F) where {F} = p -> (start(p)::BestOf).values
 
-# A candidate can move the whole grid outside the fit's bounds. Then there is no start
-# the fit could use, even if the template had one.
+# Scenario n's BestOf values under protocol p: its list, or the grid its start computes from p;
+# nothing where p moves that whole grid outside the fit's bounds (no start the fit could use,
+# though the template had one).
 function _profilevalues(pr::_Profile{T}, c, n, p) where {T}
     grid = pr.values[n]
     grid isa Function || return grid::Vector{T}
@@ -99,9 +103,9 @@ _shortfall(::Nothing, g, n, p, k, τ, ok) = 0.0
     return s
 end
 
-# The shortfall of parameter j (both sides), as `_shortfall`. (H⁻¹)ⱼⱼ from the Cholesky factor
-# of H (positive definite where crlb scored the scenario); a side with no room (an SD of 0)
-# keeps the condition.
+# The shortfall of parameter j (both sides), as `_shortfall`, its fits started from `values`
+# (`_profilevalues`). (H⁻¹)ⱼⱼ from the Cholesky factor of H (positive definite where crlb scored
+# the scenario); a side with no room (an SD of 0) keeps the condition.
 function _heldshortfall(pr::_Profile, c::CRLBCache{F,P,T}, n, p, k, τ, j,
                         values = _profilevalues(pr, c, n, p)) where {F,P,T}
     L, ok = _cholesky(k.H)
@@ -121,8 +125,8 @@ function _heldshortfall(pr::_Profile, c::CRLBCache{F,P,T}, n, p, k, τ, j,
 end
 
 # The least Σwᵢrᵢ² with θⱼ held at ψ: the scenario's fit to the noise-free data in the cache
-# (its kernel's), θⱼ's bounds both ψ, from θ̂ and from each BestOf value of scenario n. The
-# best of the starts whose fits end with a finite sum (Inf if none does).
+# (its kernel's), θⱼ's bounds both ψ, from θ̂ and from each of scenario n's BestOf `values`
+# within them. The best of the starts whose fits end with a finite sum (Inf if none does).
 function _profilesse(pr::_Profile, c::CRLBCache{F,P,T}, n, p, θ̂, j, ψ,
                      values = _profilevalues(pr, c, n, p)) where {F,P,T}
     prob = VoxelProblem{F}(p, c.y, c.fixed, c.w)
