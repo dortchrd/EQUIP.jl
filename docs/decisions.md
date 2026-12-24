@@ -15,9 +15,12 @@ the bench/ script that made it, and the entry points there.
 With the same five kmf starts as the guide, SIR_5POINT in the lesion then passed with zero
 shortfall instead of failing by 0.228. Resolve the grid for each candidate and use the fit's
 setup for each scenario, since the shared cache checks only its first member. A trial with
-no grid value in bounds takes the full shortfall. The inversion recovery starts use their
-usual log grid in a static vector so that scoring stays allocation-free. Skip the final
-warning check when neither protocol scored, since even the scan time can be undefined there.
+no grid value in bounds takes the full shortfall. Skip the final warning check when neither
+protocol scored, since even the scan time can be undefined there. In the final check, the
+review's static-vector grid for the four inversion recovery models was dropped: a start
+computed from the acquisition is computed at each trial, as `fit` would for that protocol,
+its values allocated (832 bytes for T1IR's), with no measurable time saved (alternate runs:
+298–336 µs an evaluation with it, 256–332 without), and it put model names in the design layer.
 
 **`ProtocolDesign(...; profile = 0.5)`: the profile condition in the search, Monte Carlo
 choosing among its starts** (branch `design-profile`; bench/design/profilecondition.jl and

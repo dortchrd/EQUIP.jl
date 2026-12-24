@@ -63,17 +63,10 @@ function _Profile(c::CRLBCache{F,P,T}, ss, idx, weights, fraction) where {F,P,T}
                     SolverOptions{T}(LM()))
 end
 
-# A start that depends on the acquisition follows each candidate protocol. For the built-in
-# inversion recovery starts, keep the same grid on the stack instead of building a BestOf.
-function _profilegrid(start::F) where {F}
-    times(p) = exp.(SVector{30}(_logt1grid(p.TI)))
-    if start === parameters(T1IR).T1.start || start === parameters(T1IRTD).T1.start
-        return times
-    elseif start === parameters(R1IR).R1.start || start === parameters(R1IRTD).R1.start
-        return p -> 1 ./ times(p)
-    end
-    return p -> (start(p)::BestOf).values
-end
+# A start computed from the acquisition (a built-in model's, as T1IR's T1 grid from its TIs, or
+# `Free(start = m -> BestOf(...))`) follows each candidate protocol, as `fit` would compute it for
+# that protocol: computed at every evaluation, its values allocated each time.
+_profilegrid(start::F) where {F} = p -> (start(p)::BestOf).values
 
 # A candidate can move the whole grid outside the fit's bounds. Then there is no start
 # the fit could use, even if the template had one.

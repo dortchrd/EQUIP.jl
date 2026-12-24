@@ -445,8 +445,8 @@ end
     @test_noalloc allocs(d16, x16) == 0
     @test endswith(sprint(show, d16), "; 1 scenario; profile 0.5)")
 
-    # The inversion recovery starts track the candidate's TIs, as in a fit, without
-    # allocating a new vector at every evaluation.
+    # The inversion recovery starts track the candidate's TIs, as in a fit (computed at each
+    # evaluation, so allocated: the check here is that nothing else is, from mixed grid types)
     ti = [0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.2]
     ir = T1IR(TI = ti)
     sir = Scenario(ir, (M0 = 1.0, Sf = -0.9, T1 = 0.9); starts = :model)
@@ -457,7 +457,9 @@ end
     @test EQUIP._profilevalues(gi.profile, gi.cache, 1, other) == parameters(other).T1.start.values
     @inferred di(ti)
     allocs(di, ti)
-    @test_noalloc allocs(di, ti) == 0
+    t1start(p) = parameters(p).T1.start
+    t1start(other)
+    @test_noalloc allocs(di, ti) <= (@allocated t1start(other))
 
     # design's check of a result found without the condition: a warning naming the parameter and
     # scenario, none where the protocol keeps it, none when the search ran with the condition
