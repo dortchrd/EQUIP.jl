@@ -104,7 +104,9 @@ search judged by fits alone (bench/design/auto/fitsonly.jl, the owner: "full MC 
 crlb"): in the lesion, 1.33 against auto's 3.61, 27 minutes; crlb and the profile both rank that
 protocol badly. On three more cases (the script's header): 2.7× better than auto's in four
 tissues with kmf free, one genuine and one artifact in white matter, 24% worse than crlb's with
-kmf fixed. Waiting on the owner: whether the default searches by fits where crlb does not hold.
+kmf fixed. Beyond SIR it gamed the fit in both cases tried (fitsonly_suite.jl). The polish by fits
+from auto's pick (the owner's idea, fitspolish.jl): 6–22% better, always genuine, minutes; three
+checks catch every gamed protocol (robustness.jl). Waiting on the owner: which goes in the default.
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;

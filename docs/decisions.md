@@ -51,7 +51,14 @@ starts); white matter, one start's protocol 2.4× better than auto's, the other'
 off the truth, 4.5× worse than auto's); four tissues with kmf fixed, where crlb holds, 24% worse
 than crlb's and 100 times slower. So a search by fits pays where crlb does not hold, and loses
 where it does; it optimizes the protocol for the fit, and a winner must be checked with other
-starts before it is trusted.
+starts before it is trusted. Beyond SIR (bench/design/auto/fitsonly_suite.jl) it gamed the fit in
+both cases tried: T1 by inversion recovery, a protocol on a cliff in its timings (the fit's T1
+grid moves with the TIs), and the biexponential T2, eight echoes at three times for four
+parameters. The owner then asked whether the polish alone could switch to fits where crlb fails
+(fitspolish.jl): Nelder–Mead by fits from auto's pick improved it by 6–22% in every case, in
+seconds to minutes, always genuine; from crlb's raw pick, more when genuine but gamed in three of
+five. Three cheap checks catch every gamed protocol seen (robustness.jl): crlb Inf, the score
+with the timings moved within the scanner's step, and the score with the fit's starts moved.
 
 **A design's objective by fits: `montecarlo(d, p)` and `montecarlo(r)`, apart from `design`.**
 The protocols a search finds are chosen by Monte Carlo where crlb can mislead it (a valley:
