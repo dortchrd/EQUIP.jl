@@ -39,7 +39,12 @@ crlb's pick and cost 0–8 s. The owner chose (2026-12-24, "Yes, check on eviden
 the protocol is chosen by fits among the crlb search's starts, and the search runs again with
 the profile only where the fits say crlb does not hold for a weighted quantity at that choice,
 both sets then chosen by fits. In these twelve cases it gives always-on's picks without its
-4–6× where crlb holds.
+4–6× where crlb holds. Then the owner asked for "a full MC method without crlb, even if slow"
+(bench/design/auto/fitsonly.jl): the same search judged by 1000 fits a protocol, the noise held
+fixed, from the template. In the lesion (5 points) it found, in 27 minutes, a protocol scoring
+1.33 on the yardstick against auto's 3.61, better in every parameter, its two starts agreeing.
+crlb rates that protocol twice as bad as auto's and the profile rejects it, so no crlb-led method
+reaches it. I had expected a search by fits to rediscover crlb's regions; it did not.
 
 **A design's objective by fits: `montecarlo(d, p)` and `montecarlo(r)`, apart from `design`.**
 The protocols a search finds are chosen by Monte Carlo where crlb can mislead it (a valley:

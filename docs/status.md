@@ -99,7 +99,11 @@ profile as a default, over the suite's other designs (bench/design/auto/profiled
 change where crlb holds (4–6× the time), better where a valley is near (T1 at 4 points, the
 biexponential), 42–418× slower where none passes (MT: 757 s); choosing by fits never worse, 0–8
 s. Proposed to the owner: choose by fits by default (`noise` in ProtocolDesign), and search again
-with the profile only where the fits say crlb does not hold for a weighted parameter.
+with the profile only where the fits say crlb does not hold for a weighted parameter. Then a
+search judged by fits alone (bench/design/auto/fitsonly.jl, the owner: "full MC method without
+crlb"): in the lesion, 1.33 against auto's 3.61, 27 minutes; crlb and the profile both rank that
+protocol badly. Next: the same on white matter and on four tissues with kmf fixed (does it match
+crlb where crlb holds?), then the owner decides the default.
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
