@@ -59,6 +59,10 @@ parameters. The owner then asked whether the polish alone could switch to fits w
 seconds to minutes, always genuine; from crlb's raw pick, more when genuine but gamed in three of
 five. Three cheap checks catch every gamed protocol seen (robustness.jl): crlb Inf, the score
 with the timings moved within the scanner's step, and the score with the fit's starts moved.
+The owner asked whether a Gaussian fitted to the histogram of the fits would make the score less
+noisy (gaussianscore.jl): it is noisier (±7–33% between seeds against ±5–8%), and it leaves out
+the far fits, which are the errors crlb misses: crlb's failing pick scored 5× better than it is.
+Not adopted.
 
 **A design's objective by fits: `montecarlo(d, p)` and `montecarlo(r)`, apart from `design`.**
 The protocols a search finds are chosen by Monte Carlo where crlb can mislead it (a valley:
