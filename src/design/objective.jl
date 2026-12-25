@@ -113,5 +113,5 @@ function design(f, lower::AbstractVector{<:Real}, upper::AbstractVector{<:Real};
     _rank(d, something(s, (lo .+ hi) ./ 2))
 
     popsize = something(popsize, 10 * D)
-    return design(d; starts, rng, popsize, generations, polish, round, tuning)
+    return _search(d; starts, rng, popsize, generations, polish, round, tuning)
 end

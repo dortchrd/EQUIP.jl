@@ -9,6 +9,8 @@
 #   3. The search (differential evolution, then Nelder–Mead and the rearrangement step, from
 #      several starts on threads):
 #      the paper's optimum before rounding is 0.2433; the result rounded to the millisecond.
+#      Then the rounded protocol by 10 000 fits a tissue, and checked (`design`'s default,
+#      `by = :auto`): crlb holds here, so the search's protocol is the result.
 #
 # Run from the repository folder (about 40 s on 4 threads, most of it compiling):
 #   julia -t auto --project=. examples/protocol_design.jl
@@ -33,3 +35,5 @@ r = design(d; starts = 8, rng = MersenneTwister(1))
 @printf("optimum: %.6f (the paper's, before rounding: 0.2433); rounded to the ms: %.6f\n",
         r.value, r.rounded_value)
 println("TI (s): ", r.rounded.TI, "\nTD (s): ", r.rounded.TD)
+@printf("by fits: %.3f; the protocol from %s\n", r.fits.value,
+        r.by === :crlb ? "crlb's search (crlb holds)" : "the stage `$(r.by)`")

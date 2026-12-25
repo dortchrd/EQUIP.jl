@@ -6,6 +6,26 @@ a snapshot, installed by its tag (README.md, "Install and test").
 
 ## Unreleased
 
+### Changed
+
+- **`design` checks crlb's pick by fits by default (`by = :auto`), and refines it by fits where
+  crlb fails.** crlb's rounded pick is fitted 10 000 times a scenario at the design's noise and
+  checked: crlb finite, the value with every timing moved within half the rounding step, and
+  with the fit's starts moved ×1.3. Where crlb's verdict holds for every weighted quantity and
+  the pick passes, it is the result, as before (about 10% more time: SIR's four tissues, 1.4 s
+  on a 13-s search). Otherwise the search runs again with `profile = 0.5`, its starts are chosen
+  by fits, the choice is refined by Nelder–Mead on the objective measured by fits (`n` fits a
+  scenario, 1000 by default), and the least worst candidate is returned. In a lesion with kmf
+  free crlb's pick scored 133 by fits, the result 1.4, in 96 s. `by = :fits` adds a search by
+  fits from the template (hours; `timelimit`, 7200 s by default), and `by = :crlb` is the search
+  alone, its results unchanged bit for bit. The result's new fields `by`, `fits`, `checks` and
+  `candidates` say what was compared, and a warning says when every protocol compared fails a
+  check. The command line's `equip design` takes `--by`, `--noise` and `--timelimit`
+  (docs/guide.md, "Protocol design"; docs/decisions.md, 2026-12-25).
+- **`ProtocolDesign(...; noise = :gaussian)`**: the noise the fits have where protocols are scored
+  by fits (`:rician` for magnitude images); `montecarlo(d, p)` and `montecarlo(r)` take it by
+  default, where the noise had to be given.
+
 ### New
 
 - **`montecarlo(d, p; noise)` and `montecarlo(r; noise)`**: a design's objective measured by

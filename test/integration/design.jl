@@ -112,15 +112,16 @@
     # rounding) from random protocols only (the templates, Table 2's own schemes, are not in the
     # search: until 2026-12-03 start 1 included them, which handed it the answer), and the rounded
     # protocols are no worse than Table 2's own
-    r4 = design(d4; starts = 2, rng = MersenneTwister(1))
+    r4 = design(d4; by = :crlb, starts = 2, rng = MersenneTwister(1))
     @test r4.value <= 0.2433 && r4.rounded_value <= d4(m4)
     @test all(g(r4.rounded) .>= 0) && issorted(r4.protocol.TI)
     @test r4.rounded_value ≈ d4(r4.rounded) rtol = 1e-12   # the order of the points aside
     @test all(x -> isinteger(round(1000x; digits = 9)), [r4.rounded.TI; r4.rounded.TD])  # the ms
-    r5 = design(d5; starts = 4, rng = MersenneTwister(2))
+    r5 = design(d5; by = :crlb, starts = 4, rng = MersenneTwister(2))
     @test r5.value <= 1.6021 && r5.rounded_value <= 1.6021
-    @test design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x ==
-          design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x   # repeatable
+    # repeatable
+    @test design(d4; by = :crlb, starts = 2, generations = 50, rng = MersenneTwister(3)).x ==
+          design(d4; by = :crlb, starts = 2, generations = 50, rng = MersenneTwister(3)).x
     # the rounded protocol from every start at the best: two of the 4-point SIR's 50 starts
     # (MersenneTwister(1), 2026-12-02), both at its optimum (0.243255 and 0.243259), whose roundings
     # to the ms differ (0.243316 and 0.243286, the first the lower before rounding): the better
@@ -136,23 +137,25 @@
     # the protocol given in start 1 only when asked: one generation, no polish, so the result is
     # the start's best member; with Table 2's scheme among them it is no worse than Table 2's
     # value, and the printout says start 1 was not random
-    r0 = design(d4; starts = 1, generations = 1, polish = false, round = nothing, rng = MersenneTwister(4))
-    ri = design(d4; starts = 1, generations = 1, polish = false, round = nothing, rng = MersenneTwister(4), includeprotocol = true)
+    one = (by = :crlb, starts = 1, generations = 1, polish = false, round = nothing)
+    r0 = design(d4; one..., rng = MersenneTwister(4))
+    ri = design(d4; one..., rng = MersenneTwister(4), includeprotocol = true)
     @test !r0.startincluded && ri.startincluded && ri.value <= d4(m4) < r0.value
     @test occursin("start 1 included the protocol given", sprint(show, MIME"text/plain"(), ri))
     # `tuning` reaches the search: without the rearrangement step the same protocol here (on the
     # 4-point SIR every one-point move leaves 3 settings for 4 parameters, singular), for fewer
     # evaluations (the step's 12 moves, each scored once)
-    ra = design(d4; starts = 1, generations = 50, rng = MersenneTwister(3))
-    rb = design(d4; starts = 1, generations = 50, rng = MersenneTwister(3), tuning = (rearrange = false,))
+    ra = design(d4; by = :crlb, starts = 1, generations = 50, rng = MersenneTwister(3))
+    rb = design(d4; by = :crlb, starts = 1, generations = 50, rng = MersenneTwister(3),
+                tuning = (rearrange = false,))
     @test rb.x == ra.x && rb.evaluations == ra.evaluations - 12
     # local mating's window (`tuning`'s `neighbors`): with 4, a trial's three others within ±2
     nb = [EQUIP._three_neighbors(MersenneTwister(k), 100, 50, 4) for k in 1:50]
     @test all(t -> allunique(t) && all(j -> 1 <= abs(j - 50) <= 2, t), nb)
     # in one call, ProtocolDesign's keywords and the search's together: the same search
-    x3 = design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x
+    x3 = design(d4; by = :crlb, starts = 2, generations = 50, rng = MersenneTwister(3)).x
     @test design(m4, s4; snr = 200, acquisition = space, scantime = st, constraints = g,
-                 starts = 2, generations = 50, rng = MersenneTwister(3)).x == x3
+                 by = :crlb, starts = 2, generations = 50, rng = MersenneTwister(3)).x == x3
     # a model's own rule between acquisition fields, which bounds cannot express, kept by the
     # search as a constraint: pulsed MT's TR ≥ tm + ts. The search builds its candidates with the
     # model's positional constructor, which skips the keyword constructor's check: before
@@ -165,7 +168,7 @@
     @test isfinite(dr([0.030])) && dr([0.010]) == Inf
     allocs(dr, [0.030])
     @test_noalloc allocs(dr, [0.030]) == 0
-    rr = design(dr; starts = 2, generations = 60, rng = MersenneTwister(1))
+    rr = design(dr; by = :crlb, starts = 2, generations = 60, rng = MersenneTwister(1))
     @test all(p -> all(p.TR .>= p.tm .+ p.ts), (rr.protocol, rr.rounded))
     s = sprint(show, MIME"text/plain"(), r4)
     @test startswith(s, "DesignResult for QMTSIR, 4 points: value 0.2432") && occursin("\n  rounded:  TI = [0.01, 0.01,", s)
@@ -174,7 +177,6 @@
     @test occursin("give `scantime", msg(() -> ProtocolDesign(m4, s4; snr = 200, acquisition = space)))
     # keywords it does not take: Julia's own error
     @test_throws MethodError ProtocolDesign(m4, s4; snr = 200, vary = space, scantime = st)
-    @test_throws MethodError ProtocolDesign(m4, s4; snr = 200, noise = :rician, acquisition = space, scantime = st)
     @test occursin("give `acquisition`", msg(() -> ProtocolDesign(m4, s4; snr = 200, scantime = st)))
     @test occursin("has no field `TR`", msg(() -> ProtocolDesign(m4, s4; snr = 200, acquisition = (TR = (0.1, 1.0),), scantime = st)))
     @test occursin("not a per-observation field", msg(() -> ProtocolDesign(m4, s4; snr = 200, acquisition = (magnitude = (0, 1),), scantime = st)))
@@ -256,7 +258,7 @@ EQUIP.derived(m::DesignEcho, p) = (firstecho = p.S0 * exp(-m.TE[1] / 0.08),)
     # A copy for another task gives the same; the search runs on it, its protocol in the search's
     # order
     @test copy(dq)(m4) == dq(m4) && copy(dq)([m4b.TI; m4b.TD]) == dq(m4b)
-    r = design(dq; starts = 1, generations = 2, polish = false, round = nothing,
+    r = design(dq; by = :crlb, starts = 1, generations = 2, polish = false, round = nothing,
                rng = MersenneTwister(1))
     @test isfinite(r.value) && r.value == dq(r.x)
     @test dq(r.protocol) == r.value
@@ -269,8 +271,8 @@ EQUIP.derived(m::DesignEcho, p) = (firstecho = p.S0 * exp(-m.TE[1] / 0.08),)
     fd = ProtocolDesign(md, Scenario(md, td); snr = 20, acquisition = (b = (0.0, 3000.0),),
                         scantime = m -> 1.0, weights = (FA = 1,), draws = 100)
     @test fd(md) == fd(md.b)
-    rd = design(fd; starts = 2, popsize = 6, generations = 1, polish = false, round = 10,
-                rng = MersenneTwister(1))
+    rd = design(fd; by = :crlb, starts = 2, popsize = 6, generations = 1, polish = false,
+                round = 10, rng = MersenneTwister(1))
     @test isfinite(rd.value) && fd(rd.protocol) == rd.value == fd(rd.x)
     @test fd(rd.rounded) == rd.rounded_value
     @test map(fd, rd.startprotocols) == rd.starts
@@ -476,9 +478,13 @@ end
     gap(p) = sum(p.TE) - limit
     impossible = ProtocolDesign(mt, Scenario(mt, (S0 = 1.0, T2 = 0.08)); snr = 100,
         acquisition = (TE = (0.005, 0.1),), constraints = gap, scantime = p -> sqrt(gap(p)))
-    r = design(impossible; starts = 1, popsize = 4, generations = 0, polish = false,
+    r = design(impossible; by = :crlb, starts = 1, popsize = 4, generations = 0, polish = false,
                round = nothing, rng = Xoshiro(1))
     @test r.value == Inf
+    # nor by fits: nothing within the constraints to check, crlb's result as it is
+    ra = design(impossible; starts = 1, popsize = 4, generations = 0, polish = false,
+                round = nothing, rng = Xoshiro(1))
+    @test ra.value == Inf && ra.by === :crlb && ra.fits === nothing
 
     # Refused: a fraction outside (0, 1], and derived quantities weighted
     for bad in (0, 1.5, :yes)
@@ -526,13 +532,16 @@ end
     @test cb.values[1] == mb.relrmse.PSR^2 + 0.5 * mb.relrmse.R1f^2
     @test cb.value == sum(cb.values)
 
-    # A broken constraint: Inf, nothing fitted; the noise always given
+    # A broken constraint: Inf, nothing fitted; the noise the design's unless given
     dc = ProtocolDesign(m, ss; σ = σ0, acquisition = acq, scantime = st, weights = w,
                         constraints = m -> m.TI .+ m.TD .- 0.5)
     bad = QMTSIR(TI = [0.01, 0.01, 0.278, 1.007], TD = fill(0.01, 4), magnitude = false)
     cc = montecarlo(dc, bad; noise = :gaussian, n)
     @test cc.value == Inf && all(isinf, cc.values) && cc.results === nothing
-    @test occursin("give the noise's distribution", msg(() -> montecarlo(dc, bad)))
+    @test montecarlo(dc, bad).value == Inf
+    @test occursin("`noise` must be", msg(() -> montecarlo(dc, bad; noise = :poisson)))
+    @test occursin("`noise` must be", msg(() -> ProtocolDesign(m, ss; σ = σ0, acquisition = acq,
+                                                                scantime = st, noise = :poisson)))
 
     # Data from another model, under the protocol scored
     s1 = Scenario(m, nominal(QMTSIR, :SIR_WM_I); kmf = 12.5)
@@ -553,7 +562,8 @@ end
     @test cq.value == cq.results[1].relrmse.FA^2
 
     # The choice among the starts' protocols: each on the same noise, the best on new noise
-    r = design(d; starts = 2, rng = MersenneTwister(1), generations = 20, polish = false)
+    r = design(d; by = :crlb, starts = 2, rng = MersenneTwister(1), generations = 20,
+               polish = false)
     cr = montecarlo(r; noise = :gaussian, n, rng = Xoshiro(3))
     g = Xoshiro(3)
     shared, new = rand(g, UInt64), rand(g, UInt64)
@@ -566,6 +576,103 @@ end
     # an objective of your own has no scenarios to fit
     rv = design(x -> sum(abs2, x), [-1.0], [1.0]; starts = 1, rng = MersenneTwister(1))
     @test_throws MethodError montecarlo(rv; noise = :gaussian)
+end
+
+@testset "design by fits: crlb's pick checked, chosen and refined by fits where it fails" begin
+    msg(f) = try f(); "" catch e; sprint(showerror, e) end
+    st(m) = sum(m.TI .+ m.TD .+ 0.3)
+    acq = (TI = (0.01, 5.0), TD = (0.01, 5.0))
+    w = (M0 = 0, Sf = 0, T1 = 1)
+    m = T1IRTD(TI = collect(range(0.05, 2.0, 3)), TD = fill(1.0, 3))
+    t1design(snr) = ProtocolDesign(m, Scenario(m, nominal(T1IRTD; T1 = 1.0)); snr,
+                                   acquisition = acq, scantime = st, weights = w)
+    quick = (starts = 1, generations = 5, n = 100)
+
+    # SNR 15: crlb holds at its pick, which passes the checks; that pick, crlb's search as with
+    # `by = :crlb` (the search draws from rng first), its fits and checks attached
+    d = t1design(15)
+    r = design(d; quick..., rng = Xoshiro(1))
+    rc = design(d; by = :crlb, quick..., rng = Xoshiro(1))
+    @test r.by === :crlb && r.x == rc.x && r.starts == rc.starts
+    @test r.rounded.TI == rc.rounded.TI && r.rounded.TD == rc.rounded.TD
+    @test rc.fits === nothing && rc.checks === nothing && rc.candidates === nothing
+    @test length(r.candidates) == 1 && r.candidates[1].stage === :crlb
+    @test r.fits.value > 0 && all(res -> res.verdict.T1 === :holds, r.fits.results)
+    @test r.checks.identifiable && r.checks.worst <= 2 * r.fits.value
+    @test r.evaluations > rc.evaluations
+    s = sprint(show, MIME"text/plain"(), r)
+    @test occursin("\n  crlb:     holds at its pick; by fits", s) &&
+          occursin("\n  checks:   identifiable; timings moved", s) && !occursin("compared", s)
+    @test !occursin("crlb:", sprint(show, MIME"text/plain"(), rc))
+    # repeatable: the stages' seeds drawn from rng in a fixed order
+    @test design(d; quick..., rng = Xoshiro(1)).fits.value == r.fits.value
+
+    # SNR 5: crlb fails at any protocol (the fits' tails); the candidates checked on the same
+    # noise, the least worst (then the least value) returned, its stage as `by`
+    d5 = t1design(5)
+    r5 = design(d5; quick..., rng = Xoshiro(1))
+    stages = [c.stage for c in r5.candidates]
+    @test stages[1] === :crlb && all(in((:auto, :refined)), stages[2:end])
+    keyof(c) = (c.checks.worst, c.fits.value)
+    i = argmin(map(keyof, r5.candidates))
+    @test r5.by === r5.candidates[i].stage && r5.rounded === r5.candidates[i].protocol
+    @test r5.fits === r5.candidates[i].fits && r5.checks === r5.candidates[i].checks
+    @test r5.rounded_value == d5(r5.rounded) && r5.value == d5(r5.protocol)
+    @test all(c -> c.checks.worst >= c.fits.value, r5.candidates)
+    s5 = sprint(show, MIME"text/plain"(), r5)
+    @test occursin("\n  crlb:     does not hold at its pick: T1 ", s5) &&
+          occursin("\n  compared: crlb's pick ", s5) && occursin(", chosen)", s5)
+
+    # by = :fits: the search by fits' two starts among the candidates; `timelimit` stops every
+    # search, the checks then run
+    rf = design(d5; by = :fits, quick..., timelimit = 2, rng = Xoshiro(1))
+    @test count(c -> c.stage === :fits, rf.candidates) == 2
+    @test rf.by === rf.candidates[argmin(map(keyof, rf.candidates))].stage
+
+    # The noise the fits have: the design's, unless given
+    dr = ProtocolDesign(m, Scenario(m, nominal(T1IRTD; T1 = 1.0)); snr = 15, acquisition = acq,
+                        scantime = st, weights = w, noise = :rician)
+    @test dr.noise === :rician && d.noise === :gaussian && occursin("noise rician", sprint(show, dr))
+    @test montecarlo(dr, m; n = 50, rng = Xoshiro(2)).value ==
+          montecarlo(d, m; noise = :rician, n = 50, rng = Xoshiro(2)).value
+    @test montecarlo(dr, m; n = 50, rng = Xoshiro(2)).results[1].noise === :rician
+    # the same design with the profile condition: every keyword kept
+    dp = EQUIP._withprofile(dr, 0.5)
+    @test dp.profile == 0.5 && dp.noise === :rician && dp.groups[1].σ2 == dr.groups[1].σ2
+    @test dp.scantime === dr.scantime && EQUIP._withprofile(dr, nothing)(m) == dr(m)
+    @test dp(m) == Inf && EQUIP._profilefailures(dr, m, 0.5) == [(1, :T1)]   # a valley at SNR 15
+    @test EQUIP._canprofile(dr) && !EQUIP._canprofile(dp)
+
+    # The moved starts: ×1.3, ÷1.3 where that leaves the bounds, never onto them; from the data
+    # and Fixed: as they are
+    mv = EQUIP._movedstart
+    @test mv(2.0, 1.3, 0.0, 10.0) == 2.6 && mv(-0.95, 1.3, -1.2, 0.0) == -0.95 / 1.3
+    @test mv(9.0, 1.3, 0.0, 10.0) == 9.0 / 1.3 && mv(:scale, 1.3, 0.0, Inf) === :scale
+    @test mv(EQUIP.BestOf([1.0, 9.0]), 1.3, 0.0, 10.0).values == [1.3, 9.0 / 1.3]
+    @test mv(q -> 2.0, 1.3, 0.0, 10.0)(m) == 2.6
+    sm = EQUIP._startsmoved(d.scenarios[1])
+    @test sm.roles.Sf.start == -0.95 / 1.3 && sm.roles.Mz_td0 === d.scenarios[1].roles.Mz_td0
+    @test isempty(sm.attruth)
+
+    # The warning where the one returned fails a check too, naming the check
+    cand(ident, moved, startsmoved) =
+        (fits = (value = 1.0,), checks = (identifiable = ident, moved = (1.0, moved),
+         startsmoved, worst = ident ? max(1.0, moved, startsmoved) : Inf))
+    @test_logs EQUIP._checkchosen(cand(true, 1.1, 1.9))
+    @test_logs (:warn, r"starts moved ×1.3 its value reaches 5.0") EQUIP._checkchosen(cand(true, 1.0, 5.0))
+    @test_logs (:warn, r"every timing moved") EQUIP._checkchosen(cand(true, 3.0, 1.0))
+    @test_logs (:warn, r"cannot identify") EQUIP._checkchosen(cand(false, 1.0, 1.0))
+
+    # crlb's verdict at the pick: the weighted quantities only; a derived quantity's :options
+    # holds with Gaussian noise (its score draws)
+    res(v; noise = :gaussian) = (results = [(verdict = v, noise)],)
+    @test isempty(EQUIP._notholding(d, res((M0 = :tails, Sf = :bias, T1 = :holds))))
+    @test EQUIP._notholding(d, res((M0 = :holds, Sf = :holds, T1 = :spread))) == [(1, :T1, :spread)]
+
+    # mistakes
+    @test occursin("`by`: :auto", msg(() -> design(d; by = :fast)))
+    @test occursin("`n`: the fits a scenario", msg(() -> design(d; n = 1)))
+    @test occursin("`timelimit`: seconds, > 0; got 0", msg(() -> design(d; timelimit = 0)))
 end
 
 @testset "design for an objective of your own: known optima, constraints, the start, rounding" begin

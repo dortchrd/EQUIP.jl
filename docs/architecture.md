@@ -75,6 +75,11 @@ design/   design.jl: ProtocolDesign (Eq. 5; scenarios grouped by fit, each group
           montecarlo.jl: montecarlo(d, p), the objective by fits (each scenario through
           errors/montecarlo.jl at the design's noise and weights), and montecarlo(r), the
           starts' protocols chosen by it, the best rescored on new noise
+          byfits.jl: design(d; by): crlb's search (search.jl's `_search`), its pick checked by
+          fits; where crlb does not hold or the pick fails a check, the search with the profile
+          condition, its starts chosen by fits, the choice refined by Nelder–Mead on the
+          objective by fits (`_FitsObjective`, the same noise for every protocol); `by = :fits`
+          adds the search by fits; every candidate checked, the least worst returned
           each objective's methods for the search beside its type (search.jl's header lists them)
   │
 io/       encoding.jl: .bval/.bvec      data.jl: readdata, readmap      maps.jl: writemaps      tables.jl

@@ -141,7 +141,7 @@ using PrecompileTools: @setup_workload, @compile_workload
         d(mr)
         # (Table 2's scheme in the population: a result that keeps design's profile check, which
         # would warn at a random protocol after 2 generations)
-        design(d; starts = 1, generations = 2, polish = false, includeprotocol = true,
-               rng = Xoshiro(1))
+        design(d; by = :crlb, starts = 1, generations = 2, polish = false,
+               includeprotocol = true, rng = Xoshiro(1))
     end
 end

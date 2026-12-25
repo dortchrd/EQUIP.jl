@@ -9,6 +9,36 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-25
+
+**`design(d; by)`: crlb's pick checked by fits by default, refined by fits where it fails.** The
+owner approved the API ("Build this API"): `by = :auto` (the default), `:crlb` (the search alone,
+bit for bit as before: three designs' protocols, values and evaluation counts) and `:fits`; and
+`ProtocolDesign(...; noise)`, the noise the fits have, which `montecarlo(d, p)` and
+`montecarlo(r)` now take by default (it had to be given). This reverses keeping Monte Carlo out of
+`design` (2026-12-24) for the default only: a user who does not know crlb can fail gets the
+checked protocol, and `by = :crlb` keeps the cheap search. `:auto` fits crlb's rounded pick
+10 000 times a scenario and checks it: crlb finite, the value with every timing moved within half
+the rounding step, and with the fit's starts moved ×1.3 (robustness.jl's three). Where crlb holds
+(every weighted verdict `:holds`) and no check takes the value past twice (a 40% larger error,
+against ±8% between seeds), that pick is returned; otherwise the search runs again with
+`profile = 0.5`, its starts are chosen by fits, the choice is refined by Nelder–Mead on the
+objective by fits (1000 fits a scenario, fixed noise), and the least worst candidate is returned,
+`r.by` naming its stage. In the lesion (5 points, kmf from the grid, 8 starts) crlb's pick scored
+133 by fits, the choice 3.5 and the refined 1.4, in 96 s; for SIR's four tissues with kmf fixed
+crlb held (0.246 by fits against 0.243), 1.4 s for the checks on a 13-s search. Two changes to
+the approved plan came from measurements while building it (bench records:
+bench/design/auto/byfits.jl). First, ×1.3 put T1IRTD's Sf start (−0.95) on its −1.2 bound. At
+SNR 15 crlb's pick then failed the check (3.4 against 0.128), though it fitted tissues with Sf
+from −0.85 to −0.75 from −0.95 as well as the search by fits' protocol did; with Sf ÷1.3 and the
+other starts ×1.3 it passes (0.128). A start on a bound is one no fit makes, so the move is now
+÷1.3 where ×1.3 would cross a bound. Second,
+crlb's pick is checked even where its verdict holds (as first planned, a holding verdict returned
+it unchecked). Where every candidate fails a check the least worst is returned with a warning: T1
+by inversion recovery in four tissues (4 points, SNR 200) failed for real. The scenarios' Sf was
+the fit's start in every one, and the refined protocol's T1 RMSE reached 66% in a tissue with Sf
+= −0.80, where the template holds. The command line has `--by`, `--noise` and `--timelimit`.
+
 ## 2026-12-24
 
 **A protocol search without specialist knowledge, measured (a prototype, `design-auto-proto`).**

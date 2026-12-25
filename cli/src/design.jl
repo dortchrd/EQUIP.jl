@@ -12,14 +12,16 @@
 # `--readout` (SIR-FSE: Σ(TI + TD + readout)) or `--scantime`, a Julia expression of the model's
 # fields (`"sum(TI .+ TD .+ 0.3)"`, run as given); `--constraint` likewise, its values ≥ 0.
 # Parameter weights (Eq. 5's Wⱼ) are `--weights PSR=1,R1f=0`; numbers (`--weights 1,2,4`) are the
-# fit's weights per observation, as elsewhere.
+# fit's weights per observation, as elsewhere. `--by` as `design`'s `by` (auto by default: crlb's
+# pick checked by fits, refined by them where crlb fails), with `--noise` the fits' and
+# `--timelimit` the searches' limit.
 # =================================================================================================
 
 # The flags `equip design` takes besides the model's fields and parameters.
 const _DESIGN_OPTIONS = ["model", "protocol", "tissue", "truth", "vary", "weights", "snr", "sigma",
                          "averages", "acquisition", "shared", "readout", "scantime", "constraint",
-                         "budget", "aggregate", "cov", "starts", "generations", "seed", "out",
-                         "save", "help"]
+                         "budget", "aggregate", "cov", "starts", "generations", "seed", "by",
+                         "noise", "timelimit", "out", "save", "help"]
 
 # `equip design`: the protocol optimized for the scenarios, printed and written.
 function cmd_design(words; io::IO = stdout, err::IO = stderr)
@@ -57,15 +59,18 @@ function cmd_design(words; io::IO = stdout, err::IO = stderr)
     budget = has(a, "budget") ? _number(value(a, "budget"), "budget") : nothing
     aggregate = _aggregate(value(a, "aggregate", "max"))
     cov = Symbol(value(a, "cov", "sandwich"))
+    noise = Symbol(value(a, "noise", "gaussian"))
     has(a, "save") && _savecommand(a, "design", M, m, ["model" => model])
 
     d = ProtocolDesign(m, set; lvl..., acquisition, scantime, constraints, shared,
-                       weights = pweights, budget, aggregate, cov)
+                       weights = pweights, budget, aggregate, cov, noise)
     start = d(m)
     starts = _whole(value(a, "starts", "8"), "starts")
     generations = _whole(value(a, "generations", "1000"), "generations")
     rng = has(a, "seed") ? Xoshiro(_whole(value(a, "seed"), "seed")) : Xoshiro()
-    res = design(d; starts, generations, rng)
+    by = Symbol(value(a, "by", "auto"))
+    timelimit = _number(value(a, "timelimit", "7200"), "timelimit")
+    res = design(d; by, timelimit, starts, generations, rng)
     _printdesign(io, res, m, acquisition, start)
     has(a, "out") && _writeprotocol(io, value(a, "out"), model, M, res, start)
     return 0
@@ -85,6 +90,9 @@ function _designhelp(io, M)
     fields by name: "sum(TI .+ TD .+ 0.3)"); --constraint EXPR (values ≥ 0).
     Eq. 5: --weights PSR=1,R1f=0 (per parameter), --budget SECONDS, --aggregate max or mean,
     --cov sandwich or biased. The search: --starts N, --generations N, --seed N.
+    --by auto (default: crlb's search, its pick checked by fits and refined by them where
+    crlb fails), crlb (the search alone) or fits (a search by fits too: hours); --noise
+    gaussian (default) or rician, the fits'; --timelimit SECONDS (default 7200).
     --out FILE: the optimized protocol as a config file (equip fit --config FILE data.nii.gz).""")
     return 0
 end
@@ -132,8 +140,10 @@ end
 # `--out FILE`: the rounded protocol as a config file, to fit data acquired with it.
 function _writeprotocol(io, path, model, M, res, start)
     acq = [String(k) => _valuestring(getfield(res.rounded, k)) for k in _flagfields(M)]
+    byfits = res.fits === nothing ? "" : ", by fits $(round(res.fits.value; sigdigits = 6))"
     header = "equip design: $model optimized, Eq. 5 value " *
-             "$(round(res.rounded_value; sigdigits = 6)) (start $(round(start; sigdigits = 6)))\n" *
+             "$(round(res.rounded_value; sigdigits = 6)) (start $(round(start; sigdigits = 6)))" *
+             byfits * "\n" *
              "fit data acquired with it: equip fit --config $path DATA.nii.gz"
     saveconfig(path, [["model" => model]; acq], header)
     println(io, "\nwrote ", path)

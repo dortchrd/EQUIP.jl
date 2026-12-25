@@ -9,6 +9,9 @@
 #            polished again, kept when better
 #       the best start's protocol, sorted when interchangeable; the same rounded, evaluated
 #
+# This is crlb's search (`design(d; by = :crlb)`); byfits.jl runs it, and where crlb fails at its
+# pick, the same search, polish and rounding on the objective measured by fits.
+#
 # Why these: the variables are a handful of continuous acquisition values within bounds, the case
 # differential evolution was made for (Storn & Price, J Glob Optim 1997;11:341). Optimal
 # protocols repeat a few settings, and how many points sit on each is what step 3 settles. The
@@ -46,7 +49,27 @@ What [`design`](@ref) returns:
 - `startincluded`: whether start 1's population included the protocol given (`includeprotocol =
   true`, or `start` for an objective of your own); then start 1 is not an independent random
   start, and the printout says so
-- `evaluations` (all starts together) and `time` (s)
+- `evaluations` (all starts together, and with `by` the protocols scored by fits) and `time`
+  (s)
+- `by`: where the protocol comes from (the stage of [`design`](@ref)'s `by`): `:crlb`, crlb's
+  search (`by = :crlb` asked for; or crlb held at its pick, which passed the checks; or its
+  pick was the least worst compared); `:auto`, crlb's search with the profile condition, its
+  start chosen by fits; `:refined`, that one refined by fits; `:fits`, the search by fits.
+  `value` and `rounded_value` stay crlb's objective, at whatever protocol was chosen; `starts`
+  and `startprotocols` are those of the crlb search it came from (`:auto` and `:refined`: the
+  one with the profile condition, where it was added)
+- `fits`: `nothing` (`by = :crlb` asked for), or the chosen protocol (`rounded`) by fits, as
+  [`montecarlo`](@ref)`(d, p)` returns it: `fits.value`, the objective measured by 10 000 fits a
+  scenario; `fits.results[k]`, scenario k's errors and crlb's verdicts
+- `checks`: `nothing` (`by = :crlb`), or the chosen protocol's checks:
+  `identifiable` (crlb finite: the protocol can determine the parameters), `moved` (the range of
+  `fits.value` with every timing moved by up to half the rounding step, 12 copies), `startsmoved`
+  (`fits.value` with the fit's starts moved, ×1.3) and `worst` (the largest of these and
+  `fits.value`, `Inf` where not identifiable), which chose among the candidates
+- `candidates`: `nothing` (`by = :crlb`), or every protocol the fits compared (crlb's pick
+  alone, where it held and passed), each `(stage, protocol, fits, checks)`: `stage` as `by`
+  (`:fits` twice, the search by fits' two starts); `protocol` rounded; `fits` and `checks` as
+  above, all on the same noise
 
 ```julia
 using Random                   # MersenneTwister
@@ -55,7 +78,9 @@ ss = scenarios(QMTSIR, (:SIR_WM_I, :SIR_GM); kmf = 12.5)
 d = ProtocolDesign(m, ss; snr = 200, acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)),
                    scantime = m -> sum(m.TI .+ m.TD .+ 0.3))
 r = design(d; rng = MersenneTwister(1))
+r.by                           # :crlb, where crlb holds at its pick
 r.rounded, r.rounded_value     # the best protocol, rounded to the ms, and its objective
+r.fits.value                   # the same measured by fits
 r.starts                       # each start's best value: close together, a reliable search
 ```
 """
@@ -71,64 +96,23 @@ struct DesignResult{M,D}
     evaluations::Int
     time::Float64
     design::D
+    by::Symbol                          # its stage: :crlb, :auto, :refined or :fits (byfits.jl)
+    fits::Union{Nothing,NamedTuple}     # the chosen protocol by fits, or nothing
+    checks::Union{Nothing,NamedTuple}   # its checks, or nothing
+    candidates::Union{Nothing,Vector{Any}}  # the protocols the fits compared, or nothing
 end
 
-"""
-    design(d::ProtocolDesign; starts = 8, rng, popsize, generations = 1000, polish = true,
-           round = 0.001, includeprotocol = false, tuning) -> DesignResult
-    design(m, scenarios; snr, acquisition, scantime, ..., starts, rng, ...) -> DesignResult
+# crlb's search alone: nothing measured by fits.
+DesignResult(p, v, pr, vr, x, starts, sp, included, n, t, d) =
+    DesignResult(p, v, pr, vr, x, starts, sp, included, n, t, d, :crlb, nothing, nothing, nothing)
 
-Search the protocol that minimizes the objective `d` ([`ProtocolDesign`](@ref)) within its
-bounds and constraints: differential evolution, then Nelder–Mead from its best point, from
-`starts` independent starts on Julia's threads (start Julia with `-t auto`), each from random
-protocols within the bounds: the protocol given to `d` sets the number of points and the fields
-not optimized, and its optimized values are not used (unless `includeprotocol`). In one call,
-`design(m, scenarios; ...)` makes the objective first: the keywords of
-[`ProtocolDesign`](@ref) and the search's together, as `fit(m, data)` is `init` then `fit!`.
-
-- `starts`: independent starts, run on Julia's threads (more threads: sooner, the same answer).
-  If none of n starts found a better optimum than the best, a better one (if any) is one that
-  fewer than 3 in n starts find (95% confidence, the rule of three): more starts, more certainty.
-- `rng`: the random number generator; one number is drawn from it per start (that start's
-  seed), so `MersenneTwister(1)` (from Random) repeats a search exactly, threads or not.
-- `popsize`: the population of each start (default 10 per variable); `generations`: at most
-  this many, fewer when the population has converged (its values within 1e-6 of each other).
-- `polish`: Nelder–Mead after differential evolution, then the rearrangement step: one point
-  moved onto another point's settings, the protocol polished again and kept when better.
-  Optimal protocols repeat a few settings, and a search can end with the right settings but the
-  wrong number of points on each (docs/design.md, "The plan: ProtocolDesign").
-- `round`: the step the result is rounded to (s), or `nothing`.
-- `includeprotocol`: `true` puts the protocol given to `d` into start 1's population, so the
-  result is no worse than it; start 1 is then not an independent random start, and the printed
-  confidence (the rule of three) is optimistic. `false` by default: a published protocol is
-  optimal only for its own tissues, field and constraints (`SIR_4POINT`'s), and as a start it
-  can hand the search its answer.
-- `tuning`: the search's internals, by name, for a problem the defaults do not suit (rarely
-  needed): `tuning = (outofbounds = :clamp,)`. `outofbounds`, a trial value past a bound put
-  back at random inside (`:random`) or on the bound (`:clamp`); `neighbors` (8), how many of a
-  member's neighbors on the population ring its trial is built from; `convergence` (1e-6), the
-  relative spread at which a start's population counts as converged; `polishiterations` (200),
-  Nelder–Mead's iterations per value searched; `rearrange` (true), the rearrangement step; its
-  `shortpolish` (20), the quick polish of each one-point move, iterations per value searched;
-  `movespolished` (5), how many of the moves, sorted after the quick polish, get the full one;
-  `maxrounds` (10), the most rounds of the step (it stops as soon as a round finds nothing better).
-
-```julia
-using Random                   # MersenneTwister
-ss = scenarios(QMTSIR, (:SIR_WM_I, :SIR_WM_II, :SIR_GM, :SIR_lesion); kmf = 12.5)
-m = QMTSIR(; SIR_4POINT..., magnitude = false)
-d = ProtocolDesign(m, ss; snr = 200, acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)),
-                   scantime = m -> sum(m.TI .+ m.TD .+ 0.3), constraints = m -> m.TI .+ m.TD .- 0.5)
-r = design(d; starts = 24, rng = MersenneTwister(1))
-r.protocol, r.value            # the best protocol and its Eq. 5
-r.rounded, r.rounded_value     # rounded to the ms
-```
-"""
-function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 8,
-                rng::AbstractRNG = Random.default_rng(),
-                popsize::Integer = 10 * length(d.lower), generations::Integer = 1000,
-                polish::Bool = true, round = _defaultround(d), includeprotocol::Bool = false,
-                tuning = (;))
+# The search (the docstring of `design`, byfits.jl): each start a task, the best start rounded.
+# `deadline` (a `time()`): every start stops searching by then, with the best it has found;
+# `warn`: the profile check of the result (`_checkprofile`), which `by = :auto` does not need.
+function _search(d; starts::Integer = 8, rng::AbstractRNG = Random.default_rng(),
+                 popsize::Integer = 10 * length(d.lower), generations::Integer = 1000,
+                 polish::Bool = true, round = _defaultround(d), includeprotocol::Bool = false,
+                 tuning = (;), deadline::Float64 = Inf, warn::Bool = true)
     starts >= 1 || throw(ArgumentError("`starts` must be at least 1"))
     generations >= 0 || throw(ArgumentError("`generations` must be ≥ 0 (0: the first " *
                                             "population only, then the polish), got $generations"))
@@ -143,7 +127,8 @@ function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 8,
     givenstart = d isa VectorObjective || includeprotocol
     x0 = givenstart ? _start(d) : nothing
     tasks = [Threads.@spawn _onestart(copy(d), Xoshiro(seeds[i]), i == 1 ? x0 : nothing,
-                                      popsize, generations, polish, tn) for i in 1:starts]
+                                      popsize, generations, polish, tn, deadline)
+             for i in 1:starts]
     results = fetch.(tasks)
 
     # The best start, and the best rounding of it and of the other starts at the best.
@@ -153,7 +138,7 @@ function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 8,
         xr, sr, nr = copy(x), best.score, 0
     else
         atbest = [r.x for r in results if r !== best && _atbest(r.score, best.score)]
-        xr, sr, nr = _bestrounded(d, [[x]; atbest], round)
+        xr, sr, nr = _bestrounded(d, [[x]; atbest], round, deadline)
     end
 
     p, pr = _sortedprotocol(d, x), _sortedprotocol(d, xr)
@@ -161,9 +146,9 @@ function design(d::Union{ProtocolDesign,VectorObjective}; starts::Integer = 8,
     startprotocols = [_sortedprotocol(d, r.x) for r in results]
     evaluations = sum(r.evaluations for r in results) + nr
     # A rejected protocol may not even have a scan time or a playable acquisition.
-    if isfinite(_objective(sr))
+    if warn && isfinite(_objective(sr))
         _checkprofile(d, pr)
-    elseif isfinite(_objective(best.score))
+    elseif warn && isfinite(_objective(best.score))
         _checkprofile(d, p)
     end
     return DesignResult(p, _objective(best.score), pr, _objective(sr), x, startvalues,
@@ -191,24 +176,29 @@ function _checkprofile(d::ProtocolDesign, p)
 end
 
 # In one call: the objective (ProtocolDesign's keywords), then the search (its own).
-function design(m::MRIModel, scenarios; starts::Integer = 8,
+function design(m::MRIModel, scenarios; by::Symbol = :auto, n::Integer = 1000,
+                timelimit::Real = 7200, starts::Integer = 8,
                 rng::AbstractRNG = Random.default_rng(), popsize = nothing,
                 generations::Integer = 1000, polish::Bool = true, round = 0.001,
                 includeprotocol::Bool = false, tuning = (;), kwargs...)
     d = ProtocolDesign(m, scenarios; kwargs...)
-    return design(d; starts, rng, popsize = something(popsize, 10 * length(d.lower)),
-                  generations, polish, round, includeprotocol, tuning)
+    return design(d; by, n, timelimit, starts, rng,
+                  popsize = something(popsize, 10 * length(d.lower)), generations, polish,
+                  round, includeprotocol, tuning)
 end
 
+# An objective of your own (objective.jl): the search alone, nothing to measure by fits.
+design(d::VectorObjective; kwargs...) = _search(d; kwargs...)
+
 # One start: differential evolution, then (optionally) Nelder–Mead from its best point and the
-# rearrangement step.
-function _onestart(d, rng, x0, popsize, generations, polish, tn = _TUNING)
-    x, s, n = _differential_evolution(d, rng, x0, popsize, generations, tn)
+# rearrangement step, each stopping by `deadline` with the best found.
+function _onestart(d, rng, x0, popsize, generations, polish, tn = _TUNING, deadline = Inf)
+    x, s, n = _differential_evolution(d, rng, x0, popsize, generations, tn, deadline)
     if polish
-        x, s, m = _polish(d, x, s; iterations = tn.polishiterations * length(x))
+        x, s, m = _polish(d, x, s; iterations = tn.polishiterations * length(x), deadline)
         n += m
         if tn.rearrange
-            x, s, m = _rearrange(d, x, s, tn)
+            x, s, m = _rearrange(d, x, s, tn, deadline)
             n += m
         end
     end
@@ -263,7 +253,7 @@ end
 # has its own F and CR, renewed at random with probability 0.1 and kept when they gave a better
 # trial: the search tunes itself (jDE: Brest et al., IEEE Trans Evol Comput 2006;10:646). A trial
 # value outside the bounds is put back inside (`_repair`, below).
-function _differential_evolution(d, rng, x0, NP, generations, tn = _TUNING)
+function _differential_evolution(d, rng, x0, NP, generations, tn = _TUNING, deadline = Inf)
     lo, hi = d.lower, d.upper
     D = length(lo)
     random = tn.outofbounds === :random
@@ -304,6 +294,7 @@ function _differential_evolution(d, rng, x0, NP, generations, tn = _TUNING)
             end
         end
         _converged(score, tn.convergence) && break
+        time() > deadline && break
     end
 
     i = argmin(score)
@@ -373,8 +364,9 @@ end
 # start's. The bounds: a point past one is scored at the bound, and the answer clamped. The
 # constraints as `_rank` ranks them: from a feasible start an infeasible point scores Inf, so the
 # polish stays feasible; from an infeasible one (no feasible point found) it lowers the
-# violation. The start is kept unless the polish ranks better.
-function _polish(d, x, sx; iterations = 200 * length(x))
+# violation. The start is kept unless the polish ranks better. It stops by `deadline` (a
+# `time()`), Optim's `time_limit`.
+function _polish(d, x, sx; iterations = 200 * length(x), deadline = Inf)
     lo, hi = d.lower, d.upper
     feasible = sx[1] == 0
     feasible && !isfinite(sx[2]) && return x, sx, 0       # nothing determined to improve on
@@ -389,8 +381,9 @@ function _polish(d, x, sx; iterations = 200 * length(x))
         return Float64(r[1])
     end
     tol = 1e-10 * abs(feasible ? sx[2] : sx[1])
+    time_limit = isfinite(deadline) ? max(deadline - time(), 0.0) : NaN    # NaN: none (Optim's)
     o = Optim.optimize(f, collect(Float64, x), Optim.NelderMead(),
-                       Optim.Options(; iterations, g_tol = tol))
+                       Optim.Options(; iterations, g_tol = tol, time_limit))
 
     # the polished point, within the bounds, kept if it ranks better
     xb = inbox(Optim.minimizer(o))
@@ -409,7 +402,7 @@ end
 # other settings can start to shift; the best few polished fully; the best kept if it improves
 # (relative 1e-9), and again from there. A copy that makes the protocol singular scores Inf and is
 # passed over at once; an objective of your own has no points, and no step.
-function _rearrange(d, x, s, tn = _TUNING)
+function _rearrange(d, x, s, tn = _TUNING, deadline = Inf)
     N, fields = _points(d)
     n = 0
     movable = N > 1 && !isempty(fields) && s[1] == 0
@@ -426,7 +419,7 @@ function _rearrange(d, x, s, tn = _TUNING)
             for off in fields                  # field blocks: point i of the field at x[off + i]
                 y[off + j] = x[off + k]
             end
-            y, sy, m = _polish(d, y, _rank(d, y); iterations = tn.shortpolish * D)
+            y, sy, m = _polish(d, y, _rank(d, y); iterations = tn.shortpolish * D, deadline)
             n += m + 1
             push!(candidates, (y, sy))
         end
@@ -435,7 +428,7 @@ function _rearrange(d, x, s, tn = _TUNING)
         sort!(candidates, by = last)           # feasibility first, then the value (`_rank`)
         xb, sb = x, s
         for (y, sy) in Iterators.take(candidates, tn.movespolished)
-            yp, sp, m = _polish(d, y, sy; iterations = tn.polishiterations * D)
+            yp, sp, m = _polish(d, y, sy; iterations = tn.polishiterations * D, deadline)
             n += m
             if isless(sp, sb)
                 xb, sb = yp, sp
@@ -444,6 +437,7 @@ function _rearrange(d, x, s, tn = _TUNING)
         better = sb[1] == 0 && sb[2] < s[2] * (1 - 1e-9)
         better || break
         x, s = xb, sb
+        time() > deadline && break
     end
     return x, s, n
 end
@@ -458,10 +452,10 @@ _atbest(s, b) = s == b || (s[1] == 0 && b[1] == 0 && s[2] - b[2] <= 1e-4 * abs(b
 # rounded as `_rounded` rounds, the one that scores best kept, the first on a tie. Starts that
 # reach the same optimum stop at protocols that differ in their last digits, and the grid point
 # each rounds to can differ. One rounding per such start, at most 2^D evaluations each.
-function _bestrounded(d, xs, round)
-    xr, sr, n = _rounded(d, xs[1], round)
+function _bestrounded(d, xs, round, deadline = Inf)
+    xr, sr, n = _rounded(d, xs[1], round, deadline)
     for x in xs[2:end]
-        y, s, m = _rounded(d, x, round)
+        y, s, m = _rounded(d, x, round, deadline)
         n += m
         if isless(s, sr)
             xr, sr = y, s
@@ -475,8 +469,9 @@ end
 # improves. Not the nearest step: at a minimax optimum the worst scenarios tie, and rounding each
 # value to the nearest step can raise one of them. The single steps only finish the rounding: a
 # step counts when it improves by 1e-9 (relative) or more, at most 100 passes, so that a step
-# fine for its value (the default 0.001 on an offset in Hz) cannot crawl.
-function _rounded(d, x, round)
+# fine for its value (the default 0.001 on an offset in Hz) cannot crawl. By `deadline` it stops
+# trying, with the best rounding so far (at least the nearest step).
+function _rounded(d, x, round, deadline = Inf)
     lo, hi = d.lower, d.upper
     steps = _roundsteps(d, round)
 
@@ -494,6 +489,7 @@ function _rounded(d, x, round)
     if D <= 12
         y = similar(x)
         for bits in 0:(2^D - 1)
+            time() > deadline && break
             for j in 1:D
                 y[j] = isodd(bits >> (j - 1)) ? up[j] : down[j]
             end
@@ -509,7 +505,7 @@ function _rounded(d, x, round)
     # then single steps up or down, while one improves by 1e-9 or more
     improves(s, b) = s[1] < b[1] || (s[1] == b[1] && s[2] < b[2] - 1e-9 * abs(b[2]))
     improved, passes = true, 0
-    while improved && passes < 100
+    while improved && passes < 100 && time() <= deadline
         improved = false
         passes += 1
         for j in 1:D, δ in (-1, 1)
@@ -559,20 +555,26 @@ function Base.show(io::IO, ::MIME"text/plain", r::DesignResult)
     model = r.protocol isa MRIModel
     what = model ? "$(nameof(typeof(r.protocol))), $(nobs(r.protocol)) points" :
                    "an objective of $(length(r.x)) values"
-    print(io, "DesignResult for ", what, ": value ", f(r.value), " (rounded: ",
+    stage = (auto = ", chosen by fits", refined = ", refined by fits",
+             fits = ", searched by fits")
+    how = r.by in keys(stage) ? stage[r.by] * ": by fits " * f(r.fits.value) * "; crlb's" : ":"
+    print(io, "DesignResult for ", what, how, " value ", f(r.value), " (rounded: ",
           f(r.rounded_value), "); ", n, " starts, ", r.evaluations, " evaluations, ",
           string(round(r.time; sigdigits = 3)), " s")
+    _showfits(io, r)
 
-    # the starts at the best (a negative value too: a maximum, negated), and the rule of three
-    atbest = count(v -> v - r.value <= 1e-4 * abs(r.value), r.starts)
+    # the starts at their best (a negative value too: a maximum, negated), and the rule of three;
+    # the best start's value is `value` unless the fits chose another protocol
+    best = minimum(r.starts)
+    atbest = count(v -> v - best <= 1e-4 * abs(best), r.starts)
     pct = 300 / n
     percent = pct >= 10 ? string(round(Int, pct)) : string(round(pct; digits = 1))
     confidence = n >= 4 ? "; a better optimum, if any, is found by fewer than " * percent *
                           "% of starts (95% confidence)" : ""
     included = r.startincluded ? "; start 1 included the protocol given, not an independent " *
                                  "random start" : ""
-    print(io, "\n  starts:   ", atbest, " of ", n, " at the best (within 0.01%)", confidence,
-          included)
+    print(io, "\n  starts:   ", r.by in keys(stage) ? "crlb's search, " : "", atbest, " of ", n,
+          " at the best (within 0.01%)", confidence, included)
 
     # the protocol, rounded and as found: its acquisition fields, or the values x
     if model

@@ -108,6 +108,18 @@ kmf fixed. Beyond SIR it gamed the fit in both cases tried (fitsonly_suite.jl). 
 from auto's pick (the owner's idea, fitspolish.jl): 6–22% better, always genuine, minutes; three
 checks catch every gamed protocol (robustness.jl). Waiting on the owner: which goes in the default.
 
+Then built, on `design-by` (from `design-auto-proto` at acb0863; the owner, 2026-12-25: "Build
+this API"): `design(d; by = :auto | :crlb | :fits, n = 1000, timelimit = 7200)` and
+`ProtocolDesign(...; noise)` (src/design/byfits.jl; decisions.md, 2026-12-25; guide, "Protocol
+design", item "crlb checked by fits"). `by = :crlb` bit for bit as before (three designs). Two
+changes to the approved plan, from measurements while building (bench/design/auto/byfits.jl):
+the fit's starts moved ÷1.3 where ×1.3 would cross a bound, and crlb's pick checked even where
+its verdict holds; plus a warning where every protocol compared fails a check, and `r.by` the
+returned protocol's stage (`:crlb`, `:auto`, `:refined`, `:fits`). The command line takes
+`--by`, `--noise` and `--timelimit`. Not merged: the owner decides. Left as it is: kmf's start
+(a fixed 12.5 unless the scenario gives a grid), so a lesion design with kmf free still needs
+the scenario's `BestOf` (proposal 1 above).
+
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
 draws = 2000)` and `propagate` from its result, the default unchanged bit for bit (every crlb
@@ -742,6 +754,7 @@ owner's computer is still blocked (no Remote Control folder).
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
 | `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-24 (`weights-doc`). Every merge, with its checks: history.md |
 | `design-montecarlo` | `montecarlo(d, p)` and `montecarlo(r)`: a design's objective by fits, and the starts' protocols chosen by it (made from `main` at b7db9c5, 2026-12-24); merged into `main` (2026-12-24, a fast-forward), the same as `main` then; to delete |
+| `design-by` | `design(d; by)` and `ProtocolDesign(...; noise)`: crlb's pick checked by fits by default, refined by fits where it fails (made from `design-auto-proto` at acb0863, 2026-12-25); not merged |
 | `design-auto-proto` | The knowledge-free search's prototype (made from `main` at 6affc6e, 2026-12-24): bench/design/auto/measure.jl and a decisions.md paragraph; no package code; kept until the owner decides |
 | `weights-doc` | ProtocolDesign's docstring on what a weight of 0 does, and bench/design/weights.jl (made from `main` at 407df1e, 2026-12-24); merged into `main` (2026-12-24, a fast-forward); to delete |
 | `design-profile-proto` | The hybrid search's prototype (made from `main` at 75b2c0c, 2026-12-23): bench/design/profile/ (its scripts not in `main`) and a decisions.md paragraph; no package code; kept, as a prototype |

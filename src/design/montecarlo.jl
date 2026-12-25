@@ -12,12 +12,13 @@
 # leave crlb's quadratic (a valley along a free parameter, a bound, low SNR); `montecarlo`'s
 # verdict says where. Here the design's own objective is measured: the same scenarios, noise,
 # weights, aggregate and scan time as crlb's, so the two compare number for number, and the
-# protocols the search found can be chosen by what the fits do. Apart from `design`, so that its
-# cost (seconds per scenario and protocol, against microseconds) is a choice of its own.
+# protocols the search found can be chosen by what the fits do. `design` scores protocols by it
+# where crlb fails (byfits.jl); here it is for any protocol, and for the starts of a search.
 # =================================================================================================
 
 """
-    montecarlo(d::ProtocolDesign, p; noise, n = 10_000, rng, solver) -> (value, values, results)
+    montecarlo(d::ProtocolDesign, p; noise = d.noise, n = 10_000, rng, solver)
+        -> (value, values, results)
 
 The objective of design `d` at protocol `p` (a model, as for `d(p)`), measured by fits rather
 than predicted by crlb. In each scenario, `n` noisy copies at the design's noise are fitted
@@ -28,8 +29,8 @@ time (with a budget, the noise scaled to it instead), as `d(p)` does with crlb's
 holds, the two agree within the copies' noise.
 
 - `noise`: `:gaussian` (what the design's crlb assumes) or `:rician` (magnitude images: the
-  noise floor's bias is then part of the value), always given, as for [`montecarlo`](@ref).
-  With `averages`, each point's noise is σ/√NEX, as complex averaging gives.
+  noise floor's bias is then part of the value); by default the design's (`ProtocolDesign`'s
+  `noise`). With `averages`, each point's noise is σ/√NEX, as complex averaging gives.
 - `n`, `rng`, `solver`: as for [`montecarlo`](@ref). One number is drawn from `rng`, from which
   each scenario's noise comes, so the same `rng` gives every protocol the same noise (a paired
   comparison).
@@ -38,14 +39,14 @@ Returns a named tuple: `value`, the objective; `values`, each scenario's value; 
 scenario's [`MonteCarloResult`](@ref), crlb's verdict included (`results[2].verdict`). Where `p`
 breaks a constraint, `value` is `Inf` and nothing is fitted (`results` is `nothing`).
 
-    montecarlo(r::DesignResult; noise, n = 10_000, rng, solver)
+    montecarlo(r::DesignResult; noise = r.design.noise, n = 10_000, rng, solver)
         -> (protocol, value, index, values, rescored)
 
 The protocols a search found ([`design`](@ref): each start's, `r.startprotocols`), chosen by
 Monte Carlo: each scored by `montecarlo(r.design, p)` on the same noise, and the best scored
-again on new noise, so that its value is not the luck of the noise that chose it. Use it where
-crlb can mislead the search: a valley along a free parameter (`profile` in
-[`ProtocolDesign`](@ref)), or fits that start as `fit` starts them.
+again on new noise, so that its value is not the luck of the noise that chose it. `design`
+does this by itself where crlb fails at its pick (its default `by = :auto`); this is for a
+search run with `by = :crlb`.
 
 Returns `protocol`, the one chosen; `value`, its value on the new noise; `index`, its place in
 `r.startprotocols`; `values`, each one's value on the shared noise; `rescored`, the
@@ -61,17 +62,22 @@ m5 = QMTSIR(TI = collect(range(0.02, 2.0, 5)), TD = fill(1.0, 5), magnitude = fa
 d = ProtocolDesign(m5, s; snr = 100, acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)),
                    scantime = m -> sum(m.TI .+ m.TD .+ 0.3), constraints = m -> m.TI .+ m.TD .- 0.5,
                    weights = (PSR = 1, R1f = 0, Sf = 0, M0f = 0, kmf = 0), profile = 0.5)
-r = design(d; starts = 4, rng = Xoshiro(5))
-c = montecarlo(r; noise = :gaussian, rng = Xoshiro(1))
+r = design(d; by = :crlb, starts = 4, rng = Xoshiro(5))
+c = montecarlo(r; rng = Xoshiro(1))
 c.protocol, c.value           # the starts' protocol with the least error by fits, on new noise
 c.values                      # each start's protocol, on the same noise
-montecarlo(d, r.protocol; noise = :gaussian).value          # the search's own pick, by fits
+montecarlo(d, r.protocol).value                             # the search's own pick, by fits
 c.rescored.results[1].verdict                               # does crlb hold for the one chosen?
 ```
 """
-function montecarlo(d::ProtocolDesign, p::MRIModel; noise = nothing, n::Integer = 10_000,
+function montecarlo(d::ProtocolDesign, p::MRIModel; noise = d.noise, n::Integer = 10_000,
                     rng::AbstractRNG = Random.default_rng(), solver::LM = LM())
-    noise = _checked_kind(noise)             # given, whether or not anything is fitted
+    return _montecarlo(d, p, d.scenarios; noise = _checked_kind(noise), n, rng, solver)
+end
+
+# The same with the scenarios' fits given (as d's, their starts moved: `_startsmoved`), each
+# scored with its own in d's place.
+function _montecarlo(d::ProtocolDesign, p::MRIModel, scenarios; noise, n, rng, solver = LM())
     K = length(d.scenarios)
 
     # A broken constraint scores Inf, as in the search, and nothing is fitted: such a protocol
@@ -85,7 +91,7 @@ function montecarlo(d::ProtocolDesign, p::MRIModel; noise = nothing, n::Integer 
     values = zeros(K)
     results = Vector{MonteCarloResult}(undef, K)
     for g in d.groups, (i, k) in enumerate(g.index)
-        mc = montecarlo(p, d.scenarios[k]; σ = sqrt.(τ .* g.σ2[i]), noise, n, solver,
+        mc = montecarlo(p, scenarios[k]; σ = sqrt.(τ .* g.σ2[i]), noise, n, solver,
                         simulate_with = _simulatedwith(g.data, i, p), rng = Xoshiro(seeds[k]))
         values[k] = _weightedmse(_namedweights(g), mc)
         results[k] = mc
@@ -96,7 +102,7 @@ end
 
 # The protocols of a search's starts chosen by their objective by fits, the best rescored on new
 # noise (the docstring above).
-function montecarlo(r::DesignResult{<:Any,<:ProtocolDesign}; noise = nothing,
+function montecarlo(r::DesignResult{<:Any,<:ProtocolDesign}; noise = r.design.noise,
                     n::Integer = 10_000, rng::AbstractRNG = Random.default_rng(),
                     solver::LM = LM())
     noise = _checked_kind(noise)

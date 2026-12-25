@@ -56,7 +56,7 @@ end
 
 """
     ProtocolDesign(m, scenarios; snr or σ, averages, acquisition, scantime, constraints, shared,
-                   weights, draws, simulate_with, budget, aggregate, cov, profile)
+                   weights, draws, simulate_with, budget, aggregate, cov, profile, noise)
 
 The objective of a protocol search, made once: called with the varied acquisition values
 `d(x)`, or with a protocol `d(m)`, it gives Eq. 5 of Dortch et al., MRM 2018 (after Li et al.,
@@ -143,6 +143,10 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
   follows each trial protocol, which fails if every value lies outside the bounds. The check
   applies only to weighted free parameters. Slower: for SIR in a lesion with PSR weighted,
   183 µs an evaluation against 1 µs.
+- `noise`: the images' noise where protocols are scored by fits (`design`'s default `by =
+  :auto`, and [`montecarlo`](@ref) of a design): `:gaussian` (default, the noise crlb assumes)
+  or `:rician` (magnitude images: the noise floor's bias is then part of each fit's error). crlb
+  itself always assumes Gaussian noise.
 
 Not thread-safe (the caches' buffers): [`design`](@ref) gives each start a copy.
 
@@ -177,6 +181,9 @@ struct ProtocolDesign{N,V,W,M,X,O,H,G<:Tuple,S,C,A}
     cov::Symbol
     profile::Union{Nothing,Float64}  # the fraction of crlb's quadratic to keep, or nothing
     shortfalls::Vector{Float64}    # each scenario's shortfall from it at the last evaluation
+    noise::Symbol                  # the images' noise where protocols are scored by fits
+    given::NamedTuple              # the keywords as given, to make the same design with the
+                                   # profile condition (`_withprofile`); not read in the search
 end
 
 # The keywords checked; the protocol space (the varied fields, their bounds, where each sits in
@@ -185,9 +192,12 @@ function ProtocolDesign(m::MRIModel, scenarios; snr = nothing, σ = nothing,
                         averages = nothing, acquisition = nothing, scantime = nothing,
                         constraints = nothing, shared = (), weights = (;), draws = nothing,
                         simulate_with = nothing, budget = nothing, aggregate = maximum,
-                        cov::Symbol = :sandwich, profile = nothing)
+                        cov::Symbol = :sandwich, profile = nothing, noise = :gaussian)
+    given = (; snr, σ, averages, acquisition, scantime, constraints, shared, weights, draws,
+             simulate_with, budget, aggregate, cov, noise)
     acquisition, weights, ss = _checkeddesign(m, scenarios; snr, σ, acquisition, scantime,
                                               weights, budget, cov, profile)
+    noise = _checked_kind(noise)
     data = _designdata(m, ss, simulate_with, cov)
 
     N = nobs(m)
@@ -200,10 +210,19 @@ function ProtocolDesign(m::MRIModel, scenarios; snr = nothing, σ = nothing,
                        typeof(scantime),typeof(constraints),typeof(aggregate)}(
         m, fields, lower, upper, offsets, sh, groups, ss, zeros(length(ss)), scantime,
         constraints, aggregate, budget === nothing ? nothing : Float64(budget), cov,
-        profile === nothing ? nothing : Float64(profile), zeros(length(ss)))
+        profile === nothing ? nothing : Float64(profile), zeros(length(ss)), noise, given)
     d(m)                   # once, so a mistake in scantime or constraints shows here
     return d
 end
+
+# The same design with the profile condition at `fraction`: made again from the keywords given,
+# since the condition changes how the scenarios are grouped.
+_withprofile(d::ProtocolDesign, fraction) =
+    ProtocolDesign(d.model, d.scenarios; d.given..., profile = fraction)
+
+# Whether the profile condition can be added: none yet, and no derived quantity weighted (its
+# profile would need a fit that holds the quantity, `_scenariogroups`).
+_canprofile(d::ProtocolDesign) = d.profile === nothing && all(g -> g.derived === nothing, d.groups)
 
 # The keywords checked, in the order a user meets them: `acquisition` and `weights` by name, the
 # scenarios as a vector, each for the protocol's model.
@@ -660,7 +679,7 @@ function Base.copy(d::ProtocolDesign{N,V,W,M,X,O,H,G,S,C,A}) where {N,V,W,M,X,O,
     groups = map(copied, d.groups)
     return ProtocolDesign{N,V,W,M,X,O,H,G,S,C,A}(d.model, d.fields, d.lower, d.upper, d.offsets,
         d.shared, groups, d.scenarios, zeros(length(d.values)), d.scantime, d.constraints,
-        d.aggregate, d.budget, d.cov, d.profile, zeros(length(d.shortfalls)))
+        d.aggregate, d.budget, d.cov, d.profile, zeros(length(d.shortfalls)), d.noise, d.given)
 end
 
 # A cache with buffers of its own; what is only read (the weights too) the copies share.
@@ -669,11 +688,14 @@ _copy(c::CRLBCache{F,P,T,M,MT,X,B1,B2,W}) where {F,P,T,M,MT,X,B1,B2,W} =
                                     similar(c.y), similar(c.fitbuf), similar(c.jbuf),
                                     similar(c.hbuf), c.w, c.rician)
 
-# The protocol given, as the search's values x (a shared field: its first value), within the
-# bounds: start 1's population includes it when asked (`includeprotocol`).
-function _start(d::ProtocolDesign{N,V}) where {N,V}
+# The protocol given, as the search's values x: start 1's population includes it when asked
+# (`includeprotocol`).
+_start(d::ProtocolDesign) = _valuesof(d, d.model)
+
+# A protocol p as the search's values x (a shared field: its first value), within the bounds.
+function _valuesof(d::ProtocolDesign{N,V}, p) where {N,V}
     function fieldvalues(j, f)
-        v = getfield(d.model, f)
+        v = getfield(p, f)
         return d.shared[j] ? [Float64(v[1])] : Float64.(collect(v))
     end
     x = reduce(vcat, (fieldvalues(j, f) for (j, f) in enumerate(V)))
@@ -716,5 +738,5 @@ function Base.show(io::IO, d::ProtocolDesign{N,V}) where {N,V}
     print(io, "ProtocolDesign(", nameof(typeof(d.model)), ", ", N, " points: ",
           join((bounds(j, f) for (j, f) in enumerate(V)), ", "), "; ", n,
           " scenario", n == 1 ? "" : "s", d.profile === nothing ? "" : "; profile $(d.profile)",
-          ")")
+          d.noise === :gaussian ? "" : "; noise $(d.noise)", ")")
 end
