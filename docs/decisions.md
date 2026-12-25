@@ -44,7 +44,14 @@ both sets then chosen by fits. In these twelve cases it gives always-on's picks 
 fixed, from the template. In the lesion (5 points) it found, in 27 minutes, a protocol scoring
 1.33 on the yardstick against auto's 3.61, better in every parameter, its two starts agreeing.
 crlb rates that protocol twice as bad as auto's and the profile rejects it, so no crlb-led method
-reaches it. I had expected a search by fits to rediscover crlb's regions; it did not.
+reaches it. I had expected a search by fits to rediscover crlb's regions; it did not. On three
+more cases: four tissues with kmf free, 1.32 against auto's 3.59 (97 minutes, robust to the fit's
+starts); white matter, one start's protocol 2.4× better than auto's, the other's an artifact
+(kmf unidentifiable there, and the grid's start at white matter's true kmf held the fit; shifted
+off the truth, 4.5× worse than auto's); four tissues with kmf fixed, where crlb holds, 24% worse
+than crlb's and 100 times slower. So a search by fits pays where crlb does not hold, and loses
+where it does; it optimizes the protocol for the fit, and a winner must be checked with other
+starts before it is trusted.
 
 **A design's objective by fits: `montecarlo(d, p)` and `montecarlo(r)`, apart from `design`.**
 The protocols a search finds are chosen by Monte Carlo where crlb can mislead it (a valley:
