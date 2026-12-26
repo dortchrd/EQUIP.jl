@@ -72,6 +72,10 @@ design/   design.jl: ProtocolDesign (Eq. 5; scenarios grouped by fit, each group
           objective.jl (unmerged): design(f, lower, upper), a search for an objective of your own
           montecarlo.jl: montecarlo(d, p), the objective by fits (each scenario through
           errors/montecarlo.jl at the design's noise and weights)
+          fitscheck.jl: what design does after the search on crlb: its protocol scored by fits
+          on 100 random tissues within the scenarios' ranges (`_overtissues`), kept within 25%
+          of crlb's prediction, else Nelder–Mead on `_FitsObjective` from six protocols
+          (`_polishbyfits`); `crlbonly = true` skips it
           each objective's methods for the search beside its type (search.jl's header lists them)
   │
 io/       encoding.jl: .bval/.bvec      data.jl: readdata, readmap      maps.jl: writemaps      tables.jl

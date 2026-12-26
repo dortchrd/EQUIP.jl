@@ -1561,13 +1561,67 @@ local minima. A rule of thumb from the cases so far: where crlb's relative SD is
 
 ## Protocol design
 
-The protocol that minimizes the predicted error over tissues, Eq. 5 of Dortch et al., MRM
-2018 by default: the worst scenario's sum of relative mean squared errors (bias² + SD², from
-crlb's kernel) times the scan time. Each scenario is a tissue and what the fit assumes, so a
-wrong assumption counts as the bias it causes.
+Give the tissues as ranges, the noise, what may vary and the scan time; `design` returns the
+protocol and the error of every estimated parameter:
 
 ```julia
-using Random                                       # MersenneTwister: a repeatable search
+using Random                                       # Xoshiro: a repeatable design
+ss = scenarios(QMTSIR, nominal(QMTSIR); midpoint = true, kmf = 12.5,       # the fit: kmf = 12.5
+               vary = (PSR = [0.05, 0.2], R1f = [0.5, 1.5], kmf = [5, 20], Sf = [-1, -0.85]))
+d = ProtocolDesign(QMTSIR(; SIR_4POINT..., magnitude = false), ss; snr = 200,
+                   acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)),   # to optimize, bounds (s)
+                   constraints = m -> m.TI .+ m.TD .- 0.5,            # TR ≥ 0.8 s
+                   scantime = m -> sum(m.TI .+ m.TD .+ 0.3),          # Σ(TI + TD + t_FSE)
+                   weights = (PSR = 1, R1f = 1, Sf = 0, M0f = 0))     # the maps wanted
+r = design(d; rng = Xoshiro(1))
+```
+
+```
+DesignResult for QMTSIR, 4 points: value 0.44573 (rounded: 0.445829); 8 starts, 655399 evaluations, 47.6 s
+  by fits:  crlb's protocol, confirmed: score 0.0913 (crlb predicts 0.0907)
+  errors:   PSR 11%, R1f 3.4%, Sf 2.3%, M0f 3.0%
+  tissues:  100 at random, PSR 0.05 to 0.2, R1f 0.5 to 1.5, kmf 5.0 to 20.0, Sf -1.0 to -0.85
+  starts:   8 of 8 at the best (within 0.01%); a better optimum, if any, is found by fewer than 38% of starts (95% confidence)
+  rounded:  TI = [0.01, 0.011, 0.339, 0.565], TD = [0.49, 2.763, 1.55, 0.01]
+  found:    TI = [0.01, 0.0106237, 0.338916, 0.565498], TD = [0.49, 2.75655, 1.54964, 0.01]
+```
+
+1. **crlb searches.** Its predicted errors take microseconds, so thousands of protocols are
+   tried, over the ranges' corners and center (17 tissues here).
+2. **Simulated fits check the protocol found**, on 100 random tissues within the ranges: noisy
+   data, fitted as real data are, the starts included. If their mean score is within 25% of what
+   crlb predicts there, or below it, that protocol is the result ("confirmed").
+3. **Otherwise protocols are polished by fits** ("polished by fits"): crlb's two best and four
+   random ones, adjusted by Nelder–Mead on the simulated fits' own errors, and compared on new
+   random tissues. The best is returned, crlb's own included.
+
+Why check: crlb takes the fit's cost near the truth as a bowl. Where another tissue fits the data
+nearly as well, the noisy fits land there too, and their errors are many times what crlb says; a
+search on crlb finds just such protocols, since that is where crlb looks best. Measured over
+ranges of tissues, two seeds each (bench/design/auto/default.jl; the score is the relative MSE ×
+the scan time):
+
+| design, over ranges | crlb's protocol, by fits | against crlb's prediction | polished by fits |
+|---|---|---|---|
+| SIR, 4 points, kmf fixed | 0.10–0.11 | ×1.0, confirmed | not needed |
+| SIR for PSR, 5 points, kmf free | 1.7–2.1 | ×2.5–3 | 1.2 |
+| the same in a lesion | 29–32 | ×25–26 | 2.2–2.5 |
+| T1, 4 magnitude images | 0.28–0.41 | ×316–333 | 0.0013 |
+| two T2s, 8 echoes | 39–55 | ×64–72 | 12–21 |
+| IVIM, 8 b-values, SNR 100 | 2.2–3.1 | ×48–50 | 0.14–0.29 |
+
+Read the printed errors before scanning. They are given for every estimated parameter, weighted or
+not: a protocol can measure PSR and leave kmf unknown. A warning says where even the best protocol
+does not measure a weighted parameter (an error of 100% is what reporting 0 everywhere would
+give). `r.fits` holds the same numbers. `design(d; crlbonly = true)` stops after step 1: faster,
+and enough where crlb is known to hold.
+
+The score is Eq. 5 of Dortch et al., MRM 2018 by default: the worst scenario's sum of relative
+mean squared errors (bias² + SD²) times the scan time. Each scenario is a tissue and what the fit
+assumes, so a wrong assumption counts as the bias it causes. That paper's Table 2, designed for
+four tissues by crlb:
+
+```julia
 tissues = [:SIR_WM_I, :SIR_WM_II, :SIR_GM, :SIR_lesion]
 ss = scenarios(QMTSIR, tissues; kmf = 12.5)        # the four tissues, the fit assuming kmf = 12.5
 d = ProtocolDesign(QMTSIR(; SIR_4POINT..., magnitude = false), ss; snr = 200,
@@ -1575,7 +1629,7 @@ d = ProtocolDesign(QMTSIR(; SIR_4POINT..., magnitude = false), ss; snr = 200,
                    constraints = m -> m.TI .+ m.TD .- 0.5,            # TR ≥ 0.8 s
                    scantime = m -> sum(m.TI .+ m.TD .+ 0.3))          # Σ(TI + TD + t_FSE)
 d(QMTSIR(; SIR_4POINT..., magnitude = false))   # Eq. 5 of a protocol: 0.243395 (Table 2)
-r = design(d; starts = 8, rng = MersenneTwister(1))
+r = design(d; crlbonly = true, starts = 8, rng = MersenneTwister(1))
 r.protocol, r.value             # 0.243255 (the paper's optimum before rounding: 0.2433)
 r.rounded, r.rounded_value      # to the ms: 0.243304
 ```
@@ -1634,22 +1688,16 @@ r.rounded, r.rounded_value      # to the ms: 0.243304
   which past its minimum rises with b, the best second b looked like 2750, an artefact.
 - **The objective by fits (`montecarlo(d, p)`)**: measures what `d(p)` predicts. In each
   scenario `n` noisy copies (10 000 by default) at the design's noise are fitted with the
-  scenario's fit, starts included, and their relative MSE is weighted, combined and multiplied
+  scenario's fit, started as `fit` starts a real one, and their relative MSE is weighted, combined and multiplied
   by the scan time as the design does with crlb's. Where crlb holds the two agree: SIR in four
   tissues at SNR 200 with kmf fixed scored 0.248 by fits and 0.243 by crlb. Where they differ,
   each scenario's verdict (`results[k].verdict`) says why. The noise is the design's
   (`ProtocolDesign(...; noise)`: `:gaussian` by default, what its crlb assumes; `:rician` adds
   the floor of magnitude images) unless given. The cost is `n` fits per scenario (10 000 SIR
   fits took 4 s on 4 threads, where crlb takes microseconds).
-- **Valleys crlb does not see**: crlb takes the fit's cost near the truth as a bowl, its
-  quadratic. Where another tissue fits the data nearly as well, the cost along the line between
-  them is a long shallow valley instead, the noisy fits fall into it, and they spread many times
-  wider than crlb says. A search on crlb finds just such protocols, since they are where crlb
-  looks best: for SIR's PSR in a lesion with kmf free (SNR 100), crlb's optima scored 117–435 by
-  fits (relative MSE × T) against 0.7 by crlb, where the published 5- and 16-point schemes score
-  7.2 and 7.3. In a valley the fits' errors have heavy tails, so the scores are noisy: between two
-  seeds, at 10 000 copies, they moved by up to 25%. Trust a difference between protocols only
-  when it is larger than that.
+  Where crlb fails the fits' errors have heavy tails, so the scores are noisy: between two
+  seeds, at 10 000 copies, a lesion's (kmf free) moved by up to 25%. Trust a difference between
+  protocols only when it is larger than that.
 - **What is not searched**: how many points go where. `design` varies the values of a fixed
   number of points (each b, TI, ...), not how many b = 0 images or directions a shell has; to
   compare such splits, evaluate each with `d(m)` (as many points as the design's model), as
@@ -1848,6 +1896,8 @@ equip info sub-01_T2w.nii.gz --find echo                       # the header and 
   records `Likelihood`, `Sigma` (as typed: the number or the map's file) and `Method`.
 - `--save run.cnf` writes the command as a file of flags, one per line (FSL's style), the
   acquisition used included; `--config run.cnf` reads one, and flags after it win.
+- `equip design` checks its protocol by simulated fits as `design` does (`--noise rician` for
+  magnitude images; `--crlbonly yes` skips the check). Give ranges with `--vary PSR=0.05,0.2`.
 - The truth for `crlb`, `montecarlo` and `design`: `--tissue` (several: one scenario each) and
   `--truth NAME=value,...`; `--vary NAME=values` for true values swept or boxed; `--uncertain
   NAME=SD,...` for a fixed value that was measured (`--B1 1.05 --uncertain B1=0.03`: a B1 map

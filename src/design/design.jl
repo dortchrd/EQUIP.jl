@@ -73,8 +73,12 @@ MRM 2010), the worst scenario's sum of relative mean squared errors times the sc
   each a truth and the fit judged against it (a tissue, and what the fit assumes):
   `scenarios(QMTSIR, tissues; kmf = 12.5)`. A wrong assumption counts as the bias it causes;
   uncertain conditions are more scenarios, the truth changed and the fit kept:
-  `scenarios(QMTSIR, tissues; vary = (Sm = [0.78, 0.83, 0.88],), kmf = 12.5, Sm = 0.83)`. After an
-  evaluation, `d.values` holds each scenario's value.
+  `scenarios(QMTSIR, tissues; vary = (Sm = [0.78, 0.83, 0.88],), kmf = 12.5, Sm = 0.83)`. For a
+  protocol good in any tissue, give ranges rather than a few tissues, their corners and center:
+  `scenarios(QMTSIR, nominal(QMTSIR); vary = (PSR = [0.05, 0.2], R1f = [0.5, 1.5]), midpoint =
+  true)`; [`design`](@ref) then checks the tissues between them by fits. Simulated fits start as
+  `fit` starts a real one: a start taken from the truth (`starts = :truth`) is replaced by the
+  model's own. After an evaluation, `d.values` holds each scenario's value.
 - The noise, independent: `snr` (relative to each scenario's scale parameter, as for `crlb`)
   or `σ` (a number, or one per point); with `averages` (the number of averages of each point,
   fixed in the search), one average's, σ/√NEX for each point. Count the averages in
@@ -162,6 +166,8 @@ struct ProtocolDesign{N,V,W,M,X,O,H,G<:Tuple,S,C,A}
     budget::Union{Nothing,Float64}
     cov::Symbol
     noise::Symbol                  # the images' noise where protocols are scored by fits
+    ranges::NamedTuple             # the true values' ranges, by name: (PSR = (0.05, 0.2), ...)
+    given::NamedTuple              # the keywords as given, to score other tissues the same way
 end
 
 # The keywords checked; the protocol space (the varied fields, their bounds, where each sits in
@@ -171,9 +177,13 @@ function ProtocolDesign(m::MRIModel, scenarios; snr = nothing, σ = nothing,
                         constraints = nothing, shared = (), weights = (;), draws = nothing,
                         simulate_with = nothing, budget = nothing, aggregate = maximum,
                         cov::Symbol = :sandwich, noise = :gaussian)
+    given = (; snr, σ, averages, acquisition, scantime, constraints, shared, weights, draws,
+             simulate_with, budget, cov, noise)
     acquisition, weights, ss = _checkeddesign(m, scenarios; snr, σ, acquisition, scantime,
                                               weights, budget, cov)
     noise = _checked_kind(noise)
+    ss = Scenario[_fitstarts(m, s) for s in ss]
+    ranges = simulate_with === nothing ? _ranges(scenarios) : (;)
     data = _designdata(m, ss, simulate_with, cov)
 
     N = nobs(m)
@@ -185,9 +195,39 @@ function ProtocolDesign(m::MRIModel, scenarios; snr = nothing, σ = nothing,
     d = ProtocolDesign{N,V,W,typeof(m),typeof(fields),typeof(offsets),typeof(sh),typeof(groups),
                        typeof(scantime),typeof(constraints),typeof(aggregate)}(
         m, fields, lower, upper, offsets, sh, groups, ss, zeros(length(ss)), scantime,
-        constraints, aggregate, budget === nothing ? nothing : Float64(budget), cov, noise)
+        constraints, aggregate, budget === nothing ? nothing : Float64(budget), cov, noise,
+        ranges, given)
     d(m)                   # once, so a mistake in scantime or constraints shows here
     return d
+end
+
+# Scenario s with its fit started as `fit` would start it: a start taken from the truth
+# (`starts = :truth`, the default of `Scenario`) replaced by the model's own, since a fit
+# started at the answer hides where a real one goes wrong. crlb does not depend on it. A
+# parameter tied by default and freed without a start has none of the model's: it keeps the truth.
+function _fitstarts(m, s::Scenario)
+    own = _ownroles(m)
+    hasstart(r) = r isa Free || r.value isa Real
+    moved = filter(n -> hasstart(own[n]), s.attruth)
+    start(n, r) = n in moved ? _override(own[n], Free(lower = r.lower, upper = r.upper), n) : r
+    roles = NamedTuple{keys(s.roles)}(map(start, keys(s.roles), values(s.roles)))
+    kept = filter(n -> !(n in moved), s.attruth)
+    return Scenario(s.model, s.truth, roles, s.starts, s.wrong, kept, s.weights, s.given,
+                    s.likelihood, s.method)
+end
+
+# The ranges of true values a set of scenarios spans: those `vary` gave to `scenarios`, each
+# parameter's smallest and largest number. None for scenarios given one by one.
+_ranges(scenarios) = (;)
+function _ranges(set::Sweep{<:Scenario})
+    ranges = Pair{Symbol,Tuple{Float64,Float64}}[]
+    for n in keys(first(set.settings))
+        values = [setting[n] for setting in set.settings]
+        (n === :tissue || !all(v -> v isa Real, values)) && continue
+        lo, hi = extrema(values)
+        lo < hi && push!(ranges, n => (lo, hi))
+    end
+    return (; ranges...)
 end
 
 # The keywords checked, in the order a user meets them: `acquisition` and `weights` by name, the
@@ -623,7 +663,7 @@ function Base.copy(d::ProtocolDesign{N,V,W,M,X,O,H,G,S,C,A}) where {N,V,W,M,X,O,
     groups = map(copied, d.groups)
     return ProtocolDesign{N,V,W,M,X,O,H,G,S,C,A}(d.model, d.fields, d.lower, d.upper, d.offsets,
         d.shared, groups, d.scenarios, zeros(length(d.values)), d.scantime, d.constraints,
-        d.aggregate, d.budget, d.cov, d.noise)
+        d.aggregate, d.budget, d.cov, d.noise, d.ranges, d.given)
 end
 
 # A cache with buffers of its own; what is only read (the weights too) the copies share.

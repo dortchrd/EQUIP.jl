@@ -17,11 +17,11 @@
 
 The objective of design `d` at protocol `p` (a model, as for `d(p)`), measured by fits rather
 than predicted by crlb. In each scenario, `n` noisy copies at the design's noise are fitted
-with the scenario's fit, its starts included (`starts = :model` in the scenario: as `fit`
-starts a real fit). Their relative MSE, (bias² + SD²)/truth², is weighted as `d` weights it
-(free parameters, or derived quantities), combined by `d`'s aggregate and multiplied by the scan
-time (with a budget, the noise scaled to it instead), as `d(p)` does with crlb's. Where crlb
-holds, the two agree within the copies' noise.
+with the scenario's fit, started as `fit` starts a real one. Their relative MSE,
+(bias² + SD²)/truth², is weighted as `d` weights it (free parameters, or derived quantities),
+combined by `d`'s aggregate and multiplied by the scan time (with a budget, the noise scaled to
+it instead), as `d(p)` does with crlb's. Where crlb holds, the two agree within the copies'
+noise.
 
 - `noise`: `:gaussian` (what the design's crlb assumes) or `:rician` (magnitude images: the
   noise floor's bias is then part of the value); by default the design's (`ProtocolDesign`'s

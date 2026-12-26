@@ -172,6 +172,7 @@ include("design/design.jl")            # ProtocolDesign: the objective (Eq. 5), 
 include("design/objective.jl")         # design(f, lower, upper): an objective of your own
 include("design/search.jl")            # design: the search (differential evolution, Nelder–Mead)
 include("design/montecarlo.jl")        # montecarlo(d, p): the objective measured by fits
+include("design/fitscheck.jl")         # design's check by fits, and the polish where crlb fails
 
 # io: data files in, maps out (MRImages reads and writes the files; here, what fitting needs)
 include("io/encoding.jl")              # diffusionencoding: a .bval and a .bvec as b, gx, gy, gz

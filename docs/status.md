@@ -1,4 +1,4 @@
-# Where the work stands (2026-12-23)
+# Where the work stands (2026-12-26)
 
 The page to read first when coming back: the branches, what is open, what is next, and what waits on
 the owner. The code as it is: [architecture.md](architecture.md). The decisions since the audit
@@ -53,72 +53,17 @@ a session cannot): `crlb-verdict`, `crlb-verdict-review`, `validation-sir`. Next
 waiting on the owner: one validation script over every model, centred on `montecarlo`'s verdict,
 with figures.
 
-The owner's hybrid protocol search (crlb, a noise-free profile of the misfit, Monte Carlo
-polishing): prototyped on `design-profile-proto` (bench/design/profile/, its decisions.md
-paragraph of 2026-12-23), then built on `design-profile` (from `main` at 75b2c0c) and merged into
-`main` with its review (2026-12-24, by `design-profile-review`; history.md):
-`ProtocolDesign(...; profile = 0.5)`, the cost along each weighted free parameter held at ±3 of
-crlb's SDs (src/design/profile.jl), and `design` warning when a result found without it fails
-the check. Off by default: every design result bit for bit (bench records: 14 of 9 designs);
-it agrees with the prototype's profile to the printed digits; tests in design.jl. Measured
-(bench/design/profilecondition.jl, profilefar.jl): white matter as the prototype (Monte Carlo
-0.34–0.45); the lesion's 6 and 8 points 3.1–6.5; its 5 points 4.1–19.5, the search's own pick
-the worst. A continuous search pushes ρ at 3 SDs to exactly a half, and the valley can stay
-flat past 3 SDs, where the check does not look (the prototype's 10 ms grid hid it). The owner
-chose (2026-12-23): the 3-SD rule kept, Monte Carlo choosing among the starts as a recipe in the
-guide, not a step in `design`. Documented (guide, decisions.md, architecture.md, CHANGELOG).
-Codex's review (01c523d) fixed starts computed from the acquisition, starts checked in every
-scenario sharing a cache, and the check after an infeasible search; the final check (b17dcea)
-dropped its static-vector grid for four inversion recovery models (decisions.md, 2026-12-23).
-
-Then the Monte Carlo step as functions, on `design-montecarlo` (from `main` at b7db9c5; merged
-2026-12-24, history.md; the owner, 2026-12-24: "Build both now"): `montecarlo(d, p; noise)`, the design's
-objective by fits, and `montecarlo(r; noise)`, the starts' protocols chosen by it and the best
-rescored on new noise (src/design/montecarlo.jl; guide, "Protocol design"; decisions.md,
-2026-12-24). `d(x)` unchanged bit for bit (164 protocols of four designs); design file 173
-tests. Next, if the owner wants it: **polishing by Monte Carlo** as an experiment, not an API:
-a bench script that polishes the lesion's chosen 5-point protocol (Nelder–Mead on the Monte
-Carlo objective, the noise held fixed), rescores it on new noise over a few seeds, and reports
-its gain over choosing; `polish(r)` only if the gain is well above the scores' noise (more than
-about 10%; the lesion's scores moved up to 25% between seeds at 10 000 copies).
-
-A search that needs no specialist knowledge, measured on `design-auto-proto` (from `main` at
-6affc6e; the owner, 2026-12-24: "measure design prototype above on separate branch"):
-bench/design/auto/measure.jl, decisions.md (2026-12-24), no package code. Monte Carlo choosing
-among the profile search's starts works without the user's knowledge only if kmf's fits start
-from a grid; then it matches or beats the guide's hand recipe in 17–87 s. **Waiting on the
-owner**, which of these to build: (1) QMTSIR's and QMTSIREqualR1's kmf, when freed, starts from
-a grid, as T1IR's T1 does (a start for when a `Fixed` is freed, beside its bounds; kmf-free fits
-then about 5× slower, and their results change where the protocol is poor); (2) `montecarlo(d,
-p)` and `montecarlo(r)` start their fits as `fit` does, whatever the scenario says; (3)
-`profile = 0.5` by default where it applies (2–6× the search's time; with kmf fixed the same
-protocol). The search without the profile can go (never the winner). DKI not measured: its
-search over 66 b-values takes hours a start, and its crlb ranked protocols as Monte Carlo did.
-Monte Carlo is cheap for SIR (16 protocols in 1–3 s), so polishing by it is affordable. The
-profile as a default, over the suite's other designs (bench/design/auto/profiledefault.jl): no
-change where crlb holds (4–6× the time), better where a valley is near (T1 at 4 points, the
-biexponential), 42–418× slower where none passes (MT: 757 s); choosing by fits never worse, 0–8
-s. Proposed to the owner: choose by fits by default (`noise` in ProtocolDesign), and search again
-with the profile only where the fits say crlb does not hold for a weighted parameter. Then a
-search judged by fits alone (bench/design/auto/fitsonly.jl, the owner: "full MC method without
-crlb"): in the lesion, 1.33 against auto's 3.61, 27 minutes; crlb and the profile both rank that
-protocol badly. On three more cases (the script's header): 2.7× better than auto's in four
-tissues with kmf free, one genuine and one artifact in white matter, 24% worse than crlb's with
-kmf fixed. Beyond SIR it gamed the fit in both cases tried (fitsonly_suite.jl). The polish by fits
-from auto's pick (the owner's idea, fitspolish.jl): 6–22% better, always genuine, minutes; three
-checks catch every gamed protocol (robustness.jl). Waiting on the owner: which goes in the default.
-
-Then built, on `design-by` (from `design-auto-proto` at acb0863; the owner, 2026-12-25: "Build
-this API"): `design(d; by = :auto | :crlb | :fits, n = 1000, timelimit = 7200)` and
-`ProtocolDesign(...; noise)` (src/design/byfits.jl; decisions.md, 2026-12-25; guide, "Protocol
-design", item "crlb checked by fits"). `by = :crlb` bit for bit as before (three designs). Two
-changes to the approved plan, from measurements while building (bench/design/auto/byfits.jl):
-the fit's starts moved ÷1.3 where ×1.3 would cross a bound, and crlb's pick checked even where
-its verdict holds; plus a warning where every protocol compared fails a check, and `r.by` the
-returned protocol's stage (`:crlb`, `:auto`, `:refined`, `:fits`). The command line takes
-`--by`, `--noise` and `--timelimit`. Not merged: the owner decides. Left as it is: kmf's start
-(a fixed 12.5 unless the scenario gives a grid), so a lesion design with kmf free still needs
-the scenario's `BestOf` (proposal 1 above).
+**In progress: `design` without specialist knowledge** (branch `design-by`, not merged; the owner,
+2026-12-26: "Clean up, then build"). `design(d)` searches on crlb over ranges of tissues, checks
+the protocol by simulated fits on 100 random tissues within them, and polishes by fits where crlb
+is more than 25% too optimistic; `crlbonly = true` is the search alone, the only option
+(src/design/fitscheck.jl; guide, "Protocol design"; decisions.md, 2026-12-26; measured in
+bench/design/auto/default.jl). It replaces what was tried on the way and removed: the profile
+condition and `montecarlo(r)` (both in `main` until this merges) and `by = :auto | :crlb |
+:fits` (never merged); their measurements are in decisions.md (2026-12-23 to 2026-12-26) and
+bench/design/. Kept: `montecarlo(d, p)`, `ProtocolDesign`'s `noise`. Waiting on the owner: the
+merge into `main`. Not tested: how wide the ranges can be before one protocol is a poor
+compromise; pulsed MT with B0 and B1 errors (do not scan those protocols yet).
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
@@ -754,7 +699,7 @@ owner's computer is still blocked (no Remote Control folder).
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
 | `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-24 (`weights-doc`). Every merge, with its checks: history.md |
 | `design-montecarlo` | `montecarlo(d, p)` and `montecarlo(r)`: a design's objective by fits, and the starts' protocols chosen by it (made from `main` at b7db9c5, 2026-12-24); merged into `main` (2026-12-24, a fast-forward), the same as `main` then; to delete |
-| `design-by` | `design(d; by)` and `ProtocolDesign(...; noise)`: crlb's pick checked by fits by default, refined by fits where it fails (made from `design-auto-proto` at acb0863, 2026-12-25); not merged |
+| `design-by` | `design` checked by fits and polished by them where crlb is wrong, `crlbonly`, `ProtocolDesign(...; noise)`; the profile condition and `montecarlo(r)` removed (made from `design-auto-proto` at acb0863, 2026-12-25); not merged |
 | `design-auto-proto` | The knowledge-free search's prototype (made from `main` at 6affc6e, 2026-12-24): bench/design/auto/measure.jl and a decisions.md paragraph; no package code; kept until the owner decides |
 | `weights-doc` | ProtocolDesign's docstring on what a weight of 0 does, and bench/design/weights.jl (made from `main` at 407df1e, 2026-12-24); merged into `main` (2026-12-24, a fast-forward); to delete |
 | `design-profile-proto` | The hybrid search's prototype (made from `main` at 75b2c0c, 2026-12-23): bench/design/profile/ (its scripts not in `main`) and a decisions.md paragraph; no package code; kept, as a prototype |

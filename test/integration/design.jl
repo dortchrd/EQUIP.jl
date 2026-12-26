@@ -3,7 +3,7 @@
 # al., MRM 2018, Table 2, and design's search (named optimize_protocol until 2026-11-09); a
 # model's own acquisition rule kept by the search (pulsed MT's TR ≥ tm + ts); derived quantities
 # weighted (by draws), and data from another model (`simulate_with`); the objective by fits
-# (`montecarlo(d, p)`).
+# (`montecarlo(d, p)`); the check of the search by fits, and the polish by them.
 #
 # Part of EQUIP's tests (test/runtests.jl runs it, after test/setup.jl). Alone, from the repository:
 #     julia -t auto --project=test test/runtests.jl design
@@ -70,7 +70,7 @@
     @test_throws ArgumentError d4(ZeroBased(x4))                 # read from 1, unchecked
     @test occursin("every weight is 0", msg(() -> ProtocolDesign(m4, s4; snr = 200,
         acquisition = space, scantime = st, weights = (PSR = 0, R1f = 0, Sf = 0, M0f = 0))))
-    ng = msg(() -> design(d4; generations = -1))
+    ng = msg(() -> design(d4; crlbonly = true, generations = -1))
     @test occursin("`generations`", ng) && occursin("-1", ng)
     # a parameter of weight 0 adds nothing, even where its truth is 0 (its relative error 0/0)
     mo = T2DecayOffset(TE = collect(range(0.001, 0.5; length = 32)))
@@ -112,16 +112,16 @@
     # rounding) from random protocols only (the templates, Table 2's own schemes, are not in the
     # search: until 2026-12-03 start 1 included them, which handed it the answer), and the rounded
     # protocols are no worse than Table 2's own
-    r4 = design(d4; starts = 2, rng = MersenneTwister(1))
+    r4 = design(d4; crlbonly = true, starts = 2, rng = MersenneTwister(1))
     @test r4.value <= 0.2433 && r4.rounded_value <= d4(m4)
     @test all(g(r4.rounded) .>= 0) && issorted(r4.protocol.TI)
     @test r4.rounded_value ≈ d4(r4.rounded) rtol = 1e-12   # the order of the points aside
     @test all(x -> isinteger(round(1000x; digits = 9)), [r4.rounded.TI; r4.rounded.TD])  # the ms
-    r5 = design(d5; starts = 4, rng = MersenneTwister(2))
+    r5 = design(d5; crlbonly = true, starts = 4, rng = MersenneTwister(2))
     @test r5.value <= 1.6021 && r5.rounded_value <= 1.6021
     # repeatable
-    @test design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x ==
-          design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x
+    @test design(d4; crlbonly = true, starts = 2, generations = 50, rng = MersenneTwister(3)).x ==
+          design(d4; crlbonly = true, starts = 2, generations = 50, rng = MersenneTwister(3)).x
     # the rounded protocol from every start at the best: two of the 4-point SIR's 50 starts
     # (MersenneTwister(1), 2026-12-02), both at its optimum (0.243255 and 0.243259), whose roundings
     # to the ms differ (0.243316 and 0.243286, the first the lower before rounding): the better
@@ -138,23 +138,23 @@
     # the start's best member; with Table 2's scheme among them it is no worse than Table 2's
     # value, and the printout says start 1 was not random
     one = (starts = 1, generations = 1, polish = false, round = nothing)
-    r0 = design(d4; one..., rng = MersenneTwister(4))
-    ri = design(d4; one..., rng = MersenneTwister(4), includeprotocol = true)
+    r0 = design(d4; crlbonly = true, one..., rng = MersenneTwister(4))
+    ri = design(d4; crlbonly = true, one..., rng = MersenneTwister(4), includeprotocol = true)
     @test !r0.startincluded && ri.startincluded && ri.value <= d4(m4) < r0.value
     @test occursin("start 1 included the protocol given", sprint(show, MIME"text/plain"(), ri))
     # `tuning` reaches the search: without the rearrangement step the same protocol here (on the
     # 4-point SIR every one-point move leaves 3 settings for 4 parameters, singular), for fewer
     # evaluations (the step's 12 moves, each scored once)
-    ra = design(d4; starts = 1, generations = 50, rng = MersenneTwister(3))
-    rb = design(d4; starts = 1, generations = 50, rng = MersenneTwister(3),
+    ra = design(d4; crlbonly = true, starts = 1, generations = 50, rng = MersenneTwister(3))
+    rb = design(d4; crlbonly = true, starts = 1, generations = 50, rng = MersenneTwister(3),
                 tuning = (rearrange = false,))
     @test rb.x == ra.x && rb.evaluations == ra.evaluations - 12
     # local mating's window (`tuning`'s `neighbors`): with 4, a trial's three others within ±2
     nb = [EQUIP._three_neighbors(MersenneTwister(k), 100, 50, 4) for k in 1:50]
     @test all(t -> allunique(t) && all(j -> 1 <= abs(j - 50) <= 2, t), nb)
     # in one call, ProtocolDesign's keywords and the search's together: the same search
-    x3 = design(d4; starts = 2, generations = 50, rng = MersenneTwister(3)).x
-    @test design(m4, s4; snr = 200, acquisition = space, scantime = st, constraints = g,
+    x3 = design(d4; crlbonly = true, starts = 2, generations = 50, rng = MersenneTwister(3)).x
+    @test design(m4, s4; crlbonly = true, snr = 200, acquisition = space, scantime = st, constraints = g,
                  starts = 2, generations = 50, rng = MersenneTwister(3)).x == x3
     # a model's own rule between acquisition fields, which bounds cannot express, kept by the
     # search as a constraint: pulsed MT's TR ≥ tm + ts. The search builds its candidates with the
@@ -168,7 +168,7 @@
     @test isfinite(dr([0.030])) && dr([0.010]) == Inf
     allocs(dr, [0.030])
     @test_noalloc allocs(dr, [0.030]) == 0
-    rr = design(dr; starts = 2, generations = 60, rng = MersenneTwister(1))
+    rr = design(dr; crlbonly = true, starts = 2, generations = 60, rng = MersenneTwister(1))
     @test all(p -> all(p.TR .>= p.tm .+ p.ts), (rr.protocol, rr.rounded))
     s = sprint(show, MIME"text/plain"(), r4)
     @test startswith(s, "DesignResult for QMTSIR, 4 points: value 0.2432") && occursin("\n  rounded:  TI = [0.01, 0.01,", s)
@@ -258,7 +258,7 @@ EQUIP.derived(m::DesignEcho, p) = (firstecho = p.S0 * exp(-m.TE[1] / 0.08),)
     # A copy for another task gives the same; the search runs on it, its protocol in the search's
     # order
     @test copy(dq)(m4) == dq(m4) && copy(dq)([m4b.TI; m4b.TD]) == dq(m4b)
-    r = design(dq; starts = 1, generations = 2, polish = false, round = nothing,
+    r = design(dq; crlbonly = true, starts = 1, generations = 2, polish = false, round = nothing,
                rng = MersenneTwister(1))
     @test isfinite(r.value) && r.value == dq(r.x)
     @test dq(r.protocol) == r.value
@@ -271,7 +271,7 @@ EQUIP.derived(m::DesignEcho, p) = (firstecho = p.S0 * exp(-m.TE[1] / 0.08),)
     fd = ProtocolDesign(md, Scenario(md, td); snr = 20, acquisition = (b = (0.0, 3000.0),),
                         scantime = m -> 1.0, weights = (FA = 1,), draws = 100)
     @test fd(md) == fd(md.b)
-    rd = design(fd; starts = 2, popsize = 6, generations = 1, polish = false,
+    rd = design(fd; crlbonly = true, starts = 2, popsize = 6, generations = 1, polish = false,
                 round = 10, rng = MersenneTwister(1))
     @test isfinite(rd.value) && fd(rd.protocol) == rd.value == fd(rd.x)
     @test fd(rd.rounded) == rd.rounded_value
@@ -329,14 +329,15 @@ end
     gap(p) = sum(p.TE) - limit
     impossible = ProtocolDesign(m, Scenario(m, (S0 = 1.0, T2 = 0.08)); snr = 100,
         acquisition = (TE = (0.005, 0.1),), constraints = gap, scantime = p -> sqrt(gap(p)))
-    r = design(impossible; starts = 1, popsize = 4, generations = 0, polish = false,
+    r = design(impossible; crlbonly = true, starts = 1, popsize = 4, generations = 0, polish = false,
                round = nothing, rng = Xoshiro(1))
     @test r.value == Inf
 end
 
 @testset "montecarlo of a design: the objective by fits" begin
     msg(f) = try f(); "" catch e; sprint(showerror, e) end
-    ss = scenarios(QMTSIR, (:SIR_WM_I, :SIR_lesion); kmf = 12.5)
+    # `starts = :model`: as the design starts every fit, whatever the scenarios say
+    ss = scenarios(QMTSIR, (:SIR_WM_I, :SIR_lesion); kmf = 12.5, starts = :model)
     m = QMTSIR(; EQUIP.SIR_4POINT..., magnitude = false)
     acq = (TI = (0.01, 10.0), TD = (0.01, 10.0))
     st(m) = sum(m.TI .+ m.TD .+ 0.3)
@@ -460,4 +461,118 @@ end
     @test occursin("have 2 and 3 values", msg(() -> design(bowl, [1e3, 1.0], hi)))
     @test occursin("`start` has 2", msg(() -> design(bowl, lo, hi; start = [7e3, 3.3])))
     @test occursin("one per value (3)", msg(() -> design(bowl, lo, hi; round = [100, 0.1])))
+end
+
+@testset "design's check by fits: crlb's protocol confirmed, or polished by fits" begin
+    st(m) = sum(m.TI .+ m.TD .+ 0.3)
+    shown(r) = sprint(show, MIME"text/plain"(), r)
+
+    # crlb holds (one T2, SNR 100): its protocol is the result, the very one of the search alone,
+    # confirmed on 100 tissues drawn within the range, where the fits' errors are crlb's
+    echoes = T2Decay(TE = [0.01, 0.03, 0.06, 0.1])
+    range2 = scenarios(T2Decay, (S0 = 1.0, T2 = 0.08); vary = (T2 = [0.03, 0.15],), midpoint = true)
+    d2 = ProtocolDesign(echoes, range2; snr = 100, acquisition = (TE = (0.005, 0.3),),
+                        scantime = m -> 1.0, weights = (S0 = 0, T2 = 1))
+    r2 = design(d2; starts = 2, rng = Xoshiro(1))
+    alone = design(d2; starts = 2, rng = Xoshiro(1), crlbonly = true)
+    @test r2.x == alone.x && r2.rounded.TE == alone.rounded.TE && alone.fits === nothing
+    @test !r2.fits.polished && r2.fits.tissues == 100
+    @test r2.fits.value ≈ r2.fits.crlb rtol = 0.1
+    @test r2.fits.errors.T2 ≈ r2.fits.crlberrors.T2 rtol = 0.05
+    @test keys(r2.fits.errors) == (:S0, :T2)               # every estimate's, weighted or not
+    @test occursin("crlb's protocol, confirmed", shown(r2))
+    @test occursin("tissues:  100 at random, T2 0.03 to 0.15", shown(r2))
+    @test !occursin("by fits", shown(alone))
+
+    # crlb wrong: T1 from magnitude images, which another T1 with the first points' sign turned
+    # can fit alike. Its protocol scores many times its prediction, the polished one near its own;
+    # on the ms, repeated exactly from the same seed
+    m1 = T1IRTD(TI = collect(range(0.05, 2.0, 4)), TD = fill(1.0, 4))
+    range1 = scenarios(T1IRTD, nominal(T1IRTD; T1 = 1.0); midpoint = true,
+                       vary = (T1 = [0.6, 2.0], Sf = [-1.0, -0.8]))
+    d1 = ProtocolDesign(m1, range1; snr = 200, acquisition = (TI = (0.01, 5.0), TD = (0.01, 5.0)),
+                        scantime = st, weights = (M0 = 0, Sf = 0, T1 = 1))
+    r1 = design(d1; starts = 2, generations = 200, rng = Xoshiro(1))
+    @test r1.fits.polished && r1.fits.pick.value > 5 * r1.fits.pick.crlb
+    @test r1.fits.value < r1.fits.pick.value / 5 && r1.fits.value < 1.25 * r1.fits.crlb
+    @test r1.value == d1(r1.protocol) && r1.rounded_value == d1(r1.rounded)
+    @test all(x -> isinteger(round(1000x; digits = 9)), [r1.rounded.TI; r1.rounded.TD])
+    @test occursin("polished by fits: crlb's value", shown(r1))
+    @test design(d1; starts = 2, generations = 200, rng = Xoshiro(1)).rounded.TI == r1.rounded.TI
+
+    # the result's score is montecarlo's of the same tissues, and crlb's their objective
+    tissues = EQUIP._tissues(d1, Xoshiro(2))
+    s = EQUIP._overtissues(tissues, r1.rounded, UInt64(3))
+    @test s.crlb ≈ sum(t(r1.rounded) for t in tissues) / 100 rtol = 1e-12
+    @test s.value ≈ s.errors.T1^2 * st(r1.rounded) rtol = 1e-10
+
+    # the tissues given one by one: they alone are checked, and the printout says how to do more
+    dg = ProtocolDesign(echoes, [Scenario(T2Decay, (S0 = 1.0, T2 = t)) for t in (0.05, 0.1)];
+                        snr = 100, acquisition = (TE = (0.005, 0.3),), scantime = m -> 1.0)
+    rg = design(dg; starts = 1, generations = 50, rng = Xoshiro(1))
+    @test isempty(dg.ranges) && rg.fits.tissues == 2
+    @test occursin("the 2 given (give ranges", shown(rg))
+
+    # an estimate no better than 0 (K from two shells at SNR 5) is said so
+    dk = ProtocolDesign(ADCKurtosis(b = [0.0, 1000.0, 2000.0]),
+                        Scenario(ADCKurtosis, (S0 = 1.0, ADC = 1e-3, K = 0.5)); snr = 5,
+                        acquisition = (b = (0.0, 2000.0),), scantime = m -> 1.0,
+                        weights = (S0 = 0, ADC = 0, K = 1))
+    @test_logs (:warn, r"does not measure `K`") match_mode = :any design(dk; starts = 1,
+        generations = 20, rng = Xoshiro(1))
+end
+
+@testset "design's check by fits: the fits' starts, the random tissues, false gains" begin
+    # every fit starts as `fit` starts it: not at the truth (`Scenario`'s default), whose bounds
+    # and own starts stay
+    sir = QMTSIR(TI = [0.02, 0.1, 0.5, 1.0, 2.0], TD = fill(1.0, 5), magnitude = false)
+    lesion = nominal(QMTSIR, :SIR_lesion)
+    made(s) = ProtocolDesign(sir, s; snr = 100, scantime = m -> sum(m.TI .+ m.TD),
+                             acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0))).scenarios[1]
+    a = made(Scenario(QMTSIR, lesion; kmf = Free(), PSR = Free(upper = 0.5),
+                      R1f = Free(start = 0.7)))
+    own = parameters(QMTSIR)
+    @test a.roles.PSR == Free(start = own.PSR.start, lower = 0.0, upper = 0.5)
+    @test a.roles.kmf.start == own.kmf.value && a.roles.kmf.lower == own.kmf.lower
+    @test a.roles.R1f.start == 0.7 && a.roles.M0f.start === :scale && isempty(a.attruth)
+    @test a.roles == made(Scenario(QMTSIR, lesion; kmf = Free(), PSR = Free(upper = 0.5),
+                                   R1f = Free(start = 0.7), starts = :model)).roles
+
+    # tissues at random: each varied value within its range, the rest as given; B1, known to the
+    # fit (fixed at each tissue's own), follows the truth; kmf, assumed 12.5 whatever the
+    # tissue, does not
+    kw = (; snr = 100, acquisition = (FA = (1.0, 60.0),), scantime = m -> 1.0)
+    flips = T1MFA(FA = [3.0, 10.0, 20.0], TR = 0.02)
+    db = ProtocolDesign(flips, scenarios(T1MFA, nominal(T1MFA; T1 = 1.0);
+                                         vary = (T1 = [0.5, 3.0], B1 = [0.8, 1.2])); kw...)
+    @test db.ranges == (T1 = (0.5, 3.0), B1 = (0.8, 1.2))
+    ts = [only(t.scenarios) for t in EQUIP._tissues(db, Xoshiro(1))]
+    @test length(ts) == 100 && all(s -> 0.5 <= s.truth.T1 <= 3.0 && s.truth.M0 == 1.0, ts)
+    @test all(s -> s.roles.B1.value == s.truth.B1, ts) && allunique(s.truth.B1 for s in ts)
+    dk = ProtocolDesign(sir, scenarios(QMTSIR, lesion; vary = (kmf = [10.0, 30.0],), kmf = 12.5);
+                        snr = 100, acquisition = (TI = (0.01, 10.0),), scantime = m -> 1.0)
+    ks = [only(t.scenarios) for t in EQUIP._tissues(dk, Xoshiro(1))]
+    @test all(s -> s.roles.kmf.value == 12.5 && 10 <= s.truth.kmf <= 30, ks)
+    # several tissues with a range: each random one has the others' values of one of them
+    two = scenarios(QMTSIR, (:SIR_WM_I, :SIR_lesion); vary = (PSR = [0.05, 0.2],))
+    dm = ProtocolDesign(sir, two; snr = 100, acquisition = (TI = (0.01, 10.0),),
+                        scantime = m -> 1.0)
+    R1s = Set(only(t.scenarios).truth.R1f for t in EQUIP._tissues(dm, Xoshiro(1)))
+    @test R1s == Set(nominal(QMTSIR, t).R1f for t in (:SIR_WM_I, :SIR_lesion))
+
+    # a score by fits far below crlb's, or where the data determine nothing, is not a gain: such a
+    # protocol (four points at one setting, for four parameters) is never fitted
+    @test EQUIP._toogood(0.05, 1.0) && EQUIP._toogood(3.0, Inf) && EQUIP._toogood(NaN, 1.0)
+    @test !EQUIP._toogood(0.2, 1.0) && !EQUIP._toogood(50.0, 1.0)
+    o = EQUIP._FitsObjective(dk, 0.001, UInt64(1))
+    @test EQUIP._rank(o, fill(0.5, 5)) == (0.0, Inf)
+    # random protocols: within the bounds, the constraints met; none where nothing meets them
+    limited = ProtocolDesign(flips, Scenario(T1MFA, nominal(T1MFA; T1 = 1.0));
+                             constraints = m -> 30.0 .- m.FA, kw...)
+    xs = EQUIP._randomvalues(limited, Xoshiro(1))
+    @test length(xs) == 300 && all(x -> all(1 .<= x .<= 30), xs)
+    nothingmeets = ProtocolDesign(flips, Scenario(T1MFA, nominal(T1MFA; T1 = 1.0));
+                                  constraints = m -> -1.0, kw...)
+    @test isempty(EQUIP._randomvalues(nothingmeets, Xoshiro(1)))
+    @test design(nothingmeets; starts = 1, generations = 2, rng = Xoshiro(1)).fits === nothing
 end

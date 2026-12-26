@@ -11,6 +11,39 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-26
 
+**`design` checks crlb's protocol by simulated fits, and polishes by fits where crlb is wrong;
+`crlbonly = true` is its only option** (the owner: "a way to find opt protocol without specific
+knowledge"; the ranges their idea; "Clean up, then build"; src/design/fitscheck.jl). crlb searches
+over the ranges' corners and center; its protocol is scored by fits on 100 random tissues within
+the ranges and kept when their mean is within 25% of crlb's prediction there; otherwise
+Nelder–Mead on the objective by fits starts from crlb's two best and four random protocols, and
+the best on new tissues and noise is returned. Measured on 20 cases, two seeds
+(bench/design/auto/default.jl), 14 of the cases not used to choose the method:
+
+- *25% separates them.* Where the check passed, polishing anyway gained 0–6%; one case gained
+  27–41% with crlb exact (×1.0), since a design minimizes the worst tissue and the check
+  compares means. Where it failed at ×2.5 or more, polishing gained ×1.4–420, save Rician noise at
+  SNR 10 (×2.0–2.3: the noise floor, which no protocol avoids). One seed failed at ×1.3 and
+  gained nothing: a needless polish of 19 s.
+- *Random tissues, not the corners*: T1 at 6 points passes at the corners and center (×0.99) and
+  fails between them (×400).
+- *A score by fits below a tenth of crlb's is refused* (`_toogood`): in the lesion 14 of 16
+  random protocols polished without the rule ended where the data determine almost nothing (crlb
+  infinite, or 600 and more) and the fits stay at their start, near the truth: their scores of
+  7–16 mean nothing. Genuine gains sit at 0.2 of crlb's or more. Applied inside the polish, it
+  made the lesion's 4× faster.
+- *Four random protocols*: polishing 16 gained 0–33% over 4 (T2, T1, lesion), at 4× the time.
+- *Every fit starts as `fit` starts it* (`_fitstarts`), whatever the scenario says: started at the
+  truth, a fit hides the second solution that a real one lands on. crlb's search does not
+  depend on it; `montecarlo(d, p)` changed in the 7th digit where crlb holds.
+- *Cost, one thread*: the check 0.02–0.6 s, the polish 1–55 s, beside crlb's search of up to 190 s.
+
+crlb's search is bit for bit what it was (ten designs). Not taken: the mean over random tissues
+as the polish's objective (T1 worse than with the worst corner), the second-order bias in crlb's
+score (worse for four tissues, 4–125× slower), a time limit (a result would depend on the
+machine). Not tested: how wide the ranges can be before one protocol is a poor compromise; pulsed
+MT with B0 and B1 errors.
+
 **Removed before their release: the profile condition, `by` and its checks, `montecarlo(r)`** (the
 owner: "we have added code for profile. and methods for montecarlo etc. for polishing. some of this
 may not be needed now"; "Clean up, then build"). Each was built for designs over a few discrete

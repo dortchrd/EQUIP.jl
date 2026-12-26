@@ -446,7 +446,8 @@ end
         # design: the search with its seed, as the Julia API's; the protocol written as flags
         cnf = path("design.cnf")
         r = run("design", sir..., "--tissue", "SIR_WM_I,SIR_lesion", "--acquisition", "TI=0.01..10,TD=0.01..10",
-                "--readout", "0.3", "--starts", "1", "--generations", "20", "--seed", "3", "--out", cnf)
+                "--readout", "0.3", "--starts", "1", "--generations", "20", "--seed", "3", "--crlbonly", "yes",
+                "--out", cnf)
         @test r.code == 0 && occursin("DesignResult for QMTSIR", r.out)
         @test occursin(r"value is \d+\.\d+% (below|above) the given protocol's", r.out)
         # the comparison line on fixed values (a seeded search's end differs between Julia
@@ -465,12 +466,13 @@ end
         @test EQUIPCLI._comparison(1.0, Inf) == "the given protocol has no finite value to compare with"
         @test EQUIPCLI._comparison(NaN, 1.0) == "the rounded protocol has no finite value to compare with"
         short = ("design", sir..., "--tissue", "SIR_WM_I", "--acquisition", "TI=0.01..10,TD=0.01..10",
-                 "--readout", "0.3", "--starts", "1", "--generations", "2", "--seed", "1")
+                 "--readout", "0.3", "--starts", "1", "--generations", "2", "--seed", "1",
+                 "--crlbonly", "yes")
         @test occursin("no finite value to compare with",
                        run(short..., "--constraint", "TD .- 3").out)
         d = ProtocolDesign(m4, scenarios(QMTSIR, [:SIR_WM_I, :SIR_lesion]; kmf = 12.5); snr = 200,
                            acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)), scantime = m -> sum(m.TI .+ m.TD .+ 0.3))
-        dr = design(d; starts = 1, generations = 20, rng = Xoshiro(3))
+        dr = design(d; crlbonly = true, starts = 1, generations = 20, rng = Xoshiro(3))
         words = EQUIPCLI.configwords(cnf)
         @test words[findfirst(==("--TI"), words) + 1] == join(repr.(Float64.(dr.rounded.TI)), ',')
         @test words[findfirst(==("--TD"), words) + 1] == join(repr.(Float64.(dr.rounded.TD)), ',')
@@ -486,8 +488,16 @@ end
         # --scantime and --constraint as expressions of the model's fields
         @test run("design", sir..., "--tissue", "SIR_WM_I", "--acquisition", "TI=0.01..10,TD=0.01..10",
                   "--scantime", "sum(TI .+ TD .+ 0.3)", "--constraint", "TI .+ TD .- 0.5",
-                  "--starts", "1", "--generations", "5", "--seed", "1").code == 0
+                  "--starts", "1", "--generations", "5", "--seed", "1", "--crlbonly", "yes").code == 0
+        # the check by fits, on by default: T1 from magnitude images of unknown sign, where crlb is
+        # wrong, is polished by fits, and compared with the given protocol by fits
+        rf = run("design", "T1IRTD", "--TI", "0.05,0.7,1.35,2.0", "--TD", "1,1,1,1", "--truth", "T1=1.0",
+                 "--vary", "T1=0.6,1.3,2.0", "--weights", "T1=1,M0=0,Sf=0", "--acquisition", "TI=0.01..5,TD=0.01..5",
+                 "--snr", "200", "--readout", "0.3", "--starts", "2", "--generations", "200", "--seed", "1")
+        @test rf.code == 0 && occursin("polished by fits", rf.out) && occursin("tissues:  100 at random", rf.out)
+        @test occursin(r"given: .* value by fits \d", rf.out) && occursin("below the given protocol's by fits", rf.out)
         # mistakes
+        @test occursin("`--crlbonly`: true or false", bad(short[1:end-1]..., "maybe"))
         @test occursin("give the noise level", bad("crlb", "QMTSIR", "--protocol", "SIR_4POINT", "--tissue", "SIR_WM_I"))
         @test occursin("--noise rician", bad("montecarlo", sir..., "--tissue", "SIR_WM_I"))
         @test occursin("give what to optimize", bad("design", sir..., "--tissue", "SIR_WM_I"))

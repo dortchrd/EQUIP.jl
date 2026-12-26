@@ -13,13 +13,16 @@
 # fields (`"sum(TI .+ TD .+ 0.3)"`, run as given); `--constraint` likewise, its values ≥ 0.
 # Parameter weights (Eq. 5's Wⱼ) are `--weights PSR=1,R1f=0`; numbers (`--weights 1,2,4`) are the
 # fit's weights per observation, as elsewhere.
+#
+# crlb's protocol is checked by simulated fits, and polished by them where crlb is wrong (EQUIP's
+# `design`); `--crlbonly yes` skips the check, `--noise rician` makes it on magnitude images.
 # =================================================================================================
 
 # The flags `equip design` takes besides the model's fields and parameters.
 const _DESIGN_OPTIONS = ["model", "protocol", "tissue", "truth", "vary", "weights", "snr", "sigma",
                          "averages", "acquisition", "shared", "readout", "scantime", "constraint",
-                         "budget", "aggregate", "cov", "starts", "generations", "seed", "out",
-                         "save", "help"]
+                         "budget", "aggregate", "cov", "noise", "crlbonly", "starts",
+                         "generations", "seed", "out", "save", "help"]
 
 # `equip design`: the protocol optimized for the scenarios, printed and written.
 function cmd_design(words; io::IO = stdout, err::IO = stderr)
@@ -57,17 +60,19 @@ function cmd_design(words; io::IO = stdout, err::IO = stderr)
     budget = has(a, "budget") ? _number(value(a, "budget"), "budget") : nothing
     aggregate = _aggregate(value(a, "aggregate", "max"))
     cov = Symbol(value(a, "cov", "sandwich"))
+    noise = Symbol(value(a, "noise", "gaussian"))
+    crlbonly = _bool(value(a, "crlbonly", "no"), :crlbonly)
     has(a, "save") && _savecommand(a, "design", M, m, ["model" => model])
 
     d = ProtocolDesign(m, set; lvl..., acquisition, scantime, constraints, shared,
-                       weights = pweights, budget, aggregate, cov)
-    start = d(m)
+                       weights = pweights, budget, aggregate, cov, noise)
     starts = _whole(value(a, "starts", "8"), "starts")
     generations = _whole(value(a, "generations", "1000"), "generations")
     rng = has(a, "seed") ? Xoshiro(_whole(value(a, "seed"), "seed")) : Xoshiro()
-    res = design(d; starts, generations, rng)
-    _printdesign(io, res, m, acquisition, start)
-    has(a, "out") && _writeprotocol(io, value(a, "out"), model, M, res, start)
+    res = design(d; crlbonly, starts, generations, rng)
+    values = _givenandrounded(d, res, m)
+    _printdesign(io, res, m, acquisition, values)
+    has(a, "out") && _writeprotocol(io, value(a, "out"), model, M, res, values)
     return 0
 end
 
@@ -85,6 +90,8 @@ function _designhelp(io, M)
     fields by name: "sum(TI .+ TD .+ 0.3)"); --constraint EXPR (values ≥ 0).
     Eq. 5: --weights PSR=1,R1f=0 (per parameter), --budget SECONDS, --aggregate max or mean,
     --cov sandwich or biased. The search: --starts N, --generations N, --seed N.
+    Simulated fits then check the protocol found (--noise gaussian or rician) and polish it
+    where crlb is wrong; --crlbonly yes: crlb's protocol, unchecked.
     --out FILE: the optimized protocol as a config file (equip fit --config FILE data.nii.gz).""")
     return 0
 end
@@ -99,12 +106,22 @@ function _aggregate(s)
     throw(ArgumentError("`--aggregate`: max or mean, got `$s`"))
 end
 
+# The given protocol's value and the rounded result's, to compare: by crlb, or where the result
+# was polished by fits (crlb is wrong there) both by simulated fits of the same noise.
+function _givenandrounded(d, res, m)
+    polished = res.fits !== nothing && res.fits.polished
+    polished || return (given = d(m), rounded = res.rounded_value, how = "")
+    score(p) = montecarlo(d, p; n = 1000, rng = Xoshiro(1)).value
+    return (given = score(m), rounded = score(res.rounded), how = " by fits")
+end
+
 # The search's result, then the given protocol's value and how the rounded one compares.
-function _printdesign(io, res, m, acquisition, start)
+function _printdesign(io, res, m, acquisition, values)
     show(io, MIME"text/plain"(), res)
     given = join(("$k = $(getfield(m, k))" for k in keys(acquisition)), ", ")
-    println(io, "\n  given:    ", given, ": value ", round(start; sigdigits = 6))
-    println(io, "  ", _comparison(res.rounded_value, start))
+    println(io, "\n  given:    ", given, ": value", values.how, " ",
+            round(values.given; sigdigits = 6))
+    println(io, "  ", _comparison(values.rounded, values.given), values.how)
 end
 
 # The rounded protocol's value against the given protocol's, in words: below (better) or above
@@ -130,10 +147,11 @@ function _comparison(rounded, start)
 end
 
 # `--out FILE`: the rounded protocol as a config file, to fit data acquired with it.
-function _writeprotocol(io, path, model, M, res, start)
+function _writeprotocol(io, path, model, M, res, values)
     acq = [String(k) => _valuestring(getfield(res.rounded, k)) for k in _flagfields(M)]
-    header = "equip design: $model optimized, Eq. 5 value " *
-             "$(round(res.rounded_value; sigdigits = 6)) (start $(round(start; sigdigits = 6)))\n" *
+    short(x) = string(round(x; sigdigits = 6))
+    header = "equip design: $model optimized, Eq. 5 value$(values.how) " *
+             "$(short(values.rounded)) (start $(short(values.given)))\n" *
              "fit data acquired with it: equip fit --config $path DATA.nii.gz"
     saveconfig(path, [["model" => model]; acq], header)
     println(io, "\nwrote ", path)

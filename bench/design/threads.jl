@@ -87,13 +87,13 @@ const ALL = [PROBLEMS; HELDOUT]
 row(name, r, t) = (name = name, time = t, value = r.value, rounded_value = r.rounded_value, x = r.x)
 rows = []
 for (name, d) in ALL
-    design(d; starts = 1, generations = 3, rng = Xoshiro(0))                   # compile
-    t = @elapsed r = design(d; rng = Xoshiro(1))
+    design(d; crlbonly = true, starts = 1, generations = 3, rng = Xoshiro(0))  # compile
+    t = @elapsed r = design(d; crlbonly = true, rng = Xoshiro(1))
     push!(rows, row(name, r, t))
     @printf("%2d threads  %-36s %7.2f s  value %.8g\n", Threads.nthreads(), first(name, 35), t, r.value)
 end
 name, d = ALL[1]
-t = @elapsed r = design(d; starts = 32, rng = Xoshiro(1))
+t = @elapsed r = design(d; crlbonly = true, starts = 32, rng = Xoshiro(1))
 many = row(name, r, t)
 @printf("%2d threads  %-36s %7.2f s  value %.8g\n", Threads.nthreads(), "4-point SIR, 32 starts", t, r.value)
 mkpath(DIR)                                       # (a folder named in OUT that does not exist yet)

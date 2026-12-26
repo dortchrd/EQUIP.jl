@@ -6,12 +6,22 @@ a snapshot, installed by its tag (README.md, "Install and test").
 
 ## Unreleased
 
+### Changed
+
+- **`design` checks its protocol by simulated fits**: crlb still searches, then fits of noisy
+  data in 100 random tissues within the ranges given say whether crlb was right there; where it
+  was not (more than 25% too optimistic), protocols are polished by fits and the best returned.
+  The printed result says which happened and every estimated parameter's error. Give the tissues
+  as ranges (`scenarios(...; vary, midpoint = true)`). `design(d; crlbonly = true)` is the search
+  as before, bit for bit; the command line's is `--crlbonly yes`, with `--noise` for the fits
+  (docs/guide.md, "Protocol design"; docs/decisions.md, 2026-12-26).
+
 ### New
 
 - **`montecarlo(d, p)`**: a design's objective measured by fits rather than predicted by crlb, for
-  any protocol: each scenario's fits at the design's noise (`ProtocolDesign(...; noise)`,
-  `:gaussian` by default or `:rician`), weights, aggregate and scan time, so the two compare
-  number for number, with crlb's verdict for each scenario (docs/guide.md, "Protocol design";
+  any protocol: each scenario's fits, started as `fit` starts them, at the design's noise
+  (`ProtocolDesign(...; noise)`, `:gaussian` by default or `:rician`), weights, aggregate and
+  scan time, so the two compare number for number, with crlb's verdict for each scenario (docs/guide.md, "Protocol design";
   docs/decisions.md, 2026-12-24).
 - **`crlb(...; draws = 2000)`**: the derived quantities (DTI's FA, DKI's MK, AK, RK, ...) at
   2000 draws of the parameters from crlb's Gaussian, in place of the delta method, and
