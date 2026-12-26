@@ -692,8 +692,8 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
    25 lines of EQUIP's basis gone: the owner's choice, deferred (2026-12-04: "Peak hours for now.
    Just note it."). The Bessel functions' Chebyshev code is apart from that choice.
 
-**Housekeeping, the owner's:** delete the merged branches (Branches, below). Testing on the owner's
-computer is still blocked (no Remote Control folder).
+**Housekeeping, the owner's:** testing on the owner's computer is still blocked (no Remote Control
+folder).
 
 ## Branches
 
@@ -701,26 +701,22 @@ computer is still blocked (no Remote Control folder).
 |---|---|
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
 | `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-26 (`design-worst`). Every merge, with its checks: history.md |
-| `design-worst` | `design`'s check and choice by the worst tissue (the design's `aggregate`), the worst tissue printed with its errors (made from `main` at d94fd01, 2026-12-26); merged into `main` (2026-12-26, a fast-forward); to delete |
-| `design-by` | `design` checked by fits and polished by them where crlb is wrong, `crlbonly`, `ProtocolDesign(...; noise)`; the profile condition and `montecarlo(r)` removed (made from `design-auto-proto` at acb0863, 2026-12-25); merged into `main` (2026-12-26, a fast-forward); to delete |
-| `design-auto-proto` | The knowledge-free search's prototype (made from `main` at 6affc6e, 2026-12-24): bench/design/auto/measure.jl and a decisions.md paragraph; no package code; every commit in `main` with `design-by` (2026-12-26); to delete |
-| `weights-doc` | ProtocolDesign's docstring on what a weight of 0 does, and bench/design/weights.jl (made from `main` at 407df1e, 2026-12-24); merged into `main` (2026-12-24, a fast-forward); to delete |
+| `polish-starts` | how many protocols the polish by fits starts from, measured (made from `main` at 1317b0d, 2026-12-26): bench/design/auto/polishstarts.jl; no package code; the choice waits on the owner |
 | `design-profile-proto` | The hybrid search's prototype (made from `main` at 75b2c0c, 2026-12-23): bench/design/profile/ (its scripts not in `main`) and a decisions.md paragraph; no package code; kept, as a prototype |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) and bench/voxelfit (2026-12-18) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
 | `claude-oneshot` | the first version (VoxelFit, 2026-10-14); in `experiments`; kept (the owner, 2026-11-29) |
 
-To delete, the owner's to do (every commit in `main`): `design-worst`, `design-by`,
-`design-auto-proto`, `weights-doc`. The others merged were deleted by 2026-12-26 (GitHub checked
-that day: the branches above remain), among them `design-montecarlo`, `audit-cleanup`,
-`alpha-review-2`, `alpha-final`, `tables-packages-2`, `crlb-verdict`, `crlb-verdict-review`,
-`validation-sir`, `design-profile`, `design-profile-review` and `profile-style`. A session cannot
-delete a branch (GitHub refused, 403); naming a branch already deleted makes git refuse the whole
-push, so `git ls-remote --heads origin` first, then `git push origin --delete ...`. Deleted
-earlier: history.md. The owner holds every merge (2026-11-27: "Hold all merges until I say so").
-The remote moved from dortchrd/voxelfit.jl to dortchrd/EQUIP.jl: old clones need `git remote
-set-url origin https://github.com/dortchrd/EQUIP.jl.git`.
+None to delete: the branches merged were deleted by 2026-12-26 (GitHub checked that day: the
+branches above remain), among them `design-worst`, `design-by`, `design-auto-proto`, `weights-doc`,
+`design-montecarlo`, `audit-cleanup`, `alpha-review-2`, `alpha-final`, `tables-packages-2`,
+`crlb-verdict`, `crlb-verdict-review`, `validation-sir`, `design-profile`, `design-profile-review`
+and `profile-style`. A session cannot delete a branch (GitHub refused, 403); naming a branch
+already deleted makes git refuse the whole push, so `git ls-remote --heads origin` first, then `git
+push origin --delete ...`. Deleted earlier: history.md. The owner holds every merge (2026-11-27:
+"Hold all merges until I say so"). The remote moved from dortchrd/voxelfit.jl to dortchrd/EQUIP.jl:
+old clones need `git remote set-url origin https://github.com/dortchrd/EQUIP.jl.git`.
 
 ## Open: magnetization transfer
 
