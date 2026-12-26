@@ -53,6 +53,9 @@ a session cannot): `crlb-verdict`, `crlb-verdict-review`, `validation-sir`. Next
 waiting on the owner: one validation script over every model, centred on `montecarlo`'s verdict,
 with figures.
 
+**Review of design-worst** (`design-worst-review`, based on 1317b0d). Fixes for tissue-specific
+aggregates, warnings and the check ratio are on the review branch. See decisions.md, 2026-12-26.
+
 **`design` without specialist knowledge** (branches `design-by` and `design-worst`, merged
 2026-12-26, history.md; the owner: "Clean up, then build", "Build merged fix"). `design(d)`
 searches on crlb over ranges of tissues, checks the protocol by simulated fits on the tissues given

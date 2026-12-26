@@ -482,7 +482,8 @@ end
     @test r2.fits.crlb ≈ r2.rounded_value rtol = 0.01      # the design's own objective
     @test r2.fits.errors.T2 ≈ r2.fits.crlberrors.T2 rtol = 0.05
     @test keys(r2.fits.errors) == (:S0, :T2)               # every estimate's, weighted or not
-    @test occursin("crlb's protocol, confirmed", shown(r2))
+    @test occursin("check ratio $(EQUIP._short(r2.fits.pick.ratio))", shown(r2))
+    @test occursin("confirmed", shown(r2)) && occursin("rechecked", shown(r2))
     @test occursin("tissues:  the 3 given and 100 at random, T2 0.03 to 0.15", shown(r2))
     @test keys(r2.fits.worst.tissue) == (:T2,) && 0.03 <= r2.fits.worst.tissue.T2 <= 0.15
     @test r2.fits.worst.errors.T2 > r2.fits.errors.T2 && occursin(r"worst: .* at T2 0", shown(r2))
@@ -592,9 +593,46 @@ end
     # a parameter measured in most tissues and not in the worst one is said so, and where
     f = (errors = (PSR = 0.05,), crlberrors = (PSR = 0.05,),
          worst = (tissue = (PSR = 0.03, kmf = 30.0), errors = (PSR = 1.2,), crlberrors = (PSR = 0.1,)))
-    @test_logs (:warn, r"does not measure `PSR` in the worst tissue at PSR 0.03, kmf 30.0") begin
-        EQUIP._warnunmeasured(dw, f)
-    end
+    @test_logs (:warn, r"`PSR`.*PSR 0.03, kmf 30.0") EQUIP._warnunmeasured(dw, f, (), 1)
+    missing = merge(f, (errors = (PSR = NaN,),))
+    @test_logs (:warn, r"`PSR`.*not finite") EQUIP._warnunmeasured(dw, missing, (), 1)
+end
+
+@testset "design's check by fits: aggregates and individual tissue errors" begin
+    m = T2Decay(TE = [0.005, 0.02, 0.05, 0.08])
+    tissues = [Scenario(T2Decay, (S0 = 1.0, T2 = t)) for t in (0.3, 0.06, 0.08)]
+    kw = (; snr = 100, acquisition = (TE = (0.005, 0.4),), scantime = m -> 1.0,
+          weights = (S0 = 0, T2 = 1))
+
+    # A tissue-specific loss can accept a longer vector by ignoring entries after its weights.
+    firstthree(v) = maximum(v[1:3])
+    weighted(v) = sum(w * x for (w, x) in zip((1.0, 2.0, 0.0), v))
+    @test !EQUIP._foranytissues(firstthree, 3) && !EQUIP._foranytissues(weighted, 3)
+    @test !EQUIP._foranytissues(v -> max(first(v), last(v)), 3)
+    @test EQUIP._foranytissues(v -> last(sort!(v)), 3)
+
+    # The aggregate can sort its argument in place. The first tissue still has the largest error.
+    d = ProtocolDesign(m, tissues; kw..., aggregate = v -> last(sort!(v)))
+    s = EQUIP._scorebyfits(d, nothing, m, UInt64(1))
+    @test argmax(s.values) == 1 && s.value == maximum(s.values)
+    worst = EQUIP._worsttissue(d, nothing, s, m, UInt64(2))
+    @test worst.tissue.T2 == 0.3 && worst.errors.T2 > 0.05
+
+    # A loss above a target: both methods meet it, so no polish is needed.
+    target = ProtocolDesign(m, tissues; kw..., aggregate = v -> max(0.0, maximum(v) - 0.01))
+    hit = EQUIP._scorebyfits(target, nothing, m, UInt64(1))
+    @test hit.value == hit.crlb == 0 && EQUIP._holds(hit)
+    @test !EQUIP._holds((ratio = EQUIP._ratio(1.0, 0.0),))
+
+    # A scale error dominates the objective in tissue 2. Tissue 1's T2 error of 125% is hidden
+    # by both the worst total and the RMS across tissues.
+    ss = [Scenario(T2Decay, (S0 = 1.0, T2 = t)) for t in (0.08, 0.1)]
+    data = [m => (S0 = 1.0, T2 = 0.18), m => (S0 = 1.5, T2 = 0.1)]
+    mixed = ProtocolDesign(m, ss; kw..., snr = 300, weights = (S0 = 10, T2 = 1),
+                           simulate_with = data)
+    r = @test_logs (:warn, r"`T2`.*scenario 1.*125%") design(mixed; starts = 1,
+        generations = 10, rng = Xoshiro(1))
+    @test r.fits.errors.T2 < 1 && r.fits.worst.tissue.T2 == 0.1
 end
 
 @testset "design's check by fits: the fits' starts, the random tissues, false gains" begin

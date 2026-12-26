@@ -95,7 +95,7 @@ _toogood(value, crlb) = !(value >= crlb / 10)
 function _checked(d, r, check, final, worst, x, round, t0)
     fits = (; polished = x !== nothing, final.value, final.crlb, final.errors, final.crlberrors,
             final.tissues, worst, pick = (; check.value, check.crlb, check.ratio))
-    _warnunmeasured(d, fits)
+    _warnunmeasured(d, fits, final.given, argmax(final.values))
     seconds = r.time + time() - t0
     if x === nothing
         return DesignResult(r.protocol, r.value, r.rounded, r.rounded_value, r.x, r.starts,
@@ -106,19 +106,27 @@ function _checked(d, r, check, final, worst, x, round, t0)
                         r.startprotocols, r.startincluded, r.evaluations, seconds, d, fits)
 end
 
-# A weighted quantity with an error of 100% or more, by the fits or by crlb, over the tissues or
-# in the worst one: an estimate no better than reporting 0, whatever the protocol's score says.
-function _warnunmeasured(d, f)
-    percent(e) = isfinite(e) ? "$(_percent(e))%" : "not finite"
+# The worst total score need not contain the largest error of each weighted quantity.
+# Check the individual tissues supplied as well, using the fits already made.
+function _warnunmeasured(d, f, given, rechecked)
     for (q, w) in pairs(_weightsbyname(d))
-        unmeasured(s) = haskey(s.errors, q) && max(s.errors[q], s.crlberrors[q]) >= 1
-        (iszero(w) || !(unmeasured(f) || unmeasured(f.worst))) && continue
-        s, tissues = unmeasured(f) ? (f, "over these tissues") :
-                     (f.worst, "in the worst tissue" * _at(f.worst.tissue))
+        iszero(w) && continue
+        # A non-finite error also fails the check.
+        unmeasured(s) = haskey(s.errors, q) && !(max(s.errors[q], s.crlberrors[q]) < 1)
+        if unmeasured(f)
+            s, tissues = f, "over these tissues"
+        elseif unmeasured(f.worst)
+            s, tissues = f.worst, "in the worst tissue" * _at(f.worst.tissue)
+        else
+            # For the selected tissue use only the fresh, more precise measurement above.
+            i = findfirst(j -> j != rechecked && unmeasured(given[j]), eachindex(given))
+            i === nothing && continue
+            s, tissues = given[i], "in supplied scenario $i"
+        end
         @warn "design: the best protocol found does not measure `$q` $tissues: its error is " *
-              "$(percent(s.errors[q])) by fits and $(percent(s.crlberrors[q])) by crlb (100% is " *
-              "what reporting 0 would give). It needs more points, a higher SNR or another " *
-              "parameter fixed; or give `$q` the weight 0."
+              "$(_errorpercent(s.errors[q])) by fits and $(_errorpercent(s.crlberrors[q])) by " *
+              "crlb (100% is what reporting 0 would give). It needs more points, a higher " *
+              "SNR or another parameter fixed; or give `$q` the weight 0."
     end
     return nothing
 end
@@ -137,12 +145,14 @@ _weightsbyname(d::ProtocolDesign) = merge(map(_namedweights, d.groups)...)
 #   errors, crlberrors   each estimated quantity's relative error, root mean square over the
 #                        random tissues (the ones given, without ranges); `tissues`, how many
 #   values               every tissue's value by fits, the ones given first
+#   given                errors in each supplied scenario, for warnings
 function _scorebyfits(d, between, p, seed)
     rng = Xoshiro(seed)
     given = _overtissues(d, p, max(_NCOPIES, cld(_GIVENFITS, length(d.scenarios))), rng)
+    errors = [(errors = mc.relrmse, crlberrors = mc.crlb.relrmse) for mc in given.results]
     ratio = _ratio(given.value, given.crlb)
     if between === nothing
-        return (; given.value, given.crlb, ratio, _errors(given)..., given.values)
+        return (; given.value, given.crlb, ratio, _errors(given)..., given.values, given = errors)
     end
 
     random = _overtissues(between, p, _NCOPIES, rng)
@@ -151,11 +161,17 @@ function _scorebyfits(d, between, p, seed)
         value, crlb = max(value, random.value), max(crlb, random.crlb)
     end
     ratio = max(ratio, _ratio(mean(random.values), mean(random.crlbs)))
-    return (; value, crlb, ratio, _errors(random)..., values = [given.values; random.values])
+    return (; value, crlb, ratio, _errors(random)..., given = errors,
+            values = [given.values; random.values])
 end
 
 # How far the fits' score is above crlb's; infinitely where crlb has none.
-_ratio(value, crlb) = isfinite(crlb) ? value / crlb : Inf
+function _ratio(value, crlb)
+    isfinite(crlb) || return Inf
+    # A loss with a tolerance can be zero both ways. It agrees exactly.
+    iszero(value) && iszero(crlb) && return 1.0
+    return value / crlb
+end
 
 # Protocol p over the tissues of the design d, n fits in each: the objective and every tissue's
 # value, by fits and by crlb (a tissue whose fits give no number: infinite).
@@ -181,9 +197,13 @@ end
 # order, on the same scale (`maximum`, `mean`, a quantile). A weight per tissue, or a sum, cannot;
 # such a design is scored on its own tissues alone.
 function _foranytissues(aggregate, K)
-    v = collect(1.0:K)
+    # A function of the first K entries can pass every test on exactly K values.
+    # Check the order at the random set's size, protecting the probe from an in-place sort.
+    v = collect(1.0:_NTISSUES)
     try
-        return aggregate(v) ≈ aggregate(circshift(v, 1)) &&
+        a = aggregate(copy(v))
+        # Move both extremes off the ends so a loss on the two endpoints is caught too.
+        return a ≈ aggregate(reverse(v)) && a ≈ aggregate(circshift(v, _NTISSUES ÷ 3)) &&
                aggregate(ones(K)) ≈ aggregate(ones(_NTISSUES))
     catch                          # it takes K values only
         return false
@@ -338,14 +358,20 @@ _showfits(io::IO, r::DesignResult{<:Any,<:VectorObjective}) = nothing
 function _showfits(io::IO, r::DesignResult)
     f, d = r.fits, r.design
     f === nothing && return nothing
-    off = "$(_short(f.pick.ratio)) times what crlb predicts"
-    verdict = f.polished ? "crlb's protocol scored $off ($(_short(f.pick.value))); polished " *
-                           "by fits: $(_short(f.value))" :
-              _holds(f.pick) ? "crlb's protocol, confirmed: scored $off" :
-              "crlb's protocol scored $off; polishing by fits found none better"
-    errors(s) = join(("$q $(_percent(e))%" for (q, e) in pairs(s.errors) if isfinite(e)), ", ")
+    off = "check ratio $(_short(f.pick.ratio))"
+    if f.polished
+        verdict = "crlb's protocol: $off, score $(_short(f.pick.value)); " *
+                  "polished by fits: $(_short(f.value))"
+    elseif _holds(f.pick)
+        verdict = "crlb's protocol, confirmed: $off"
+    else
+        verdict = "crlb's protocol: $off; polishing by fits found none better"
+    end
+    errors(s) = join(("$q $(_errorpercent(e))" for (q, e) in pairs(s.errors)), ", ")
     print(io, "\n  by fits:  ", verdict, "\n  errors:   ", errors(f))
-    f.tissues > 1 && print(io, "\n  worst:    ", errors(f.worst), _at(f.worst.tissue))
+    if f.tissues > 1
+        print(io, "\n  worst:    ", errors(f.worst), _at(f.worst.tissue), " (rechecked)")
+    end
     print(io, "\n  tissues:  ", _tissuesscored(d))
 end
 
@@ -370,6 +396,9 @@ _at(tissue) = isempty(tissue) ? "" :
 
 # A number to three digits.
 _short(x) = string(round(x; sigdigits = 3))
+
+# The same error in a warning and in the table, including an undefined estimate.
+_errorpercent(e) = isfinite(e) ? "$(_percent(e))%" : "not finite"
 
 # A relative error as a percentage: whole from 10% up, two digits below.
 _percent(e) = e >= 0.1 ? string(round(Int, 100e)) : string(round(100e; sigdigits = 2))

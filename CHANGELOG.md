@@ -11,9 +11,10 @@ a snapshot, installed by its tag (README.md, "Install and test").
 - **`design` checks its protocol by simulated fits**: crlb still searches, then fits of noisy
   data in the tissues given and in 100 random ones within their ranges say whether crlb was right
   there; where it was not (more than 25% too optimistic), protocols are polished by fits and the
-  best returned. The design's `aggregate` decides throughout, the worst tissue by default. The
-  printed result says which happened, every estimated parameter's error, and the worst tissue with
-  its errors, with a warning where a weighted parameter is not measured. Give the tissues
+  best returned. The check uses the supplied scenarios' `aggregate` and the random tissues'
+  mean. The choice uses the larger aggregate where both sets apply, the worst tissue by default.
+  The printout gives the check ratio and the worst tissue's independently rechecked errors.
+  Warnings also cover individual supplied scenarios. Give the tissues
   as ranges (`scenarios(...; vary, midpoint = true)`). `design(d; crlbonly = true)` is the search
   as before, bit for bit; the command line's is `--crlbonly yes`, with `--noise` for the fits
   (docs/guide.md, "Protocol design"; docs/decisions.md, 2026-12-26).

@@ -73,9 +73,10 @@ design/   design.jl: ProtocolDesign (Eq. 5; scenarios grouped by fit, each group
           montecarlo.jl: montecarlo(d, p), the objective by fits (each scenario through
           errors/montecarlo.jl at the design's noise and weights)
           fitscheck.jl: what design does after the search on crlb: its protocol scored by fits,
-          by the design's own aggregate, on the scenarios and on 100 random tissues within their
-          ranges (`_scorebyfits`), kept within 25% of crlb's prediction, else Nelder–Mead on
-          `_FitsObjective` from six protocols (`_polishbyfits`) and the lowest score kept;
+          checked by the aggregate on the supplied scenarios and the mean on 100 random
+          tissues in their ranges (`_scorebyfits`). More than 25% above either prediction
+          triggers Nelder–Mead on `_FitsObjective` (`_polishbyfits`). The choice uses the
+          larger aggregate over the two sets where both apply, otherwise the supplied set.
           `crlbonly = true` skips it
           each objective's methods for the search beside its type (search.jl's header lists them)
   │

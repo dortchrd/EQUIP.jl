@@ -53,9 +53,11 @@ What [`design`](@ref) returns:
   tissues given or over the random ones, whichever is larger. `fits.errors` and
   `fits.crlberrors`: each estimated quantity's relative error (root mean square, by name) over
   the random tissues (the ones given, without ranges); `fits.tissues`, how many. `fits.worst`:
-  the worst tissue, `tissue` its true values, and its `errors` and `crlberrors`. `fits.pick`:
-  crlb's own protocol, its `value`, `crlb` and `ratio`, how many times crlb's prediction it
-  scored. `value` and `rounded_value` are always the objective by crlb
+  the tissue with the highest sampled loss, its differing true values in `tissue`, and its
+  `errors` and `crlberrors` rechecked with fresh noise. `fits.pick` holds `value` and `crlb`
+  for crlb's original protocol and the check's `ratio`, the larger of the measured to predicted
+  ratios for the supplied objective and the random mean. This can differ from `value / crlb`.
+  `value` and `rounded_value` on the result itself are always the objective by crlb.
 
 ```julia
 using Random                   # Xoshiro
@@ -109,16 +111,17 @@ constraints. In one call, `design(m, scenarios; ...)` makes the objective first:
    simulated fits, from crlb's two best and four random protocols. The best of them (or crlb's
    own) by the objective, over the tissues given and new random ones, is the result.
 
-Every step follows the design's `aggregate`: by default the worst tissue, so a lesion is not
-traded for a better average. An `aggregate` for the tissues given alone (a weight for each) scores
-those only.
+The choice takes the larger of the two sets' scores by `aggregate` (default `maximum`).
+An aggregate specific to the supplied tissues (a weight for each) scores those only.
+The random mean still checks the prediction.
 
 Give the tissues as ranges, `scenarios(...; vary = (PSR = [0.05, 0.2], ...), midpoint = true)`:
 the search then runs over the ranges' corners and center, and the check over them and between
 them. Without ranges only the tissues given are checked, and the printed result says so. It also
 shows which of the two happened, every estimated parameter's error by fits, weighted or not, and
 the worst tissue with its errors. A warning says where even the best protocol does not measure a
-weighted parameter (an error of 100%), over the tissues or in the worst one.
+weighted parameter (error ≥ 100% or non-finite) overall, in the rechecked tissue or in
+another supplied scenario.
 
 - `crlbonly`: `true` stops after step 1: crlb's protocol, unchecked. Faster, for trying things
   out, and all that is needed where crlb is known to hold.

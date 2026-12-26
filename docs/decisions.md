@@ -11,6 +11,14 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-26
 
+**Review of the check by fits.** Keep the check and choice rules below. Label the check ratio
+separately from the score and identify the fresh measurement of the selected tissue. Check
+each supplied scenario for unmeasured quantities as well. With two T2 scenarios and weights
+10 on S0 and 1 on T2, the largest total error came from S0 in the second scenario. T2's 125%
+error in the first went unreported (88% overall). Preserve tissue order when an aggregate sorts
+in place, and probe permutations at the random set's length, where a function of just the first
+three entries can be recognized. Two zero losses agree, as when both meet an error target.
+
 **`design`'s check by fits and its choice follow the design's `aggregate`, the worst tissue by
 default, over the tissues given and the random ones** (the owner asked whether it "can silently
 sacrifice performance in a clinically important tissue, such as a lesion"; it could; "Build merged
@@ -51,8 +59,13 @@ compared:
   percent; the owner: "No new user options for now").
 - *What it costs*: the mean over the range, up to 55% worse than a protocol chosen by the mean (two
   T2s); `aggregate = mean` asks for that one. The check takes 0.2 s (median, one thread).
-- *What remains*: at the noise floor (T2, Rician, SNR 10) every protocol is as poor and the choice
-  is luck: one run of 87 returned a protocol 36% worse in its worst tissue than crlb's own.
+- *What remains*: at the noise floor (T2, Rician, SNR 10) one run of 87 returned a protocol
+  36% worse in its worst tissue than crlb's own. In a separate check with fixed candidates,
+  changing the random tissues' copies from 100 to 500 changed the choice in 16 of 40 trials.
+  With tissue seed 5574 and noise seed 9109, 100 copies chose TE [5, 53, 53, 232] ms and 500
+  chose [5, 43, 61, 185] ms. Over T2 from 30 to 150 ms in 3 ms steps, 100,000 independent fits
+  per tissue gave worst relative MSEs of 0.541 and 0.287. This is one pair at low SNR. The
+  extra fits did not consistently favor the same protocol.
 - An `aggregate` that needs one value per tissue given (a weight for each) cannot score random
   ones: those designs are scored on the tissues given alone, and the printout says so.
 - *Fixed on the way*: with tissues given one by one, a weight on a parameter that one scenario's

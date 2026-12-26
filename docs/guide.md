@@ -1578,9 +1578,9 @@ r = design(d; rng = Xoshiro(1))
 
 ```
 DesignResult for QMTSIR, 4 points: value 0.44573 (rounded: 0.445829); 8 starts, 655399 evaluations, 35.2 s
-  by fits:  crlb's protocol, confirmed: scored 1.02 times what crlb predicts
+  by fits:  crlb's protocol, confirmed: check ratio 1.02
   errors:   PSR 12%, R1f 3.3%, Sf 2.3%, M0f 2.9%
-  worst:    PSR 24%, R1f 6.8%, Sf 3.4%, M0f 6.3% at PSR 0.05, R1f 0.5, Sf -0.85, kmf 5.0
+  worst:    PSR 24%, R1f 6.8%, Sf 3.4%, M0f 6.3% at PSR 0.05, R1f 0.5, Sf -0.85, kmf 5.0 (rechecked)
   tissues:  the 17 given and 100 at random, PSR 0.05 to 0.2, R1f 0.5 to 1.5, kmf 5.0 to 20.0, Sf -1.0 to -0.85
   starts:   8 of 8 at the best (within 0.01%); a better optimum, if any, is found by fewer than 38% of starts (95% confidence)
   rounded:  TI = [0.01, 0.011, 0.339, 0.565], TD = [0.49, 2.763, 1.55, 0.01]
@@ -1597,18 +1597,25 @@ DesignResult for QMTSIR, 4 points: value 0.44573 (rounded: 0.445829); 8 starts, 
    random ones, adjusted by Nelder–Mead on the simulated fits' own errors, and compared by their
    worst tissue, of the 17 and 100 new random ones. The best is returned, crlb's own included.
 
-The worst tissue decides throughout, so a lesion is not traded for a better average over the
-brain: it is the design's `aggregate`, `maximum` by default, and an `aggregate` of your own
-(`mean`, say) decides the same way. One that weights each tissue given cannot take random ones; the
-tissues given are then scored alone, and the printout says so.
+The **check ratio** is the larger of two measured-to-predicted ratios. One uses the design's
+`aggregate` over the supplied scenarios, the other the mean over the random tissues. This tests
+the prediction. A confirmed protocol can still have large errors.
+
+The **score** used to choose a protocol takes the larger of the two sets' scores by
+`aggregate`. With `maximum` this is the worst sampled tissue. With `mean` it is the larger
+of the two means. An aggregate with a weight per supplied scenario scores those scenarios
+alone. The random mean still checks the prediction. EQUIP tests custom aggregates on sample
+vectors for dependence on length and order. This is a heuristic. Without ranges or with
+`simulate_with`, only the supplied scenarios enter either calculation.
 
 Why check: crlb takes the fit's cost near the truth as a bowl. Where another tissue fits the data
 nearly as well, the noisy fits land there too, and their errors are many times what crlb says; a
 search on crlb finds just such protocols, since that is where crlb looks best. Measured over
-ranges of tissues, two seeds each (bench/design/auto/default.jl; the score is the worst tissue's
-relative MSE × the scan time, among those given and 500 random ones):
+ranges of tissues with two seeds each (`bench/design/auto/default.jl`). The check ratio comes
+from step 2. The scores below are independent estimates of the worst relative MSE × scan time
+among the supplied tissues and 500 fresh ones.
 
-| design, over ranges | crlb's protocol, by fits | against crlb's prediction | polished by fits |
+| design, over ranges | crlb's protocol, by fits | check ratio | polished by fits |
 |---|---|---|---|
 | SIR, 4 points, kmf fixed | 0.43–0.45 | ×1.0, confirmed | not needed |
 | SIR for PSR, 5 points, kmf free | 36 | ×8–9 | 13–15 |
@@ -1617,12 +1624,16 @@ relative MSE × the scan time, among those given and 500 random ones):
 | T1, 4 magnitude images | 6.1–8.6 | ×320–330 | 0.0019–0.0027 |
 | IVIM, 8 b-values, SNR 1000 | 0.023–0.028 | ×10–11 | 0.0036–0.0037 |
 
-Read the printed errors before scanning, the worst tissue's above all. They are given for every
-estimated parameter, weighted or not: a protocol can measure PSR and leave kmf unknown. A warning
-says where even the best protocol does not measure a weighted parameter, over the tissues or in the
-worst one (an error of 100% is what reporting 0 everywhere would give). `r.fits` holds the same
-numbers. `design(d; crlbonly = true)` stops after step 1: faster, and enough where crlb is known to
-hold.
+Read the printed errors before scanning. The first row shows RMS relative errors over the
+random tissues, or the supplied scenarios without ranges. The worst row identifies the largest
+sampled loss across both sets. EQUIP fits 10,000 fresh copies there to avoid exaggerating the
+error that led to its selection. The rechecked error can be smaller than the RMS. At low
+SNR, noise in the sampled maximum can change which protocol wins. The fresh fits estimate
+the error for the chosen protocol only.
+A warning flags a weighted quantity with at least 100% error or a non-finite error overall,
+in the rechecked tissue or in another supplied scenario. Reporting zero everywhere gives
+100% error. `r.fits` holds the scores and error summaries. `design(d; crlbonly = true)` stops
+after step 1, a shortcut where crlb is known to hold.
 
 The score is Eq. 5 of Dortch et al., MRM 2018 by default: the worst scenario's sum of relative
 mean squared errors (bias² + SD²) times the scan time. Each scenario is a tissue and what the fit

@@ -67,7 +67,8 @@ function montecarlo(d::ProtocolDesign, p::MRIModel; noise = d.noise, n::Integer 
         values[k] = _weightedmse(_namedweights(g), mc)
         results[k] = mc
     end
-    a = Float64(d.aggregate(values))
+    # An aggregate such as quantile! can reorder its input. Keep each score with its tissue.
+    a = Float64(d.aggregate(copy(values)))
     return (; value = d.budget === nothing ? a * T : a, values, results)
 end
 
