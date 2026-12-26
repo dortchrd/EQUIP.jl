@@ -53,20 +53,20 @@ a session cannot): `crlb-verdict`, `crlb-verdict-review`, `validation-sir`. Next
 waiting on the owner: one validation script over every model, centred on `montecarlo`'s verdict,
 with figures.
 
-**`design` without specialist knowledge** (branch `design-by`, merged 2026-12-26, history.md; the
-owner: "Clean up, then build"). `design(d)` searches on crlb over ranges of tissues, checks
-the protocol by simulated fits on the tissues given and 100 random ones within the ranges, and
-polishes by fits where crlb is more than 25% too optimistic; `crlbonly = true` is the search alone,
-the only option (src/design/fitscheck.jl; guide, "Protocol design"; decisions.md, 2026-12-26;
-measured in bench/design/auto/default.jl). The check and the choice follow the design's `aggregate`,
-the worst tissue by default, since branch `design-worst` (from `main` at d94fd01, 2026-12-26;
-finished, waiting on the owner to merge): as merged, they took the mean over the random tissues and
-could confirm a protocol that fails in the lesion (until it is merged, look at each tissue with
-`montecarlo(d, r.rounded)`). It replaces what was tried on the way and removed: the profile
-condition and `montecarlo(r)` (last at 6affc6e) and `by = :auto | :crlb | :fits` (0e5108e); their
-measurements are in decisions.md (2026-12-23 to 2026-12-26) and bench/design/. Kept:
-`montecarlo(d, p)`, `ProtocolDesign`'s `noise`. Not tested: how wide the ranges can be before one
-protocol is a poor compromise; pulsed MT with B0 and B1 errors (do not scan those protocols yet).
+**`design` without specialist knowledge** (branches `design-by` and `design-worst`, merged
+2026-12-26, history.md; the owner: "Clean up, then build", "Build merged fix"). `design(d)`
+searches on crlb over ranges of tissues, checks the protocol by simulated fits on the tissues given
+and 100 random ones within the ranges, and polishes by fits where crlb is more than 25% too
+optimistic; `crlbonly = true` is the search alone, the only option (src/design/fitscheck.jl; guide,
+"Protocol design"; decisions.md, 2026-12-26; measured in bench/design/auto/default.jl). The check
+and the choice follow the design's `aggregate`, the worst tissue by default, and the worst tissue
+is printed with its errors. A protocol that `design` confirmed before 03feecd (2026-12-26) was
+judged by the mean and can fail in the lesion: design it again before scanning. It replaces what
+was tried on the way and removed: the profile condition and `montecarlo(r)` (last at 6affc6e) and
+`by = :auto | :crlb | :fits` (0e5108e); their measurements are in decisions.md (2026-12-23 to
+2026-12-26) and bench/design/. Kept: `montecarlo(d, p)`, `ProtocolDesign`'s `noise`. Not tested:
+how wide the ranges can be before one protocol is a poor compromise; pulsed MT with B0 and B1
+errors (do not scan those protocols yet).
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
@@ -692,16 +692,16 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
    25 lines of EQUIP's basis gone: the owner's choice, deferred (2026-12-04: "Peak hours for now.
    Just note it."). The Bessel functions' Chebyshev code is apart from that choice.
 
-**Housekeeping, the owner's:** delete `design-montecarlo` and `weights-doc`, merged (Branches, below). Testing on the
-owner's computer is still blocked (no Remote Control folder).
+**Housekeeping, the owner's:** delete the merged branches (Branches, below). Testing on the owner's
+computer is still blocked (no Remote Control folder).
 
 ## Branches
 
 | branch | what it is |
 |---|---|
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
-| `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-26 (`design-by`). Every merge, with its checks: history.md |
-| `design-worst` | `design`'s check and choice by the worst tissue (the design's `aggregate`), the worst tissue printed with its errors (made from `main` at d94fd01, 2026-12-26); finished, to merge when the owner says |
+| `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-26 (`design-worst`). Every merge, with its checks: history.md |
+| `design-worst` | `design`'s check and choice by the worst tissue (the design's `aggregate`), the worst tissue printed with its errors (made from `main` at d94fd01, 2026-12-26); merged into `main` (2026-12-26, a fast-forward); to delete |
 | `design-by` | `design` checked by fits and polished by them where crlb is wrong, `crlbonly`, `ProtocolDesign(...; noise)`; the profile condition and `montecarlo(r)` removed (made from `design-auto-proto` at acb0863, 2026-12-25); merged into `main` (2026-12-26, a fast-forward); to delete |
 | `design-auto-proto` | The knowledge-free search's prototype (made from `main` at 6affc6e, 2026-12-24): bench/design/auto/measure.jl and a decisions.md paragraph; no package code; every commit in `main` with `design-by` (2026-12-26); to delete |
 | `weights-doc` | ProtocolDesign's docstring on what a weight of 0 does, and bench/design/weights.jl (made from `main` at 407df1e, 2026-12-24); merged into `main` (2026-12-24, a fast-forward); to delete |
@@ -711,16 +711,16 @@ owner's computer is still blocked (no Remote Control folder).
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
 | `claude-oneshot` | the first version (VoxelFit, 2026-10-14); in `experiments`; kept (the owner, 2026-11-29) |
 
-To delete, the owner's to do (every commit in `main`): `design-by`, `design-auto-proto`,
-`weights-doc`. The others merged were deleted by 2026-12-26 (GitHub checked that day: the branches
-above remain), among them `design-montecarlo`, `audit-cleanup`, `alpha-review-2`, `alpha-final`, `tables-packages-2`, `crlb-verdict`,
-`crlb-verdict-review`, `validation-sir`, `design-profile`, `design-profile-review` and
-`profile-style`. A session cannot delete a branch (GitHub refused, 403); naming a branch already
-deleted makes git refuse the whole push, so `git ls-remote --heads origin` first, then `git
-push origin --delete ...`. Deleted earlier: history.md. The owner holds every merge
-(2026-11-27: "Hold all merges until I say so"). The remote moved from dortchrd/voxelfit.jl to
-dortchrd/EQUIP.jl: old clones need `git remote set-url origin
-https://github.com/dortchrd/EQUIP.jl.git`.
+To delete, the owner's to do (every commit in `main`): `design-worst`, `design-by`,
+`design-auto-proto`, `weights-doc`. The others merged were deleted by 2026-12-26 (GitHub checked
+that day: the branches above remain), among them `design-montecarlo`, `audit-cleanup`,
+`alpha-review-2`, `alpha-final`, `tables-packages-2`, `crlb-verdict`, `crlb-verdict-review`,
+`validation-sir`, `design-profile`, `design-profile-review` and `profile-style`. A session cannot
+delete a branch (GitHub refused, 403); naming a branch already deleted makes git refuse the whole
+push, so `git ls-remote --heads origin` first, then `git push origin --delete ...`. Deleted
+earlier: history.md. The owner holds every merge (2026-11-27: "Hold all merges until I say so").
+The remote moved from dortchrd/voxelfit.jl to dortchrd/EQUIP.jl: old clones need `git remote
+set-url origin https://github.com/dortchrd/EQUIP.jl.git`.
 
 ## Open: magnetization transfer
 

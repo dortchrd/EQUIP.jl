@@ -10,6 +10,15 @@ says what is current.
 ## Branches
 
 Merged into `main` (a fast-forward, 2026-12-26, the owner: "Merge once CI passes"; CI passed on
+03feecd, all six jobs): `design-worst` (03feecd, from `main` at d94fd01). `design`'s check by fits
+and its final choice follow the design's `aggregate`, the worst tissue by default, over the tissues
+given and 100 random ones (they took the mean over the random ones); the worst tissue is printed
+with its errors. `crlbonly = true` unchanged bit for bit (ten designs). Fixed on the way: `design`
+stopped with an error where a weight named a parameter that another scenario's fit fixes. Unit 2169
+tests, integration 2198 before that last fix, design.jl's 185 after it; the command line's 223.
+Decisions.md, 2026-12-26.
+
+Merged into `main` (a fast-forward, 2026-12-26, the owner: "Merge once CI passes"; CI passed on
 56506a8, all six jobs): `design-by` (56506a8, from `design-auto-proto` at acb0863, whose prototype
 commits came with it; `main` was at 6affc6e). `design` checks crlb's protocol by simulated fits on
 100 random tissues within the ranges given and polishes by fits where crlb is wrong; `crlbonly =
