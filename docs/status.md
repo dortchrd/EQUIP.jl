@@ -708,8 +708,7 @@ owner's computer is still blocked (no Remote Control folder).
 
 To delete, the owner's to do (every commit in `main`): `design-by`, `design-auto-proto`,
 `weights-doc`. The others merged were deleted by 2026-12-26 (GitHub checked that day: the branches
-above remain), among them `design-montecarlo`; and before,
-them `audit-cleanup`, `alpha-review-2`, `alpha-final`, `tables-packages-2`, `crlb-verdict`,
+above remain), among them `design-montecarlo`, `audit-cleanup`, `alpha-review-2`, `alpha-final`, `tables-packages-2`, `crlb-verdict`,
 `crlb-verdict-review`, `validation-sir`, `design-profile`, `design-profile-review` and
 `profile-style`. A session cannot delete a branch (GitHub refused, 403); naming a branch already
 deleted makes git refuse the whole push, so `git ls-remote --heads origin` first, then `git
