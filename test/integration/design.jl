@@ -468,7 +468,8 @@ end
     shown(r) = sprint(show, MIME"text/plain"(), r)
 
     # crlb holds (one T2, SNR 100): its protocol is the result, the very one of the search alone,
-    # confirmed on 100 tissues drawn within the range, where the fits' errors are crlb's
+    # confirmed on the 3 tissues given and 100 drawn within the range, where the fits' errors are
+    # crlb's; the worst tissue is one with a long or a short T2
     echoes = T2Decay(TE = [0.01, 0.03, 0.06, 0.1])
     range2 = scenarios(T2Decay, (S0 = 1.0, T2 = 0.08); vary = (T2 = [0.03, 0.15],), midpoint = true)
     d2 = ProtocolDesign(echoes, range2; snr = 100, acquisition = (TE = (0.005, 0.3),),
@@ -477,11 +478,14 @@ end
     alone = design(d2; starts = 2, rng = Xoshiro(1), crlbonly = true)
     @test r2.x == alone.x && r2.rounded.TE == alone.rounded.TE && alone.fits === nothing
     @test !r2.fits.polished && r2.fits.tissues == 100
-    @test r2.fits.value ≈ r2.fits.crlb rtol = 0.1
+    @test r2.fits.pick.ratio ≈ 1 rtol = 0.1
+    @test r2.fits.crlb ≈ r2.rounded_value rtol = 0.01      # the design's own objective
     @test r2.fits.errors.T2 ≈ r2.fits.crlberrors.T2 rtol = 0.05
     @test keys(r2.fits.errors) == (:S0, :T2)               # every estimate's, weighted or not
     @test occursin("crlb's protocol, confirmed", shown(r2))
-    @test occursin("tissues:  100 at random, T2 0.03 to 0.15", shown(r2))
+    @test occursin("tissues:  the 3 given and 100 at random, T2 0.03 to 0.15", shown(r2))
+    @test keys(r2.fits.worst.tissue) == (:T2,) && 0.03 <= r2.fits.worst.tissue.T2 <= 0.15
+    @test r2.fits.worst.errors.T2 > r2.fits.errors.T2 && occursin(r"worst: .* at T2 0", shown(r2))
     @test !occursin("by fits", shown(alone))
 
     # crlb wrong: T1 from magnitude images, which another T1 with the first points' sign turned
@@ -494,24 +498,26 @@ end
                         scantime = st, weights = (M0 = 0, Sf = 0, T1 = 1))
     r1 = design(d1; starts = 2, generations = 200, rng = Xoshiro(1))
     @test r1.fits.polished && r1.fits.pick.value > 5 * r1.fits.pick.crlb
-    @test r1.fits.value < r1.fits.pick.value / 5 && r1.fits.value < 1.25 * r1.fits.crlb
+    @test r1.fits.value < r1.fits.pick.value / 5 && r1.fits.value < 2 * r1.fits.crlb
     @test r1.value == d1(r1.protocol) && r1.rounded_value == d1(r1.rounded)
     @test all(x -> isinteger(round(1000x; digits = 9)), [r1.rounded.TI; r1.rounded.TD])
     @test occursin("polished by fits: crlb's value", shown(r1))
     @test design(d1; starts = 2, generations = 200, rng = Xoshiro(1)).rounded.TI == r1.rounded.TI
 
-    # the result's score is montecarlo's of the same tissues, and crlb's their objective
-    tissues = EQUIP._tissues(d1, Xoshiro(2))
-    s = EQUIP._overtissues(tissues, r1.rounded, UInt64(3))
-    @test s.crlb ≈ sum(t(r1.rounded) for t in tissues) / 100 rtol = 1e-12
-    @test s.value ≈ s.errors.T1^2 * st(r1.rounded) rtol = 1e-10
+    # the score is the objective of the tissues given, or of the random ones where it is larger
+    between = EQUIP._randomtissues(d1, Xoshiro(2))
+    s = EQUIP._scorebyfits(d1, between, r1.rounded, UInt64(3))
+    @test length(s.values) == length(d1.scenarios) + 100
+    @test s.value ≈ maximum(s.values) * st(r1.rounded) rtol = 1e-12
+    @test s.crlb == max(d1(r1.rounded), between(r1.rounded))
+    @test s.errors.T1^2 ≈ sum(s.values[end-99:end]) / 100 rtol = 1e-10
 
     # the tissues given one by one: they alone are checked, and the printout says how to do more
     dg = ProtocolDesign(echoes, [Scenario(T2Decay, (S0 = 1.0, T2 = t)) for t in (0.05, 0.1)];
                         snr = 100, acquisition = (TE = (0.005, 0.3),), scantime = m -> 1.0)
     rg = design(dg; starts = 1, generations = 50, rng = Xoshiro(1))
     @test isempty(dg.ranges) && rg.fits.tissues == 2
-    @test occursin("the 2 given (give ranges", shown(rg))
+    @test occursin("the 2 given (give ranges", shown(rg)) && length(rg.fits.worst.tissue) == 1
 
     # an estimate no better than 0 (K from two shells at SNR 5) is said so
     dk = ProtocolDesign(ADCKurtosis(b = [0.0, 1000.0, 2000.0]),
@@ -520,6 +526,75 @@ end
                         weights = (S0 = 0, ADC = 0, K = 1))
     @test_logs (:warn, r"does not measure `K`") match_mode = :any design(dk; starts = 1,
         generations = 20, rng = Xoshiro(1))
+end
+
+@testset "design's check by fits: the worst tissue decides, as the design's aggregate says" begin
+    st(m) = sum(m.TI .+ m.TD .+ 0.3)
+    space = (TI = (0.01, 10.0), TD = (0.01, 10.0))
+    psr = (PSR = 1, R1f = 0, Sf = 0, M0f = 0, kmf = 0)
+    sir(TI, TD) = QMTSIR(; TI, TD, magnitude = false)
+
+    # crlb's protocol for brain and lesion together, kmf free: right nearly everywhere in the
+    # ranges, and wrong in the lesion at their corner, which the mean of random tissues hides (it
+    # was confirmed, with a PSR error of 95% there)
+    pick = sir([0.01, 0.012, 0.055, 0.469, 0.573], [0.49, 2.332, 2.685, 1.631, 0.01])
+    wide = scenarios(QMTSIR, nominal(QMTSIR); midpoint = true, kmf = Free(),
+                     vary = (PSR = [0.03, 0.2], R1f = [0.4, 1.5], kmf = [5, 30], Sf = [-1, -0.85]))
+    dw = ProtocolDesign(pick, wide; snr = 800, acquisition = space, scantime = st, weights = psr)
+    between = EQUIP._randomtissues(dw, Xoshiro(1))
+    s = EQUIP._scorebyfits(dw, between, pick, UInt64(1))
+    @test s.ratio > 10 && !EQUIP._holds(s) && s.errors.PSR < 0.1
+    worst = EQUIP._worsttissue(dw, between, s, pick, UInt64(2))
+    @test worst.tissue == (PSR = 0.03, R1f = 0.4, Sf = -0.85, kmf = 30.0)
+    @test worst.errors.PSR > 0.7 && worst.crlberrors.PSR < 0.2
+
+    # of two protocols, the one better in the worst tissue wins, though the other has the better
+    # mean; the other way round for a design that asks for the mean
+    three = [Scenario(T2Decay, (S0 = 1.0, T2 = t)) for t in (0.03, 0.06, 0.2)]
+    protocols = [T2Decay(TE = [0.005, 0.005, 0.05, 0.08]), T2Decay(TE = [0.005, 0.005, 0.03, 0.18])]
+    kw = (; acquisition = (TE = (0.005, 0.3),), scantime = m -> 1.0, weights = (S0 = 0, T2 = 1))
+    function chosen(aggregate)
+        d = ProtocolDesign(protocols[1], three; snr = 200, aggregate, kw...)
+        return EQUIP._best([EQUIP._scorebyfits(d, nothing, p, UInt64(1)) for p in protocols])
+    end
+    @test chosen(maximum) == 2 && chosen(v -> sum(v) / length(v)) == 1
+
+    # so the polish does not return a protocol worse in the worst tissue than crlb's own (T2 in
+    # noise-floor data: chosen by the mean, it was 10% worse)
+    five = [Scenario(T2Decay, (S0 = 1.0, T2 = t)) for t in range(0.03, 0.15, 5)]
+    echoes = T2Decay(TE = [0.01, 0.03, 0.06, 0.1])
+    d5 = ProtocolDesign(echoes, five; snr = 15, noise = :rician, kw...)
+    r5 = design(d5; starts = 4, rng = Xoshiro(1))
+    alone = design(d5; starts = 4, rng = Xoshiro(1), crlbonly = true)
+    worstby(p) = montecarlo(d5, p; n = 20_000, rng = Xoshiro(2)).value
+    @test r5.fits.pick.ratio > 1.25 && worstby(r5.rounded) < 1.03 * worstby(alone.rounded)
+
+    # an aggregate for the tissues given alone (a weight for each, one of them, a sum) scores
+    # those only, and the printout says so; one for any tissues scores the random ones too
+    @test all(f -> EQUIP._foranytissues(f, 17), (maximum, v -> sum(v) / length(v),
+                                                 v -> partialsort(v, cld(length(v), 2))))
+    @test !any(f -> EQUIP._foranytissues(f, 3), (sum, v -> v[2], v -> sum([1, 1, 3] .* v)))
+    range2 = scenarios(T2Decay, (S0 = 1.0, T2 = 0.08); vary = (T2 = [0.03, 0.15],), midpoint = true)
+    dv = ProtocolDesign(echoes, range2; snr = 100, aggregate = v -> sum([1, 1, 3] .* v), kw...)
+    rv = design(dv; starts = 1, generations = 50, rng = Xoshiro(1))
+    @test rv.fits.crlb == rv.rounded_value && rv.fits.tissues == 100
+    @test occursin("scored on the 3 alone", sprint(show, MIME"text/plain"(), rv))
+
+    # the worst tissue whose fit fixes what another's frees, a weight on it given by name; two fits
+    # of one tissue have no true values to tell them apart
+    lesion = nominal(QMTSIR, :SIR_lesion)
+    mixed = [Scenario(QMTSIR, lesion; kmf = 12.5), Scenario(QMTSIR, lesion; kmf = Free())]
+    dx = ProtocolDesign(pick, mixed; snr = 200, acquisition = space, scantime = st, weights = psr)
+    fixed, freed = [EQUIP._worsttissue(dx, nothing, (; values), pick, UInt64(1))
+                    for values in ([1.0, 0.0], [0.0, 1.0])]
+    @test !haskey(fixed.errors, :kmf) && haskey(freed.errors, :kmf) && fixed.tissue == (;)
+
+    # a parameter measured in most tissues and not in the worst one is said so, and where
+    f = (errors = (PSR = 0.05,), crlberrors = (PSR = 0.05,),
+         worst = (tissue = (PSR = 0.03, kmf = 30.0), errors = (PSR = 1.2,), crlberrors = (PSR = 0.1,)))
+    @test_logs (:warn, r"does not measure `PSR` in the worst tissue at PSR 0.03, kmf 30.0") begin
+        EQUIP._warnunmeasured(dw, f)
+    end
 end
 
 @testset "design's check by fits: the fits' starts, the random tissues, false gains" begin
@@ -546,18 +621,18 @@ end
     db = ProtocolDesign(flips, scenarios(T1MFA, nominal(T1MFA; T1 = 1.0);
                                          vary = (T1 = [0.5, 3.0], B1 = [0.8, 1.2])); kw...)
     @test db.ranges == (T1 = (0.5, 3.0), B1 = (0.8, 1.2))
-    ts = [only(t.scenarios) for t in EQUIP._tissues(db, Xoshiro(1))]
+    ts = EQUIP._randomtissues(db, Xoshiro(1)).scenarios
     @test length(ts) == 100 && all(s -> 0.5 <= s.truth.T1 <= 3.0 && s.truth.M0 == 1.0, ts)
     @test all(s -> s.roles.B1.value == s.truth.B1, ts) && allunique(s.truth.B1 for s in ts)
     dk = ProtocolDesign(sir, scenarios(QMTSIR, lesion; vary = (kmf = [10.0, 30.0],), kmf = 12.5);
                         snr = 100, acquisition = (TI = (0.01, 10.0),), scantime = m -> 1.0)
-    ks = [only(t.scenarios) for t in EQUIP._tissues(dk, Xoshiro(1))]
+    ks = EQUIP._randomtissues(dk, Xoshiro(1)).scenarios
     @test all(s -> s.roles.kmf.value == 12.5 && 10 <= s.truth.kmf <= 30, ks)
     # several tissues with a range: each random one has the others' values of one of them
     two = scenarios(QMTSIR, (:SIR_WM_I, :SIR_lesion); vary = (PSR = [0.05, 0.2],))
     dm = ProtocolDesign(sir, two; snr = 100, acquisition = (TI = (0.01, 10.0),),
                         scantime = m -> 1.0)
-    R1s = Set(only(t.scenarios).truth.R1f for t in EQUIP._tissues(dm, Xoshiro(1)))
+    R1s = Set(s.truth.R1f for s in EQUIP._randomtissues(dm, Xoshiro(1)).scenarios)
     @test R1s == Set(nominal(QMTSIR, t).R1f for t in (:SIR_WM_I, :SIR_lesion))
 
     # a score by fits far below crlb's, or where the data determine nothing, is not a gain: such a

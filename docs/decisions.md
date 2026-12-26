@@ -11,20 +11,70 @@ the bench/ script that made it, and the entry points there.
 
 ## 2026-12-26
 
+**`design`'s check by fits and its choice follow the design's `aggregate`, the worst tissue by
+default, over the tissues given and the random ones** (the owner asked whether it "can silently
+sacrifice performance in a clinically important tissue, such as a lesion"; it could; "Build merged
+fix"; src/design/fitscheck.jl). As first built (the next entry), crlb's search and the polish
+minimized the worst tissue, but the check and the final choice took the mean over 100 random
+tissues. The mean hid failures at the ranges' corners, where random tissues hardly ever fall: a
+range covering brain and lesion (SIR, 5 points, kmf free, SNR 800) was confirmed, "PSR 4.2%", with
+a PSR error of 95% at the lesion's corner (crlb: 14%). Now polishing starts when the design's
+objective over the tissues given, or the mean over the random ones, is by fits more than 25% above
+crlb's; the lowest score is returned, the larger of the objective over the tissues given and over
+the random ones; and the worst tissue is printed with its errors, with a warning where it does not
+measure a weighted parameter. Measured on 29 designs, three seeds each, by the worst tissue among
+those given and 500 random ones that no step had seen, against the best of the seven protocols
+compared:
+
+| the protocol returned | as first built | now |
+|---|---|---|
+| worst tissue's score, against the best candidate's (geometric mean) | +44% | +5% |
+| more than 25% worse than the best candidate | 26% | 7% |
+| more than twice as bad | 13% | 0 |
+
+- *Both sets of tissues*: every failure the mean hid was in a tissue given, at a corner; T1 at 6
+  points fails only between them.
+- *The random tissues by their mean in the check*: the largest of 100 tissues at 100 copies is
+  mostly noise (T2, where crlb is exact: 1.27–1.31 times its prediction). The tissues given share
+  10 000 fits (at least 100 each), enough for their worst. This and the larger of the two sets in
+  the choice are from an independent review (Codex's, 2026-12-26), as good as 500 copies in every
+  tissue at a third of the fits.
+- *25% stays*: crlb's protocol is crlb's best and fits seldom beat crlb, so how far the fits' score
+  passes crlb's is about the most polishing can gain (rank correlation of the two 0.90; past 25%,
+  94% of runs gained more than 25%, the rest Rician noise at SNR 10). By threshold, the share of
+  runs polished and of runs that missed a gain over 5% (at 500 copies in every tissue): 5%, 80% and
+  1.6%; 10%, 73% and 2.6%; 25%, 64% and 4.0%; 50%, 61% and 5.5%. Always polishing gained nothing
+  typical where crlb was confirmed (the largest 31%: flip angles at SNR 25), at 1.4 times the
+  search's time.
+- *Not taken*: the 95th percentile (steadier than the maximum, and confirmed the brain and lesion
+  failure 94% of the time); settings for the check in `tuning` (the threshold trades time for a few
+  percent; the owner: "No new user options for now").
+- *What it costs*: the mean over the range, up to 55% worse than a protocol chosen by the mean (two
+  T2s); `aggregate = mean` asks for that one. The check takes 0.2 s (median, one thread).
+- *What remains*: at the noise floor (T2, Rician, SNR 10) every protocol is as poor and the choice
+  is luck: one run of 87 returned a protocol 36% worse in its worst tissue than crlb's own.
+- An `aggregate` that needs one value per tissue given (a weight for each) cannot score random
+  ones: those designs are scored on the tissues given alone, and the printout says so.
+- *Fixed on the way*: with tissues given one by one, a weight on a parameter that one scenario's
+  fit frees and another's fixes stopped `design` with an error after its whole search.
+
+crlb's search is unchanged bit for bit (ten designs with `crlbonly = true`).
+
 **`design` checks crlb's protocol by simulated fits, and polishes by fits where crlb is wrong;
 `crlbonly = true` is its only option** (the owner: "a way to find opt protocol without specific
 knowledge"; the ranges their idea; "Clean up, then build"; src/design/fitscheck.jl). crlb searches
 over the ranges' corners and center; its protocol is scored by fits on 100 random tissues within
 the ranges and kept when their mean is within 25% of crlb's prediction there; otherwise
 Nelder–Mead on the objective by fits starts from crlb's two best and four random protocols, and
-the best on new tissues and noise is returned. Measured on 20 cases, two seeds
-(bench/design/auto/default.jl), 14 of the cases not used to choose the method:
+the best on new tissues and noise is returned. The check and the choice by the mean were replaced
+the same day (the entry above). Measured on 20 cases, two seeds (bench/design/auto/default.jl at
+56506a8), 14 of the cases not used to choose the method:
 
-- *25% separates them.* Where the check passed, polishing anyway gained 0–6%; one case gained
-  27–41% with crlb exact (×1.0), since a design minimizes the worst tissue and the check
-  compares means. Where it failed at ×2.5 or more, polishing gained ×1.4–420, save Rician noise at
-  SNR 10 (×2.0–2.3: the noise floor, which no protocol avoids). One seed failed at ×1.3 and
-  gained nothing: a needless polish of 19 s.
+- *25% separates them.* Where the check passed, polishing anyway gained 0–6% of the mean; that hid
+  worst tissues many times worse than crlb said (the entry above). One case gained 27–41%. Where it
+  failed at ×2.5 or more, polishing gained ×1.4–420, save Rician noise at SNR 10 (×2.0–2.3: the
+  noise floor, which no protocol avoids). One seed failed at ×1.3 and gained nothing: a needless
+  polish of 19 s.
 - *Random tissues, not the corners*: T1 at 6 points passes at the corners and center (×0.99) and
   fails between them (×400).
 - *A score by fits below a tenth of crlb's is refused* (`_toogood`): in the lesion 14 of 16

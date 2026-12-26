@@ -49,10 +49,13 @@ What [`design`](@ref) returns:
 - `evaluations` (the search's, all starts together) and `time` (s, the check by fits included)
 - `fits`: what simulated fits found (`nothing` with `crlbonly = true`). `fits.polished`: whether
   the protocol was polished by fits, crlb being wrong for its own. `fits.value` and
-  `fits.crlb`: the rounded protocol's mean score over the tissues checked, by fits and by crlb;
-  `fits.errors` and `fits.crlberrors`, each estimated quantity's relative error over them (root
-  mean square, by name); `fits.tissues`, how many; `fits.pick`, the first two for crlb's own
-  protocol. `value` and `rounded_value` are always the objective by crlb
+  `fits.crlb`: the rounded protocol's score by fits and by crlb, the design's objective over the
+  tissues given or over the random ones, whichever is larger. `fits.errors` and
+  `fits.crlberrors`: each estimated quantity's relative error (root mean square, by name) over
+  the random tissues (the ones given, without ranges); `fits.tissues`, how many. `fits.worst`:
+  the worst tissue, `tissue` its true values, and its `errors` and `crlberrors`. `fits.pick`:
+  crlb's own protocol, its `value`, `crlb` and `ratio`, how many times crlb's prediction it
+  scored. `value` and `rounded_value` are always the objective by crlb
 
 ```julia
 using Random                   # Xoshiro
@@ -64,7 +67,8 @@ d = ProtocolDesign(m, ss; snr = 200, acquisition = (TI = (0.01, 10.0), TD = (0.0
 r = design(d; starts = 2, rng = Xoshiro(1))
 r.rounded                      # the protocol, to the ms
 r.fits.polished                # false: crlb's protocol, confirmed by fits
-r.fits.errors.PSR              # PSR's relative error over 100 tissues in the ranges
+r.fits.errors.PSR              # PSR's relative error over 100 random tissues in the ranges
+r.fits.worst                   # the worst tissue: its true values and its errors
 ```
 """
 struct DesignResult{M,D}
@@ -97,18 +101,24 @@ constraints. In one call, `design(m, scenarios; ...)` makes the objective first:
    number of points and the fields not optimized; its optimized values are not used (unless
    `includeprotocol`).
 2. Simulated fits check the protocol found, since crlb can be far too optimistic (a parameter
-   the data barely determine, two solutions that fit alike): noisy data in 100 random tissues
-   within the ranges given, fitted as real data are. If their mean score is within 25% of what
-   crlb predicts there, or below it, that protocol is the result.
+   the data barely determine, two solutions that fit alike): noisy data in the tissues given and
+   in 100 random ones within their ranges, fitted as real data are. If the objective over the
+   tissues given, and the mean over the random ones, are within 25% of what crlb predicts, or
+   below it, that protocol is the result.
 3. If not, protocols are polished by fits: Nelder–Mead on the same objective measured by
    simulated fits, from crlb's two best and four random protocols. The best of them (or crlb's
-   own) on new random tissues is the result.
+   own) by the objective, over the tissues given and new random ones, is the result.
+
+Every step follows the design's `aggregate`: by default the worst tissue, so a lesion is not
+traded for a better average. An `aggregate` for the tissues given alone (a weight for each) scores
+those only.
 
 Give the tissues as ranges, `scenarios(...; vary = (PSR = [0.05, 0.2], ...), midpoint = true)`:
-the search then runs over the ranges' corners and center, and the check between them. Without
-ranges only the tissues given are checked, and the printed result says so. It also shows which
-of the two happened and every estimated parameter's error by fits, weighted or not. A warning
-says where even the best protocol does not measure a weighted parameter (an error of 100%).
+the search then runs over the ranges' corners and center, and the check over them and between
+them. Without ranges only the tissues given are checked, and the printed result says so. It also
+shows which of the two happened, every estimated parameter's error by fits, weighted or not, and
+the worst tissue with its errors. A warning says where even the best protocol does not measure a
+weighted parameter (an error of 100%), over the tissues or in the worst one.
 
 - `crlbonly`: `true` stops after step 1: crlb's protocol, unchecked. Faster, for trying things
   out, and all that is needed where crlb is known to hold.

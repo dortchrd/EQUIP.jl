@@ -1,13 +1,16 @@
 # =================================================================================================
-# design's check by fits: crlb's protocol tried on random tissues, and polished by fits where crlb
-# is wrong
+# design's check by fits: crlb's protocol tried on the tissues given and on random ones between
+# them, and polished by fits where crlb is wrong
 #
 #   1. crlb's search finds a protocol (search.jl): seconds, thousands of protocols tried
-#   2. simulated fits score it on 100 random tissues within the ranges given (`_overtissues`)
+#   2. simulated fits score it (`_scorebyfits`) as the design's objective does (its aggregate,
+#      the worst tissue by default): on the tissues given, and on 100 random ones within their
+#      ranges
 #        about what crlb predicts (within 25%): crlb's protocol, confirmed
 #   3. otherwise Nelder–Mead on the design's objective measured by fits (`_FitsObjective`), from
 #      crlb's two best starts and four random protocols (`_polishbyfits`)
-#   4. crlb's protocol and the six polished, scored on new random tissues: the best is the result
+#   4. crlb's protocol and the six polished, scored again on new random tissues: the lowest score
+#      is the result, its worst tissue shown
 #
 # Why: crlb's error is the fits' only where the fit's cost is near its quadratic, and a search on
 # crlb finds protocols where it is not (a valley along kmf in a lesion; two T1s that fit a
@@ -15,18 +18,24 @@
 # they need not know what went wrong; but they take milliseconds a protocol where crlb takes
 # microseconds, so crlb searches and the fits check.
 #
-# Why random tissues: the failures lie between the tissues a design is made for (T1's second
-# solution shows at 0.8 s and not at 0.6, 1.3 or 2.0), and a protocol polished on some tissues
-# must be judged on others. Every fit starts as `fit` starts it (`_fitstarts`).
+# Why both sets of tissues: a lesion at a corner of the ranges can fail alone, and random tissues
+# hardly ever fall on a corner; and T1's second solution shows between the tissues given (at
+# 0.8 s, not at 0.6, 1.3 or 2.0). Why the design's own aggregate: a mean over the range hides
+# both, and trades the tissue the search protected for a better average.
+#
+# Why 25%: crlb's protocol is the best there is by crlb, and fits seldom do better than crlb, so
+# how far the fits' score passes crlb's is about the most that polishing could gain.
 #
 # Why random protocols beside crlb's: where crlb is wrong its best protocols can be far from the
-# fits' best, and Nelder–Mead finds the nearest optimum only.
+# fits' best, and Nelder–Mead finds the nearest optimum only. Every fit starts as `fit` starts it
+# (`_fitstarts`).
 # =================================================================================================
 
-# The check: how many random tissues, the noisy copies fitted in each (more where fewer tissues
-# are given, 10 000 fits in all), and how far the fits' score may pass crlb's.
+# The check: how many random tissues, the noisy copies fitted in each, the fits shared among the
+# tissues given (at least as many copies in each), and how far the fits' score may pass crlb's.
 const _NTISSUES = 100
 const _NCOPIES = 100
+const _GIVENFITS = 10_000
 const _HOLDSWITHIN = 1.25
 
 # The polish: the fits per protocol (over all scenarios; at least 20 in each), the random
@@ -47,26 +56,35 @@ function _checkbyfits(d::ProtocolDesign, r::DesignResult, round, rng)
     t0 = time()
     isfinite(min(r.value, r.rounded_value)) || return r
     pick = isfinite(r.rounded_value) ? r.rounded : r.protocol
-    seeds = rand(rng, UInt64, 7)
+    seeds = rand(rng, UInt64, 8)
 
-    check = _overtissues(_tissues(d, Xoshiro(seeds[1])), pick, seeds[2])
-    _holds(check) && return _checked(d, r, check, check, nothing, round, t0)
+    between = _randomtissues(d, Xoshiro(seeds[1]))
+    check = _scorebyfits(d, between, pick, seeds[2])
+    if _holds(check)
+        worst = _worsttissue(d, between, check, pick, seeds[8])
+        return _checked(d, r, check, check, worst, nothing, round, t0)
+    end
 
     # polished from several protocols; crlb's and these compared on tissues none has seen; the
     # best one's errors measured on new ones again, not those that chose it
     xs = _polishbyfits(d, r, round, Xoshiro(seeds[3]))
     protocols = [[pick]; [_sortedprotocol(d, _onstep(d, x, round)) for x in xs]]
-    new = _tissues(d, Xoshiro(seeds[4]))
-    scores = [_overtissues(new, p, seeds[5]) for p in protocols]
-    best = argmin(eachindex(scores)) do i
-        i > 1 && _toogood(scores[i].value, scores[i].crlb) ? Inf : scores[i].value
-    end
-    final = _overtissues(_tissues(d, Xoshiro(seeds[6])), protocols[best], seeds[7])
-    return _checked(d, r, check, final, best == 1 ? nothing : xs[best - 1], round, t0)
+    between = _randomtissues(d, Xoshiro(seeds[4]))
+    best = _best([_scorebyfits(d, between, p, seeds[5]) for p in protocols])
+    between = _randomtissues(d, Xoshiro(seeds[6]))
+    final = _scorebyfits(d, between, protocols[best], seeds[7])
+    worst = _worsttissue(d, between, final, protocols[best], seeds[8])
+    return _checked(d, r, check, final, worst, best == 1 ? nothing : xs[best - 1], round, t0)
 end
 
 # crlb holds: the fits' score at most 25% above its prediction. Its own failures are far past it.
-_holds(s) = isfinite(s.crlb) && s.value <= _HOLDSWITHIN * s.crlb
+_holds(s) = s.ratio <= _HOLDSWITHIN
+
+# The protocol with the lowest score: crlb's (the first), or one polished, if not `_toogood`.
+_best(scores) = argmin(eachindex(scores)) do i
+    s = scores[i]
+    i > 1 && _toogood(s.value, s.crlb) ? Inf : s.value
+end
 
 # A score by fits far below crlb's (errors less than a third of its; crlb's infinite where the
 # data do not determine the parameters): the data say so little that the fits stay near their
@@ -74,9 +92,10 @@ _holds(s) = isfinite(s.crlb) && s.value <= _HOLDSWITHIN * s.crlb
 _toogood(value, crlb) = !(value >= crlb / 10)
 
 # The result with the fits' findings: crlb's protocol (x nothing), or the one polished to x.
-function _checked(d, r, check, final, x, round, t0)
-    fits = (; polished = x !== nothing, final..., pick = (value = check.value, crlb = check.crlb))
-    _warnunmeasured(d, final)
+function _checked(d, r, check, final, worst, x, round, t0)
+    fits = (; polished = x !== nothing, final.value, final.crlb, final.errors, final.crlberrors,
+            final.tissues, worst, pick = (; check.value, check.crlb, check.ratio))
+    _warnunmeasured(d, fits)
     seconds = r.time + time() - t0
     if x === nothing
         return DesignResult(r.protocol, r.value, r.rounded, r.rounded_value, r.x, r.starts,
@@ -87,18 +106,19 @@ function _checked(d, r, check, final, x, round, t0)
                         r.startprotocols, r.startincluded, r.evaluations, seconds, d, fits)
 end
 
-# A weighted quantity with an error of 100% or more, by the fits or by crlb: an estimate no
-# better than reporting 0 everywhere, whatever the protocol's score says.
-function _warnunmeasured(d, s)
+# A weighted quantity with an error of 100% or more, by the fits or by crlb, over the tissues or
+# in the worst one: an estimate no better than reporting 0, whatever the protocol's score says.
+function _warnunmeasured(d, f)
     percent(e) = isfinite(e) ? "$(_percent(e))%" : "not finite"
-    weights = _weightsbyname(d)
-    for (q, w) in pairs(weights)
-        worst = max(s.errors[q], s.crlberrors[q])
-        (iszero(w) || worst < 1) && continue
-        @warn "design: the best protocol found does not measure `$q` over these tissues: its " *
-              "error is $(percent(s.errors[q])) by fits and $(percent(s.crlberrors[q])) by " *
-              "crlb (100% is what reporting 0 would give). It needs more points, a higher SNR " *
-              "or another parameter fixed; or give `$q` the weight 0."
+    for (q, w) in pairs(_weightsbyname(d))
+        unmeasured(s) = haskey(s.errors, q) && max(s.errors[q], s.crlberrors[q]) >= 1
+        (iszero(w) || !(unmeasured(f) || unmeasured(f.worst))) && continue
+        s, tissues = unmeasured(f) ? (f, "over these tissues") :
+                     (f.worst, "in the worst tissue" * _at(f.worst.tissue))
+        @warn "design: the best protocol found does not measure `$q` $tissues: its error is " *
+              "$(percent(s.errors[q])) by fits and $(percent(s.crlberrors[q])) by crlb (100% is " *
+              "what reporting 0 would give). It needs more points, a higher SNR or another " *
+              "parameter fixed; or give `$q` the weight 0."
     end
     return nothing
 end
@@ -106,26 +126,109 @@ end
 # Every scenario's weights by name, free parameters and derived quantities.
 _weightsbyname(d::ProtocolDesign) = merge(map(_namedweights, d.groups)...)
 
-# --- Random tissues, and a protocol's score over them --------------------------------------------
+# --- A protocol's score by fits ------------------------------------------------------------------
 
-# The tissues a protocol is scored on, each a design of one scenario: `_NTISSUES` at random within
-# the ranges given (each one of the scenarios, its varied values drawn anew, uniformly), or
-# without ranges the scenarios themselves.
-function _tissues(d::ProtocolDesign, rng)
-    isempty(d.ranges) && return [_onetissue(d, i, s) for (i, s) in enumerate(d.scenarios)]
-    held = _following(d)
-    return map(1:_NTISSUES) do _
-        i = rand(rng, eachindex(d.scenarios))
-        θ = map(((lo, hi),) -> lo + rand(rng) * (hi - lo), d.ranges)
-        _onetissue(d, i, _moved(d.scenarios[i], θ, held))
+# Protocol p by fits, over the design's own tissues and the random ones `between` them (a design
+# too, or nothing). The same seed gives every protocol the same noise.
+#   value, crlb          the design's objective by fits and by crlb: the larger of its two sets'
+#   ratio                the fits' score over crlb's, the larger of the objective's over the
+#                        tissues given and of the random ones' mean (the largest of 100 tissues
+#                        with 100 copies each is mostly their noise, too rough to compare)
+#   errors, crlberrors   each estimated quantity's relative error, root mean square over the
+#                        random tissues (the ones given, without ranges); `tissues`, how many
+#   values               every tissue's value by fits, the ones given first
+function _scorebyfits(d, between, p, seed)
+    rng = Xoshiro(seed)
+    given = _overtissues(d, p, max(_NCOPIES, cld(_GIVENFITS, length(d.scenarios))), rng)
+    ratio = _ratio(given.value, given.crlb)
+    if between === nothing
+        return (; given.value, given.crlb, ratio, _errors(given)..., given.values)
+    end
+
+    random = _overtissues(between, p, _NCOPIES, rng)
+    value, crlb = given.value, given.crlb
+    if _foranytissues(d.aggregate, length(d.scenarios))
+        value, crlb = max(value, random.value), max(crlb, random.crlb)
+    end
+    ratio = max(ratio, _ratio(mean(random.values), mean(random.crlbs)))
+    return (; value, crlb, ratio, _errors(random)..., values = [given.values; random.values])
+end
+
+# How far the fits' score is above crlb's; infinitely where crlb has none.
+_ratio(value, crlb) = isfinite(crlb) ? value / crlb : Inf
+
+# Protocol p over the tissues of the design d, n fits in each: the objective and every tissue's
+# value, by fits and by crlb (a tissue whose fits give no number: infinite).
+function _overtissues(d, p, n, rng)
+    mc = montecarlo(d, p; n, rng)
+    crlb = d(p)
+    number(v) = isnan(v) ? Inf : v
+    return (; value = number(mc.value), crlb, values = number.(mc.values), crlbs = copy(d.values),
+            mc.results, names = keys(_weightsbyname(d)))
+end
+
+# Each estimated quantity's relative error over the tissues of a set (`_overtissues`), root mean
+# square, by fits and by crlb.
+function _errors(set)
+    fits = [r.relrmse for r in set.results]
+    crlb = [r.crlb.relrmse for r in set.results]
+    rms(errors, q) = sqrt(mean(abs2, (e[q] for e in errors if haskey(e, q))))
+    byname(errors) = NamedTuple{set.names}(map(q -> rms(errors, q), set.names))
+    return (; errors = byname(fits), crlberrors = byname(crlb), tissues = length(fits))
+end
+
+# Whether an aggregate written for K tissues can score others too: any number of them, in any
+# order, on the same scale (`maximum`, `mean`, a quantile). A weight per tissue, or a sum, cannot;
+# such a design is scored on its own tissues alone.
+function _foranytissues(aggregate, K)
+    v = collect(1.0:K)
+    try
+        return aggregate(v) ≈ aggregate(circshift(v, 1)) &&
+               aggregate(ones(K)) ≈ aggregate(ones(_NTISSUES))
+    catch                          # it takes K values only
+        return false
     end
 end
 
-# The design for one tissue s, scored as d scores its scenario i.
-function _onetissue(d, i, s)
-    data = d.given.simulate_with
-    simulate_with = data isa AbstractVector ? data[i] : data
-    return ProtocolDesign(d.model, s; d.given..., simulate_with, aggregate = only)
+# The tissue with the highest value by fits in the score s (`_scorebyfits`), and each estimated
+# quantity's relative error there by fits and by crlb, on noise of its own: the noise that made
+# it the worst would exaggerate it.
+function _worsttissue(d, between, s, p, seed)
+    i, K = argmax(s.values), length(d.scenarios)
+    set, k = i <= K ? (d, i) : (between, i - K)
+
+    # its own data and weights: another scenario's fit can free (and weight) what its own fixes
+    data = set.given.simulate_with
+    simulate_with = data isa AbstractVector ? data[k] : data
+    weights = _namedweights(only(g for g in set.groups if k in g.index))
+    one = ProtocolDesign(d.model, set.scenarios[k]; set.given..., simulate_with, weights,
+                         aggregate = only)
+    (; errors, crlberrors) = _errors(_overtissues(one, p, _GIVENFITS, Xoshiro(seed)))
+    return (; tissue = NamedTuple{_differing(d)}(set.scenarios[k].truth), errors, crlberrors)
+end
+
+# The true values, by name, that differ between the design's tissues: what tells them apart.
+function _differing(d)
+    truths = [s.truth for s in d.scenarios]
+    differs(n) = first(truths)[n] isa Real && !allequal(t[n] for t in truths)
+    return Tuple(filter(differs, keys(first(truths))))
+end
+
+# --- Random tissues ------------------------------------------------------------------------------
+
+# The design d for `_NTISSUES` random tissues within the ranges given (each one of its scenarios,
+# its varied values drawn anew, uniformly); nothing without ranges. An aggregate that cannot
+# score them (`_foranytissues`) is replaced by the mean.
+function _randomtissues(d::ProtocolDesign, rng)
+    isempty(d.ranges) && return nothing
+    held = _following(d)
+    scenarios = map(1:_NTISSUES) do _
+        i = rand(rng, eachindex(d.scenarios))
+        θ = map(((lo, hi),) -> lo + rand(rng) * (hi - lo), d.ranges)
+        _moved(d.scenarios[i], θ, held)
+    end
+    aggregate = _foranytissues(d.aggregate, length(d.scenarios)) ? d.aggregate : mean
+    return ProtocolDesign(d.model, scenarios; d.given..., aggregate)
 end
 
 # The ranges' parameters the fits hold at each tissue's own true value (B1 from a map): fixed at
@@ -142,25 +245,6 @@ function _moved(s::Scenario, θ, held)
     roles = merge(s.roles, map(Fixed, NamedTuple{held}(θ)))
     return _checked_scenario(s.model, truth, _resolve_ties(map(_tie, truth)), roles, s.starts,
                              keys(s.roles), s.weights, truth, s.likelihood, s.method)
-end
-
-# Protocol p over the tissues: its mean score by fits and by crlb (as `d(p)`, × the scan time),
-# and each estimated quantity's relative error by both (root mean square over the tissues). The
-# same seed gives every protocol the same noise.
-function _overtissues(tissues, p, seed)
-    n = max(_NCOPIES, cld(_NTISSUES * _NCOPIES, length(tissues)))
-    seeds = rand(Xoshiro(seed), UInt64, length(tissues))
-    mcs = [montecarlo(t, p; n, rng = Xoshiro(s)) for (t, s) in zip(tissues, seeds)]
-    value = mean(mc.value for mc in mcs)
-    crlb = mean(t(p) for t in tissues)
-
-    names = union((keys(_weightsbyname(t)) for t in tissues)...)
-    results = [only(mc.results) for mc in mcs]
-    rms(errors, q) = sqrt(mean(abs2, (e[q] for e in errors if haskey(e, q))))
-    byname(errors) = NamedTuple(q => rms(errors, q) for q in names)
-    return (; value = isnan(value) ? Inf : value, crlb,
-            errors = byname([res.relrmse for res in results]),
-            crlberrors = byname([res.crlb.relrmse for res in results]), tissues = length(tissues))
 end
 
 # --- The polish by fits --------------------------------------------------------------------------
@@ -248,27 +332,44 @@ end
 # --- Display -------------------------------------------------------------------------------------
 
 # What the fits said, in `show` of a DesignResult (search.jl): whether crlb's protocol was
-# confirmed or polished, the scores, every estimated quantity's error, and the tissues.
+# confirmed or polished, the scores, every estimated quantity's error, the worst tissue's, and
+# the tissues.
 _showfits(io::IO, r::DesignResult{<:Any,<:VectorObjective}) = nothing
 function _showfits(io::IO, r::DesignResult)
-    f = r.fits
+    f, d = r.fits, r.design
     f === nothing && return nothing
-    short(x) = string(round(x; sigdigits = 3))
-    off = short(f.pick.value / f.pick.crlb)
-    wrong = "crlb's protocol scored $(short(f.pick.value)), $off times what crlb predicts; "
-    verdict = f.polished ? wrong * "polished by fits: $(short(f.value))" :
-              _holds(f.pick) ? "crlb's protocol, confirmed: score $(short(f.value)) (crlb " *
-                               "predicts $(short(f.crlb)))" :
-              wrong * "polishing by fits found none better"
-    errors = join(("$q $(_percent(e))%" for (q, e) in pairs(f.errors) if isfinite(e)), ", ")
-    ranges = join(("$n $(short(lo)) to $(short(hi))" for (n, (lo, hi)) in pairs(r.design.ranges)),
-                  ", ")
-    given = f.tissues == 1 ? "the one given" : "the $(f.tissues) given"
-    hint = r.design.given.simulate_with === nothing ?
-           " (give ranges, `vary` in `scenarios`, to check the tissues between)" : ""
-    tissues = isempty(ranges) ? given * hint : "$(f.tissues) at random, $ranges"
-    print(io, "\n  by fits:  ", verdict, "\n  errors:   ", errors, "\n  tissues:  ", tissues)
+    off = "$(_short(f.pick.ratio)) times what crlb predicts"
+    verdict = f.polished ? "crlb's protocol scored $off ($(_short(f.pick.value))); polished " *
+                           "by fits: $(_short(f.value))" :
+              _holds(f.pick) ? "crlb's protocol, confirmed: scored $off" :
+              "crlb's protocol scored $off; polishing by fits found none better"
+    errors(s) = join(("$q $(_percent(e))%" for (q, e) in pairs(s.errors) if isfinite(e)), ", ")
+    print(io, "\n  by fits:  ", verdict, "\n  errors:   ", errors(f))
+    f.tissues > 1 && print(io, "\n  worst:    ", errors(f.worst), _at(f.worst.tissue))
+    print(io, "\n  tissues:  ", _tissuesscored(d))
 end
+
+# The tissues of the check, in words.
+function _tissuesscored(d)
+    K = length(d.scenarios)
+    given = K == 1 ? "the one given" : "the $K given"
+    if isempty(d.ranges)
+        d.given.simulate_with === nothing || return given
+        return given * " (give ranges, `vary` in `scenarios`, to check the tissues between)"
+    end
+    ranges = join(("$n $(_short(lo)) to $(_short(hi))" for (n, (lo, hi)) in pairs(d.ranges)), ", ")
+    alone = _foranytissues(d.aggregate, K) ? "" :
+            "; scored on the $K alone (`aggregate` takes no others)"
+    return "$given and $_NTISSUES at random, $ranges$alone"
+end
+
+# Where a tissue is, by its true values: " at PSR 0.05, kmf 20.0"; nothing where the design's
+# scenarios differ only in what the fit assumes.
+_at(tissue) = isempty(tissue) ? "" :
+              " at " * join(("$n $(_short(v))" for (n, v) in pairs(tissue)), ", ")
+
+# A number to three digits.
+_short(x) = string(round(x; sigdigits = 3))
 
 # A relative error as a percentage: whole from 10% up, two digits below.
 _percent(e) = e >= 0.1 ? string(round(Int, 100e)) : string(round(100e; sigdigits = 2))

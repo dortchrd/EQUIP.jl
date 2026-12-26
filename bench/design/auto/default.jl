@@ -1,55 +1,72 @@
 # =================================================================================================
-# design's default (src/design/fitscheck.jl): crlb's protocol checked by fits on random tissues,
-# and polished by fits where the check fails. Is 25% the right cutoff, and what does the polish
-# gain?
+# design's default (src/design/fitscheck.jl): crlb's protocol checked by fits on the tissues given
+# and on random ones between them, and polished by fits where the check fails. Is 25% the right
+# cutoff, what does the polish gain, and is the worst tissue safe?
 #
 #   julia -t auto --project=test bench/design/auto/default.jl SEED CASE...     ("all": every case)
 #
-# For each case: crlb's search over the ranges' corners and center (4 starts); the check, its
-# score by fits over crlb's on 100 random tissues; then the polish whether or not the check
-# passed, and crlb's protocol and the polished one scored on the same 100 new tissues. The cutoff
-# is right if the polish gains little where the check passes, and much where it fails.
+# For each case: crlb's search over the ranges' corners and center (4 starts), or over the tissues
+# given; the check; then the polish whether or not the check passed; and the protocol `design`
+# would return beside crlb's own and the one chosen by the mean of the random tissues (the rule
+# until 2026-12-26), all three by the worst tissue: the largest value among those given and 500 new
+# random ones.
 #
-# The first six cases chose the method (docs/decisions.md, 2026-12-26); the others only test it.
+# 2026-12-26 (three runs at once, one thread each), seeds 1 and 2: the fits' score over crlb's, the
+# check, and the worst tissue's score (relative MSE x T) of crlb's protocol, the one returned and
+# the one the mean would return; s: seed 1's search + polish (compiled, the check takes 0.03-0.9 s,
+# the final choice up to 2 s)
 #
-# 2026-12-26 (two runs at once, one thread each), seeds 1 and 2; s: the search + the polish (the
-# check itself takes 0.02-0.6 s)
+#   case             fits/crlb   check        crlb's          returned        by the mean     s
+#   sir4             1.03  1.05  holds holds 0.432   0.451   0.432   0.451   0.432   0.451   23+14
+#   sir5_kmf         8.01  9.21  fails fails 36.5    36.4    13.4    15.3    13.4    24.5    7+23
+#   lesion5_kmf      65.7  71.7  fails fails 268     276     11      10.3    12.8    10.3    11+48
+#   t1_4             322   330   fails fails 6.14    8.61    0.0027  0.00187 0.0255  0.00187 2+6
+#   t1_6             423   393   fails fails 13      12.7    0.00167 0.00186 0.00167 0.00186 3+9
+#   t2two            78.4  59    fails fails 600     587     291     184     303     184     3+31
+#   sir5_kmf_snr300  6.77  6.1   fails fails 3.17    3.35    0.89    0.911   3.17    3.35    8+28
+#   sir8_kmf_snr1000 1.52  1.32  fails fails 0.0549  0.0579  0.0393  0.0421  0.0549  0.0579  55+55
+#   sir8_snr50       1.01  1.02  holds holds 4.06    4.12    4.06    4.12    4.06    4.12    226+51
+#   t1signed         1.09  1     holds holds 0.00152 0.00164 0.00152 0.00164 0.00152 0.00164 1+5
+#   t1signed_snr20   1.12  1.08  holds holds 0.147   0.176   0.147   0.176   0.147   0.176   1+5
+#   t2               1     1.04  holds holds 0.000819 0.00071 0.000819 0.00071 0.000819 0.00071 1+2
+#   t2_snr20         1.06  1.1   holds holds 0.0165  0.0202  0.0165  0.0202  0.0165  0.0202  0+2
+#   t2_rician10      2.68  2.81  fails fails 0.145   0.185   0.145   0.185   0.132   0.185   0+2
+#   flips            1.07  1.07  holds holds 0.16    0.154   0.16    0.154   0.16    0.154   2+2
+#   flips_snr25      0.926 0.931 holds holds 2.38    1.93    2.38    1.93    2.38    1.93    0+2
+#   kurtosis         1.14  1.06  holds holds 0.0355  0.0341  0.0355  0.0341  0.0355  0.0341  1+2
+#   kurtosis_snr20   1.06  1.18  holds holds 0.448   0.482   0.448   0.482   0.448   0.482   0+1
+#   ivim             288   330   fails fails 89.7    92.1    23.6    32.4    23.6    32.4    5+12
+#   ivim_snr30       31.6  35.3  fails fails 106     106     67.7    64.7    72.6    62.5    3+36
+#   both5_kmf_snr800 46.1  70.4  fails fails 9.07    9.43    0.44    0.48    9.07    9.43    5+33
+#   both5_kmf_snr400 80.1  107   fails fails 72.6    69.9    2.26    2.43    2.26    2.43    7+35
+#   ivim_snr1000     9.68  11.5  fails fails 0.0227  0.0284  0.00367 0.00357 0.0227  0.0284  6+9
+#   t2two_snr3000    4.14  2.96  fails fails 0.693   0.725   0.486   0.544   0.693   0.725   5+16
+#   four4            1.01  1.01  holds holds 0.25    0.237   0.25    0.237   0.25    0.237   6+11
+#   four5_kmf        34.2  35.8  fails fails 26.6    27.6    3.03    1.49    3.07    1.49    1+18
+#   four5_kmf_snr300 101   99.2  fails fails 8.61    8.44    0.242   0.17    0.208   0.201   1+20
 #
-#   case             fits/crlb   check        crlb's score      polished          gain        s
-#   sir4             1.01  1     holds holds  0.106    0.0971   0.101    0.0968   x1.05 x1    23+14
-#   sir5_kmf         2.99  2.52  fails fails  2.13     1.67     1.17     1.21     x1.81 x1.37 7+22
-#   lesion5_kmf      24.7  26.2  fails fails  32.4     29.4     2.48     2.22     x13.1 x13.3 5+43
-#   t1_4             316   333   fails fails  0.408    0.28     0.00128  0.00133  x319  x211  2+5
-#   t1_6             422   396   fails fails  0.528    0.512    0.0013   0.00122  x407  x419  3+8
-#   t2two            72.4  64.5  fails fails  39.2     55.2     11.6     20.7     x3.36 x2.66 3+27
-#   sir5_kmf_snr300  1.32  1.08  fails holds  0.0903   0.0777   0.0903   0.0777   x1    x1    5+19
-#   sir8_kmf_snr1000 0.995 1.03  holds holds  0.00728  0.00675  0.00576  0.0048   x1.27 x1.41 44+55
-#   sir8_snr50       1.03  1.04  holds holds  0.957    0.947    0.957    0.893    x1    x1.06 180+40
-#   t1signed         1     0.999 holds holds  0.00102  0.00101  0.00101  0.000992 x1.01 x1.02 1+4
-#   t1signed_snr20   1.03  1.03  holds holds  0.106    0.104    0.105    0.104    x1.01 x1    1+4
-#   t2               0.994 1.03  holds holds  0.000653 0.000653 0.000653 0.00062  x1    x1.05 1+1
-#   t2_snr20         1.06  1.09  holds holds  0.0175   0.0176   0.0175   0.0167   x1    x1.05 0+1
-#   t2_rician10      2.04  2.25  fails fails  0.133    0.141    0.132    0.141    x1.01 x1    0+1
-#   flips            1.08  1.06  holds holds  0.144    0.141    0.136    0.135    x1.06 x1.05 1+2
-#   flips_snr25      0.636 0.635 holds holds  1.29     1.36     1.21     1.32     x1.06 x1.03 0+1
-#   kurtosis         1.07  1.04  holds holds  0.00468  0.00576  0.00468  0.00576  x1    x1    1+2
-#   kurtosis_snr20   1.1   1.16  holds holds  0.132    0.149    0.132    0.149    x1    x1    0+2
-#   ivim             49.5  48.2  fails fails  3.09     2.18     0.14     0.293    x22.1 x7.43 3+11
-#   ivim_snr30       30.7  29.8  fails fails  17.5     17.9     11.6     10.7     x1.51 x1.67 3+31
+# Where the check holds, polishing anyway gained at most 7% in the worst tissue (flips). By the
+# mean, crlb's own protocol was returned in five designs where the polish makes the worst tissue 1.3-21
+# times better (sir5_kmf_snr300, sir8_kmf_snr1000, both5_kmf_snr800, ivim_snr1000, t2two_snr3000).
+# Where the check fails and the polish gains nothing, the noise floor is in the way (t2_rician10).
 # =================================================================================================
 using EQUIP, Random, Printf, Statistics
 
 # --- The cases -----------------------------------------------------------------------------------
 
+# The scan time of n points, 0.3 s of readout each (s)
 sirtime(m) = sum(m.TI .+ m.TD .+ 0.3)
 const PSRONLY = (PSR = 1, R1f = 0, Sf = 0, M0f = 0)
 const BRAIN = (PSR = [0.05, 0.2], R1f = [0.5, 1.5], kmf = [5.0, 20.0], Sf = [-1.0, -0.85])
 const LESION = (PSR = [0.03, 0.08], R1f = [0.4, 0.7], kmf = [10.0, 30.0], Sf = [-1.0, -0.85])
+const BOTH = (PSR = [0.03, 0.2], R1f = [0.4, 1.5], kmf = [5.0, 30.0], Sf = [-1.0, -0.85])
+const FOUR = (:SIR_WM_I, :SIR_WM_II, :SIR_GM, :SIR_lesion)
 
-# SIR qMT, n points, over the ranges `vary`; kmf fixed at a value or Free()
-function sir(vary, n, snr, kmf, weights = PSRONLY)
+# SIR qMT, n points, over the ranges or the named tissues; kmf fixed at a value or Free()
+function sir(tissues, n, snr, kmf, weights = PSRONLY)
     m = QMTSIR(TI = collect(range(0.02, 2.0, n)), TD = fill(1.0, n), magnitude = false)
-    ss = scenarios(QMTSIR, nominal(QMTSIR); vary, midpoint = true, kmf)
+    ss = tissues isa Tuple ? scenarios(QMTSIR, tissues; kmf) :
+         scenarios(QMTSIR, nominal(QMTSIR); vary = tissues, midpoint = true, kmf)
     kmf isa Free && (weights = merge(weights, (kmf = 0,)))
     return ProtocolDesign(m, ss; snr, weights, scantime = sirtime,
                           constraints = m -> m.TI .+ m.TD .- 0.5,
@@ -106,29 +123,63 @@ const CASES = [
     "kurtosis" => () -> kurtosis(100),
     "kurtosis_snr20" => () -> kurtosis(20),
     "ivim" => () -> ivim(100),
-    "ivim_snr30" => () -> ivim(30)]
+    "ivim_snr30" => () -> ivim(30),
+    # brain and lesion in one range; high SNR; tissues given one by one
+    "both5_kmf_snr800" => () -> sir(BOTH, 5, 800, Free()),
+    "both5_kmf_snr400" => () -> sir(BOTH, 5, 400, Free()),
+    "ivim_snr1000" => () -> ivim(1000),
+    "t2two_snr3000" => () -> t2two(3000),
+    "four4" => () -> sir(FOUR, 4, 200, 12.5, (PSR = 1, R1f = 1, Sf = 1, M0f = 1)),
+    "four5_kmf" => () -> sir(FOUR, 5, 100, Free()),
+    "four5_kmf_snr300" => () -> sir(FOUR, 5, 300, Free())]
 
 # --- One case ------------------------------------------------------------------------------------
 
+# The worst tissue's score of protocol p, on tissues and noise that chose nothing: the tissues given
+# and 500 random ones. The worst is found on one half of the noise and scored on the other, since
+# the largest of many noisy values is mostly the noise's
+function worst(d, p, seed)
+    rng = Xoshiro(seed)
+    sets = isempty(d.ranges) ? [d] : [d; [EQUIP._randomtissues(d, rng) for _ in 1:5]]
+    half() = reduce(vcat, [montecarlo(t, p; n = t === d ? 2000 : 200, rng).values for t in sets])
+    a, b = half(), half()
+    return (b[argmax(a)] + a[argmax(b)]) / 2 * d.scantime(p)
+end
+
+# The mean over the random tissues, or over those given without ranges, by fits and by crlb
+function average(d, between, p, seed)
+    t = between === nothing ? d : between
+    v = montecarlo(t, p; n = 100, rng = Xoshiro(seed)).values
+    t(p)                                        # fills `values` with crlb's
+    return mean(v), mean(t.values)
+end
+
+# The check, the polish and the choice for one design, printed on one line
 function run(name, d, seed)
     round = EQUIP._defaultround(d)
     tsearch = @elapsed r = design(d; crlbonly = true, starts = 4, rng = Xoshiro(seed))
     pick = isfinite(r.rounded_value) ? r.rounded : r.protocol
-    check = EQUIP._overtissues(EQUIP._tissues(d, Xoshiro(seed + 10)), pick, UInt64(seed))
+    between = EQUIP._randomtissues(d, Xoshiro(seed + 10))
+    tcheck = @elapsed check = EQUIP._scorebyfits(d, between, pick, UInt64(seed))
+    byfits, bycrlb = average(d, between, pick, seed)
+    meanholds = byfits <= EQUIP._HOLDSWITHIN * bycrlb
     tpolish = @elapsed xs = EQUIP._polishbyfits(d, r, round, Xoshiro(seed + 20))
 
-    new = EQUIP._tissues(d, Xoshiro(seed + 30))
+    # the choice, and the one by the mean
+    new = EQUIP._randomtissues(d, Xoshiro(seed + 30))
     protocols = [[pick]; [EQUIP._sortedprotocol(d, EQUIP._onstep(d, x, round)) for x in xs]]
-    s = [EQUIP._overtissues(new, p, UInt64(seed + 40)) for p in protocols]
-    best = argmin(i -> i > 1 && EQUIP._toogood(s[i].value, s[i].crlb) ? Inf : s[i].value,
-                  eachindex(s))
-    # what the winner is: crlb's protocol itself, or polished from crlb's or from a random one
-    from = best == 1 ? "crlb's" : best <= length(xs) - 3 ? "crlb" : "random"
-    @printf("%-17s %d  fits/crlb %-7.3g %-7s crlb's %-9.3g polished %-9.3g ", name, seed,
-            check.value / check.crlb, EQUIP._holds(check) ? "holds" : "fails", s[1].value,
-            s[best].value)
-    @printf("gain x%-6.3g from %-7s %4.0f + %.0f s\n", s[1].value / s[best].value, from, tsearch,
-            tpolish)
+    tchoice = @elapsed best = EQUIP._best([EQUIP._scorebyfits(d, new, p, UInt64(seed + 40))
+                                           for p in protocols])
+    means = [average(d, new, p, seed + 40) for p in protocols]
+    meanbest = argmin(i -> i > 1 && EQUIP._toogood(means[i]...) ? Inf : means[i][1],
+                      eachindex(means))
+
+    scores = [worst(d, p, seed + 50) for p in protocols]
+    returned = scores[EQUIP._holds(check) ? 1 : best]
+    @printf("%-17s %d  %-7.3g %-5s  %-9.3g %-9.3g %-9.3g %-9.3g ", name, seed, check.ratio,
+            EQUIP._holds(check) ? "holds" : "fails", scores[1], returned,
+            scores[meanholds ? 1 : meanbest], scores[best])
+    @printf("%4.0f + %.1f + %.0f + %.0f s\n", tsearch, tcheck, tpolish, tchoice)
     flush(stdout)
 end
 

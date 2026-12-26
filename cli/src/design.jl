@@ -90,8 +90,8 @@ function _designhelp(io, M)
     fields by name: "sum(TI .+ TD .+ 0.3)"); --constraint EXPR (values ≥ 0).
     Eq. 5: --weights PSR=1,R1f=0 (per parameter), --budget SECONDS, --aggregate max or mean,
     --cov sandwich or biased. The search: --starts N, --generations N, --seed N.
-    Simulated fits then check the protocol found (--noise gaussian or rician) and polish it
-    where crlb is wrong; --crlbonly yes: crlb's protocol, unchecked.
+    Simulated fits then check the protocol found (--noise gaussian or rician), by the same
+    aggregate, and polish it where crlb is wrong; --crlbonly yes: crlb's protocol, unchecked.
     --out FILE: the optimized protocol as a config file (equip fit --config FILE data.nii.gz).""")
     return 0
 end

@@ -494,7 +494,7 @@ end
         rf = run("design", "T1IRTD", "--TI", "0.05,0.7,1.35,2.0", "--TD", "1,1,1,1", "--truth", "T1=1.0",
                  "--vary", "T1=0.6,1.3,2.0", "--weights", "T1=1,M0=0,Sf=0", "--acquisition", "TI=0.01..5,TD=0.01..5",
                  "--snr", "200", "--readout", "0.3", "--starts", "2", "--generations", "200", "--seed", "1")
-        @test rf.code == 0 && occursin("polished by fits", rf.out) && occursin("tissues:  100 at random", rf.out)
+        @test rf.code == 0 && occursin("polished by fits", rf.out) && occursin("tissues:  the 3 given and 100 at random", rf.out)
         @test occursin(r"given: .* value by fits \d", rf.out) && occursin("below the given protocol's by fits", rf.out)
         # mistakes
         @test occursin("`--crlbonly`: true or false", bad(short[1:end-1]..., "maybe"))

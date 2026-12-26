@@ -10,7 +10,8 @@
 #      several starts on threads), on crlb alone as the paper's (`crlbonly = true`):
 #      the paper's optimum before rounding is 0.2433; the result rounded to the millisecond.
 #   4. The same over ranges of tissues, as for a protocol of your own: crlb's protocol checked by
-#      simulated fits in 100 random tissues, with every parameter's error.
+#      simulated fits in those tissues and 100 random ones between them, with every parameter's
+#      error, and the worst tissue's.
 #
 # Run from the repository folder (about a minute on 4 threads, half of it compiling):
 #   julia -t auto --project=. examples/protocol_design.jl

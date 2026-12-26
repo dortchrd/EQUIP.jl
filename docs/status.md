@@ -55,10 +55,14 @@ with figures.
 
 **`design` without specialist knowledge** (branch `design-by`, merged 2026-12-26, history.md; the
 owner: "Clean up, then build"). `design(d)` searches on crlb over ranges of tissues, checks
-the protocol by simulated fits on 100 random tissues within them, and polishes by fits where crlb
-is more than 25% too optimistic; `crlbonly = true` is the search alone, the only option
-(src/design/fitscheck.jl; guide, "Protocol design"; decisions.md, 2026-12-26; measured in
-bench/design/auto/default.jl). It replaces what was tried on the way and removed: the profile
+the protocol by simulated fits on the tissues given and 100 random ones within the ranges, and
+polishes by fits where crlb is more than 25% too optimistic; `crlbonly = true` is the search alone,
+the only option (src/design/fitscheck.jl; guide, "Protocol design"; decisions.md, 2026-12-26;
+measured in bench/design/auto/default.jl). The check and the choice follow the design's `aggregate`,
+the worst tissue by default, since branch `design-worst` (from `main` at d94fd01, 2026-12-26;
+finished, waiting on the owner to merge): as merged, they took the mean over the random tissues and
+could confirm a protocol that fails in the lesion (until it is merged, look at each tissue with
+`montecarlo(d, r.rounded)`). It replaces what was tried on the way and removed: the profile
 condition and `montecarlo(r)` (last at 6affc6e) and `by = :auto | :crlb | :fits` (0e5108e); their
 measurements are in decisions.md (2026-12-23 to 2026-12-26) and bench/design/. Kept:
 `montecarlo(d, p)`, `ProtocolDesign`'s `noise`. Not tested: how wide the ranges can be before one
@@ -697,6 +701,7 @@ owner's computer is still blocked (no Remote Control folder).
 |---|---|
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
 | `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-26 (`design-by`). Every merge, with its checks: history.md |
+| `design-worst` | `design`'s check and choice by the worst tissue (the design's `aggregate`), the worst tissue printed with its errors (made from `main` at d94fd01, 2026-12-26); finished, to merge when the owner says |
 | `design-by` | `design` checked by fits and polished by them where crlb is wrong, `crlbonly`, `ProtocolDesign(...; noise)`; the profile condition and `montecarlo(r)` removed (made from `design-auto-proto` at acb0863, 2026-12-25); merged into `main` (2026-12-26, a fast-forward); to delete |
 | `design-auto-proto` | The knowledge-free search's prototype (made from `main` at 6affc6e, 2026-12-24): bench/design/auto/measure.jl and a decisions.md paragraph; no package code; every commit in `main` with `design-by` (2026-12-26); to delete |
 | `weights-doc` | ProtocolDesign's docstring on what a weight of 0 does, and bench/design/weights.jl (made from `main` at 407df1e, 2026-12-24); merged into `main` (2026-12-24, a fast-forward); to delete |
