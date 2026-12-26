@@ -6,35 +6,13 @@ a snapshot, installed by its tag (README.md, "Install and test").
 
 ## Unreleased
 
-### Changed
-
-- **`design` checks crlb's pick by fits by default (`by = :auto`), and refines it by fits where
-  crlb fails.** crlb's rounded pick is fitted 10 000 times a scenario at the design's noise and
-  checked: crlb finite, the value with every timing moved within half the rounding step, and
-  with the fit's starts moved ×1.3. Where crlb's verdict holds for every weighted quantity and
-  the pick passes, it is the result, as before (about 10% more time: SIR's four tissues, 1.4 s
-  on a 13-s search). Otherwise the search runs again with `profile = 0.5`, its starts are chosen
-  by fits, the choice is refined by Nelder–Mead on the objective measured by fits (`n` fits a
-  scenario, 1000 by default), and the least worst candidate is returned. In a lesion with kmf
-  free crlb's pick scored 133 by fits, the result 1.4, in 96 s. `by = :fits` adds a search by
-  fits from the template (hours; `timelimit`, 7200 s by default), and `by = :crlb` is the search
-  alone, its results unchanged bit for bit. The result's new fields `by`, `fits`, `checks` and
-  `candidates` say what was compared, and a warning says when every protocol compared fails a
-  check. The command line's `equip design` takes `--by`, `--noise` and `--timelimit`
-  (docs/guide.md, "Protocol design"; docs/decisions.md, 2026-12-25).
-- **`ProtocolDesign(...; noise = :gaussian)`**: the noise the fits have where protocols are scored
-  by fits (`:rician` for magnitude images); `montecarlo(d, p)` and `montecarlo(r)` take it by
-  default, where the noise had to be given.
-
 ### New
 
-- **`montecarlo(d, p; noise)` and `montecarlo(r; noise)`**: a design's objective measured by
-  fits rather than predicted by crlb, for one protocol (each scenario's fits at the design's
-  noise, weights, aggregate and scan time, so the two compare number for number, with crlb's
-  verdict for each scenario), and the protocols of a search's starts chosen by it, the best
-  scored again on new noise. Apart from `design`: n fits per scenario and protocol, seconds
-  where crlb takes microseconds (docs/guide.md, "Protocol design"; docs/decisions.md,
-  2026-12-24).
+- **`montecarlo(d, p)`**: a design's objective measured by fits rather than predicted by crlb, for
+  any protocol: each scenario's fits at the design's noise (`ProtocolDesign(...; noise)`,
+  `:gaussian` by default or `:rician`), weights, aggregate and scan time, so the two compare
+  number for number, with crlb's verdict for each scenario (docs/guide.md, "Protocol design";
+  docs/decisions.md, 2026-12-24).
 - **`crlb(...; draws = 2000)`**: the derived quantities (DTI's FA, DKI's MK, AK, RK, ...) at
   2000 draws of the parameters from crlb's Gaussian, in place of the delta method, and
   `propagate` from that result the same: each quantity's bias the draws' mean less its true value,
@@ -61,16 +39,6 @@ a snapshot, installed by its tag (README.md, "Install and test").
   New fields `robustsd`, `far` and `onbound` accompany the verdict in results and table files.
   See docs/guide.md, "Does crlb hold for my protocol?" and docs/decisions.md, 2026-12-23. The
   other numbers are unchanged bit for bit.
-
-- **`ProtocolDesign(...; profile = 0.5)`: valleys crlb does not see**. A protocol also breaks a
-  constraint where the fit's cost, along a weighted free parameter held 3 of crlb's SDs from the
-  noise-free fit, rises less than half as much as crlb's quadratic: there another tissue fits
-  nearly as well and the noisy fits spread far wider than crlb says. For SIR's PSR in a lesion
-  with kmf free, crlb's own optima scored 117–435 by Monte Carlo against 0.7 by crlb; with
-  `profile = 0.5` and the best start kept by Monte Carlo (the guide's recipe), 3.1–4.9, below
-  the published schemes' 7.2–7.3. Without it, `design` warns when the protocol it returns fails
-  the check. Off by default, every design result unchanged (docs/guide.md, "Protocol design";
-  docs/decisions.md, 2026-12-23).
 
 ### Fixed
 

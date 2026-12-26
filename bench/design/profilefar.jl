@@ -30,6 +30,8 @@
 #
 # Run from the repository folder (about a minute):
 #   julia --project=test bench/design/profilefar.jl
+#
+# Runs with EQUIP at 6affc6e: it uses `profile`, removed since (docs/decisions.md, 2026-12-26).
 # =================================================================================================
 
 using EQUIP, Printf

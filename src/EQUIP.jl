@@ -169,11 +169,9 @@ include("errors/sweep.jl")             # Sweep: crlb or montecarlo over noise le
 
 # design: protocols chosen by their predicted errors (uses errors)
 include("design/design.jl")            # ProtocolDesign: the objective (Eq. 5), made once
-include("design/profile.jl")           # its profile condition: crlb's quadratic checked
 include("design/objective.jl")         # design(f, lower, upper): an objective of your own
 include("design/search.jl")            # design: the search (differential evolution, Nelder–Mead)
-include("design/montecarlo.jl")        # montecarlo(d, p), montecarlo(r): the objective by fits
-include("design/byfits.jl")            # design(d; by): its pick checked, refined by fits
+include("design/montecarlo.jl")        # montecarlo(d, p): the objective measured by fits
 
 # io: data files in, maps out (MRImages reads and writes the files; here, what fitting needs)
 include("io/encoding.jl")              # diffusionencoding: a .bval and a .bvec as b, gx, gy, gz

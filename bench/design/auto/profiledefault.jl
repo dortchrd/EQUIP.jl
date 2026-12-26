@@ -38,6 +38,8 @@
 #
 # Run from the repository folder (4 threads):
 #   julia -t auto --project=test bench/design/auto/profiledefault.jl [NAME ...]
+#
+# Runs with EQUIP at 0e5108e: it uses options removed since (docs/decisions.md, 2026-12-26).
 # =================================================================================================
 
 using EQUIP, Random, Printf, Statistics

@@ -19,6 +19,8 @@
 # Run from the repository folder (about 5 minutes per tissue on 4 threads):
 #   julia -t 4 --project=test bench/design/profilecondition.jl lesion
 #   julia -t 4 --project=test bench/design/profilecondition.jl wm
+#
+# Runs with EQUIP at 6affc6e: it uses `profile`, removed since (docs/decisions.md, 2026-12-26).
 # =================================================================================================
 
 using EQUIP, Random, Statistics, Printf

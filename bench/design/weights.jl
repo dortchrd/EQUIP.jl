@@ -19,6 +19,8 @@
 #
 # Run from the repository folder (about two minutes on 4 threads):
 #   julia -t auto --project=test bench/design/weights.jl
+#
+# Runs with EQUIP at 6affc6e: it uses `profile`, removed since (docs/decisions.md, 2026-12-26).
 # =================================================================================================
 
 using EQUIP, Random, Printf

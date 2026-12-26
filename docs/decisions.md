@@ -9,6 +9,38 @@ To add one: a dated heading, then what, why (the owner's words, where the owner 
 where it shows in the code or the docs. A paragraph, not a report: a long measurement goes in
 the bench/ script that made it, and the entry points there.
 
+## 2026-12-26
+
+**Removed before their release: the profile condition, `by` and its checks, `montecarlo(r)`** (the
+owner: "we have added code for profile. and methods for montecarlo etc. for polishing. some of this
+may not be needed now"; "Clean up, then build"). Each was built for designs over a few discrete
+tissues. Designed over a range of tissues (the owner's idea: the range's corners and center), crlb's
+own search and a refinement by fits do better with less, measured as the mean score by fits
+(relative MSE × T) in 200 random tissues within the range, two seeds each:
+
+| | lesion, kmf free | four tissues' range, kmf free | T1 IR, 4 points |
+|---|---|---|---|
+| crlb's search, the discrete tissues | 62 | 6.8 | 0.32 |
+| crlb's search over the range | 32 | 1.8 | 0.33 |
+| with the profile condition, over the range | 37–44 | 6.1–6.8 | 0.33 |
+| `by = :auto` as built, the discrete tissues | 2.3–7.1 | 2.0–2.6 | not scored |
+| refined by fits, over the range | 2.4–2.8 | 1.3–1.4 | 0.0012 |
+
+- **The profile condition** kept the search out of the lesion's valley (0 of 17 tissues flagged)
+  only by choosing protocols that measure PSR poorly: relative RMSE 120–138%, against 31–33% for
+  the refined protocols, whose valley is still there (12–15 of 17 tissues flagged) but no longer
+  costs PSR. As a source of protocols to refine it never gave the winner in 16 runs.
+- **`by = :auto`'s checks** (timings moved, starts moved, crlb finite) guarded a choice made on the
+  same few tissues it was searched on; checking on tissues the search never saw replaces them.
+  **`by = :fits`** took hours, and its result in the lesion (1.33, 2026-12-25 below) was one
+  seed's: another gave 3.04.
+- **`montecarlo(r)`** chose among a search's starts: choosing without refining scored 14 in the
+  lesion against 2.4–2.8.
+
+Kept: `montecarlo(d, p)`, `ProtocolDesign`'s `noise`, `montecarlo`'s verdict on crlb, the draws for
+derived quantities. crlb's search is unchanged bit for bit (ten designs). The bench scripts stay,
+each naming the commit it runs at.
+
 ## 2026-12-25
 
 **`design(d; by)`: crlb's pick checked by fits by default, refined by fits where it fails.** The

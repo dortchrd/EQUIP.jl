@@ -69,17 +69,9 @@ design/   design.jl: ProtocolDesign (Eq. 5; scenarios grouped by fit, each group
           quantities in `weights` adds the second-order bias and draws; data from another model,
           `simulate_with`, rebuilt under each protocol)
           search.jl: design (DE, Optim's Nelder–Mead, rearrangement)
-          profile.jl: `profile`, the cost along each weighted parameter held ±3 crlb SDs out,
-          refitted with the scenario's own fit and cache (its bounds both at the value held)
           objective.jl (unmerged): design(f, lower, upper), a search for an objective of your own
           montecarlo.jl: montecarlo(d, p), the objective by fits (each scenario through
-          errors/montecarlo.jl at the design's noise and weights), and montecarlo(r), the
-          starts' protocols chosen by it, the best rescored on new noise
-          byfits.jl: design(d; by): crlb's search (search.jl's `_search`), its pick checked by
-          fits; where crlb does not hold or the pick fails a check, the search with the profile
-          condition, its starts chosen by fits, the choice refined by Nelder–Mead on the
-          objective by fits (`_FitsObjective`, the same noise for every protocol); `by = :fits`
-          adds the search by fits; every candidate checked, the least worst returned
+          errors/montecarlo.jl at the design's noise and weights)
           each objective's methods for the search beside its type (search.jl's header lists them)
   │
 io/       encoding.jl: .bval/.bvec      data.jl: readdata, readmap      maps.jl: writemaps      tables.jl

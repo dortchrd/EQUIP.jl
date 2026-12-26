@@ -446,8 +446,7 @@ end
         # design: the search with its seed, as the Julia API's; the protocol written as flags
         cnf = path("design.cnf")
         r = run("design", sir..., "--tissue", "SIR_WM_I,SIR_lesion", "--acquisition", "TI=0.01..10,TD=0.01..10",
-                "--readout", "0.3", "--starts", "1", "--generations", "20", "--seed", "3",
-                "--by", "crlb", "--out", cnf)
+                "--readout", "0.3", "--starts", "1", "--generations", "20", "--seed", "3", "--out", cnf)
         @test r.code == 0 && occursin("DesignResult for QMTSIR", r.out)
         @test occursin(r"value is \d+\.\d+% (below|above) the given protocol's", r.out)
         # the comparison line on fixed values (a seeded search's end differs between Julia
@@ -466,13 +465,12 @@ end
         @test EQUIPCLI._comparison(1.0, Inf) == "the given protocol has no finite value to compare with"
         @test EQUIPCLI._comparison(NaN, 1.0) == "the rounded protocol has no finite value to compare with"
         short = ("design", sir..., "--tissue", "SIR_WM_I", "--acquisition", "TI=0.01..10,TD=0.01..10",
-                 "--readout", "0.3", "--starts", "1", "--generations", "2", "--seed", "1",
-                 "--by", "crlb")
+                 "--readout", "0.3", "--starts", "1", "--generations", "2", "--seed", "1")
         @test occursin("no finite value to compare with",
                        run(short..., "--constraint", "TD .- 3").out)
         d = ProtocolDesign(m4, scenarios(QMTSIR, [:SIR_WM_I, :SIR_lesion]; kmf = 12.5); snr = 200,
                            acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)), scantime = m -> sum(m.TI .+ m.TD .+ 0.3))
-        dr = design(d; by = :crlb, starts = 1, generations = 20, rng = Xoshiro(3))
+        dr = design(d; starts = 1, generations = 20, rng = Xoshiro(3))
         words = EQUIPCLI.configwords(cnf)
         @test words[findfirst(==("--TI"), words) + 1] == join(repr.(Float64.(dr.rounded.TI)), ',')
         @test words[findfirst(==("--TD"), words) + 1] == join(repr.(Float64.(dr.rounded.TD)), ',')
@@ -488,11 +486,7 @@ end
         # --scantime and --constraint as expressions of the model's fields
         @test run("design", sir..., "--tissue", "SIR_WM_I", "--acquisition", "TI=0.01..10,TD=0.01..10",
                   "--scantime", "sum(TI .+ TD .+ 0.3)", "--constraint", "TI .+ TD .- 0.5",
-                  "--starts", "1", "--generations", "5", "--seed", "1", "--by", "crlb").code == 0
-        unjudged = short[1:end-2]                       # without `--by crlb`
-        @test occursin("`by`: :auto", bad(unjudged..., "--by", "fast"))
-        @test occursin("`noise` must be", bad(unjudged..., "--noise", "poisson"))
-        @test occursin("`timelimit`: seconds", bad(unjudged..., "--timelimit", "0"))
+                  "--starts", "1", "--generations", "5", "--seed", "1").code == 0
         # mistakes
         @test occursin("give the noise level", bad("crlb", "QMTSIR", "--protocol", "SIR_4POINT", "--tissue", "SIR_WM_I"))
         @test occursin("--noise rician", bad("montecarlo", sir..., "--tissue", "SIR_WM_I"))

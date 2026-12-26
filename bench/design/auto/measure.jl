@@ -42,6 +42,8 @@
 #
 # Run from the repository folder (about 15 minutes on 4 threads; a case by name, e.g. lesion5):
 #   julia -t auto --project=test bench/design/auto/measure.jl [CASE ...]
+#
+# Runs with EQUIP at 0e5108e: it uses options removed since (docs/decisions.md, 2026-12-26).
 # =================================================================================================
 
 using EQUIP, Random, Printf, Statistics

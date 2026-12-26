@@ -24,6 +24,8 @@
 #
 # Run from the repository folder (4 threads; a case by name, about a minute or two each):
 #   julia -t auto --project=test bench/design/auto/fitspolish.jl lesion5 four5 wm5 four4fixed
+#
+# Runs with EQUIP at 0e5108e: it uses options removed since (docs/decisions.md, 2026-12-26).
 # =================================================================================================
 
 cases = Symbol.(ARGS); empty!(ARGS)             # so fitsonly.jl runs no search of its own

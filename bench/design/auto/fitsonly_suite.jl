@@ -25,6 +25,8 @@
 # Run from the repository folder (4 threads; a problem by name, `@n` for the fits per score in
 # the search, 1000 by default):
 #   julia -t auto --project=test bench/design/auto/fitsonly_suite.jl t1_4 t2 polish:t1_4 polish:t2
+#
+# Runs with EQUIP at 0e5108e: it uses options removed since (docs/decisions.md, 2026-12-26).
 # =================================================================================================
 
 using EQUIP, Random, Printf, Statistics

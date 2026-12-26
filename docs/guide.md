@@ -1600,7 +1600,7 @@ r.rounded, r.rounded_value      # to the ms: 0.243304
 - Options: `weights` per parameter or derived quantity (next), `budget` (a fixed scan time
   instead of × T), `aggregate` (`maximum` by default, Vmax; `mean`, a quantile,
   `v -> sum(w .* v)` with tissue weights), `shared = (:TD,)` (one TD for every point), `cov`,
-  `simulate_with` and `profile` (below).
+  and `simulate_with` (below).
 - **For a derived quantity**: `weights = (FA = 1,)` names it (DTI's FA or MD, DKI's AK, MK, ...,
   the qMT models' MPF: what `derived` reports). Its bias and SD come from 2000 draws of the
   parameters (`draws`), centred on the noise-free fit plus its second-order noise bias, as
@@ -1632,93 +1632,24 @@ r.rounded, r.rounded_value      # to the ms: 0.243304
   a vector of pairs (`nothing` for a scenario whose data are the fitted model's own). The sandwich
   covariance only. DKI's AK over the grid above needs it: with the data from DKI's own signal,
   which past its minimum rises with b, the best second b looked like 2750, an artefact.
-- **Valleys crlb does not see (`profile`)**: crlb takes the fit's cost near the truth as a
-  bowl, its quadratic. Where another tissue fits the data nearly as well, the cost along the
-  line between them is a long shallow valley instead, the noisy fits fall into it, and they
-  spread many times wider than crlb says. A search on crlb alone finds just such protocols,
-  since they are where crlb looks best: for SIR's PSR in a lesion with kmf free (SNR 100),
-  crlb's optima scored 117–435 by Monte Carlo (relative MSE × T) against 0.7 by crlb, where the
-  published 5- and 16-point schemes score 7.2 and 7.3. `profile = 0.5` makes the valley a
-  constraint: in each scenario, each weighted free parameter is held 3 of crlb's SDs either side
-  of the noise-free fit, the others refitted, and the cost must rise at both points at least
-  half as much as crlb's quadratic says (a half measured best, in the lesion and in white
-  matter: docs/decisions.md, 2026-12-23). A side past a bound is checked at the bound. Give the
-  scenario a `BestOf` start for the parameter the valley runs along. Without it a fit can
-  stay on the near side of the valley and the check pass. As in `fit`, one parameter per
-  scenario can use `BestOf`. The profile tries the noise-free fit and each in-bounds value
-  of that parameter unless it is itself held. A grid computed from the acquisition follows
-  each trial protocol. With `profile` on, a trial that leaves no grid value in bounds fails.
-
-  The check looks 3 SDs out, and a search presses against it: of the lesion's 5-point
-  protocols that keep it, some rise again farther out and some stay flat to 20 SDs, and only
-  Monte Carlo tells them apart (bench/design/profilefar.jl). So choose among the starts'
-  protocols by fits, with `montecarlo(r)` (below), the scenario's fits starting as the real
-  fits will (`design` does this and more by default: `by`, next item):
-
-  ```julia
-  using Random
-  θ = nominal(QMTSIR, :SIR_lesion)
-  s = Scenario(QMTSIR, θ; kmf = Free(start = EQUIP.BestOf([2, 5, 12, 30, 80])), starts = :model)
-  m5 = QMTSIR(TI = collect(range(0.02, 2.0, 5)), TD = fill(1.0, 5), magnitude = false)
-  d = ProtocolDesign(m5, s; snr = 100, acquisition = (TI = (0.01, 10.0), TD = (0.01, 10.0)),
-                     scantime = m -> sum(m.TI .+ m.TD .+ 0.3),
-                     constraints = m -> m.TI .+ m.TD .- 0.5,
-                     weights = (PSR = 1, R1f = 0, Sf = 0, M0f = 0, kmf = 0), profile = 0.5)
-  r = design(d; by = :crlb, starts = 4, rng = Xoshiro(5))   # 14 s on 4 threads
-  c = montecarlo(r; noise = :gaussian, rng = Xoshiro(1))      # 11 s
-  c.values                                                  # 19.5, 10.4, 6.7, 4.2
-  c.index, c.value                                          # 4, and 4.32 on new noise
-  montecarlo(d, r.protocol; noise = :gaussian).value        # the search's own pick: 16.8
-  ```
-
-  The search's own pick, the lowest crlb, was the worst here. Without `profile`,
-  `design` checks the rounded protocol if it scores, otherwise the unrounded one if it scores.
-  If it fails at a half, the warning names the scenario and parameter. Search again with
-  `profile = 0.5` or check that protocol with `montecarlo`. One evaluation took 183 µs here
-  against 1 µs (in white matter 56 µs). Each start costs one fit per side, six per side here.
-  The condition applies only to free parameters.
-- **crlb checked by fits (`design`'s `by`)**: by default (`by = :auto`) `design` scores crlb's
-  pick by fits too (10 000 fits a scenario at the design's `noise`) and checks it three ways:
-  crlb is finite (the protocol can determine the parameters); its value holds with every timing
-  moved within half the rounding step (12 copies); and with the fit's starts moved ×1.3 (÷1.3
-  where ×1.3 would cross a bound). Where crlb holds there (every weighted quantity's verdict
-  `:holds`) and no check takes the value past twice, that pick is the result, about 10% later
-  than the search alone (1.4 s more for SIR's four tissues). Where not, the recipe above runs by
-  itself. crlb's search runs again with `profile = 0.5`, its starts are chosen by fits, and the
-  one chosen is refined by Nelder–Mead on the objective by fits (`n` fits a scenario, 1000 by
-  default, the same noise for every protocol). The candidates are checked on new noise and the
-  least worst is returned; `r.by` says which (`:crlb`, `:auto`, `:refined`), and the printout
-  lists them. In the lesion above (5 points, SNR 100, kmf from the grid, 8 starts), crlb's pick
-  scored 133 by fits, the choice among the starts 3.5 and the refined 1.4, in 96 s on 4
-  threads. `by = :fits` adds a search by fits from the template (differential evolution and
-  Nelder–Mead, two starts; hours, `timelimit` 7200 s by default), which found 1.33 in the
-  lesion; where crlb held, it found nothing better (docs/decisions.md, 2026-12-25). `by = :crlb`
-  is the search alone, as before.
-
-  Where every protocol compared fails a check, the one returned included, a warning says so.
-  For T1 by inversion recovery (4 points, T1 from 0.6 to 2 s, SNR 200) every candidate's fits
-  found a second solution with Sf's start moved. Each scenario's Sf (−0.95) was also the fit's
-  start, so the search never saw a fit start away from the truth. The refined protocol then
-  failed in a tissue with Sf = −0.80 fitted from the default start (T1 RMSE 66%), where the
-  template holds. Give scenarios spanning the tissues expected (here, Sf).
-- **The objective by fits (`montecarlo(d, p)`, `montecarlo(r)`)**: `montecarlo(d, p; noise)`
-  measures what `d(p)` predicts. In each scenario `n` noisy copies (10 000 by default) at the
-  design's noise are fitted with the scenario's fit, starts included, and their relative MSE is
-  weighted, combined and multiplied by the scan time as the design does with crlb's. Where crlb
-  holds the two agree: SIR in four tissues at SNR 200 with kmf fixed scored 0.248 by fits and
-  0.243 by crlb. Where they differ, each scenario's verdict (`results[k].verdict`) says why.
-  `montecarlo(r; noise)` scores every start's protocol on the same noise, keeps the best and
-  scores it again on new noise, so that its value is not the luck of the noise that chose it.
-  It returns the protocol chosen, its value, its place among the starts, every start's value
-  and the rescoring's results. The noise is the design's (`ProtocolDesign(...; noise)`,
-  `:gaussian` by default, what its crlb assumes; `:rician` adds the floor of magnitude images)
-  unless given. The cost is `n` fits per scenario and protocol (10 000 SIR fits took 4 s on 4
-  threads, where crlb takes microseconds). `design` uses it by default; this is for a search
-  run with `by = :crlb`, or a protocol of your own. In a valley the fits' errors have
-  heavy tails, so the scores are noisy: between two seeds, at 10 000 copies, the lesion's
-  starts moved by up to 25%, though in the same order. Trust a difference between protocols
-  only when it is larger than that, and quote the rescored value. The protocols are as the
-  search left them: score a rounded one with `montecarlo(d, p)`.
+- **The objective by fits (`montecarlo(d, p)`)**: measures what `d(p)` predicts. In each
+  scenario `n` noisy copies (10 000 by default) at the design's noise are fitted with the
+  scenario's fit, starts included, and their relative MSE is weighted, combined and multiplied
+  by the scan time as the design does with crlb's. Where crlb holds the two agree: SIR in four
+  tissues at SNR 200 with kmf fixed scored 0.248 by fits and 0.243 by crlb. Where they differ,
+  each scenario's verdict (`results[k].verdict`) says why. The noise is the design's
+  (`ProtocolDesign(...; noise)`: `:gaussian` by default, what its crlb assumes; `:rician` adds
+  the floor of magnitude images) unless given. The cost is `n` fits per scenario (10 000 SIR
+  fits took 4 s on 4 threads, where crlb takes microseconds).
+- **Valleys crlb does not see**: crlb takes the fit's cost near the truth as a bowl, its
+  quadratic. Where another tissue fits the data nearly as well, the cost along the line between
+  them is a long shallow valley instead, the noisy fits fall into it, and they spread many times
+  wider than crlb says. A search on crlb finds just such protocols, since they are where crlb
+  looks best: for SIR's PSR in a lesion with kmf free (SNR 100), crlb's optima scored 117–435 by
+  fits (relative MSE × T) against 0.7 by crlb, where the published 5- and 16-point schemes score
+  7.2 and 7.3. In a valley the fits' errors have heavy tails, so the scores are noisy: between two
+  seeds, at 10 000 copies, they moved by up to 25%. Trust a difference between protocols only
+  when it is larger than that.
 - **What is not searched**: how many points go where. `design` varies the values of a fixed
   number of points (each b, TI, ...), not how many b = 0 images or directions a shell has; to
   compare such splits, evaluate each with `d(m)` (as many points as the design's model), as
