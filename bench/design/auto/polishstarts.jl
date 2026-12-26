@@ -33,8 +33,8 @@
 # there missed it. The more protocols compared, the likelier such luck.
 #
 # More starts do not make the seeds agree: the worst of three seeds is 1.36 times the best
-# (geometric mean over the cases) from 4, 1.33 from 8. crlb's two alone fail for T1 (7-9) and lose up to 2.7
-# times elsewhere; in ranges of brain and lesion the winner mostly comes from them.
+# (geometric mean over the cases) from 4, 1.33 from 8. crlb's two alone fail for T1 (7-9) and lose
+# up to 2.7 times elsewhere; in ranges of brain and lesion the winner mostly comes from them.
 # =================================================================================================
 
 # default.jl's cases and its `worst`, without its run
