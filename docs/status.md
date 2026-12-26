@@ -695,13 +695,28 @@ only", and item 6, "`saturationrate`, the rate shared", the cases that set them)
 **Housekeeping, the owner's:** testing on the owner's computer is still blocked (no Remote Control
 folder).
 
+## Next for `design`: once Codex's review of 03feecd is in (the owner, 2026-12-26)
+
+Not started, so as not to change src/design/fitscheck.jl under the review. Decided:
+
+- **The polish by fits from 8 random protocols**, now 4 (bench/design/auto/polishstarts.jl).
+- **The check's settings in `tuning`**, beside the search's. The owner: "this is why i want many of
+  these things to be tuning options. we simply dont know bc we dont have access to asll models and
+  cases now". It replaces "no new user options for now". Proposed, names not yet approved, each
+  default today's constant (`_NTISSUES`, ...) but for the 8: `randomtissues` (100),
+  `fitspertissue` (100), `givenfits` (10,000), `polishabove` (1.25: the fits' score over crlb's; 0
+  always polishes, Inf never), `randomprotocols` (300), `randomstarts` (8), `polishfits` (1000),
+  `fitsiterations` (60). To stay fixed: the polish's stopping spread (1e-3) and the refusal of
+  scores below a tenth of crlb's.
+- **The printed "starts at the best"** says that it is crlb's search, not the polish by fits.
+
 ## Branches
 
 | branch | what it is |
 |---|---|
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
 | `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-26 (`design-worst`). Every merge, with its checks: history.md |
-| `polish-starts` | how many protocols the polish by fits starts from, measured (made from `main` at 1317b0d, 2026-12-26): bench/design/auto/polishstarts.jl; no package code; the choice waits on the owner |
+| `polish-starts` | how many protocols the polish by fits starts from, measured (made from `main` at 1317b0d, 2026-12-26): bench/design/auto/polishstarts.jl; no package code; adopted, to build ("Next for `design`", above) |
 | `design-profile-proto` | The hybrid search's prototype (made from `main` at 75b2c0c, 2026-12-23): bench/design/profile/ (its scripts not in `main`) and a decisions.md paragraph; no package code; kept, as a prototype |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) and bench/voxelfit (2026-12-18) |
 | `bestof-proto` | the dictionary start, on hold (roadmap item 4); every commit also in `experiments`; kept (the owner, 2026-11-29) |
