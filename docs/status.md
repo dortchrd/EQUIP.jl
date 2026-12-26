@@ -53,17 +53,16 @@ a session cannot): `crlb-verdict`, `crlb-verdict-review`, `validation-sir`. Next
 waiting on the owner: one validation script over every model, centred on `montecarlo`'s verdict,
 with figures.
 
-**In progress: `design` without specialist knowledge** (branch `design-by`, not merged; the owner,
-2026-12-26: "Clean up, then build"). `design(d)` searches on crlb over ranges of tissues, checks
+**`design` without specialist knowledge** (branch `design-by`, merged 2026-12-26, history.md; the
+owner: "Clean up, then build"). `design(d)` searches on crlb over ranges of tissues, checks
 the protocol by simulated fits on 100 random tissues within them, and polishes by fits where crlb
 is more than 25% too optimistic; `crlbonly = true` is the search alone, the only option
 (src/design/fitscheck.jl; guide, "Protocol design"; decisions.md, 2026-12-26; measured in
 bench/design/auto/default.jl). It replaces what was tried on the way and removed: the profile
-condition and `montecarlo(r)` (both in `main` until this merges) and `by = :auto | :crlb |
-:fits` (never merged); their measurements are in decisions.md (2026-12-23 to 2026-12-26) and
-bench/design/. Kept: `montecarlo(d, p)`, `ProtocolDesign`'s `noise`. Waiting on the owner: the
-merge into `main`. Not tested: how wide the ranges can be before one protocol is a poor
-compromise; pulsed MT with B0 and B1 errors (do not scan those protocols yet).
+condition and `montecarlo(r)` (last at 6affc6e) and `by = :auto | :crlb | :fits` (0e5108e); their
+measurements are in decisions.md (2026-12-23 to 2026-12-26) and bench/design/. Kept:
+`montecarlo(d, p)`, `ProtocolDesign`'s `noise`. Not tested: how wide the ranges can be before one
+protocol is a poor compromise; pulsed MT with B0 and B1 errors (do not scan those protocols yet).
 
 Derived quantities by draws (branch `crlb-draws`, from `validation` at 1e1b1b6; merged 2026-12-22): the
 owner chose draws over a second-order variance (decisions.md, 2026-12-20). Built: `crlb(...;
@@ -697,10 +696,9 @@ owner's computer is still blocked (no Remote Control folder).
 | branch | what it is |
 |---|---|
 | `main-pre-audit` | `main` as it was before the audit (b5dcfd6), kept in case (the owner, 2026-12-04: "keep main just in case") |
-| `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-24 (`weights-doc`). Every merge, with its checks: history.md |
-| `design-montecarlo` | `montecarlo(d, p)` and `montecarlo(r)`: a design's objective by fits, and the starts' protocols chosen by it (made from `main` at b7db9c5, 2026-12-24); merged into `main` (2026-12-24, a fast-forward), the same as `main` then; to delete |
-| `design-by` | `design` checked by fits and polished by them where crlb is wrong, `crlbonly`, `ProtocolDesign(...; noise)`; the profile condition and `montecarlo(r)` removed (made from `design-auto-proto` at acb0863, 2026-12-25); not merged |
-| `design-auto-proto` | The knowledge-free search's prototype (made from `main` at 6affc6e, 2026-12-24): bench/design/auto/measure.jl and a decisions.md paragraph; no package code; kept until the owner decides |
+| `main` | **Start a session here**, new work on a branch made from it, merged when the owner says. Everything merged; tagged `v0.1.0-alpha.1` at 8247a0e (2026-12-20; CI passed there); the last merge on 2026-12-26 (`design-by`). Every merge, with its checks: history.md |
+| `design-by` | `design` checked by fits and polished by them where crlb is wrong, `crlbonly`, `ProtocolDesign(...; noise)`; the profile condition and `montecarlo(r)` removed (made from `design-auto-proto` at acb0863, 2026-12-25); merged into `main` (2026-12-26, a fast-forward); to delete |
+| `design-auto-proto` | The knowledge-free search's prototype (made from `main` at 6affc6e, 2026-12-24): bench/design/auto/measure.jl and a decisions.md paragraph; no package code; every commit in `main` with `design-by` (2026-12-26); to delete |
 | `weights-doc` | ProtocolDesign's docstring on what a weight of 0 does, and bench/design/weights.jl (made from `main` at 407df1e, 2026-12-24); merged into `main` (2026-12-24, a fast-forward); to delete |
 | `design-profile-proto` | The hybrid search's prototype (made from `main` at 75b2c0c, 2026-12-23): bench/design/profile/ (its scripts not in `main`) and a decisions.md paragraph; no package code; kept, as a prototype |
 | `experiments` | the archive of prototypes not adopted; its README says how to get each back (design.md, "Tried and not adopted"); holds `mtr`'s fuller MTR (2026-11-28) and bench/voxelfit (2026-12-18) |
@@ -708,8 +706,9 @@ owner's computer is still blocked (no Remote Control folder).
 | `lean` | where `main` started on 2026-11-08; in `experiments`; kept (the owner, 2026-11-29) |
 | `claude-oneshot` | the first version (VoxelFit, 2026-10-14); in `experiments`; kept (the owner, 2026-11-29) |
 
-To delete, the owner's to do (every commit in `main`): `design-montecarlo`, `weights-doc`. The others merged
-were deleted by 2026-12-24 (GitHub checked that day: the branches above remain), among
+To delete, the owner's to do (every commit in `main`): `design-by`, `design-auto-proto`,
+`weights-doc`. The others merged were deleted by 2026-12-26 (GitHub checked that day: the branches
+above remain), among them `design-montecarlo`; and before,
 them `audit-cleanup`, `alpha-review-2`, `alpha-final`, `tables-packages-2`, `crlb-verdict`,
 `crlb-verdict-review`, `validation-sir`, `design-profile`, `design-profile-review` and
 `profile-style`. A session cannot delete a branch (GitHub refused, 403); naming a branch already

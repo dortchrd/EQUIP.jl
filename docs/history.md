@@ -9,6 +9,14 @@ says what is current.
 
 ## Branches
 
+Merged into `main` (a fast-forward, 2026-12-26, the owner: "Merge once CI passes"; CI passed on
+56506a8, all six jobs): `design-by` (56506a8, from `design-auto-proto` at acb0863, whose prototype
+commits came with it; `main` was at 6affc6e). `design` checks crlb's protocol by simulated fits on
+100 random tissues within the ranges given and polishes by fits where crlb is wrong; `crlbonly =
+true` is the search alone, bit for bit as before (ten designs). The profile condition and
+`montecarlo(r)` removed, and `by = :auto | :crlb | :fits`, built and replaced on the branch. The
+full suite 4352 tests, the command line's 223. Decisions.md, 2026-12-26.
+
 Merged into `main` (a fast-forward, 2026-12-24, the owner: "Fast forward"): `weights-doc`
 (5e9037a, from `main` at 407df1e). ProtocolDesign's docstring: a weight of 0 keeps the parameter
 in the fit and out of the score, with what the choice traded in a lesion with kmf free;
